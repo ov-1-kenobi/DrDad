@@ -131,7 +131,9 @@ Test-Case "all .ps1 parse" {
 
 # S47 AC4: the standing guard for the strict-shell pin at the top of this file. Without the pin a fixture
 # that runs a bare name through cmd /c passes on a machine with '.' in PATH and fails on one that sets
-# NoDefaultCurrentDirectoryInExePath - this case fails if either half of the pin is removed.
+# NoDefaultCurrentDirectoryInExePath - this case fails if either half of the pin is removed. Since the pin
+# every case runs with the variable SET, so the unset half of AC4 is held here too: a child cmd.exe clears
+# the variable for itself and must still run the .\ form.
 Test-Case "S47 AC4: the suite runs in the strict shell - cmd.exe does not run a bare name from the current folder" {
   $sb = New-Sandbox
   try {
@@ -141,9 +143,15 @@ Test-Case "S47 AC4: the suite runs in the strict shell - cmd.exe does not run a 
       # the bare form writes "is not recognized" to stderr; Test-Case has already relaxed ErrorActionPreference
       $bare = (cmd /c "probe.cmd" 2>&1 | Out-String)
       $dotted = (cmd /c ".\probe.cmd" 2>&1 | Out-String)
+      # the variable is cleared by 'set' INSIDE the child cmd.exe, so only that child's environment changes
+      # and nothing has to be restored here; the child says VAR-UNSET so a clear that did not take is visible
+      $dottedUnset = (cmd /c "set NoDefaultCurrentDirectoryInExePath=& (if not defined NoDefaultCurrentDirectoryInExePath echo VAR-UNSET) & .\probe.cmd" 2>&1 | Out-String)
     } finally { Pop-Location }
     Assert ($bare -notmatch 'RAN-OK') "cmd.exe ran a bare 'probe.cmd' from the current folder: the strict-shell pin at the top of the suite is gone or ineffective - a bare-name fixture would pass here and fail on a machine that sets NoDefaultCurrentDirectoryInExePath"
     Assert ($dotted -match 'RAN-OK') "cmd.exe did not run '.\probe.cmd' from the current folder: $dotted"
+    Assert ($dottedUnset -match 'VAR-UNSET') "the child cmd.exe still had NoDefaultCurrentDirectoryInExePath, so the unset half of AC4 was not exercised: $dottedUnset"
+    Assert ($dottedUnset -match 'RAN-OK') "cmd.exe did not run '.\probe.cmd' with NoDefaultCurrentDirectoryInExePath unset - the .\ form has to run with the variable set and with it unset: $dottedUnset"
+    Assert ($env:NoDefaultCurrentDirectoryInExePath -eq '1') "clearing the variable in the child cmd.exe changed it for the suite's own process"
   } finally { Remove-Sandbox $sb }
   # the behaviour above is the point; these two say WHICH half of the pin went missing
   Assert ($env:NoDefaultCurrentDirectoryInExePath -eq '1') "NoDefaultCurrentDirectoryInExePath is '$env:NoDefaultCurrentDirectoryInExePath', expected '1' - the strict-shell pin at the top of the suite is gone"
@@ -9709,6 +9717,11 @@ Test-Case "S47: a drive-root project path is not trimmed to a drive-relative 'C:
     Assert ($ln[0].Contains('GetPathRoot(')) "$f : the trim of `$proj is not guarded by the path root: $($ln[0])"
     Assert (-not $ln[0].Contains(".FullName.TrimEnd('\')")) "$f : `$proj is trimmed unguarded, so a drive root becomes drive-relative: $($ln[0])"
   }
+  # the same guard on the fourth normalising line: $root inside Test-BuildOutputCurrent (close-unit.ps1)
+  $rl = @([System.IO.File]::ReadAllLines((Join-Path $kit "close-unit.ps1")) | Where-Object { $_ -match '^\s*\$root\s*=\s*\(Get-Item -LiteralPath \$projDir' })
+  Assert ($rl.Count -eq 1) "close-unit.ps1 : expected ONE line assigning `$root from Get-Item -LiteralPath `$projDir, found $($rl.Count)"
+  Assert ($rl[0].Contains('GetPathRoot(')) "close-unit.ps1 : the trim of `$root is not guarded by the path root: $($rl[0])"
+  Assert (-not $rl[0].Contains(".FullName.TrimEnd(")) "close-unit.ps1 : `$root is trimmed unguarded, so a drive root becomes drive-relative: $($rl[0])"
   # a dry run (no -Fix) that must be refused before it looks at anything; the refusal quotes the path as taken
   $rootDir = $env:SystemDrive + '\'
   $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "tidy.ps1") -ProjectDir $rootDir -TmpOnly 2>&1 | Out-String)

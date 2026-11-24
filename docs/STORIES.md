@@ -1537,13 +1537,13 @@
 - **Data / interfaces:** `tidy.ps1`, `close-unit.ps1`, `ratchet.ps1`, `test-kit.ps1`.
 - **Dependencies:** none.
 - **Acceptance (testable):**
-  - [ ] AC1: `tidy -Fix -TmpOnly -OlderThanHours 1` run with the 8.3 short form of a project path keeps an old file git tracks under `_tmp\`, removes an old untracked one beside it, and says the tracked file was left alone. The case fails against the 0.61.0 `tidy.ps1`.
-  - [ ] AC2: a story close through `close-unit.ps1` with `-ProjectDir` in 8.3 short form removes old untracked scratch, keeps the tracked file, and leaves the tree clean.
-  - [ ] AC3: the S29 and S33 conflict cases report no write when the sandbox profile path is in short form; a seeded real write is still reported.
-  - [ ] AC4: the S21 AC5 case passes with `NoDefaultCurrentDirectoryInExePath=1` set in the environment and with it unset; the suite sets the variable and drops `.` from `PATH` for its own process, and a case fails if either pin is removed.
-  - [ ] AC5: the suite's case count is 306 or higher and the ratchet does not report a shrink.
-  - [ ] AC6: in a fixture project whose suite is a `.ps1` file of `Test-Case "..."` definitions, the ratchet's `tests` count equals the number of definitions; adding one raises it, and removing one is refused as a shrink at the next close.
-- **Dev notes:** the same `Resolve-Path` shape is in about 25 kit scripts (`doc-stats.ps1` and `api-surface.ps1` also slice `FullName` by `$proj.Length`); this story fixes the two the review named. The rest is recorded as T46.19.
+  - [x] AC1: `tidy -Fix -TmpOnly -OlderThanHours 1` run with the 8.3 short form of a project path keeps an old file git tracks under `_tmp\`, removes an old untracked one beside it, and says the tracked file was left alone. The case fails against the 0.61.0 `tidy.ps1`.
+  - [x] AC2: a story close through `close-unit.ps1` with `-ProjectDir` in 8.3 short form removes old untracked scratch, keeps the tracked file, and leaves the tree clean.
+  - [x] AC3: the S29 and S33 conflict cases report no write when the sandbox profile path is in short form; a seeded real write is still reported.
+  - [x] AC4: the S21 AC5 case passes with `NoDefaultCurrentDirectoryInExePath=1` set in the environment and with it unset; the suite sets the variable and drops `.` from `PATH` for its own process, and a case fails if either pin is removed.
+  - [x] AC5: the suite's case count is 306 or higher and the ratchet does not report a shrink.
+  - [x] AC6: in a fixture project whose suite is a `.ps1` file of `Test-Case "..."` definitions, the ratchet's `tests` count equals the number of definitions; adding one raises it, and removing one is refused as a shrink at the next close.
+- **Dev notes:** the same `Resolve-Path` shape is in about 25 kit scripts (`doc-stats.ps1` and `api-surface.ps1` also slice `FullName` by `$proj.Length`); this story fixes the two the review named. The rest is recorded as T46.19. Commits: T47.1 9645bcd, T47.2 3a04f64, T47.3 f2c51e8, T47.4 ba3a609.
 
 ### Story S48: The kit's own documents say what the code does - mode, counts, commit trailers, who writes STATUS - and a status-guard refusal is logged   (R34, R38, R14, R19)   <!-- Status: TODO -->
 - **Goal:** a reader of README, CHEATSHEET, SECURITY, SUBAGENTS, CLAUDE.md or an agent file is told nothing the code contradicts, and each corrected claim is held by a suite case so it cannot drift again.
