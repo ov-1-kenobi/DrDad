@@ -17,7 +17,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs 270 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 300 checks and must print
   `0 failed`), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;
@@ -58,9 +58,10 @@ A few of the gates, each from a real incident:
   status that is not true.
 - **the environment-block detector** - when Windows App Control / WDAC refuses to run a build, the kit
   STOPS and reports it, and forbids agents from disabling your security to get past it (a real run tried).
-- **gate evidence** - `dad gates-smoke` provokes each gate and reports whether it actually fired; every gate
-  decision lands in a committed log (`grades\gates-log.jsonl`); `dad run-summary` reports what a run cost
-  (time, files, findings, gate hits, tokens), each figure labelled with its source.
+- **gate evidence** - `dad gates-smoke` provokes three gates (`loop-guard`, `ratchet-close-refusal`,
+  `dad-guard-stop`) and reports whether each actually fired; every gate decision lands in a committed log
+  (`grades\gates-log.jsonl`); `dad run-summary` reports what a run cost (time, files, findings, gate hits,
+  tokens), each figure labelled with its source.
 
 17 slash commands and 18 sub-agents sit on top of these, but the gates are the point.
 
@@ -119,11 +120,17 @@ together, and each item names its evidence.
   "restored" twice. The aim is to stop a model passing by deleting the thing being measured.
 - **State is computed, and closing is not the model's to claim.** `doc-stats` derives the project's real status
   and `STATUS.md` is derived from it. `close-unit` is the only closer: it builds, runs the tests, confirms they
-  ran, commits, and writes trailers (`closed:close-unit`, `UX-reviewed:`, `Playtested:`, `Shrink-accepted:`)
-  that a hand-edit cannot produce. A task ticked by hand outside it is flagged.
-- **A gate has to show it fired.** `dad gates-smoke` provokes each gate and reports whether it actually
-  fired, and every decision lands in a committed log. Gates also fail open on their own bugs, on purpose: a
-  gate that fails closed on its own defects stops real work and gets switched off.
+  ran, and commits. When a story rolls up to DONE it stamps the story heading in `docs/STORIES.md` with
+  `closed:close-unit`, and when they apply it adds commit trailers (`UX-reviewed:`, `Playtested:`,
+  `Shrink-accepted:`). The stamp is only text, so the status guard does not rely on it: where the
+  project's pre-commit hook is installed, a commit that marks a story DONE outside `close-unit` is refused,
+  and `close-unit` itself refuses a close while such a marker sits in the working tree, unless that close is
+  the one rolling the story up. A human can override the guard; it is a tripwire, not a lock. A task ticked
+  by hand outside `close-unit` is flagged.
+- **A gate has to show it fired.** `dad gates-smoke` provokes three gates (`loop-guard`,
+  `ratchet-close-refusal`, `dad-guard-stop`) and reports whether each actually fired, and every decision
+  lands in a committed log. Gates also fail open on their own bugs, on purpose: a gate that fails closed on
+  its own defects stops real work and gets switched off.
 - **A local RAG indexer shaped by watching runs.** The core is ordinary: per-project document corpora,
   chunking, local embeddings, cosine search, one small C# MCP server. Three parts came from failures:
   `API-SURFACE.md`, written by reflecting the exact public signatures out of the compiled assemblies, so a

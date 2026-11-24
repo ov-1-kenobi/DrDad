@@ -3656,7 +3656,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 ### [x] T47.4 - ratchet.ps1 counts the `Test-Case "..."` definitions of a PowerShell suite (and Pester `It`) as tests   (Story S47)
 - archived: docs/archive/TASKS-S47.md (commit ba3a609)
 
-### [ ] T48.1 - README states the checked case-count floor, the real commit trailers, and the three gates gates-smoke provokes   (Story S48)
+### [x] T48.1 - README states the checked case-count floor, the real commit trailers, and the three gates gates-smoke provokes   (Story S48)
 - **Goal:** `README.md` says nothing about the suite size, the `close-unit` commit trailers or `dad gates-smoke` that the code contradicts, and three suite cases hold the corrected text (story AC1, AC2, AC3).
 - **Touches:** `README.md`, `test-kit.ps1`
 - **Do:**

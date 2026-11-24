@@ -1348,6 +1348,76 @@ Test-Case "README's version banner matches VERSION" {
   Assert ($readme -match "\*\*Version\s+$([regex]::Escape($v))\*\*") "README banner does not say **Version $v**"
 }
 
+Test-Case "S48 AC1: README states the suite size as a floor, and the Test-Case count is above it and less than 50 above it" {
+  # README said "270 checks" while the suite defined more than 300. An exact figure goes stale with every
+  # case added, so README carries a FLOOR and this case holds it: the count is above the floor and less
+  # than 50 above it - at 50 README moves to a higher multiple of 10. One case name is single-quoted,
+  # hence both quote characters in the pattern.
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw
+  $n = @(Select-String -Path (Join-Path $kit "test-kit.ps1") -Pattern '^\s*Test-Case\s+["'']').Count
+  $m = [regex]::Match($readme, 'more than (\d+) checks')
+  Assert $m.Success "README does not state the suite size as 'more than N checks' (test-kit.ps1 defines $n cases)"
+  $floor = [int]$m.Groups[1].Value
+  Assert (($floor % 10) -eq 0) "README's floor is $floor, not a multiple of 10 (test-kit.ps1 defines $n cases)"
+  Assert ($n -gt $floor) "README says 'more than $floor checks' but test-kit.ps1 defines $n cases - not above the floor"
+  Assert ($n -lt ($floor + 50)) "README says 'more than $floor checks' but test-kit.ps1 defines $n cases - 50 or more above the floor; move README to a higher multiple of 10"
+}
+
+Test-Case "S48 AC2: README names exactly the commit trailers close-unit writes and says closed:close-unit is a stamp in the story heading" {
+  # README listed closed:close-unit among the trailers. It is in no commit message: close-unit writes it
+  # into the Status comment of the story heading in docs/STORIES.md. The names come from the lines that
+  # build $trailers in close-unit.ps1 (one -m paragraph each; there is no --trailer option anywhere).
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw
+  $cu = Get-Content (Join-Path $kit "close-unit.ps1") -Raw
+  $written = @([regex]::Matches($cu, '\$trailers \+= @\(''-m'', "([A-Za-z-]+):') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+  Assert ($written.Count -ge 1) 'no $trailers += @(''-m'', "Name: ...") line found in close-unit.ps1 - this case would prove nothing'
+  Assert ($readme -notmatch '(?i)trailers?\s*\([^)]*closed:close-unit') "README lists closed:close-unit among the trailers - it is a stamp in the story heading in docs/STORIES.md, not part of any commit message"
+  # The same claim in prose, outside any list: "a `closed:close-unit` trailer" / "... commit trailer".
+  # Only the adjective form matches (the id, an optional closing backtick or quote, whitespace, an
+  # optional "commit", then "trailer"), so "`closed:close-unit`, and ... adds commit trailers (" does not.
+  $adj = [regex]::Match($readme, '(?i)closed:close-unit[`"'']?\s+(commit\s+)?trailer')
+  Assert (-not $adj.Success) "README calls closed:close-unit a trailer ('$($adj.Value -replace '\s+', ' ')') - it is a stamp in the story heading in docs/STORIES.md, not part of any commit message"
+  $lists = [regex]::Matches($readme, 'commit trailers\s*\(([^)]*)\)')
+  Assert ($lists.Count -eq 1) "README must carry exactly one 'commit trailers (...)' list; found $($lists.Count) (close-unit.ps1 writes: $($written -join ', '))"
+  $named = @()
+  foreach ($tm in [regex]::Matches($lists[0].Groups[1].Value, '`([^`]*)`')) {
+    $t = $tm.Groups[1].Value
+    Assert ($t -cmatch '^[A-Za-z-]+:$') "README's commit trailer list has '$t' - not a trailer name followed by one colon"
+    $name = $t.TrimEnd(':')
+    Assert ($written -ccontains $name) "README names the commit trailer '$t' but close-unit.ps1 writes only: $($written -join ', ')"
+    $named += $name
+  }
+  $named = @($named | Sort-Object -Unique)
+  Assert ($named.Count -eq $written.Count) "README names $($named.Count) commit trailer(s) [$($named -join ', ')]; close-unit.ps1 writes $($written.Count) [$($written -join ', ')]"
+  Assert ($readme -match '(?i)closed:close-unit[\s\S]{0,200}?(story heading|STORIES\.md)|(story heading|STORIES\.md)[\s\S]{0,200}?closed:close-unit') "README does not say closed:close-unit is a stamp in the story heading (docs/STORIES.md)"
+}
+
+Test-Case "S48 AC3: README lists the gates dad gates-smoke provokes and the list equals the provocations in dad-gates-smoke.ps1" {
+  # README said gates-smoke "provokes each gate". It provokes the ones in its $gates table, and README
+  # now names them, so a provocation added or removed in the script fails here until README follows.
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw
+  $gs = Get-Content (Join-Path $kit "dad-gates-smoke.ps1") -Raw
+  $ids = @([regex]::Matches($gs, '(?m)^\s*"([a-z-]+)"\s*=\s*\$\{function:Test-') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
+  Assert ($ids.Count -ge 1) 'no "<gate-id>" = ${function:Test-...} row found in dad-gates-smoke.ps1 - this case would prove nothing'
+  $mentions = [regex]::Matches($readme, 'gates-smoke`\s+provokes')
+  $lists = [regex]::Matches($readme, 'gates-smoke`\s+provokes([^()]{0,160})\(([^)]*)\)')
+  Assert ($mentions.Count -ge 1) "README no longer says what dad gates-smoke provokes"
+  Assert ($lists.Count -eq $mentions.Count) "README says what gates-smoke provokes $($mentions.Count) time(s) but only $($lists.Count) of them carry a parenthesised list of the gates (the script provokes $($ids.Count): $($ids -join ', '))"
+  $words = @{ one = 1; two = 2; three = 3; four = 4; five = 5; six = 6; seven = 7; eight = 8; nine = 9; ten = 10 }
+  foreach ($l in $lists) {
+    $got = @([regex]::Matches($l.Groups[2].Value, '`([^`]*)`') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
+    Assert (($got -join ', ') -ceq ($ids -join ', ')) "README lists the gates gates-smoke provokes as [$($got -join ', ')]; dad-gates-smoke.ps1 provokes [$($ids -join ', ')]"
+    # A stated number ("provokes three gates") is held to the same table.
+    $nm = [regex]::Match($l.Groups[1].Value, '(?i)^\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+gates?\b')
+    if ($nm.Success) {
+      $w = $nm.Groups[1].Value.ToLower()
+      $said = if ($w -match '^\d+$') { [int]$w } else { $words[$w] }
+      Assert ($said -eq $ids.Count) "README says gates-smoke provokes $w gate(s); dad-gates-smoke.ps1 provokes $($ids.Count) ($($ids -join ', '))"
+    }
+  }
+  Assert ($readme -notmatch 'provokes each gate') "README still says gates-smoke 'provokes each gate' - it provokes $($ids.Count): $($ids -join ', ')"
+}
+
 Test-Case "models.json is valid and complete" {
   Assert (Test-Path $mfPath) "models.json missing"
   $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
