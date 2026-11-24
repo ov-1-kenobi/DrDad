@@ -43,7 +43,11 @@ if (-not (Test-Path -LiteralPath $ProjectDir)) {
   Write-Host "ERROR: -ProjectDir does not exist: $ProjectDir" -ForegroundColor Red
   exit 2
 }
-$proj = (Resolve-Path -LiteralPath $ProjectDir).Path
+# The LONG form, as close-unit.ps1 and tidy.ps1 take it: Resolve-Path keeps an 8.3 short path
+# (C:\Users\KOVERM~1\...) while Get-ChildItem's FullName is always long, so the .ps1 scan below could not
+# cut the project path off a file's FullName and took a folder named _tmp ABOVE the project for scratch.
+# The trim is guarded, as in close-unit.ps1: a drive root trimmed to 'C:' is drive-RELATIVE (the cwd on C:).
+$proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName; if ($proj.Length -gt [System.IO.Path]::GetPathRoot($proj).Length) { $proj = $proj.TrimEnd('\') }
 $docs = Join-Path $proj "docs"
 $baselineFile = Join-Path $proj ".claude\.dad-ratchet.json"
 
@@ -123,6 +127,40 @@ foreach ($f in $srcFiles) {
   $testCount += @(Select-String -Path $f.FullName -Pattern $testMarkers).Count
 }
 
+# --- PowerShell suites (S47 AC6): a SEPARATE scan, so no other language's count changes ------------
+# .ps1 was never scanned, so a suite that is one file of `Test-Case "..."` definitions - this kit's own
+# test-kit.ps1 - sat outside the ratchet: its tests row did not move when a case was added or deleted.
+# Counted: LINES that START with Test-Case "..." (or '...'); in *.Tests.ps1 also Pester's It "...". A
+# commented-out line or a mid-line mention does not match the anchored patterns. _tmp is excluded on top
+# of the usual folders: scratch copies of a suite live there and are swept at story close, so counting
+# them would manufacture a shrink. Folders are matched BELOW the project, not in the path that leads to it.
+$ps1CaseRx = '^\s*Test-Case\s+["'']'
+$ps1ItRx   = '^\s*It\s+["'']'
+$ps1Skip   = @('bin','obj','node_modules','.git','.claude','_tmp')
+$ps1Files = @()
+try {
+  $ps1Files = Get-ChildItem $proj -Recurse -File -Include *.ps1 -ErrorAction SilentlyContinue |
+    Where-Object { $rel = $_.FullName
+                   if ($rel.StartsWith($proj, [System.StringComparison]::OrdinalIgnoreCase)) { $rel = $rel.Substring($proj.Length) }
+                   @($rel.Split([char]92) | Where-Object { $ps1Skip -contains $_ }).Count -eq 0 }
+} catch { }
+# A file that cannot be read (held open by another process) must not count as 0: that printed a SHRINK with
+# nothing deleted, and -Update recorded the lower number as the baseline. So the unreadable files are NAMED
+# and, for this run only, the baseline's tests number is carried forward when it is the higher one - no
+# verdict on tests, no lowered baseline. Letting the error out instead (as the loop above does) would stop
+# the close: close-unit captures this script with 2>&1 under ErrorActionPreference=Stop, where PS 5.1 turns
+# the first stderr line into a terminating error BEFORE close-unit's own fail-open check is reached.
+$ps1Unread = @()
+foreach ($f in @($ps1Files)) {
+  $rx = if ($f.Name -like '*.Tests.ps1') { $ps1CaseRx + '|' + $ps1ItRx } else { $ps1CaseRx }
+  try { $testCount += @(Select-String -LiteralPath $f.FullName -Pattern $rx -ErrorAction Stop).Count }
+  catch { $ps1Unread += $f.FullName }
+}
+if ($ps1Unread.Count -gt 0) {
+  Write-Host "ratchet: could not read $($ps1Unread -join ', ') - tests NOT compared this run, the baseline's number is kept"
+  try { $kept = [int](Get-Content -LiteralPath $baselineFile -Raw | ConvertFrom-Json).tests; if ($kept -gt $testCount) { $testCount = $kept } } catch { }
+}
+
 # --- the design doc: requirements and contracts ---------------------------------------------------
 $designFile = ""
 foreach ($n in @("DESIGN.md","TEDD.md")) { $c = Join-Path $docs $n; if (Test-Path $c) { $designFile = $c; break } }
@@ -182,13 +220,18 @@ function Find-ShrunkFiles([string]$sha) {
     foreach ($rel in @(git diff --name-only $sha -- . 2>$null)) {
       if (-not $rel) { continue }
       $ext = [System.IO.Path]::GetExtension($rel)
-      if (@(".cs",".fs",".vb",".py",".ts",".tsx",".js",".jsx",".go",".rs",".java",".kt") -notcontains $ext) { continue }
+      $rx = $testMarkers
+      if ($ext -eq ".ps1") {
+        # S47 AC6: the same markers and folders as the .ps1 scan above, so the file that lost cases is named
+        if (@(($rel -split '[\\/]') | Where-Object { $ps1Skip -contains $_ }).Count -gt 0) { continue }
+        $rx = if ($rel -like '*.Tests.ps1') { $ps1CaseRx + '|' + $ps1ItRx } else { $ps1CaseRx }
+      } elseif (@(".cs",".fs",".vb",".py",".ts",".tsx",".js",".jsx",".go",".rs",".java",".kt") -notcontains $ext) { continue }
       $old = (git show "$sha`:$rel" 2>$null | Out-String)
       if (-not $old) { continue }
-      $oldN = @(($old -split "`r?`n") | Where-Object { $_ -match $testMarkers }).Count
+      $oldN = @(($old -split "`r?`n") | Where-Object { $_ -match $rx }).Count
       $full = Join-Path $proj $rel
       $newN = 0
-      if (Test-Path -LiteralPath $full) { $newN = @(((Get-Content $full -Raw) -split "`r?`n") | Where-Object { $_ -match $testMarkers }).Count }
+      if (Test-Path -LiteralPath $full) { $newN = @(((Get-Content $full -Raw) -split "`r?`n") | Where-Object { $_ -match $rx }).Count }
       if ($newN -lt $oldN) { $hits += [pscustomobject]@{ Path = $rel; Was = $oldN; Now = $newN } }
     }
   } catch { } finally { Pop-Location; $ErrorActionPreference = $prevEap }

@@ -3359,6 +3359,119 @@ Test-Case "the ratchet refuses a SHRINKING verification surface" {
   } finally { Remove-Sandbox $sb }
 }
 
+# S47 AC6: the kit's own suite was outside its own ratchet. ratchet.ps1 scanned *.cs, *.py, *.js and the
+# like for [Fact], def test_, it( - never .ps1 - so this repo's tests row read 187 while this file held
+# 308 cases, and the row did not move when a case was added (so it would not have moved for a deleted one).
+Test-Case "S47 AC6: the ratchet counts Test-Case definitions in a .ps1 suite - adding one raises the count, removing one is a shrink" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"
+    New-Item -ItemType Directory -Force "$p\docs","$p\_tmp" | Out-Null
+    @("# Project: t","","## Build / test","- Build: ``exit 0``","- Test:  ``exit 0``") |
+      Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    # Every fixture line sits inside a string that starts MID-line here, so the fixtures of this case do
+    # not count as cases of this file. Three definitions (one indented, one single-quoted); the function
+    # definition, the commented-out line and the mid-line mention are NOT definitions.
+    $defs = @('Test-Case "one" { }', '  Test-Case "two, indented" { }', "Test-Case 'three, single quotes' { }")
+    $rest = @('function Test-Case([string]$name, [scriptblock]$body) { & $body }',
+              '# Test-Case "not a case" { }',
+              'Write-Host ''Test-Case "x"''')
+    ($rest + $defs) | Set-Content "$p\tests.ps1" -Encoding ASCII
+    # a scratch copy of a suite under _tmp\ is swept at story close - counting it would manufacture a shrink
+    (1..5 | ForEach-Object { 'Test-Case "scratch ' + $_ + '" { }' }) | Set-Content "$p\_tmp\copy-of-suite.ps1" -Encoding ASCII
+    $commit = {
+      if ($haveGit) {
+        Push-Location $p
+        $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        if (-not (Test-Path "$p\.git")) { git init -q; git config core.autocrlf false }
+        git add -A 2>$null; git -c user.name=t -c user.email=t@t commit -q -m step 2>$null | Out-Null
+        $ErrorActionPreference = $prev; Pop-Location
+      }
+    }
+    & $commit
+
+    $r = Join-Path $kit "ratchet.ps1"
+    $now = { [int]((& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p -Json 2>$null) -join "`n" | ConvertFrom-Json).current.tests }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p -Update | Out-Null
+    $base = Get-Content "$p\.claude\.dad-ratchet.json" -Raw | ConvertFrom-Json
+    Assert ($base.tests -eq 3) "the baseline did not count the 3 Test-Case definitions in tests.ps1 (got $($base.tests); 0 = .ps1 is not scanned, more than 3 = the comment, the mid-line mention or _tmp\ was counted)"
+
+    # adding a definition raises the count, and a rise is not a shrink
+    Add-Content "$p\tests.ps1" 'Test-Case "four" { }' -Encoding ASCII
+    & $commit
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0 -and $out -match 'nothing shrank') "adding a definition was not a clean run (exit $LASTEXITCODE):`n$out"
+    Assert ($out -match 'tests\s+3 -> 4') "the added definition did not raise the tests row from 3 to 4:`n$out"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p -Update | Out-Null   # what a clean close records
+
+    # removing two definitions is a shrink, attributed to the file that lost them
+    ($rest + $defs[2] + 'Test-Case "four" { }') | Set-Content "$p\tests.ps1" -Encoding ASCII
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 1) "deleting two Test-Case definitions was not refused (exit $LASTEXITCODE):`n$out"
+    Assert ($out -match 'tests: 4 -> 2') "the drop was not reported with its numbers:`n$out"
+    if ($haveGit) { Assert ($out -match 'tests\.ps1\s+\(4 -> 2 test') "the file that lost the definitions was not named with its counts:`n$out" }
+
+    # Pester: It "..." counts in a *.Tests.ps1 file only - 'It' at line start elsewhere is not a test
+    $its = @('Describe "thing" {', '  It "does a" { }', "  It 'does b' { }", '  # It "commented out" { }', '}')
+    $its | Set-Content "$p\helper.ps1" -Encoding ASCII
+    $n = & $now
+    Assert ($n -eq 2) "It lines in a file NOT named *.Tests.ps1 were counted (tests = $n, want 2)"
+    $its | Set-Content "$p\thing.Tests.ps1" -Encoding ASCII
+    $n = & $now
+    Assert ($n -eq 4) "the two It definitions in thing.Tests.ps1 did not add 2 (tests = $n, want 4)"
+  } finally { Remove-Sandbox $sb }
+}
+
+# S47 AC6, review round 2: the .ps1 scan swallowed a read error per file, so a suite file another process
+# held open counted as 0 - the ratchet printed a shrink with nothing deleted, and -Update under the same
+# lock recorded the LOWER number. The scan now names the file and, for that run, keeps the baseline's tests
+# number: no verdict on tests, no lowered baseline, and the close is not stopped. (Letting the error out
+# would stop it: close-unit captures the ratchet with 2>&1 under ErrorActionPreference=Stop, and PS 5.1
+# makes the first stderr line a terminating error before close-unit's fail-open check is reached.)
+Test-Case "S47 AC6: a .ps1 suite that cannot be read is named and not compared - no shrink verdict, -Update does not lower the baseline, a real removal is still caught afterwards" {
+  $sb = New-Sandbox
+  $fs = $null
+  $prev = $ErrorActionPreference
+  try {
+    $p = Join-Path $sb "proj"
+    New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    @("# Project: t","","## Build / test","- Build: ``exit 0``","- Test:  ``exit 0``") |
+      Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    (1..3 | ForEach-Object { 'Test-Case "suite ' + $_ + '" { }' }) | Set-Content "$p\suite.ps1" -Encoding ASCII
+    (1..2 | ForEach-Object { 'Test-Case "more ' + $_ + '" { }' }) | Set-Content "$p\more.ps1" -Encoding ASCII
+    $r = Join-Path $kit "ratchet.ps1"
+    $stored = { [int](Get-Content "$p\.claude\.dad-ratchet.json" -Raw | ConvertFrom-Json).tests }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p -Update | Out-Null
+    Assert ((& $stored) -eq 5) "fixture: the baseline did not count the 5 definitions in two files (got $(& $stored))"
+
+    # exclusive: no other process can open the file for reading until the handle is closed
+    $fs = [System.IO.File]::Open("$p\suite.ps1", 'Open', 'ReadWrite', 'None')
+    $ErrorActionPreference = "Continue"   # should the child write to stderr, 2>&1 must not end the case
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $upd = (& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p -Update 2>&1 | Out-String)
+    $ErrorActionPreference = $prev
+    # case-sensitive: a clean run prints "nothing shrank."
+    Assert ($out -cnotmatch 'SHRANK' -and $out -cnotmatch 'DROP') "an unreadable suite file was reported as a shrink although nothing was deleted (exit $code):`n$out"
+    Assert ($code -eq 0) "an unreadable suite file stopped the run (exit $code) - close-unit would not close over it:`n$out"
+    # a long line may be wrapped, so the file name is looked for with the whitespace taken out
+    Assert (($out -replace '\s+', '') -match 'couldnotread.*suite\.ps1') "the run did not name the file it could not read:`n$out"
+    Assert ($out -notmatch 'more\.ps1') "a file that WAS read is named as unreadable:`n$out"
+    Assert ((& $stored) -eq 5) "-Update under the lock changed the baseline's tests from 5 to $(& $stored) (2 = the unreadable file was recorded as 0):`n$upd"
+    Assert ((($upd -replace '\s+', '')).Contains('suite.ps1')) "-Update under the lock did not name the file it could not read:`n$upd"
+
+    # released: the same project counts in full again and is clean ...
+    $fs.Dispose(); $fs = $null
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0 -and $out -match 'tests\s+5 -> 5' -and $out -match 'nothing shrank') "the project is not clean at 5 once the file can be read again (exit $LASTEXITCODE):`n$out"
+    Assert ($out -notmatch 'could not read') "a readable project still prints the could-not-read line:`n$out"
+    # ... and the baseline that was kept still bites: one definition really removed is a shrink
+    'Test-Case "more 1" { }' | Set-Content "$p\more.ps1" -Encoding ASCII
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 1 -and $out -match 'tests: 5 -> 4') "a definition removed after the lock was not refused against the kept baseline (exit $LASTEXITCODE):`n$out"
+  } finally { $ErrorActionPreference = $prev; if ($fs) { $fs.Dispose() }; Remove-Sandbox $sb }
+}
+
 Test-Case "close-unit REFUSES to close over a shrink, and only ratchets on success" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox
@@ -9589,8 +9702,8 @@ Test-Case "S47: with a short-form project path under a folder named _tmp, a newe
 # root (C:\) into 'C:' - drive-RELATIVE, so Push-Location, git -C and every child script given -ProjectDir
 # would act on the cwd of that drive. A real drive-root project needs a root or a subst mapping (a machine
 # change), so the guard is held at source level, and by tidy's refusal, which prints the path it took.
-Test-Case "S47: a drive-root project path is not trimmed to a drive-relative 'C:' (close-unit, tidy)" {
-  foreach ($f in "close-unit.ps1", "tidy.ps1") {
+Test-Case "S47: a drive-root project path is not trimmed to a drive-relative 'C:' (close-unit, tidy, ratchet)" {
+  foreach ($f in "close-unit.ps1", "tidy.ps1", "ratchet.ps1") {
     $ln = @([System.IO.File]::ReadAllLines((Join-Path $kit $f)) | Where-Object { $_ -match '^\s*\$proj\s*=\s*\(Get-Item -LiteralPath \$ProjectDir' })
     Assert ($ln.Count -eq 1) "$f : expected ONE line assigning `$proj from Get-Item -LiteralPath `$ProjectDir, found $($ln.Count)"
     Assert ($ln[0].Contains('GetPathRoot(')) "$f : the trim of `$proj is not guarded by the path root: $($ln[0])"
@@ -9629,6 +9742,39 @@ Test-Case "S47 AC3: the sandbox-write check ignores the host's AppData when the 
     "x" | Set-Content "$h\AppData\Roaming\host.txt" -Encoding ASCII
     Assert (@(Get-SandboxWrites $short).Count -eq 1) "a file under AppData was counted as a write through the short path '$short'"
     Assert (@(Get-SandboxWrites $hFull).Count -eq 1) "the long profile path '$hFull' did not report the same single write"
+  } finally { Remove-Sandbox $sb }
+}
+
+# The same review, the ratchet's .ps1 scan (T47.4): it leaves out _tmp, bin, obj ... BELOW the project by
+# cutting the project path off each file's FullName. ratchet.ps1 kept the short form in $proj (Resolve-Path)
+# while FullName is long, so nothing was cut, the "_tmp" in the path that LEADS to the project counted as a
+# scratch folder, and the whole suite read 0.
+Test-Case "S47 AC6: the ratchet counts a .ps1 suite when -ProjectDir is in 8.3 short form and the project sits under a folder named _tmp" {
+  $sb = New-Sandbox
+  # a parent the volume has to give a short name, then the folder name the scan leaves out
+  $p = Join-Path $sb "long fixture folder\_tmp\proj"
+  New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+  $pFull = (Get-Item -LiteralPath $p).FullName
+  $short = [string](cmd /c "for %I in (`"$p`") do @echo %~sI" | Select-Object -First 1)
+  $short = $short.Trim()
+  # Skip-Case travels as an exception, so it is called BEFORE the case's own try
+  if (-not $short -or -not (Test-Path -LiteralPath $short) -or $short -eq $pFull) {
+    Remove-Sandbox $sb
+    Skip-Case "8.3 short names are disabled on the volume that holds TEMP"
+  }
+  try {
+    @("# Project: t","","## Build / test","- Build: ``exit 0``","- Test:  ``exit 0``") |
+      Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    (1..3 | ForEach-Object { 'Test-Case "case ' + $_ + '" { }' }) | Set-Content "$p\tests.ps1" -Encoding ASCII
+    $r = Join-Path $kit "ratchet.ps1"
+    $now = { param([string]$dir) [int]((& powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $dir -Json 2>$null) -join "`n" | ConvertFrom-Json).current.tests }
+    $n = & $now $pFull
+    Assert ($n -eq 3) "fixture: the long project path '$pFull' did not count the 3 definitions (got $n)"
+    $n = & $now $short
+    Assert ($n -eq 3) "the short project path '$short' counted $n of the 3 definitions - the _tmp folder ABOVE the project was taken for a scratch folder inside it"
+    # the baseline lands in the project whichever spelling names it
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $r -ProjectDir $short -Update | Out-Null
+    Assert (Test-Path -LiteralPath "$p\.claude\.dad-ratchet.json") "-Update with the short project path did not write the baseline into the project"
   } finally { Remove-Sandbox $sb }
 }
 
