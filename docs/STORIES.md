@@ -1518,3 +1518,59 @@
   - [ ] AC4: `${DAD_HOME}` expansion is measured under Claude Code and Copilot CLI and recorded in DESIGN C5a (T46.6).
   - [ ] AC5: each remaining task T46.7-T46.18 is either done or closed by a recorded human decision.
 - **Dev notes:** commits 5888ff4 (T46.2), da3e35b (T46.1), 18fe0af (T46.3), d07166e (T46.4). T46.5, T46.6, T46.12, T46.13 and T46.17 WAIT FOR THE HUMAN. S38-S45 were graded on 2026-11-10 (all B); the defects those cards found were fixed the same day, and what is left of their suggestions is T46.16 (agent work) and T46.17 (human decisions).
+
+<!-- 0.62.0 "truth pass" (2026-11-24): recommendation 1 of the external review of 2026-11-24. That review
+     ran the suite on this source (306 cases, 4 failures, all from Windows 8.3 short paths or
+     NoDefaultCurrentDirectoryInExePath=1) and listed the places where the kit's documents contradict its
+     code. No new gates. Built through /build; closed by close-unit. -->
+
+### Story S47: A project path given in 8.3 short form, or a shell that will not run a bare name from the current folder, breaks neither the scratch sweep nor the suite   (R19, R35; the sweep itself: R pending, see T46.5)   <!-- Status: TODO -->
+- **Goal:** `tidy -TmpOnly` and the story-close sweep never delete a file git tracks, whatever form the project path arrives in; the four suite cases that failed on the reviewer's machine pass there and here.
+- **Context:** review of 2026-11-24. `tidy.ps1` builds its list of git-tracked files from `Join-Path $proj ...`, where `$proj` comes from `Resolve-Path` (which KEEPS a short form such as `C:\Users\KOVERM~1\...`), and compares it with `Get-ChildItem`'s `FullName` (which is always the LONG form). With a short-form project path no tracked file matches, so a tracked file under `_tmp\` is swept. `close-unit.ps1` resolves its project path the same way and hands it to `tidy.ps1` at every story close. Measured on this machine 2026-11-24: `Resolve-Path` keeps `DADSHO~1`, `(Get-Item -LiteralPath <short>).FullName` returns the long name; drive C: has 8.3 names, drive D: does not. Three suite cases failed for the same reason in their own assertions (S29 and S33 compare a short-form TEMP path with `FullName`; `0.60.0 #18` is the product bug above), and `S21 AC5` runs a bare `runtests.cmd` through `cmd /c`, which `NoDefaultCurrentDirectoryInExePath=1` forbids.
+- **Behavior:**
+  - `tidy.ps1` normalises the project path to its full LONG form once, before anything is derived from it; the tracked list and the swept files are then compared in the same form.
+  - `close-unit.ps1` normalises its project path the same way, so the story-close sweep and its own `FullName.Substring($proj.Length)` arithmetic hold for a short-form `-ProjectDir`.
+  - The S29 and S33 install-conflict cases compare normalised long paths. The S21 AC5 fixture runs its runner as `.\runtests.cmd` (or by full path), in the fixture's `Test:` line as well as in the direct call.
+  - A case that needs a real 8.3 short path generates one (`cmd /c for %I in ("<dir>") do @echo %~sI` on a folder whose name is longer than 8 characters) and calls `Skip-Case` with a reason when the volume has 8.3 names disabled.
+- **Data / interfaces:** `tidy.ps1`, `close-unit.ps1`, `test-kit.ps1`.
+- **Dependencies:** none.
+- **Acceptance (testable):**
+  - [ ] AC1: `tidy -Fix -TmpOnly -OlderThanHours 1` run with the 8.3 short form of a project path keeps an old file git tracks under `_tmp\`, removes an old untracked one beside it, and says the tracked file was left alone. The case fails against the 0.61.0 `tidy.ps1`.
+  - [ ] AC2: a story close through `close-unit.ps1` with `-ProjectDir` in 8.3 short form removes old untracked scratch, keeps the tracked file, and leaves the tree clean.
+  - [ ] AC3: the S29 and S33 conflict cases report no write when the sandbox profile path is in short form; a seeded real write is still reported.
+  - [ ] AC4: the S21 AC5 case passes with `NoDefaultCurrentDirectoryInExePath=1` set in the environment and with it unset.
+  - [ ] AC5: the suite's case count is 306 or higher and the ratchet does not report a shrink.
+- **Dev notes:** the same `Resolve-Path` shape is in about 25 kit scripts (`doc-stats.ps1` and `api-surface.ps1` also slice `FullName` by `$proj.Length`); this story fixes the two the review named. The rest is recorded as T46.19.
+
+### Story S48: The kit's own documents say what the code does - mode, counts, commit trailers, who writes STATUS - and a status-guard refusal is logged   (R34, R38, R14, R19)   <!-- Status: TODO -->
+- **Goal:** a reader of README, CHEATSHEET, SECURITY, SUBAGENTS, CLAUDE.md or an agent file is told nothing the code contradicts, and each corrected claim is held by a suite case so it cannot drift again.
+- **Context:** review of 2026-11-24, each item checked against the source it cites:
+  - README says Cloud is the default (R34a); `CHEATSHEET.md` lines 1-37 are written for local GPUs and call Qwen "DEFAULT for /build"; `SECURITY.md` says the kit "runs offline".
+  - The repo-root `settings.json` is Local-shaped (`ANTHROPIC_BASE_URL` `http://localhost:11434`, `devstral-cc`). It is the installer's TEMPLATE: `install.ps1` step 7 reads it and edits the parsed object for the chosen mode. Nothing says so.
+  - `SUBAGENTS.md` line 22 says "ten" agents; `global\agents\` holds 18.
+  - `README.md` line 122 describes a `closed:close-unit` commit trailer. It is a STAMP in the story heading in `docs/STORIES.md` (`close-unit.ps1` 380-387); the commit trailers are `UX-reviewed:`, `Playtested:` and `Shrink-accepted:` only (`close-unit.ps1` 1041-1050).
+  - `README.md` lines 61 and 124 say `dad gates-smoke` provokes each gate. It provokes three (`dad-gates-smoke.ps1` 5-15).
+  - `README.md` line 20 says 270 checks; the suite has 306 cases.
+  - `global\agents\librarian-agent.md` lines 8-9 (and CLAUDE.md, kit and templates) say the librarian is the only writer of `docs/STATUS.md`. Its `tools:` line has no Write or Edit, and `close-unit` rewrites the Snapshot through `doc-stats -UpdateStatus`.
+  - `dad-status-guard.ps1` does not call `dad-gates-log.ps1`, so its refusals leave no line in `grades\gates-log.jsonl`.
+- **Behavior:**
+  - README states the real case count, the real trailers and where `closed:close-unit` lives, and names the three gates `gates-smoke` provokes.
+  - CHEATSHEET leads with Cloud (the default); everything that applies only to a local GPU sits under one Local-mode section.
+  - SECURITY.md says, per mode (Cloud, Hybrid, Local), what leaves the machine and what does not; no unqualified "offline".
+  - The root `settings.json` stays where it is (the installer, the package and 49 suite references read it by that name); README and GUIDE say it is the Local-shaped install template and what `install.ps1` changes for Cloud and Hybrid.
+  - SUBAGENTS.md gives the real agent count and roster.
+  - Every document that names the writer of `docs/STATUS.md` says: the Snapshot is written by `close-unit` through `doc-stats -UpdateStatus`; the narrative sections are composed by librarian-agent and applied by the orchestrator (the main loop); nobody hand-edits the Snapshot.
+  - `dad-status-guard.ps1` records each refusal through `dad-gates-log.ps1` as a `block` line (gate name `dad-status-guard`), and stays silent in the log when it allows.
+- **Data / interfaces:** `README.md`, `CHEATSHEET.md`, `SECURITY.md`, `SUBAGENTS.md`, `docs/GUIDE.md`, `CLAUDE.md`, `templates/*/CLAUDE.md`, `global/agents/librarian-agent.md`, `global/commands/audit.md`, `dad-status-guard.ps1`, `dad-gates-log.ps1`, `test-kit.ps1`. Not in this story: the product name in gate messages ("DAD-kit" vs DrDad) - a human decision, T49.x.
+- **Dependencies:** none (S47 first only because both edit `test-kit.ps1`).
+- **Acceptance (testable):**
+  - [ ] AC1: a suite case counts the `Test-Case` definitions and fails when README's stated number differs; README states the current number.
+  - [ ] AC2: README does not call `closed:close-unit` a commit trailer; it names the three real trailers, and a suite case checks each named trailer against the strings `close-unit.ps1` writes.
+  - [ ] AC3: README's gates-smoke text names the gates it provokes, and a suite case fails when that number differs from the provocations in `dad-gates-smoke.ps1`.
+  - [ ] AC4: in CHEATSHEET the first mode described is Cloud, and "DEFAULT for /build" (or any other default claim for a local model) appears only inside the Local-mode section; a suite case checks both.
+  - [ ] AC5: SECURITY.md has one statement per mode and no unqualified offline claim; the S34 live-claim case (or a sibling) covers SECURITY.md and CHEATSHEET.md.
+  - [ ] AC6: README and GUIDE say the root `settings.json` is the Local-shaped install template; a suite case fails if that sentence goes while the file still carries an Ollama base URL.
+  - [ ] AC7: a suite case fails when the agent count stated in SUBAGENTS.md differs from the number of files in `global\agents\`.
+  - [ ] AC8: no kit document or agent file calls librarian-agent the "only writer" of STATUS.md; the corrected wording is present in `librarian-agent.md`, the kit CLAUDE.md and every template CLAUDE.md; a suite case checks it.
+  - [ ] AC9: a commit that hand-marks a story DONE is refused AND leaves a `block` line naming `dad-status-guard` in `grades\gates-log.jsonl`; an allowed run adds no line.
+- **Dev notes:** counts in documents are checked by the suite rather than removed, so a reader still gets a number and the number cannot go stale.
