@@ -1567,7 +1567,7 @@
 - **Data / interfaces:** `README.md`, `CHEATSHEET.md`, `SECURITY.md`, `SUBAGENTS.md`, `docs/GUIDE.md`, `CLAUDE.md`, `templates/*/CLAUDE.md`, `global/agents/librarian-agent.md`, `global/commands/audit.md`, `dad-status-guard.ps1`, `dad-gates-log.ps1`, `test-kit.ps1`. Not in this story: the product name in gate messages ("DAD-kit" vs DrDad) - a human decision, not tasked yet.
 - **Dependencies:** none (S47 first only because both edit `test-kit.ps1`).
 - **Acceptance (testable):**
-  - [ ] AC1: README states the case count as a floor ("more than N checks", N a multiple of 10); a suite case counts the `Test-Case` definitions in `test-kit.ps1` and fails when the real count is not above N or is 25 or more above it. The exact, dated count goes in the CHANGELOG entry.
+  - [ ] AC1: README states the case count as a floor ("more than N checks", N a multiple of 10); a suite case counts the `Test-Case` definitions in `test-kit.ps1` and fails when the real count is not above N or is 50 or more above it. The exact, dated count goes in the CHANGELOG entry.
   - [ ] AC2: README does not call `closed:close-unit` a commit trailer; it names the three real trailers, and a suite case checks each named trailer against the strings `close-unit.ps1` writes.
   - [ ] AC3: README's gates-smoke text names the gates it provokes, and a suite case fails when that number differs from the provocations in `dad-gates-smoke.ps1`.
   - [ ] AC4: in CHEATSHEET the first mode described is Cloud, and "DEFAULT for /build" (or any other default claim for a local model) appears only inside the Local-mode section; a suite case checks both.
