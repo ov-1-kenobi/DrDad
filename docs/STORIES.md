@@ -1560,11 +1560,11 @@
   - The root `settings.json` stays where it is (the installer, the package and 49 suite references read it by that name); README and GUIDE say it is the Local-shaped install template and what `install.ps1` changes for Cloud and Hybrid.
   - SUBAGENTS.md gives the real agent count and roster.
   - Every document that names the writer of `docs/STATUS.md` says: the Snapshot is written by `close-unit` through `doc-stats -UpdateStatus`; the narrative sections are composed by librarian-agent and applied by the orchestrator (the main loop); nobody hand-edits the Snapshot.
-  - `dad-status-guard.ps1` records each refusal through `dad-gates-log.ps1` as a `block` line (gate name `dad-status-guard`), and stays silent in the log when it allows.
+  - `dad-status-guard.ps1` records each refusal through `dad-gates-log.ps1` as a `block` line (gate id `status-guard`), and stays silent in the log when it allows.
 - **Data / interfaces:** `README.md`, `CHEATSHEET.md`, `SECURITY.md`, `SUBAGENTS.md`, `docs/GUIDE.md`, `CLAUDE.md`, `templates/*/CLAUDE.md`, `global/agents/librarian-agent.md`, `global/commands/audit.md`, `dad-status-guard.ps1`, `dad-gates-log.ps1`, `test-kit.ps1`. Not in this story: the product name in gate messages ("DAD-kit" vs DrDad) - a human decision, T49.x.
 - **Dependencies:** none (S47 first only because both edit `test-kit.ps1`).
 - **Acceptance (testable):**
-  - [ ] AC1: a suite case counts the `Test-Case` definitions and fails when README's stated number differs; README states the current number.
+  - [ ] AC1: README states the case count as a floor ("more than N checks", N a multiple of 10); a suite case counts the `Test-Case` definitions in `test-kit.ps1` and fails when the real count is not above N or is 25 or more above it. The exact, dated count goes in the CHANGELOG entry.
   - [ ] AC2: README does not call `closed:close-unit` a commit trailer; it names the three real trailers, and a suite case checks each named trailer against the strings `close-unit.ps1` writes.
   - [ ] AC3: README's gates-smoke text names the gates it provokes, and a suite case fails when that number differs from the provocations in `dad-gates-smoke.ps1`.
   - [ ] AC4: in CHEATSHEET the first mode described is Cloud, and "DEFAULT for /build" (or any other default claim for a local model) appears only inside the Local-mode section; a suite case checks both.
@@ -1572,5 +1572,5 @@
   - [ ] AC6: README and GUIDE say the root `settings.json` is the Local-shaped install template; a suite case fails if that sentence goes while the file still carries an Ollama base URL.
   - [ ] AC7: a suite case fails when the agent count stated in SUBAGENTS.md differs from the number of files in `global\agents\`.
   - [ ] AC8: no kit document or agent file calls librarian-agent the "only writer" of STATUS.md; the corrected wording is present in `librarian-agent.md`, the kit CLAUDE.md and every template CLAUDE.md; a suite case checks it.
-  - [ ] AC9: a commit that hand-marks a story DONE is refused AND leaves a `block` line naming `dad-status-guard` in `grades\gates-log.jsonl`; an allowed run adds no line.
-- **Dev notes:** counts in documents are checked by the suite rather than removed, so a reader still gets a number and the number cannot go stale.
+  - [ ] AC9: a commit that hand-marks a story DONE is refused AND leaves a `block` line with gate `status-guard` in `grades\gates-log.jsonl`; an allowed run adds no line.
+- **Dev notes:** counts in documents are checked by the suite rather than removed, so a reader still gets a number and the number cannot go stale. README's case count is a checked floor, not an exact figure, so that adding one case does not force a README edit; SUBAGENTS.md's agent count is exact (it changes rarely). The status-guard's gate id in the log is `status-guard`: DESIGN C3b says the `gate` field is not a closed enum, and R38(b)'s list of four writers gains a fifth at the next unlock (T46.5).
