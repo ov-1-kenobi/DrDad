@@ -33,6 +33,13 @@ $env:DAD_HOME = $kit
 # 0.60.0 (issue 16): close-unit and dad-doctor WARN when the shell is elevated. Pin the probe so results do
 # not depend on how the suite happened to be launched; the one case about the warning sets it to 1 itself.
 $env:DAD_ASSUME_ELEVATED = '0'
+# S47 (review of 2026-11-24): with NoDefaultCurrentDirectoryInExePath set, cmd.exe does not run a bare name
+# from the current folder. The S21 AC5 fixture did exactly that and failed on the reviewer's machine; a
+# literal '.' entry in PATH hides it (measured on the dev machine: the variable is 1 there and the bare
+# name still ran). So both are pinned and a bare-name fixture now fails everywhere, not on one machine.
+# Process-scoped; the machine's values are never touched.
+$env:NoDefaultCurrentDirectoryInExePath = '1'
+$env:Path = (($env:Path -split ';') | Where-Object { $_ -ne '.' -and $_ -ne '' }) -join ';'
 
 function Test-Case([string]$name, [scriptblock]$body) {
   # Child processes (git, dotnet, the exe) write notices to stderr. If the suite's own stderr is being
@@ -73,6 +80,16 @@ function Remove-Sandbox([string]$p) {
   Get-ChildItem $p -Recurse -Force -File -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Attributes = 'Normal' } catch {} }
   try { [System.IO.Directory]::Delete($p, $true) } catch {}
 }
+# S47: what an installer run wrote into a sandbox profile $h, apart from AppData - the powershell.exe host
+# itself creates an empty AppData\Roaming under a fresh USERPROFILE, and that is not an install write.
+# $h descends from $env:TEMP, which is in 8.3 SHORT form on a machine whose user name is longer than 8
+# characters (C:\Users\KOVERM~1\...), while Get-ChildItem's FullName is always the LONG form. So the
+# profile path is normalised ONCE and the long form is used both to enumerate and to compare.
+function Get-SandboxWrites([string]$h) {
+  $long = (Get-Item -LiteralPath $h).FullName
+  $appData = Join-Path $long "AppData"
+  Get-ChildItem -LiteralPath $long -Force -Recurse | Where-Object { $_.FullName -ne $appData -and $_.FullName -notlike (Join-Path $long "AppData\*") }
+}
 function Get-KitFiles([string[]]$include) {
   Get-ChildItem $kit -Recurse -File -Include $include | Where-Object {
     $parts = $_.FullName.Split([char]92)
@@ -110,6 +127,33 @@ Test-Case "all .ps1 parse" {
     [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs) | Out-Null
     Assert ($errs.Count -eq 0) "$($f.Name): $($errs[0].Message)"
   }
+}
+
+# S47 AC4: the standing guard for the strict-shell pin at the top of this file. Without the pin a fixture
+# that runs a bare name through cmd /c passes on a machine with '.' in PATH and fails on one that sets
+# NoDefaultCurrentDirectoryInExePath - this case fails if either half of the pin is removed.
+Test-Case "S47 AC4: the suite runs in the strict shell - cmd.exe does not run a bare name from the current folder" {
+  $sb = New-Sandbox
+  try {
+    @('@echo off', 'echo RAN-OK') | Set-Content "$sb\probe.cmd" -Encoding ASCII
+    Push-Location $sb
+    try {
+      # the bare form writes "is not recognized" to stderr; Test-Case has already relaxed ErrorActionPreference
+      $bare = (cmd /c "probe.cmd" 2>&1 | Out-String)
+      $dotted = (cmd /c ".\probe.cmd" 2>&1 | Out-String)
+    } finally { Pop-Location }
+    Assert ($bare -notmatch 'RAN-OK') "cmd.exe ran a bare 'probe.cmd' from the current folder: the strict-shell pin at the top of the suite is gone or ineffective - a bare-name fixture would pass here and fail on a machine that sets NoDefaultCurrentDirectoryInExePath"
+    Assert ($dotted -match 'RAN-OK') "cmd.exe did not run '.\probe.cmd' from the current folder: $dotted"
+  } finally { Remove-Sandbox $sb }
+  # the behaviour above is the point; these two say WHICH half of the pin went missing
+  Assert ($env:NoDefaultCurrentDirectoryInExePath -eq '1') "NoDefaultCurrentDirectoryInExePath is '$env:NoDefaultCurrentDirectoryInExePath', expected '1' - the strict-shell pin at the top of the suite is gone"
+  $dots = @(($env:Path -split ';') | Where-Object { $_ -eq '.' })
+  Assert ($dots.Count -eq 0) "PATH holds $($dots.Count) literal '.' entr(ies) - the strict-shell pin at the top of the suite no longer drops them"
+  # a shell that already HAS the variable (the dev machine does) or has no '.' in PATH satisfies everything
+  # above without the pin, so the pin lines themselves are checked too (this running file, at line start)
+  $self = [System.IO.File]::ReadAllText($PSCommandPath)
+  Assert ($self -match "(?m)^\`$env:NoDefaultCurrentDirectoryInExePath = '1'\s*`$") "the suite no longer sets NoDefaultCurrentDirectoryInExePath for its own process - this shell happens to have it, another will not"
+  Assert ($self -match "(?m)^\`$env:Path = .*-ne '\.'.*-join ';'\s*`$") "the suite no longer drops '.' from PATH for its own process - this shell happens to have none, another will"
 }
 
 # S31: a Test-Case guard that reads a variable assigned only LATER in the file sees $null, so
@@ -1435,7 +1479,7 @@ Test-Case "S29 AC1-AC4: install mode resolution follows C6 (Cloud default, -Loca
     Assert ($code -ne 0) "conflict run: -Local -Hybrid exited $code, expected non-zero"
     Assert ($o -match '-Local' -and $o -match '-Hybrid') "conflict run: output does not name -Local and -Hybrid: $o"
     # the powershell.exe host itself creates an empty AppData\Roaming under a fresh USERPROFILE; that is not an install write
-    $written = @(Get-ChildItem $h -Force -Recurse | Where-Object { $_.FullName -ne (Join-Path $h "AppData") -and $_.FullName -notlike (Join-Path $h "AppData\*") })
+    $written = @(Get-SandboxWrites $h)
     Assert ($written.Count -eq 0) "conflict run: the sandbox profile was written to: $(($written | ForEach-Object { $_.FullName }) -join ', ')"
   } finally { Remove-Sandbox $sb }
 }
@@ -1638,7 +1682,7 @@ Test-Case "S33 AC2: install.ps1 -Local -Cloud exits non-zero before writing anyt
     $after = Get-RealMachineSnapshot
     Assert ($code -ne 0) "conflict run: -Local -Cloud exited $code, expected non-zero: $o"
     Assert ($o -match '-Local' -and $o -match '-Cloud') "conflict run: output does not name -Local and -Cloud: $o"
-    $written = @(Get-ChildItem $h -Force -Recurse | Where-Object { $_.FullName -ne (Join-Path $h "AppData") -and $_.FullName -notlike (Join-Path $h "AppData\*") })
+    $written = @(Get-SandboxWrites $h)
     Assert ($written.Count -eq 0) "conflict run: the sandbox profile was written to: $(($written | ForEach-Object { $_.FullName }) -join ', ')"
     Assert (-not (Test-Path (Join-Path $m "machine-env.txt"))) "conflict run: machine-env.txt was written (the install got past the conflict)"
     foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed -Local -Cloud run" }
@@ -6721,13 +6765,15 @@ Test-Case "S21 AC5: close-unit takes the LAST 'N passed' - a decoy '0 passed' li
     New-Item -ItemType Directory -Force "$p\grades" | Out-Null
     ("# Grade - S1`n`n## Grade history`n| 1 | 2026-07-30 | A | init |`n`n## Assessment`n" + ('detail. ' * 120) + " See docs/STORIES.md:1.`n## Suggestions`n1. none") |
       Set-Content "$p\grades\S1_GRADE.md" -Encoding UTF8
-    # a two-line test runner: the decoy first, the real summary last
+    # a two-line test runner: the decoy first, the real summary last. It is named as .\runtests.cmd both here
+    # and in CLAUDE.md (close-unit runs that line through cmd /c): with NoDefaultCurrentDirectoryInExePath=1
+    # in the environment cmd.exe does not run a bare name from the current folder (S47 AC4).
     @('@echo off', 'echo PASS  S21 AC5: close-unit reads the summary; 0 passed refuses', 'echo == 12 passed, 0 failed, 3 skipped ==') |
       Set-Content "$p\runtests.cmd" -Encoding ASCII
-    "# Project: t`n`n## Build / test`n- Build: ``echo ok```n- Test:  ``runtests.cmd``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    "# Project: t`n`n## Build / test`n- Build: ``echo ok```n- Test:  ``.\runtests.cmd``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
     Push-Location $p
     $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    $runOut = @(cmd /c "runtests.cmd")
+    $runOut = @(cmd /c ".\runtests.cmd")
     git init -q; git config core.autocrlf false
     git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
     $ErrorActionPreference = $prev; Pop-Location
@@ -9555,6 +9601,35 @@ Test-Case "S47: a drive-root project path is not trimmed to a drive-relative 'C:
   $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "tidy.ps1") -ProjectDir $rootDir -TmpOnly 2>&1 | Out-String)
   Assert ($LASTEXITCODE -eq 2 -and $o -match 'REFUSING') "tidy did not refuse the drive root '$rootDir' (exit $LASTEXITCODE):`n$o"
   Assert ($o -match [regex]::Escape("REFUSING: '$rootDir'")) "tidy took the drive root as something other than '$rootDir':`n$o"
+}
+
+# The same review, the suite's own check: the S29 and S33 conflict cases compared Get-ChildItem's long
+# FullName against a profile path built from a short-form TEMP, so the AppData\Roaming that the host creates
+# was reported as an install write. Both now go through Get-SandboxWrites; this proves it on a real short path.
+Test-Case "S47 AC3: the sandbox-write check ignores the host's AppData when the profile path is in 8.3 short form, and still reports a real write" {
+  $sb = New-Sandbox
+  # longer than 8 characters and with spaces, so the volume has to generate a short name for it
+  $h = Join-Path $sb "home profile dir"; New-Item -ItemType Directory -Force "$h\AppData\Roaming" | Out-Null
+  $hFull = (Get-Item -LiteralPath $h).FullName
+  $short = [string](cmd /c "for %I in (`"$h`") do @echo %~sI" | Select-Object -First 1)
+  $short = $short.Trim()
+  # Skip-Case travels as an exception, so it is called BEFORE the case's own try
+  if (-not $short -or -not (Test-Path -LiteralPath $short) -or $short -eq $hFull) {
+    Remove-Sandbox $sb
+    Skip-Case "8.3 short names are disabled on the volume that holds TEMP"
+  }
+  try {
+    $w = @(Get-SandboxWrites $short)
+    Assert ($w.Count -eq 0) "the host's AppData under the short profile path '$short' was reported as a write: $(($w | ForEach-Object { $_.FullName }) -join ', ')"
+    "{}" | Set-Content "$h\settings.json" -Encoding ASCII
+    $w = @(Get-SandboxWrites $short)
+    Assert ($w.Count -eq 1) "expected the ONE seeded write under '$short', got $($w.Count): $(($w | ForEach-Object { $_.FullName }) -join ', ')"
+    Assert ($w[0].Name -eq 'settings.json') "the reported write is not settings.json: $($w[0].FullName)"
+    # a write INSIDE AppData stays out of the list (the documented exemption), and the long form answers the same
+    "x" | Set-Content "$h\AppData\Roaming\host.txt" -Encoding ASCII
+    Assert (@(Get-SandboxWrites $short).Count -eq 1) "a file under AppData was counted as a write through the short path '$short'"
+    Assert (@(Get-SandboxWrites $hFull).Count -eq 1) "the long profile path '$hFull' did not report the same single write"
+  } finally { Remove-Sandbox $sb }
 }
 
 Test-Case "0.60.0 #16 (warning part): close-unit and dad-doctor WARN when the shell is elevated, and stay quiet when it is not" {
