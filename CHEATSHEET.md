@@ -1,53 +1,31 @@
-# DrDad Cheatsheet - Design Research Document, Agentic Development (RTX 5080 + Ollama)
+# DrDad Cheatsheet - Design Research Document, Agentic Development
 > The design document is the contract; every mode aligns to it.
 
-## Models
+## Backend modes
+The commands, agents and gates are the same in all three modes. What differs is where the agent loop runs
+(Anthropic in Cloud and Hybrid, Ollama in Local) and whether a local model is available to it as a tool
+(Hybrid).
+- **Cloud** - the default: `install.ps1` with no flag (`-Cloud` also works). The agent loop talks to
+  Anthropic. The aliases map to Anthropic models: `fast` -> Haiku 4.5; `dev`, `coder`, `oss`, `gemma` ->
+  Sonnet 5; `quality` -> Opus 5.
+- **Hybrid** - `install.ps1 -Hybrid`: the cloud loop plus the `local_generate` tool, which runs a local
+  model on your GPU.
+- **Local** - `install.ps1 -Local`: the loop runs on Ollama on this machine. Everything that applies only to
+  it is in the last section, "Local mode (Ollama on your GPU)".
 
-**Keep-it-straight map (alias -> model -> use):**
-- **`oss`     -> gpt-oss-20b (MoE)** - THE planner: `/design`, `/stories`, `/audit`. Most literal.
-- **`dev`     -> Devstral 24B** - GPU-resident, FAST; daily iteration, `/proto`, quick `/spec`, no CJK.
-- **`fast`    -> 14B (Qwen)** - snappy light edits.
-- **`quality` -> Next (Qwen 80B)** - most capable; **default for `/build`** and hard `/spec`. Slower (RAM-offload).
-
-> Workflow: **gpt-oss (`oss`)** to design -> **Next (`quality`)** for hands-off `/build` & hard `/spec` ->
-> drop to **Devstral (`dev`)** for fast iteration, **14B (`fast`)** for trivial edits.
-
-Switch with the scripts below, then **start a NEW Claude Code session** (this build has no `/model` chooser).
-
-| Model (Ollama tag)     | What it is                         | Best at                          | Select with        |
-|------------------------|------------------------------------|----------------------------------|--------------------|
-| `qwen3-coder-next-cc`  | 80B-A3B Next (offloads to RAM)     | **DEFAULT for /build** + hard /spec; most capable | `use-quality.cmd`  |
-| `devstral-cc`          | Devstral 24B, fits GPU (EU/Apache) | **fast** iteration, /proto, quick /spec, no CJK | `use-model.cmd dev` |
-| `gpt-oss-20b-cc`       | ~21B MoE (A3.6B), smallest reasoner | **planning** - /design, /stories, /audit | `use-model.cmd oss` |
-| `qwen3-14b-cc`         | dense 14B, fully on GPU, fastest   | quick light edits                | `use-fast.cmd`     |
-| any tag you built      | e.g. a custom `-cc`                | as needed                        | `use-model.cmd <name>` |
-
-Not chat models (don't switch to these - used automatically): `nomic-embed-text` (RAG embeddings),
-`gemma3:4b` (small/fast background helper).
-
-Rule of thumb: **Next (`quality`) for `/build` & hard `/spec`** - most capable, best tools, worth the
-offload when you fire-and-forget. **Devstral (`dev`)** for fast GPU-resident iteration. **gpt-oss (`oss`)**
-for `/design`, `/stories`, `/audit`. **14B (`fast`)** for snappy light edits.
-
-## Switching
-```
-use-quality.cmd          -> qwen3-coder-next-cc   (DEFAULT for /build + hard /spec: most capable)
-use-model.cmd dev        -> devstral-cc          (fast iteration coding, /proto, quick /spec)
-use-model.cmd oss        -> gpt-oss-20b-cc       (planning: /design / /stories / /audit)
-use-fast.cmd             -> qwen3-14b-cc          (fast / light edits)
-use-model.cmd <name>     -> any Ollama tag
-```
-Then start a new session / reload the VS Code extension. First message after a switch pays Ollama's
-model-load time; `OLLAMA_KEEP_ALIVE=30m` keeps it warm after.
+A no-flag re-run keeps an installed Local or Hybrid mode; `-Cloud` forces Cloud. `dad doctor` names the
+mode when it is Cloud or Hybrid (a `mode:` line and a `backend` row); in Local it prints neither and shows
+the `ANTHROPIC_BASE_URL` row with the Ollama address instead. `dad use-model <alias>` switches tier in any
+mode.
 
 ## Modes / commands
 | Command            | Does                                                        | Model           | When                          |
 |--------------------|-------------------------------------------------------------|-----------------|-------------------------------|
 | `/scaffold <kind>` | **Stack-agnostic** DrDad init: CLAUDE.md/.mcp.json/docs + the design doc as **DRAFT**. `kind` = general (`DESIGN.md`) or experience (`TEDD.md`); no stack chosen. `new-project.cmd <kind>` is the same. | either | starting a project |
 | `/research [topic]` | **ONLINE**: decompose into questions -> web_search -> ingest_url -> `docs/sources/` + `SOURCES.md` ledger (YOU tier each source); gate = `source-stats.cmd` | **oss**/quality | before /design, when the design needs evidence |
-| `/design [topic]`   | **Design-first**: stack FIRST, then requirements + epics + **contracts** (architect-agent pins formats/semantics with worked examples; `contracts` arg = just that step); NO stories/code; offers to LOCK | **oss**; **quality**/cloud for contracts | plan before building |
+| `/design [topic]`   | **Design-first**: stack FIRST, then requirements + epics + **contracts** (architect-agent pins formats/semantics with worked examples; `contracts` arg = just that step); NO stories/code; offers to LOCK | **oss**; **quality** for contracts | plan before building |
 | `/stories [arg]`    | Manage **STORIES.md**: expand epics into stories, normalize/dedupe, `migrate` old in-doc stories out | **oss**/quality | build the story backlog |
-| `/taskmap [story]` | Shard **STORIES.md** -> dependency-ordered bite-sized **task map** (`docs/TASKS.md`), reindex | **quality** (Next) | after /stories, before /build or /spec |
+| `/taskmap [story]` | Shard **STORIES.md** -> dependency-ordered bite-sized **task map** (`docs/TASKS.md`), reindex | **quality** | after /stories, before /build or /spec |
 | `/proto [idea]`    | Build-as-you-go greybox + document decisions                | **dev**         | firing from the hip           |
 | `/spec [item]`     | Implement the **LOCKED** design (works a task/story)        | **dev**         | spec is ready, build it       |
 | `/build [scope]`   | Per task: **dev -> qa -> `close-unit.ps1`**. Per story: **grade -> hygiene**. Scripted close-out (tick/roll-up/reindex/commit/verify) | **coder**/**quality** | hands-off build+test |
@@ -63,7 +41,7 @@ profile fragment `templates/<stack>/PROFILE.md` (dotnet | avalonia | python | em
 ## The pipeline
 ```
 /scaffold <general|experience>   (stack-agnostic: CLAUDE.md + .mcp.json + docs/ + DESIGN as DRAFT)
-  ->  /research   (OPTIONAL, the only ONLINE mode: build docs/sources/ + SOURCES.md with provenance)
+  ->  /research   (OPTIONAL, needs the internet: build docs/sources/ + SOURCES.md with provenance)
   ->  /design     (DESIGN: stack FIRST -> fills CLAUDE.md, then requirements + epics + contracts; offers to LOCK)
   ->  /stories    (expand epics into stories -> STORIES.md)
   ->  /taskmap (optional: shard STORIES.md into TASKS.md - bite-sized tasks + deps, indexed)
@@ -71,12 +49,12 @@ profile fragment `templates/<stack>/PROFILE.md` (dotnet | avalonia | python | em
   ->  you verify (run it; report back)
 (/proto is the lightweight alt to /design+/stories: co-design DESIGN + jot stories as you go.)
 ```
-Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Next) for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
 
 `/build` cost discipline: **per TASK only dev + qa run**, then `close-unit.ps1` does the bookkeeping
 deterministically. **grade + hygiene run per STORY** (grade card = `grades/<story id>_GRADE.md`), which cut
-per-unit agent spawns from 5-8 to 2. To pin the grader to its own model, add `model: <tag>-cc` to
-`agents/grade-agent.md`.
+per-unit agent spawns from 5-8 to 2. To pin the grader to its own model, add a `model:` line to the
+frontmatter of `agents/grade-agent.md`; omit it to inherit the session model. (The Local form of the value
+is under "Models" in the last section.)
 
 ## Design-doc status header (gates the modes)
 `/scaffold` creates DESIGN (`docs/DESIGN.md` or `docs/TEDD.md`) as `Status: DRAFT`. **Only DESIGN carries
@@ -97,13 +75,13 @@ Read it first when resuming; refresh with `/audit status`.
 | `search_datasheets "q"`    | semantic search over the project's docs           |
 | `list_datasheets`          | list the corpus files                             |
 | `ingest_url <url>`         | ONLINE: fetch a page/PDF into the corpus + reindex|
+| `web_search "q"`           | ONLINE: keyless DuckDuckGo search                 |
 | `describe_image <path>`    | OFFLINE-OK: read a whiteboard photo / screenshot with a local vision model (default `gemma3:4b`) -> text |
 | `detect_objects <path>`    | OFFLINE-OK: WHERE things are - ONNX detector -> labels + pixel boxes (needs `LOCALTOOLS_DETECT_MODEL`) |
 | `transcribe_audio <path>`  | OFFLINE-OK: recording -> timestamped text (local Whisper via uv)   |
 
 Images dropped in `docs/` are auto-captioned into the index; audio too with `LOCALTOOLS_TRANSCRIBE_AUDIO=1`.
 So a whiteboard photo becomes searchable design context.
-| `web_search "q"`           | ONLINE: keyless DuckDuckGo search                 |
 
 **Build/test is via the shell** (Unity CLI / `dotnet test` / `pytest` per the project's CLAUDE.md) -
 never via `local-tools`. If the model claims otherwise, it's confused - point it at CLAUDE.md's commands.
@@ -116,7 +94,6 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `voice.cmd` (run from the project folder)      | push-to-talk voice loop: whisper STT -> `claude -p` -> TTS (needs uv) |
 | `upgrade-project.cmd [dir]`                    | retrofit an existing project to the current kit (docs, git, CLAUDE.md refresh) |
 | `dad-doctor.cmd [-ProjectDir x]`                | **readiness check**: prereqs, Ollama+models, server, install, project wiring |
-| `sync-models.cmd [-Report\|-All\|-Only a]`     | reconcile Ollama with `models.json` (pull bases, build the `-cc` variants) |
 | `source-stats.cmd [-ProjectDir x]`             | citation-integrity gate: do the design doc's [Snnn] cites resolve to real, tiered sources? |
 | `api-surface.cmd [-Lookup <Type>]`             | regenerate/query .claude\API-SURFACE.md - exact signatures from the built assemblies (not committed) |
 | `source-tier.cmd <ids> primary\|secondary`      | YOU set a source's tier; asks at the console and stamps `human <date>` (`-List` shows what waits) |
@@ -128,15 +105,70 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `test-kit.cmd`                                 | run the kit's own test suite - the validation gate after any kit change |
 | `dad-guard.cmd -Check` / `-Ack`             | stop guard: would a turn be blocked for unverified code? / accept it anyway |
 | `scan-secrets.cmd [-Path x \| -Staged]`        | scan for credentials (also installed as each project's pre-commit hook) |
-| `dad gates-smoke [-ProjectDir x]`              | prove the gates FIRE: provokes each one, reports INTERCEPTED / SILENT-FAIL / SKIP |
+| `dad gates-smoke [-ProjectDir x]`              | prove the gates FIRE: provokes three gates (`loop-guard`, `ratchet-close-refusal`, `dad-guard-stop`), reports INTERCEPTED / SILENT-FAIL / SKIP for each |
 | `dad gates-log -Query [-Gate g] [-Decision block] [-Last n] [-Count]` | read the gate-decision log, `grades\gates-log.jsonl` |
 | `dad run-summary [-SinceCommit r] [-StartTime t]` | what a run cost: wall-clock, files, findings, gate hits, tokens - each with its source |
 | `LOCALTOOLS_AUTO_REINDEX=1` (in proj .mcp.json)| auto-refresh the index when docs change                 |
 | `/mcp` (inside Claude Code)                    | check `local-tools` is connected + its tools            |
-| `ollama ps`                                    | confirm the model is on the GPU (vs CPU offload)        |
 
-## Quick decision guide
+## Local mode (Ollama on your GPU)
+For `install.ps1 -Local`, where the agent loop runs on Ollama on this machine; this section was written
+for an RTX 5080 (16 GB of VRAM). In Cloud and Hybrid the same aliases resolve to Anthropic models (see
+Backend modes).
+
+### Models
+
+**Keep-it-straight map (alias -> model -> use):**
+- **`oss`     -> gpt-oss-20b (MoE)** - THE planner: `/design`, `/stories`, `/audit`. Most literal.
+- **`dev`     -> Devstral 24B** - GPU-resident, FAST; daily iteration, `/proto`, quick `/spec`, no CJK.
+- **`fast`    -> 14B (Qwen)** - snappy light edits.
+- **`quality` -> Next (Qwen 80B)** - most capable; **Local default for `/build`** and hard `/spec`. Slower (RAM-offload).
+
+> Workflow: **gpt-oss (`oss`)** to design -> **Next (`quality`)** for hands-off `/build` & hard `/spec` ->
+> drop to **Devstral (`dev`)** for fast iteration, **14B (`fast`)** for trivial edits.
+
+Switch with the scripts below, then **start a NEW Claude Code session** (this build has no `/model` chooser).
+
+| Model (Ollama tag)     | What it is                         | Best at                          | Select with        |
+|------------------------|------------------------------------|----------------------------------|--------------------|
+| `qwen3-coder-next-cc`  | 80B-A3B Next (offloads to RAM)     | **Local DEFAULT for /build** + hard /spec; most capable | `use-quality.cmd`  |
+| `devstral-cc`          | Devstral 24B, fits GPU (EU/Apache) | **fast** iteration, /proto, quick /spec, no CJK | `use-model.cmd dev` |
+| `gpt-oss-20b-cc`       | ~21B MoE (A3.6B), smallest reasoner | **planning** - /design, /stories, /audit | `use-model.cmd oss` |
+| `qwen3-14b-cc`         | dense 14B, fully on GPU, fastest   | quick light edits                | `use-fast.cmd`     |
+| any tag you built      | e.g. a custom `-cc`                | as needed                        | `use-model.cmd <name>` |
+
+Not chat models (don't switch to these - used automatically): `nomic-embed-text` (RAG embeddings),
+`gemma3:4b` (small/fast background helper).
+
+Rule of thumb: **Next (`quality`) for `/build` & hard `/spec`** - most capable, best tools, worth the
+offload when you fire-and-forget. **Devstral (`dev`)** for fast GPU-resident iteration. **gpt-oss (`oss`)**
+for `/design`, `/stories`, `/audit`. **14B (`fast`)** for snappy light edits.
+
+Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Next) for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
+
+Pinning the grader in Local: the `model:` value is an Ollama tag - add `model: <tag>-cc` to
+`agents/grade-agent.md`. On 16 GB of VRAM, pinning a model that differs from the session model makes Ollama
+reload it at each grade step - usually not worth it.
+
+### Switching
+```
+use-quality.cmd          -> qwen3-coder-next-cc   (Local DEFAULT for /build + hard /spec: most capable)
+use-model.cmd dev        -> devstral-cc          (fast iteration coding, /proto, quick /spec)
+use-model.cmd oss        -> gpt-oss-20b-cc       (planning: /design / /stories / /audit)
+use-fast.cmd             -> qwen3-14b-cc          (fast / light edits)
+use-model.cmd <name>     -> any Ollama tag
+```
+Then start a new session / reload the VS Code extension. First message after a switch pays Ollama's
+model-load time; `OLLAMA_KEEP_ALIVE=30m` keeps it warm after.
+
+### Quick decision guide
 - /build, hard /spec (hands-off, capability)       -> **quality** Next (`use-quality.cmd`)
 - Fast coding iteration / /proto                   -> **dev** Devstral (`use-model.cmd dev`)
 - Design / /stories / /audit                       -> **oss** gpt-oss-20b (`use-model.cmd oss`)
 - Snappy light edits                               -> **fast** 14B (`use-fast.cmd`)
+
+### Local utilities
+| Command / setting                              | Does                                                    |
+|------------------------------------------------|---------------------------------------------------------|
+| `sync-models.cmd [-Report\|-All\|-Only a]`     | reconcile Ollama with `models.json` (pull bases, build the `-cc` variants) |
+| `ollama ps`                                    | confirm the model is on the GPU (vs CPU offload)        |

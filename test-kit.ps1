@@ -1392,30 +1392,130 @@ Test-Case "S48 AC2: README names exactly the commit trailers close-unit writes a
   Assert ($readme -match '(?i)closed:close-unit[\s\S]{0,200}?(story heading|STORIES\.md)|(story heading|STORIES\.md)[\s\S]{0,200}?closed:close-unit') "README does not say closed:close-unit is a stamp in the story heading (docs/STORIES.md)"
 }
 
-Test-Case "S48 AC3: README lists the gates dad gates-smoke provokes and the list equals the provocations in dad-gates-smoke.ps1" {
-  # README said gates-smoke "provokes each gate". It provokes the ones in its $gates table, and README
-  # now names them, so a provocation added or removed in the script fails here until README follows.
-  $readme = Get-Content (Join-Path $kit "README.md") -Raw
+Test-Case "S48 AC3: README and CHEATSHEET list the gates dad gates-smoke provokes and each list equals the provocations in dad-gates-smoke.ps1" {
+  # README said gates-smoke "provokes each gate" and the CHEATSHEET row said "provokes each one". It
+  # provokes the ones in its $gates table, and both documents now name them, so a provocation added or
+  # removed in the script fails here until each document follows.
+  # 'lead' is how the document gets from the command to the verb: README writes `dad gates-smoke` provokes;
+  # CHEATSHEET is a table row, so the command cell and the rest of that one line sit in between.
   $gs = Get-Content (Join-Path $kit "dad-gates-smoke.ps1") -Raw
   $ids = @([regex]::Matches($gs, '(?m)^\s*"([a-z-]+)"\s*=\s*\$\{function:Test-') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
   Assert ($ids.Count -ge 1) 'no "<gate-id>" = ${function:Test-...} row found in dad-gates-smoke.ps1 - this case would prove nothing'
-  $mentions = [regex]::Matches($readme, 'gates-smoke`\s+provokes')
-  $lists = [regex]::Matches($readme, 'gates-smoke`\s+provokes([^()]{0,160})\(([^)]*)\)')
-  Assert ($mentions.Count -ge 1) "README no longer says what dad gates-smoke provokes"
-  Assert ($lists.Count -eq $mentions.Count) "README says what gates-smoke provokes $($mentions.Count) time(s) but only $($lists.Count) of them carry a parenthesised list of the gates (the script provokes $($ids.Count): $($ids -join ', '))"
   $words = @{ one = 1; two = 2; three = 3; four = 4; five = 5; six = 6; seven = 7; eight = 8; nine = 9; ten = 10 }
-  foreach ($l in $lists) {
-    $got = @([regex]::Matches($l.Groups[2].Value, '`([^`]*)`') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
-    Assert (($got -join ', ') -ceq ($ids -join ', ')) "README lists the gates gates-smoke provokes as [$($got -join ', ')]; dad-gates-smoke.ps1 provokes [$($ids -join ', ')]"
-    # A stated number ("provokes three gates") is held to the same table.
-    $nm = [regex]::Match($l.Groups[1].Value, '(?i)^\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+gates?\b')
-    if ($nm.Success) {
-      $w = $nm.Groups[1].Value.ToLower()
-      $said = if ($w -match '^\d+$') { [int]$w } else { $words[$w] }
-      Assert ($said -eq $ids.Count) "README says gates-smoke provokes $w gate(s); dad-gates-smoke.ps1 provokes $($ids.Count) ($($ids -join ', '))"
+  $held = @(
+    @{ name = 'README.md';     lead = 'gates-smoke`\s+provokes' },
+    @{ name = 'CHEATSHEET.md'; lead = 'gates-smoke\b[^\r\n]*?\bprovokes' }
+  )
+  foreach ($h in $held) {
+    $doc = $h.name
+    $text = Get-Content (Join-Path $kit $doc) -Raw
+    $mentions = [regex]::Matches($text, $h.lead)
+    $lists = [regex]::Matches($text, $h.lead + '([^()]{0,160})\(([^)]*)\)')
+    Assert ($mentions.Count -ge 1) "$doc does not say what dad gates-smoke provokes"
+    Assert ($lists.Count -eq $mentions.Count) "$doc says what gates-smoke provokes $($mentions.Count) time(s) but only $($lists.Count) of them carry a parenthesised list of the gates (the script provokes $($ids.Count): $($ids -join ', '))"
+    foreach ($l in $lists) {
+      $got = @([regex]::Matches($l.Groups[2].Value, '`([^`]*)`') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
+      Assert (($got -join ', ') -ceq ($ids -join ', ')) "$doc lists the gates gates-smoke provokes as [$($got -join ', ')]; dad-gates-smoke.ps1 provokes [$($ids -join ', ')]"
+      # A stated number ("provokes three gates") is held to the same table.
+      $nm = [regex]::Match($l.Groups[1].Value, '(?i)^\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+gates?\b')
+      if ($nm.Success) {
+        $w = $nm.Groups[1].Value.ToLower()
+        $said = if ($w -match '^\d+$') { [int]$w } else { $words[$w] }
+        Assert ($said -eq $ids.Count) "$doc says gates-smoke provokes $w gate(s); dad-gates-smoke.ps1 provokes $($ids.Count) ($($ids -join ', '))"
+      }
     }
+    Assert ($text -notmatch 'provokes each (gate|one)\b') "$doc still says gates-smoke provokes each gate - it provokes $($ids.Count): $($ids -join ', ')"
   }
-  Assert ($readme -notmatch 'provokes each gate') "README still says gates-smoke 'provokes each gate' - it provokes $($ids.Count): $($ids -join ', ')"
+}
+
+Test-Case "S48 AC4: CHEATSHEET leads with Cloud, and every local-model default claim sits under the one Local-mode section" {
+  # CHEATSHEET was written when the kit ran only on a local GPU: the title named the card, and a Qwen
+  # model was called the DEFAULT for /build on three lines. Cloud is the install default now (R34a, C6),
+  # so the first mode a reader meets is Cloud, and a default claim for a local model may stand only
+  # inside the one section that says it is about Local mode.
+  $path = Join-Path $kit "CHEATSHEET.md"
+  $raw = Get-Content $path -Raw
+  $lines = @(Get-Content $path)
+
+  # (a) The first mode word in the whole file is Cloud. The pattern carries the words the old file led
+  #     with (RTX, Ollama), so a title or an intro that goes back to them fails here.
+  $first = [regex]::Match($raw, '(?i)\b(cloud|hybrid|ollama|rtx|local mode|local gpu)\b')
+  Assert $first.Success "CHEATSHEET.md names no mode at all (none of: cloud, hybrid, ollama, rtx, local mode, local gpu)"
+  $firstLine = ([regex]::Matches($raw.Substring(0, $first.Index), "`n")).Count + 1
+  Assert ($first.Value -ieq 'cloud') "the first mode word in CHEATSHEET.md is '$($first.Value)' (line $firstLine), not Cloud - Cloud is the install default and comes first"
+
+  # (b) Exactly one Local-mode section; it runs from its heading to the next '## ' heading or the end.
+  $heads = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match '^## Local mode \(Ollama on your GPU\)\s*$' })
+  Assert ($heads.Count -eq 1) "CHEATSHEET.md must have exactly one heading '## Local mode (Ollama on your GPU)'; found $($heads.Count)"
+  $start = $heads[0]
+  $end = $lines.Count
+  for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^## ') { $end = $i; break } }
+  Assert ($end -eq $lines.Count) "the Local-mode section must be the LAST '## ' section of CHEATSHEET.md, but line $($end + 1) starts another one: '$($lines[[Math]::Min($end, $lines.Count - 1)])'"
+
+  # (c) A '## Backend modes' section comes before it, and inside that section the first mode NAMED is
+  #     Cloud (case-sensitive, so the server name local-tools and the tool local_generate are not mode
+  #     names). "Backend" because '## Modes / commands' further down is about the WORKFLOW modes
+  #     (/design, /proto, ...), and two bare "Modes" headings 15 lines apart meant two different things.
+  $modes = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match '^## Backend modes\s*$' })
+  Assert ($modes.Count -eq 1) "CHEATSHEET.md must have exactly one heading '## Backend modes'; found $($modes.Count)"
+  Assert ($modes[0] -lt $start) "'## Backend modes' (line $($modes[0] + 1)) must come before the Local-mode section (line $($start + 1))"
+  Assert ($firstLine - 1 -gt $modes[0] -and $firstLine - 1 -lt $start) "the first mode word in CHEATSHEET.md is on line $firstLine - it belongs in the '## Backend modes' section (line $($modes[0] + 1)), before the Local-mode section (line $($start + 1))"
+  $modesEnd = $start
+  for ($i = $modes[0] + 1; $i -lt $start; $i++) { if ($lines[$i] -match '^## ') { $modesEnd = $i; break } }
+  $modesText = ($lines[($modes[0] + 1)..($modesEnd - 1)] -join "`n")
+  $named = @([regex]::Matches($modesText, '\b(Cloud|Hybrid|Local)\b') | ForEach-Object { $_.Value })
+  foreach ($want in @('Cloud', 'Hybrid', 'Local')) {
+    Assert ($named -ccontains $want) "the '## Backend modes' section of CHEATSHEET.md does not name the $want mode"
+  }
+  Assert ($named[0] -ceq 'Cloud') "the first mode the '## Backend modes' section of CHEATSHEET.md names is $($named[0]), not Cloud"
+
+  # (d) Everything that says "default" AND names a local model sits inside the Local-mode section.
+  #     'Next' is matched case-sensitively (the model), so "the next ready task" is not a model name.
+  #     gemma is deliberately not in the pattern: the describe_image row's default vision helper
+  #     (gemma3:4b) applies in every mode and stays in the MCP tools table.
+  #     Checked per LINE and per PARAGRAPH. The prose is hard-wrapped at about 110 columns, so a claim
+  #     can have "default" on one line and the model on the next ("... the default model is" / newline /
+  #     "`qwen3-coder-next-cc`"), and a per-line check passed exactly that. A paragraph is a run of
+  #     consecutive prose lines joined with a space: a blank line, a heading, a table row, a code fence
+  #     (and every line inside one) ends it, and a new list item starts a new one.
+  $units = @()
+  $para = $null; $inFence = $false
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $l = $lines[$i]
+    $units += @{ first = $i; last = $i; text = $l.Trim() }
+    $isFence = $l -match '^\s*```'
+    if ($isFence) { $inFence = -not $inFence }
+    if ($isFence -or $inFence -or (-not $l.Trim()) -or ($l -match '^\s*\|') -or ($l -match '^#{1,6} ')) {
+      if ($para -and $para.last -gt $para.first) { $units += $para }
+      $para = $null
+      continue
+    }
+    if ($para -and ($l -match '^\s*([-*]|\d+\.) ')) {
+      if ($para.last -gt $para.first) { $units += $para }
+      $para = $null
+    }
+    if ($para) { $para.last = $i; $para.text = $para.text + ' ' + $l.Trim() }
+    else { $para = @{ first = $i; last = $i; text = $l.Trim() } }
+  }
+  if ($para -and $para.last -gt $para.first) { $units += $para }
+  $claims = @($units | Where-Object {
+    ($_.text -match '(?i)\bdefault\b') -and
+    (($_.text -match '(?i)qwen|devstral|gpt-oss|use-quality|use-fast|-cc\b|\b14B\b') -or ($_.text -cmatch '\bNext\b'))
+  })
+  $outside = @($claims | Where-Object { $_.first -le $start -or $_.last -ge $end })
+  $shown = @($outside | ForEach-Object {
+    $where = if ($_.last -gt $_.first) { "lines $($_.first + 1)-$($_.last + 1)" } else { "line $($_.first + 1)" }
+    $t = $_.text; if ($t.Length -gt 200) { $t = $t.Substring(0, 200) + '...' }
+    "${where}: $t"
+  })
+  Assert ($outside.Count -eq 0) "CHEATSHEET.md makes a default claim for a local model outside the Local-mode section (lines $($start + 2)-$end): $($shown -join ' || ')"
+  Assert ($claims.Count -ge 1) "nothing in CHEATSHEET.md pairs 'default' with a local model any more - the claims were deleted (rows move, they are not removed) or the pattern stopped matching"
+
+  # (e) Nothing was lost in the move: each local-only name is still on a line inside the section.
+  $section = @($lines[($start + 1)..($end - 1)])
+  foreach ($must in @('qwen3-coder-next-cc', 'devstral-cc', 'gpt-oss-20b-cc', 'qwen3-14b-cc', 'use-quality.cmd', 'use-fast.cmd', 'use-model.cmd', 'sync-models.cmd', 'OLLAMA_KEEP_ALIVE')) {
+    Assert (@($section | Where-Object { $_.Contains($must) }).Count -ge 1) "'$must' is not on any line of the Local-mode section of CHEATSHEET.md - it applies only to a local GPU and belongs there"
+  }
 }
 
 Test-Case "models.json is valid and complete" {
