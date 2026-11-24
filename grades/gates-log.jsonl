@@ -607,3 +607,6 @@
 {"v":1,"ts":"2026-11-24T22:12:19.627Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T48.1","session":""}
 {"v":1,"ts":"2026-11-24T22:28:52.981Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 505, stories 49, tasks 173)","session":""}
 {"v":1,"ts":"2026-11-24T22:28:54.047Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T48.2","session":""}
+{"v":1,"ts":"2026-11-24T22:29:55.056Z","gate":"loop-guard","decision":"block","tool":"Read","reason":"BLOCKED: 25 reads/searches in a row and nothing written. You are looking for context instead of producing the thing you were asked for. A real run did this 947 times and produced an EMPTY output file before it had to be killed by hand. What to do NOW, in this order: 1. If you need the design doc, th","session":"7b0752c1-6812-4b1c-b087-711bf5d34750"}
+{"v":1,"ts":"2026-11-24T22:56:14.682Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 509, stories 49, tasks 173)","session":""}
+{"v":1,"ts":"2026-11-24T22:56:15.880Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T48.3","session":""}

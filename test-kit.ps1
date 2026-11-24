@@ -2365,6 +2365,324 @@ Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the
   Assert (($rm.Count -eq 1) -and ($rm[0] -like 'DESIGN.md:4 live claim *')) ("mixed seed must give exactly 1 finding naming line 4, got: [" + ($rm -join '; ') + "]")
 }
 
+# S48 / AC5 + AC6 (T48.3): SIBLING cases of the S34 case above. They widen WHICH FILES are held; the helper
+# Get-OfflineDefaultClaims and its patterns are used exactly as they are (S35-S37 are open work on them).
+#
+# Get-ModeStatementProblems holds SECURITY.md's per-mode section. Pure: text + three key lists in, problem
+# strings out (empty = clean); no filesystem. A STATEMENT is a top-level list item whose line starts
+# `- **<Name>` (Cloud, Hybrid, Local, Every mode) plus the lines after it, up to the next line that is blank
+# or starts with `- ` or `#`. An env key is a backticked ALL_CAPS_WITH_UNDERSCORE token (`KEY` or `KEY=value`).
+#   $TemplateKeys = the env keys of the root settings.json (the install template)
+#   $RemovedKeys  = the keys install.ps1 removes from that template for Cloud and Hybrid
+#   $CodeKeys     = every such token the installer and the MCP server name (keys the kit reads or writes)
+#   $EveryModeMustName = tools and pre-approved commands that can reach the network; the Every mode statement
+#                   must name each one as a backticked token (`git` or `git push` both count)
+function Get-ModeStatementProblems([string]$Text, [string[]]$TemplateKeys, [string[]]$RemovedKeys, [string[]]$CodeKeys, [string[]]$EveryModeMustName) {
+  $problems = @()
+  $lines = @($Text -split "\r?\n")
+  $keyRx = '`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:=[^`]*)?`'
+  $keysIn = { param([string]$s) @([regex]::Matches($s, $keyRx) | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique) }
+
+  $start = @{}; $body = @{}; $owner = @{}
+  foreach ($n in @('Cloud', 'Hybrid', 'Local', 'Every mode')) {
+    $hits = @()
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -cmatch ('^- \*\*' + [regex]::Escape($n) + '\b')) { $hits += $i } }
+    if ($hits.Count -ne 1) { $problems += "expected exactly one statement starting '- **$n', found $($hits.Count)"; continue }
+    $j = $hits[0] + 1
+    while (($j -lt $lines.Count) -and ($lines[$j].Trim() -ne '') -and ($lines[$j] -notmatch '^(- |#)')) { $j++ }
+    $start[$n] = $hits[0]
+    $body[$n] = ($lines[$hits[0]..($j - 1)] -join "`n")
+    for ($k = $hits[0]; $k -lt $j; $k++) { $owner[$k] = $n }
+  }
+  if ($start.ContainsKey('Cloud') -and $start.ContainsKey('Hybrid') -and $start.ContainsKey('Local')) {
+    if (-not (($start['Cloud'] -lt $start['Hybrid']) -and ($start['Hybrid'] -lt $start['Local']))) {
+      $problems += "the mode statements must come in the order Cloud, Hybrid, Local (Cloud is the default)"
+    }
+  }
+
+  # Each statement names where things go in that mode.
+  $must = @(
+    @{ n = 'Cloud';      rx = 'Anthropic';        what = 'Anthropic (where the agent loop sends prompts, code and tool results)' },
+    @{ n = 'Hybrid';     rx = 'Anthropic';        what = 'Anthropic (Hybrid runs the cloud agent loop)' },
+    @{ n = 'Hybrid';     rx = 'local_generate';   what = 'local_generate (the one thing Hybrid adds)' },
+    @{ n = 'Local';      rx = 'localhost:11434';  what = 'localhost:11434 (where the Local loop talks to Ollama)' },
+    @{ n = 'Every mode'; rx = 'web_search';       what = 'web_search (reaches the internet in every mode)' },
+    @{ n = 'Every mode'; rx = 'ingest_url';       what = 'ingest_url (reaches the internet in every mode)' }
+  )
+  foreach ($m in $must) {
+    if ($body.ContainsKey($m.n) -and ($body[$m.n] -notmatch $m.rx)) { $problems += "the '$($m.n)' statement does not name $($m.what)" }
+  }
+
+  # No offline claim, and no nothing-leaves claim, outside the Local statement. The offline phrases are
+  # assembled from pieces, as in the S34 case.
+  $off = 'off' + 'line'
+  $offRx = "(?i)runs $off|$off development harness|fully $off|works $off|$off-capable|no code leaves|nothing (is sent|leaves)|never leaves (your|this) machine"
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if (($lines[$i] -match $offRx) -and ($owner[$i] -ne 'Local')) {
+      $problems += "line $($i + 1) makes an offline claim (or a nothing-leaves claim) outside the Local statement: '$($Matches[0])'"
+    }
+  }
+
+  # The Every mode statement names every tool and pre-approved command that can reach the network.
+  if ($body.ContainsKey('Every mode')) {
+    foreach ($t in $EveryModeMustName) {
+      if ($body['Every mode'] -notmatch ('`' + [regex]::Escape($t) + '(?![A-Za-z0-9_-])')) {
+        $problems += "the 'Every mode' statement does not name ``$t`` (a tool or a pre-approved command that can reach the network)"
+      }
+    }
+  }
+
+  # Env keys: only real ones, and each said of the right mode.
+  foreach ($k in (& $keysIn $Text)) {
+    if (($TemplateKeys -notcontains $k) -and ($CodeKeys -notcontains $k)) {
+      $problems += "names env key $k, which is neither in the root settings.json nor named by install.ps1 or the MCP server"
+    }
+  }
+  if ($body.ContainsKey('Every mode')) {
+    # A key the installer removes for Cloud and Hybrid is not true of every mode. (A key that is not a
+    # settings key at all - a server option such as the audio-transcription one - is held by the check above.)
+    foreach ($k in (& $keysIn ($body['Every mode']))) {
+      if ($RemovedKeys -contains $k) { $problems += "the 'Every mode' statement names $k, which install.ps1 removes for Cloud and Hybrid" }
+    }
+  }
+  if ($body.ContainsKey('Local')) {
+    foreach ($k in (& $keysIn ($body['Local']))) {
+      if ($TemplateKeys -notcontains $k) { $problems += "the 'Local' statement names $k, which the root settings.json (written as it stands for Local) does not carry" }
+    }
+  }
+  if ($body.ContainsKey('Cloud')) {
+    $named = @((& $keysIn ($body['Cloud'])) | Where-Object { $RemovedKeys -contains $_ })
+    if (($named.Count -gt 0) -and ($named.Count -ne $RemovedKeys.Count)) {
+      $problems += "the 'Cloud' statement names $($named.Count) of the $($RemovedKeys.Count) keys install.ps1 removes for Cloud ($($RemovedKeys -join ', ')) - name all of them or none"
+    }
+  }
+  return $problems
+}
+
+Test-Case "S48 AC5: SECURITY.md states what leaves the machine for Cloud, Hybrid and Local, and makes no unqualified offline claim" {
+  # The three key lists come from the code, so the document is held to what the installer does.
+  $tpl = Get-Content (Join-Path $kit "settings.json") -Raw | ConvertFrom-Json
+  $templateKeys = @($tpl.env.PSObject.Properties | ForEach-Object { $_.Name })
+  $inst = Get-Content (Join-Path $kit "install.ps1") -Raw
+  # The removal list is the foreach whose body removes each key from the parsed template's env (step 7).
+  $rm = [regex]::Match($inst, 'foreach \(\$k in @\(([^)]*)\)\) \{\s*if \(\$s\.env\.PSObject\.Properties\.Name -contains \$k\) \{ \$s\.env\.PSObject\.Properties\.Remove\(\$k\)')
+  $removedKeys = @([regex]::Matches($rm.Groups[1].Value, '"([A-Z_]+)"') | ForEach-Object { $_.Groups[1].Value })
+  Assert ($removedKeys.Count -gt 0) "could not read the list of env keys install.ps1 removes for Cloud (the foreach in step 7 that calls `$s.env.PSObject.Properties.Remove) - the installer changed shape; update this case"
+  foreach ($k in $removedKeys) { Assert ($templateKeys -contains $k) "install.ps1 removes $k for Cloud, but the root settings.json does not carry it" }
+  $code = $inst + "`n" + (Get-Content (Join-Path $kit "local-tools\Rag.cs") -Raw)
+  $codeKeys = @([regex]::Matches($code, '\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b') | ForEach-Object { $_.Value } | Select-Object -Unique)
+
+  # What the Every mode statement must name: transcribe_audio (its first run downloads packages and a model),
+  # and each network-capable command the template's allow-list pre-approves as Bash(<name>:*). The list is
+  # read from settings.json, so when the allow-list changes the document has to follow.
+  $mustName = @('transcribe_audio')
+  foreach ($a in @($tpl.permissions.allow)) {
+    if ("$a" -match '^Bash\((git|npm|powershell|pwsh|python):\*\)$') { $mustName += $Matches[1] }
+  }
+
+  $sec = Get-Content (Join-Path $kit "SECURITY.md") -Raw
+  # The owner's decision of 2026-11-24: the allow-list stays broad, and the document SAYS it is broad and
+  # why. A reader must not have to infer it from a list of command names, so the sentence is held here.
+  Assert ($sec -match '(?i)permissive on purpose') "SECURITY.md no longer says the pre-approved command list is permissive on purpose - the list in settings.json is broad by the owner's decision, and the document has to say so and why"
+  $real = @(Get-ModeStatementProblems $sec $templateKeys $removedKeys $codeKeys $mustName)
+  Assert ($real.Count -eq 0) ("SECURITY.md: " + ($real -join '; '))
+
+  # Seeds. Fixed key lists, so the seeds do not move when the template does.
+  $tk = @('ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'DISABLE_TELEMETRY')
+  $rk = @('ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN')
+  $ck = @('LOCALTOOLS_HYBRID')
+  $bt = '`'
+  $runsOff = 'runs ' + 'offline'
+  $good = "# S`n`n- **Cloud** (default). The loop talks to Anthropic.`n- **Hybrid.** Anthropic, plus ${bt}local_generate${bt}`n  on this machine (${bt}LOCALTOOLS_HYBRID=1${bt}).`n- **Local.** The loop talks to localhost:11434`n  and $runsOff.`n- **Every mode.** ${bt}web_search${bt} and ${bt}ingest_url${bt} reach the internet; ${bt}DISABLE_TELEMETRY${bt} is set.`n`n## Next`n"
+  $r = @(Get-ModeStatementProblems $good $tk $rk $ck)
+  Assert ($r.Count -eq 0) ("seeded good text (offline wording on a continuation line of the Local statement) must give 0 problems, got: [" + ($r -join '; ') + "]")
+
+  # The document as it stood before T48.3: no mode statements, two offline claims.
+  $old = "# S`n`nDrDad is a local, off" + "line development harness.`n`n- **It $runsOff.** No code leaves your machine.`n"
+  $r = @(Get-ModeStatementProblems $old $tk $rk $ck)
+  Assert (@($r | Where-Object { $_ -like "expected exactly one statement starting*" }).Count -eq 4) ("seeded old text must report all four statements missing, got: [" + ($r -join '; ') + "]")
+  Assert (@($r | Where-Object { $_ -like "line 3 makes an offline claim*" }).Count -eq 1) ("seeded old text must report the offline claim on line 3, got: [" + ($r -join '; ') + "]")
+  Assert (@($r | Where-Object { $_ -like "line 5 makes an offline claim*" }).Count -eq 1) ("seeded old text must report the offline claim on line 5, got: [" + ($r -join '; ') + "]")
+
+  $bad = @(
+    @{ n = 'offline claim inside the Cloud statement'; like = 'line 3 makes an offline claim*';
+       t = $good.Replace('The loop talks to Anthropic.', "The loop talks to Anthropic and $runsOff.") },
+    @{ n = 'offline claim after the Local statement ended'; like = 'line 11 makes an offline claim*';
+       t = ($good + "It $runsOff.`n") },
+    @{ n = 'two Local statements'; like = "expected exactly one statement starting '- [*][*]Local', found 2";
+       t = ($good.Replace("`n  and $runsOff.", '') + "- **Local** again: localhost:11434`n") },
+    @{ n = 'Hybrid before Cloud'; like = 'the mode statements must come in the order*';
+       t = "- **Hybrid.** Anthropic, local_generate`n- **Cloud.** Anthropic`n- **Local.** localhost:11434`n- **Every mode.** web_search, ingest_url`n" },
+    @{ n = 'Cloud statement without a destination'; like = "the 'Cloud' statement does not name Anthropic*";
+       t = $good.Replace('The loop talks to Anthropic.', 'The loop runs in the cloud.') },
+    @{ n = 'Every mode names a key the installer removes'; like = "the 'Every mode' statement names ANTHROPIC_BASE_URL, which install.ps1 removes*";
+       t = $good.Replace("${bt}DISABLE_TELEMETRY${bt} is set", "${bt}ANTHROPIC_BASE_URL${bt} is set") },
+    @{ n = 'a key nothing carries'; like = 'names env key DISABLE_EVERYTHING_ELSE,*';
+       t = $good.Replace('The loop talks to Anthropic.', "The loop talks to Anthropic; ${bt}DISABLE_EVERYTHING_ELSE${bt} is set.") },
+    @{ n = 'Local names a key the template does not carry'; like = "the 'Local' statement names LOCALTOOLS_HYBRID,*";
+       t = $good.Replace('The loop talks to localhost:11434', "The loop (${bt}LOCALTOOLS_HYBRID${bt}) talks to localhost:11434") },
+    @{ n = 'Cloud names one of the two removed keys'; like = "the 'Cloud' statement names 1 of the 2 keys*";
+       t = $good.Replace('The loop talks to Anthropic.', "The loop talks to Anthropic; ${bt}ANTHROPIC_BASE_URL${bt} is removed.") },
+    @{ n = 'nothing-leaves claim inside the Cloud statement'; like = "line 3 makes an offline claim*'No code leaves'";
+       t = $good.Replace('The loop talks to Anthropic.', 'The loop talks to Anthropic. No code leaves your machine.') },
+    @{ n = 'nothing-is-sent claim inside the Hybrid statement'; like = "line 5 makes an offline claim*'nothing is sent'";
+       t = $good.Replace("(${bt}LOCALTOOLS_HYBRID=1${bt}).", "(${bt}LOCALTOOLS_HYBRID=1${bt}). Otherwise nothing is sent off this machine.") },
+    @{ n = 'offline-capable outside any statement'; like = 'line 11 makes an offline claim*';
+       t = ($good + "Cloud is private and off" + "line-capable.`n") }
+  )
+  foreach ($s in $bad) {
+    $r = @(Get-ModeStatementProblems $s.t $tk $rk $ck)
+    Assert (($r.Count -eq 1) -and ($r[0] -like $s.like)) ("seed '$($s.n)' must give exactly 1 problem like '$($s.like)', got: [" + ($r -join '; ') + "]")
+  }
+
+  # Every mode must name what it is told to: missing names are one problem each; `git push` counts for git.
+  $need = @('transcribe_audio', 'git')
+  $r = @(Get-ModeStatementProblems $good $tk $rk $ck $need)
+  Assert (($r.Count -eq 2) -and (@($r | Where-Object { $_ -like "the 'Every mode' statement does not name*" }).Count -eq 2)) ("seed: an Every mode statement naming neither transcribe_audio nor git must give 2 problems, got: [" + ($r -join '; ') + "]")
+  $named = $good.Replace("${bt}web_search${bt} and", "${bt}transcribe_audio${bt}, ${bt}git push${bt}, ${bt}web_search${bt} and")
+  $r = @(Get-ModeStatementProblems $named $tk $rk $ck $need)
+  Assert ($r.Count -eq 0) ("seed: an Every mode statement naming both must give 0 problems, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-ModeStatementProblems ($named.Replace("${bt}git push${bt}", "${bt}github${bt}")) $tk $rk $ck $need)
+  Assert (($r.Count -eq 1) -and ($r[0] -like "*does not name ?git? *")) ("seed: a longer token (github) must not count as naming git, got: [" + ($r -join '; ') + "]")
+}
+
+# A PASSAGE, for the two checks below, is a paragraph (a run of non-blank lines, joined with spaces) together
+# with its nearest heading above (a line starting with 1-6 '#' and a space, outside a code fence). Pure: text
+# in, one object per paragraph out (Line = its first line number, Text, Heading).
+function Get-DocParagraphs([string]$Text) {
+  $out = @(); $lines = @($Text -split "\r?\n"); $heading = ''; $fence = $false; $i = 0
+  while ($i -lt $lines.Count) {
+    if ($lines[$i].Trim() -eq '') { $i++; continue }
+    $j = $i; $h = $heading
+    while (($j -lt $lines.Count) -and ($lines[$j].Trim() -ne '')) {
+      if ($lines[$j] -match '^\s*```') { $fence = -not $fence }
+      elseif ((-not $fence) -and ($lines[$j] -match '^#{1,6} ')) { $heading = $lines[$j]; $h = $heading }
+      $j++
+    }
+    $out += [pscustomobject]@{ Line = $i + 1; Text = ($lines[$i..($j - 1)] -join ' '); Heading = $h }
+    $i = $j
+  }
+  return $out
+}
+
+# Promises that hold for a Local install only (Cloud, the default, needs an Anthropic login and a connection in
+# every session). Each is allowed only in a passage that names Local - the mode name, capital L, in the
+# paragraph or in its nearest heading. Pure: text in, problem strings out (empty = clean).
+function Get-LocalOnlyPromiseProblems([string]$Text) {
+  $problems = @()
+  foreach ($p in @(Get-DocParagraphs $Text)) {
+    if (($p.Text -cmatch '\bLocal\b') -or ($p.Heading -cmatch '\bLocal\b')) { continue }
+    foreach ($m in [regex]::Matches($p.Text, '(?i)no anthropic (account|login)|no api key|no internet after|unplug the internet')) {
+      $problems += "the paragraph at line $($p.Line) says '$($m.Value)' and neither it nor its heading names Local"
+    }
+  }
+  return $problems
+}
+
+# The four switches in the install template's env are installed in EVERY mode (install.ps1 step 7 never touches
+# them), and what they switch off is Claude Code's behavior. So a document (a) names every one of them - this
+# is what keeps the check from passing on a document that says nothing, (b) names them only in a passage that
+# says 'every mode', and (c) never says in plain words that telemetry, error reporting or the auto-updater is
+# disabled. Backtick spans are blanked for (c), so a key name is not read as prose. Pure.
+function Get-SwitchClaimProblems([string]$Text, [string[]]$SwitchKeys) {
+  $problems = @()
+  foreach ($k in $SwitchKeys) {
+    if ($Text -cnotmatch ('\b' + [regex]::Escape($k) + '\b')) { $problems += "does not name the switch $k (the install template carries it in every mode)" }
+  }
+  foreach ($p in @(Get-DocParagraphs $Text)) {
+    $named = @($SwitchKeys | Where-Object { $p.Text -cmatch ('\b' + [regex]::Escape($_) + '\b') })
+    if (($named.Count -gt 0) -and ($p.Text -notmatch '(?i)every\s+mode')) {
+      $problems += "the paragraph at line $($p.Line) names $($named -join ', ') and does not say 'every mode' - the switches are not a property of one mode"
+    }
+    $plain = [regex]::Replace($p.Text, '`[^`]*`', ' ')
+    # Either order: '<thing> ... is disabled' or 'disables / turns off ... <thing>', within one sentence.
+    $m = [regex]::Match($plain, '(?i)\b(telemetry|error reporting|auto-?updater)\b[^.]*\b(disabled|turned off|switched off)\b|\b(disable[sd]?|turn(s|ed)? off|switch(es|ed)? off)\b[^.]*\b(telemetry|error reporting|auto-?updater)\b')
+    if ($m.Success) {
+      $problems += "the paragraph at line $($p.Line) says what the switches do ('$($m.Value)') - the kit SETS them; what they switch off is Claude Code's behavior"
+    }
+  }
+  return $problems
+}
+
+Test-Case "S48 AC5: SECURITY.md, CHEATSHEET.md and docs/GUIDE.md carry no live offline-is-the-default claim (the S34 helper, unchanged), and GUIDE makes no Local-only promise outside a passage that names Local" {
+  # Same helper and patterns as the S34 case; only the files differ. The helper labels every finding
+  # 'DESIGN.md:<line>', so the label is swapped for the real file name before it is reported.
+  $all = @()
+  foreach ($f in @("SECURITY.md", "CHEATSHEET.md", "docs\GUIDE.md")) {
+    $p = Join-Path $kit $f
+    Assert (Test-Path $p) "$f is missing"
+    $all += @(Get-OfflineDefaultClaims (Get-Content $p -Raw) | ForEach-Object { $_ -replace '^DESIGN\.md:', ($f + ':') })
+  }
+  Assert ($all.Count -eq 0) ("a kit document makes a live offline-is-the-default claim (Cloud is the default; say which mode the sentence is about): " + ($all -join '; '))
+
+  # The helper's five patterns do not match GUIDE's old opening lines, so GUIDE gets one direct assertion.
+  $g = @(Get-LocalOnlyPromiseProblems (Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw))
+  Assert ($g.Count -eq 0) ("docs/GUIDE.md makes a Local-only promise without saying it is about Local (Cloud is the default): " + ($g -join '; '))
+
+  # Seeds. The phrases are assembled from pieces so this file never carries a seeded sentence whole.
+  $noAcct = 'No Anthropic ' + 'account'; $unplug = 'Unplug the ' + 'internet'
+  $r = @(Get-LocalOnlyPromiseProblems "# G`n`nDriven by your local models.`n$noAcct, no API`nkey.`n")
+  Assert (($r.Count -eq 2) -and ($r[0] -like 'the paragraph at line 3 says*')) ("seed: two promises in a paragraph that says only lowercase 'local' (one wrapped across a line break) must give 2 problems at line 3, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-LocalOnlyPromiseProblems "# G`n`nIn Local mode: $noAcct.`n`n## A Local install`n`n$unplug after step 2.`n")
+  Assert ($r.Count -eq 0) ("seed: a promise in a paragraph that names Local, and one under a heading that names Local, must give 0 problems, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-LocalOnlyPromiseProblems "## Local`n`nFine.`n`n## Install`n`n$unplug after step 2.`n")
+  Assert (($r.Count -eq 1) -and ($r[0] -like 'the paragraph at line 7 says*')) ("seed: only the NEAREST heading counts - a promise under a later heading must give 1 problem at line 7, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-LocalOnlyPromiseProblems ("# G`n`nNo Anthropic " + "login is needed.`n"))
+  Assert (($r.Count -eq 1) -and ($r[0] -like 'the paragraph at line 3 says*')) ("seed: 'no Anthropic login' is a Local-only promise too and must give 1 problem at line 3, got: [" + ($r -join '; ') + "]")
+}
+
+Test-Case "S48 AC5: README and SECURITY name the four settings switches only in a passage that says every mode, and never call telemetry disabled" {
+  $tpl = Get-Content (Join-Path $kit "settings.json") -Raw | ConvertFrom-Json
+  $switches = @($tpl.env.PSObject.Properties | ForEach-Object { $_.Name } | Where-Object { $_ -match '^(CLAUDE_CODE_)?DISABLE_' })
+  Assert ($switches.Count -gt 0) "the root settings.json carries no DISABLE_* / CLAUDE_CODE_DISABLE_* env key - the template changed; update this case and the documents"
+  foreach ($f in @("README.md", "SECURITY.md")) {
+    $r = @(Get-SwitchClaimProblems (Get-Content (Join-Path $kit $f) -Raw) $switches)
+    Assert ($r.Count -eq 0) ("${f}: " + ($r -join '; '))
+  }
+
+  # Seeds.
+  $sk = @('DISABLE_TELEMETRY', 'DISABLE_AUTOUPDATER'); $bt = '`'
+  $tel = 'Telemetry and the auto-updater are ' + 'disabled'
+  $good = "# R`n`n**Local:** a resilience mode. As in every`nmode, the settings carry ${bt}DISABLE_TELEMETRY${bt} and ${bt}DISABLE_AUTOUPDATER${bt}; the kit sets them.`n"
+  $r = @(Get-SwitchClaimProblems $good $sk)
+  Assert ($r.Count -eq 0) ("seed: both switches named in a passage that says 'every mode' (wrapped across a line break) must give 0 problems, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-SwitchClaimProblems "# R`n`n**Local:** a resilience mode. $tel.`n" $sk)
+  Assert (($r.Count -eq 3) -and (@($r | Where-Object { $_ -like 'the paragraph at line 3 says what the switches do*' }).Count -eq 1)) ("seed: the sentence as README had it before T48.3 must give 3 problems (two switches unnamed, one plain-words claim at line 3), got: [" + ($r -join '; ') + "]")
+  $r = @(Get-SwitchClaimProblems ($good.Replace("As in every`nmode, the", 'The')) $sk)
+  Assert (($r.Count -eq 1) -and ($r[0] -like 'the paragraph at line 3 names DISABLE_TELEMETRY, DISABLE_AUTOUPDATER and does not say*')) ("seed: switches named under Local with no 'every mode' must give 1 problem at line 3, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-SwitchClaimProblems ($good + "`n$tel in every mode.`n") $sk)
+  Assert (($r.Count -eq 1) -and ($r[0] -like 'the paragraph at line 6 says what the switches do*')) ("seed: a plain-words claim is a problem even where 'every mode' is said, got: [" + ($r -join '; ') + "]")
+  foreach ($rev in @('The kit disables tele' + 'metry.', 'The kit turns off tele' + 'metry in every mode.')) {
+    $r = @(Get-SwitchClaimProblems ($good + "`n$rev`n") $sk)
+    Assert (($r.Count -eq 1) -and ($r[0] -like 'the paragraph at line 6 says what the switches do*')) ("seed: the reverse order ('$rev') must give 1 problem at line 6, got: [" + ($r -join '; ') + "]")
+  }
+}
+
+Test-Case "S48 AC6: README and GUIDE say the root settings.json is the Local-shaped install template while it carries an Ollama base URL" {
+  # The root settings.json is Local-shaped because it is the installer's TEMPLATE (install.ps1 step 7 edits the
+  # parsed object for Cloud and Hybrid). While it carries the Ollama base URL, both documents must say so:
+  # the words 'Local-shaped install template' within 200 characters after 'settings.json'.
+  $missing = {
+    param([string]$BaseUrl, [string]$DocText)
+    if ($BaseUrl -notmatch 'localhost:11434') { return $false }   # template no longer Local-shaped: nothing to say
+    return ($DocText -notmatch '(?i)settings\.json[\s\S]{0,200}?Local-shaped\s+install\s+template')
+  }
+  $s = Get-Content (Join-Path $kit "settings.json") -Raw | ConvertFrom-Json
+  $url = [string]$s.env.ANTHROPIC_BASE_URL
+  foreach ($f in @("README.md", "docs\GUIDE.md")) {
+    $t = Get-Content (Join-Path $kit $f) -Raw
+    Assert (-not (& $missing $url $t)) "$f does not say the root settings.json is the 'Local-shaped install template' (within 200 characters after 'settings.json'), and the file still carries ANTHROPIC_BASE_URL=$url - a reader takes it for the installed config"
+  }
+
+  # Seeds: the sentence is required only while the base URL is Ollama's.
+  $with = "The ``settings.json`` in this repository is the Local-shaped install`ntemplate."
+  $far  = "The ``settings.json`` file. " + ('x' * 220) + " Local-shaped install template."
+  Assert (-not (& $missing 'http://localhost:11434' $with)) "seed: the sentence (wrapped across a line break) must satisfy the check"
+  Assert (& $missing 'http://localhost:11434' 'settings.json redirects Claude Code to Ollama.') "seed: a document without the sentence must fail while the base URL is Ollama's"
+  Assert (& $missing 'http://localhost:11434' $far) "seed: the words more than 200 characters after 'settings.json' must not count"
+  Assert (-not (& $missing '' 'settings.json holds the installed config.')) "seed: with no Ollama base URL in the template the sentence is not required"
+}
+
 Test-Case "dad-doctor's Copilot harness section renders without erroring" {
   # The R37 section was previously covered only by the parse check and C2f's static assertions - nothing
   # ever RAN it. Guarded so it never becomes environment-dependent (the trap the corpus shell-door case

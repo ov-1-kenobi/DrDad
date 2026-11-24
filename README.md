@@ -247,13 +247,15 @@ The base-URL redirect is dropped, so Claude Code uses
 its normal Anthropic auth. Aliases map to Anthropic models (`fast` -> Haiku 4.5, `dev`/`coder`/`oss`/`gemma`
 -> Sonnet 5, `quality` -> Opus 5); switch tiers with `dad use-model <alias>`. Your GPU is **not** idle
 here: the `local-tools` RAG (semantic search, corpus, `describe_image` UI review) still runs on Ollama if it
-is up, so cloud mode VERIFIES the embed/vision models are pulled (otherwise search quietly degrades to a
-literal scan).
+is up, so cloud mode VERIFIES the embed/vision models are pulled (without Ollama, `search_datasheets`,
+indexing and `describe_image` fail, and only `dad docs-find` falls back to a literal scan).
 
 **Local (`install.ps1 -Local`):** a resilience mode, not
 the goal. There is no proxy: `settings.json` sets `ANTHROPIC_BASE_URL` to Ollama's local port and Claude
 Code talks to it directly, so this depends on your Ollama version serving an Anthropic-compatible endpoint.
-Telemetry, error reporting, and the auto-updater are disabled. It exists for one real case: a disconnected
+As in every mode, the installed settings carry the four switches `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`,
+`DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` and `DISABLE_AUTOUPDATER`; the kit sets them, and what they
+switch off is Claude Code's behavior, not the kit's. It exists for one real case: a disconnected
 afternoon where you still want output. Two examples of the size of job it is for:
 
 - feeding a few datasheets into your own rig (the corpus RAG) to get a simple SoC/IC wiring plan; or
@@ -268,6 +270,16 @@ implementation guess it will review, synthetic test data, boilerplate - and keep
 budget. The output is always a DRAFT the cloud model verifies; it is never banked or shipped raw. Division of
 labor: cloud = the brain, the local GPU = senses (embeddings, vision) and drudge-work. `dad doctor` reports
 the mode and confirms `local_generate` is actually exposed.
+
+**The `settings.json` at the root of this repository** is the Local-shaped install template, not a record of
+your install: it carries `ANTHROPIC_BASE_URL` = `http://localhost:11434` and the model `devstral-cc`.
+`install.ps1` reads it, rewrites the hook paths, and writes the result to
+`%USERPROFILE%\.claude\settings.json`. For Cloud and Hybrid it first removes `ANTHROPIC_BASE_URL`,
+`ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY` and sets `ANTHROPIC_MODEL` and `ANTHROPIC_SMALL_FAST_MODEL` to
+the cloud ids from `models.json`; for Hybrid it also adds `LOCALTOOLS_HYBRID=1`. For Local it writes the
+template as it stands. Everything else in the template is installed in every mode: the hooks, the
+permissions, and the four switches `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY`,
+`DISABLE_ERROR_REPORTING` and `DISABLE_AUTOUPDATER`.
 
 ---
 

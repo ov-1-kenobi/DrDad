@@ -4,17 +4,21 @@
 until a full `/design -> /taskmap -> /build` run is verified end to end on real hardware.
 Check your install any time with `dad-doctor.cmd`.
 
-*Local, offline Claude Code on your own GPU. The design document is the contract and every
-mode aligns to it. Start with **DrDad**; add **BMAD on top** when you need the full agile pipeline.*
+*Claude Code driven by a design document: on Anthropic's models by default (Cloud), with your GPU added as a
+co-processor (Hybrid), or with the loop on your own GPU and no connection (Local). The design document is the
+contract and every mode aligns to it. Start with **DrDad**; add **BMAD on top** when you need the full agile pipeline.*
 
-Run the real Claude Code agentic loop **inside VS Code**, driven by your local models via
-Ollama. No Anthropic account, no API key, no internet after first setup. The loop is
+Run the real Claude Code agentic loop **inside VS Code**. Cloud (the default) drives it with Anthropic's
+models and needs your Anthropic login and a connection in every session; Hybrid is Cloud plus the
+`local_generate` tool on your GPU; Local drives it with your local models via Ollama - no Anthropic account,
+no API key, no internet after first setup. The loop is
 **design-doc-driven**: `/design` writes the spec into self-contained stories -> lock it ->
-`/spec` / `/build` implement it, fully on your RTX 5080.
+`/spec` / `/build` implement it (on a Local install, fully on your RTX 5080).
 
 ## Architecture (deliberately minimal)
 
-- **Claude Code engine** (Node - unavoidable, it's the harness) talks to **Ollama** for the model.
+- **Claude Code engine** (Node - unavoidable, it's the harness) talks to **Anthropic** for the model in Cloud
+  (the default) and Hybrid, and to **Ollama** in Local.
 - **Native tools** cover files, shell, **git**, and code search - no MCP needed for those.
 - **One C# MCP server** (`local-tools/`) adds the only things not built in: datasheet RAG,
   URL ingest, and web search. You can open it in Visual Studio and tweak it.
@@ -29,15 +33,20 @@ Ollama. No Anthropic account, no API key, no internet after first setup. The loo
    double-click  install.cmd          (Explorer-friendly launcher)
    or:  powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
+   On a machine with no earlier install, no flag installs Cloud (the default); add `-Hybrid` or `-Local` for
+   the other modes. A no-flag re-run keeps an installed Hybrid or Local mode; `-Cloud` switches back.
    It detects its own location, so the folder can live anywhere. It does everything: builds the
-   64K-context model + the C# server, installs the Claude Code engine + VS Code extension, installs
+   C# server, installs the Claude Code engine + VS Code extension, installs
    the global commands/agents and `settings.json` (**paths auto-fixed** to wherever the folder is),
-   and tunes Ollama. It checks prerequisites first and warns about anything missing.
-3. **Restart Ollama** (quit from the system tray, reopen) so the tuning + `qwen3-coder-next-cc` are live.
+   and - on a Local install - builds the 64K-context model; a Local or Hybrid install also tunes Ollama.
+   It checks prerequisites first and warns about anything missing.
+3. **Local and Hybrid installs: restart Ollama** (quit from the system tray, reopen) so the tuning (and, on Local, `qwen3-coder-next-cc`) is live.
 4. Scaffold a project (stack-agnostic): `new-project.cmd` (or `/scaffold`) -> open in VS Code -> `/design`
    (picks `docs/DESIGN.md` or `docs/TEDD.md`; stack decided FIRST, then requirements/epics/contracts) -> lock -> `/spec` `/build`.
 
-Unplug the internet after step 2 - everything from here is local. `install.ps1` is safe to re-run.
+On a Local install you can unplug the internet after step 2 - everything from here is local. A Cloud install
+(the default) or a Hybrid one needs your Anthropic login and a connection in every session.
+`install.ps1` is safe to re-run.
 
 ## Install once, use everywhere (folder lifecycle)
 
@@ -57,7 +66,7 @@ Unplug the internet after step 2 - everything from here is local. `install.ps1` 
 
 | File | Role |
 |------|------|
-| `settings.json` | **The core config.** The `env` block redirects Claude Code to Ollama, picks models, forces offline mode. The extension reads it automatically. |
+| `settings.json` | **The Local-shaped install template**, not a record of your install. Its `env` block carries `ANTHROPIC_BASE_URL` = `http://localhost:11434` (Ollama) and the model `devstral-cc`. `install.ps1` reads it, rewrites the hook paths and writes the result to `%USERPROFILE%\.claude\settings.json`: for Cloud and Hybrid it first removes `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY` and sets `ANTHROPIC_MODEL` and `ANTHROPIC_SMALL_FAST_MODEL` to the cloud ids from `models.json`; for Hybrid it also adds `LOCALTOOLS_HYBRID=1`; for Local it writes the template as it stands. Everything else in the template (hooks, permissions, the four `DISABLE_TELEMETRY`-style switches) is installed in every mode. The extension reads the installed file automatically. |
 | `models.json` | **Single source of truth for models**: alias, `-cc` variant name, upstream tag, role, approx VRAM, which get auto-pulled, which is default, and the `num_ctx` every variant needs (Ollama defaults to ~4K and breaks the agent loop). Add a model = one JSON entry. |
 | `sync-models.ps1` / `.cmd` | Reconciles Ollama with `models.json`: pulls bases, **generates** each `-cc` Modelfile, builds the variants, prints a table (`-Report` to look without changing, `-All` to pull the big optional ones, `-Only <alias>`). |
 | `dad-doctor.ps1` / `.cmd` | **Readiness check** (`brew doctor` style): prerequisites, Ollama + every declared model, the built server + its MCP tool list, the global install, and - with `-ProjectDir` - a project's wiring/index/git/hook. Read-only; prints the fix commands. |
@@ -100,13 +109,21 @@ Unplug the internet after step 2 - everything from here is local. `install.ps1` 
 
 ## How it works (one line)
 
-The extension is the same engine as the CLI and reads the same `settings.json` - so the
-`env` block alone points the whole thing at `localhost:11434` (Ollama).
+The extension is the same engine as the CLI and reads the same installed `settings.json` - so its
+`env` block alone decides where the loop goes: on a Local install it points the whole thing at
+`localhost:11434` (Ollama); on a Cloud or Hybrid install that redirect is absent and Claude Code uses its
+normal Anthropic login.
 
 ## Prerequisites (any Windows machine)
 
 `install.cmd` **checks** for these and warns, but does NOT install them - set them up first.
 (Windows 10/11. The scripts are Windows-only; the C# server itself is cross-platform .NET.)
+
+The list below is written for a Local install. The Node, VS Code and .NET SDK entries apply in every mode;
+Ollama is required for Local and for Hybrid (`local_generate`) and optional for Cloud: without it
+`search_datasheets`, indexing and `describe_image` fail, and `dad docs-find` falls back to a literal scan.
+The main-model pull and the model-size note apply to Local only. Cloud and Hybrid also need your Anthropic
+login.
 
 - **Ollama** (recent build). Pull your main model: `ollama pull qwen3-coder-next:q4_K_M`.
   install pulls the smaller `qwen3:14b`, `nomic-embed-text`, and `gemma3:4b` for you.
@@ -118,7 +135,9 @@ The extension is the same engine as the CLI and reads the same `settings.json` -
 - **.NET 8+ SDK** - only for the RAG tools (the C# server). The core Claude-Code-on-Ollama loop works
   without it; you'd just lose `search_datasheets` / `ingest_url` / `web_search`.
 
-Internet is needed *during* install (model pulls, NuGet, npm, the extension). Offline after that.
+Internet is needed *during* install (model pulls, NuGet, npm, the extension). After that only a Local install
+works without a connection: Cloud and Hybrid send the agent loop to Anthropic in every session, and
+`web_search`, `ingest_url`, `/research` and security-agent need the internet in any mode when they are used.
 
 ### Quick install of the prerequisites (native Windows, via winget)
 ```
@@ -171,15 +190,16 @@ this before you install it on a machine you use for other work:
 
 | What it changes | Scope | Reversible by |
 |---|---|---|
-| `%USERPROFILE%\.claude\settings.json` - **redirects Claude Code to Ollama** | **GLOBAL - every project on the machine** | `uninstall.cmd` (restores `settings.json.bak`) |
+| `%USERPROFILE%\.claude\settings.json` - replaced by the kit's settings (hooks, permissions, model ids) in every mode; **a Local install also redirects Claude Code to Ollama** | **GLOBAL - every project on the machine** | `uninstall.cmd` (restores `settings.json.bak`) |
 | `%USERPROFILE%\.claude\commands\*.md`, `agents\*.md` | GLOBAL - the 17 commands / 18 agents appear everywhere | `uninstall.cmd` |
 | `OLLAMA_FLASH_ATTENTION` / `KV_CACHE_TYPE` / `KEEP_ALIVE` User env vars | machine | `uninstall.cmd -Full` |
 | Ollama `-cc` model variants | machine | `uninstall.cmd -Full` |
 | Per project: `CLAUDE.md`, `.mcp.json`, `docs/`, `.gitignore`, `.git/hooks/pre-commit` | that project | delete / `git` |
 
-**The one to think about:** because `ANTHROPIC_BASE_URL` is set globally, *every* Claude Code session on
-that machine goes to local Ollama - including projects that have nothing to do with DrDad. That is the point
-on a dedicated offline box, but if you also want to use cloud Claude there, scope it instead: move the
+**The one to think about (Local installs only):** because a Local install sets `ANTHROPIC_BASE_URL` globally,
+*every* Claude Code session on that machine goes to local Ollama - including projects that have nothing to do
+with DrDad. (A Cloud or Hybrid install removes `ANTHROPIC_BASE_URL`, so there is no redirect.) That is the
+point on a dedicated Local-mode box, but if you also want to use cloud Claude there, scope it instead: move the
 `env` block into a **project-level** `.claude/settings.json` inside your DrDad projects and remove it from the
 global file. Claude Code reads project settings over global ones, so DrDad projects go local while everything
 else stays normal.
@@ -194,7 +214,8 @@ else stays normal.
 
 **Intentional divergences**, so they don't surprise anyone:
 - The kit tells agents to use `local-tools`' `web_search` / `ingest_url` instead of built-in
-  `WebSearch`/`WebFetch` - the built-ins require Anthropic and don't work against Ollama.
+  `WebSearch`/`WebFetch` - the built-ins require Anthropic and don't work against Ollama, which is what a
+  Local install runs the loop on.
 - Model variants use a `-cc` suffix (`devstral-cc`); upstream tags use `:` (`devstral`), so they never clash.
 - Secret allowlisting accepts the standard markers (`pragma: allowlist secret`, `gitleaks:allow`,
   `trufflehog:ignore`, `nosec`) as well as `DAD-ALLOW-SECRET`.
