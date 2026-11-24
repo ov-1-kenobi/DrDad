@@ -360,6 +360,7 @@ T46.13 -> T46.17 (needs T46.13) [both WAIT FOR THE HUMAN]
 T47.1 -> T47.2 (needs T47.1) -> T47.3 (needs T47.2) -> T47.4 (needs T47.3)
 (added 2026-11-24; Story S47 - release 0.62.0. Chained because all three edit test-kit.ps1.)
 T46.19 (needs T47.2)
+T46.20 (needs T47.4)
 T48.1 (needs T47.4) -> T48.2 (needs T48.1) -> T48.3 (needs T48.2) -> T48.4 (needs T48.3) -> T48.5 (needs T48.4) -> T48.6 (needs T48.5)
 (added 2026-11-24; Story S48 - release 0.62.0. Chained because every task adds a case to test-kit.ps1.)
 T49.1 (needs T48.6) -> T49.3 (needs T49.1)
@@ -3635,6 +3636,13 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** T47.2
 - **Refs:** review of 2026-11-24; Story S47 Dev notes.
 
+### [ ] T46.20 - three small defects seen while building S47: a locked file under `_tmp\` fails the secret scan, the ratchet's older scan excludes by the whole path, and close-unit stops on a locked source file   (Story S46)
+- **Goal:** each of the three is either fixed with a case that fails without the fix, or closed as "works as intended" with the reason written here.
+- **Touches:** `scan-secrets.ps1`, `ratchet.ps1`, `close-unit.ps1`, `test-kit.ps1` - whichever the findings below turn out to need.
+- **Do:** (1) `scan-secrets.ps1 -Path <kit>` throws "The process cannot access the file ... because it is being used by another process" when a file under `_tmp\` is held open by another process (seen 2026-11-24: a log being written into `_tmp\` during a filtered suite run made the case `package-kit produces a clean, installable copy` fail, because `package-kit.ps1` line 33 runs the scan over the whole kit). Decide: should a whole-tree scan skip `_tmp\` (it is git-ignored scratch and never packaged), or report an unreadable file as a named WARN instead of throwing? A scanner that cannot read a file must not report it clean without saying so. (2) `ratchet.ps1`'s scan for the non-PowerShell languages matches its excluded folder names (`bin`, `obj`, `node_modules`, `.git`, `.claude`) anywhere in the FULL path, including the path that leads to the project: a project at `...\z\bin\proj` with one `[Fact]` counts 0 tests (measured 2026-11-24 by qa on T47.4). The `.ps1` scan added by T47.4 matches only below the project. Changing the older scan can RAISE a count, never lower it - confirm that, then align it. (3) With a `.cs` file held open exclusively, `close-unit.ps1` stopped at about line 784 with a NativeCommandError (exit 1, nothing ticked) instead of taking the fail-open branch at about lines 790-793 (seen once in a qa fixture on T47.4, not investigated). Reproduce it first; if it does not reproduce, say so and close this item.
+- **Acceptance:** the task report has one line per item (fixed, with the case name; or intended, with the reason); `test-kit.ps1` prints `0 failed`.
+- **Depends on:** T47.4
+- **Refs:** dev and qa reports on T47.3 and T47.4, 2026-11-24.
 ### [x] T47.1 - tidy.ps1 compares tracked and swept files in one long-path form; a case with a real 8.3 short path   (Story S47)
 - **Goal:** `tidy.ps1 -Fix -TmpOnly` never sweeps a file git tracks under `_tmp\` when `-ProjectDir` arrives in 8.3 short form (story AC1).
 - **Touches:** `tidy.ps1`, `test-kit.ps1`
