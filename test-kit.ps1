@@ -9422,6 +9422,37 @@ Test-Case "0.60.0 #18: a STORY close sweeps old scratch out of _tmp\ (a task clo
   } finally { Remove-Sandbox $sb }
 }
 
+# Review of 2026-11-24: a project path in 8.3 SHORT form (C:\Users\KOVERM~1\...) made the tracked-file list
+# miss. Resolve-Path keeps the short form, Get-ChildItem's FullName is always the long one, so no swept file
+# ever matched a tracked one and tidy deleted a file git tracks. The case above only ever used a long path.
+Test-Case "S47 AC1: tidy -TmpOnly given an 8.3 short project path keeps the git-tracked file under _tmp\ and sweeps the untracked one" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  # longer than 8 characters and with a space, so the volume has to generate a short name for it
+  $long = Join-Path $sb "short path project"; New-Item -ItemType Directory -Force "$long\docs","$long\_tmp" | Out-Null
+  "# Project: t" | Set-Content "$long\CLAUDE.md" -Encoding UTF8
+  $longFull = (Get-Item -LiteralPath $long).FullName
+  $short = [string](cmd /c "for %I in (`"$long`") do @echo %~sI" | Select-Object -First 1)
+  $short = $short.Trim()
+  # Skip-Case travels as an exception, so it is called BEFORE the case's own try
+  if (-not $short -or -not (Test-Path -LiteralPath $short) -or $short -eq $longFull) {
+    Remove-Sandbox $sb
+    Skip-Case "8.3 short names are disabled on the volume that holds TEMP"
+  }
+  try {
+    $then = (Get-Date).AddHours(-9)
+    "a" | Set-Content "$long\_tmp\a.txt"; (Get-Item "$long\_tmp\a.txt").LastWriteTime = $then; (Get-Item "$long\_tmp\a.txt").CreationTime = $then
+    Push-Location $long; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false; git add -A; git -c user.name=t -c user.email=t@t commit -q -m "tracks _tmp"
+    $ErrorActionPreference = $prev; Pop-Location
+    "b" | Set-Content "$long\_tmp\b.txt"; (Get-Item "$long\_tmp\b.txt").LastWriteTime = $then; (Get-Item "$long\_tmp\b.txt").CreationTime = $then
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "tidy.ps1") -ProjectDir $short -Fix -TmpOnly -OlderThanHours 1 | Out-String)
+    Assert (Test-Path "$long\_tmp\a.txt") "a git-tracked file under _tmp\ was swept when -ProjectDir was the short form '$short':`n$o"
+    Assert (-not (Test-Path "$long\_tmp\b.txt")) "the untracked old file beside the tracked one was kept:`n$o"
+    Assert ($o -match 'tracked by git and were left alone') "the tracked file was kept but tidy did not say so:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "0.60.0 #16 (warning part): close-unit and dad-doctor WARN when the shell is elevated, and stay quiet when it is not" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox

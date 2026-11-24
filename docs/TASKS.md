@@ -3631,7 +3631,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Acceptance:** a table in the task report names every script above as fixed or as checked-and-unaffected; each fixed script has a short-path case that fails without the fix; `test-kit.ps1` prints `0 failed`.
 - **Depends on:** T47.2
 - **Refs:** review of 2026-11-24; Story S47 Dev notes.
-### [ ] T47.1 - tidy.ps1 compares tracked and swept files in one long-path form; a case with a real 8.3 short path   (Story S47)
+### [x] T47.1 - tidy.ps1 compares tracked and swept files in one long-path form; a case with a real 8.3 short path   (Story S47)
 - **Goal:** `tidy.ps1 -Fix -TmpOnly` never sweeps a file git tracks under `_tmp\` when `-ProjectDir` arrives in 8.3 short form (story AC1).
 - **Touches:** `tidy.ps1`, `test-kit.ps1`
 - **Do:**
