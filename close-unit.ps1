@@ -36,7 +36,11 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $kit = $PSScriptRoot
-$proj = (Resolve-Path -LiteralPath $ProjectDir).Path
+# The LONG form, as tidy.ps1 takes it (review of 2026-11-24, short-form project path): Resolve-Path keeps an
+# 8.3 short path (C:\Users\KOVERM~1\...) while Get-ChildItem's FullName is always long, so the story-close
+# sweep and FullName.Substring($proj.Length) below worked from two different spellings of one folder.
+# The trim is guarded: a drive root trimmed to 'C:' is drive-RELATIVE (it means the cwd on C:, not C:\).
+$proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName; if ($proj.Length -gt [System.IO.Path]::GetPathRoot($proj).Length) { $proj = $proj.TrimEnd('\') }
 $notes = New-Object System.Collections.Generic.List[string]
 $problems = New-Object System.Collections.Generic.List[string]
 $warns = New-Object System.Collections.Generic.List[string]
@@ -93,7 +97,10 @@ function Invoke-Verify([string]$cmd) {
 function Test-BuildOutputCurrent([string]$lockedPath, [string]$projDir) {
   if (-not $lockedPath -or -not (Test-Path -LiteralPath $lockedPath -PathType Leaf)) { return $false }
   $stamp = (Get-Item -LiteralPath $lockedPath).LastWriteTime
-  $root = (Resolve-Path -LiteralPath $projDir).Path.TrimEnd('\','/')
+  # The LONG form (review of 2026-11-24, short-form project path): Resolve-Path keeps an 8.3 short path while
+  # FullName below is always long, so Substring($root.Length) cut inside the project path, not after it.
+  # The trim is guarded: a drive root trimmed to 'C:' is drive-RELATIVE (it means the cwd on C:, not C:\).
+  $root = (Get-Item -LiteralPath $projDir -Force).FullName; if ($root.Length -gt [System.IO.Path]::GetPathRoot($root).Length) { $root = $root.TrimEnd('\','/') }
   $inc = '*.cs','*.csproj','*.props','*.targets','*.razor','*.xaml'
   $files = Get-ChildItem -LiteralPath $root -Recurse -File -Include $inc -ErrorAction SilentlyContinue
   foreach ($f in $files) {

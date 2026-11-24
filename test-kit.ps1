@@ -9453,6 +9453,110 @@ Test-Case "S47 AC1: tidy -TmpOnly given an 8.3 short project path keeps the git-
   } finally { Remove-Sandbox $sb }
 }
 
+# The same review, through the real entry point: close-unit.ps1 kept the short form in $proj (Resolve-Path),
+# handed it to tidy at the story close and sliced long FullNames with its length.
+Test-Case "S47 AC2: a story close with -ProjectDir in 8.3 short form keeps tracked scratch, sweeps untracked scratch and leaves the tree clean" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  # the fixture lands in <sandbox>\long fixture folder\proj: a parent the volume has to give a short name
+  $p = New-PfFixture (Join-Path $sb "long fixture folder")
+  $pFull = (Get-Item -LiteralPath $p).FullName
+  $short = [string](cmd /c "for %I in (`"$p`") do @echo %~sI" | Select-Object -First 1)
+  $short = $short.Trim()
+  # Skip-Case travels as an exception, so it is called BEFORE the case's own try
+  if (-not $short -or -not (Test-Path -LiteralPath $short) -or $short -eq $pFull) {
+    Remove-Sandbox $sb
+    Skip-Case "8.3 short names are disabled on the volume that holds TEMP"
+  }
+  try {
+    New-Item -ItemType Directory -Force "$p\_tmp" | Out-Null
+    "keep" | Set-Content "$p\_tmp\keep.txt"
+    # the fixture's .gitignore lists _tmp/, so the tracked scratch file has to be forced in
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git -C $p add -f _tmp/keep.txt; git -C $p -c user.name=t -c user.email=t@t commit -q -m "tracks scratch"
+    $ErrorActionPreference = $prev
+    Assert ((git -C $p ls-files _tmp/keep.txt | Out-String).Trim()) "fixture: _tmp/keep.txt did not become a tracked file"
+    "old" | Set-Content "$p\_tmp\old-log.txt"
+    $then = (Get-Date).AddHours(-5)
+    foreach ($of in "$p\_tmp\keep.txt", "$p\_tmp\old-log.txt") { (Get-Item $of).LastWriteTime = $then; (Get-Item $of).CreationTime = $then }
+    $x = Invoke-Pf $short @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1 with -ProjectDir '$short':`n$($x.Out)"
+    $x = Invoke-Pf $short @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "story close with -ProjectDir '$short':`n$($x.Out)"
+    Assert (-not (Test-Path "$p\_tmp\old-log.txt")) "old untracked scratch survived a story close given the short path '$short':`n$($x.Out)"
+    Assert (Test-Path "$p\_tmp\keep.txt") "a git-tracked file under _tmp\ was swept by a story close given the short path '$short':`n$($x.Out)"
+    Assert (-not ((git -C $p status --porcelain | Out-String).Trim())) "the story close left the tree dirty"
+  } finally { Remove-Sandbox $sb }
+}
+
+# The same review, close-unit's own arithmetic. With the short form in $root / $proj, FullName.Substring(<short
+# length>) starts INSIDE the long project path, so the end of that path was read as the start of the file's
+# relative path. For a project under a folder named _tmp (or bin, obj, .git) every file then looked like
+# scratch or build output: a lock-blocked build counted as current although a source was newer, and a grade
+# card's citation of a real file was refused as missing. The AC2 case above cannot see either (tidy
+# normalises its own input), so this one fails when close-unit.ps1 goes back to Resolve-Path.
+Test-Case "S47: with a short-form project path under a folder named _tmp, a newer source still makes a locked build output stale and a grade-card citation still resolves" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  # "\_tmp\proj" is shorter than what the long folder name loses in its short form, so the slice lands before it
+  $p = Join-Path $sb "long fixture folder\_tmp\proj"
+  New-Item -ItemType Directory -Force "$p\docs","$p\src","$p\bin\Release","$p\tools","$p\grades" | Out-Null
+  $pFull = (Get-Item -LiteralPath $p).FullName
+  $short = [string](cmd /c "for %I in (`"$p`") do @echo %~sI" | Select-Object -First 1)
+  $short = $short.Trim()
+  # Skip-Case travels as an exception, so it is called BEFORE the case's own try
+  if (-not $short -or -not (Test-Path -LiteralPath $short) -or $short -eq $pFull) {
+    Remove-Sandbox $sb
+    Skip-Case "8.3 short names are disabled on the volume that holds TEMP"
+  }
+  try {
+    # the slice has to start at or before the "\" in front of "_tmp" ("\_tmp\proj" is 10 characters)
+    Assert ($pFull.Length - $short.Length -ge 10) "fixture: short form is not short enough to expose the slice ('$short' against '$pFull')"
+    # Test-BuildOutputCurrent, called the way close-unit calls it (locked output, project dir)
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "close-unit.ps1"), [ref]$null, [ref]$null)
+    $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-BuildOutputCurrent' }, $true)
+    Assert ($null -ne $fn) "Test-BuildOutputCurrent is not defined in close-unit.ps1"
+    . ([scriptblock]::Create($fn.Extent.Text))
+    "class A {}" | Set-Content "$p\src\a.cs"; "x" | Set-Content "$p\bin\Release\app.exe"
+    (Get-Item "$p\src\a.cs").LastWriteTime = (Get-Date).AddMinutes(-10)
+    (Get-Item "$p\bin\Release\app.exe").LastWriteTime = (Get-Date).AddMinutes(-5)
+    Assert (Test-BuildOutputCurrent "$p\bin\Release\app.exe" $short) "older sources should mean current (short project path '$short')"
+    "class B {}" | Set-Content "$p\src\b.cs"   # now, newer than the exe
+    Assert (-not (Test-BuildOutputCurrent "$p\bin\Release\app.exe" $short)) "a newer .cs was ignored: with the short project path '$short' every source looked as if it were under _tmp\"
+
+    # Test-GradeCard through the real entry point: the card cites a file by its leaf name; it exists once, in tools\
+    "# Stories`n`n### Story S1: One   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+    "# stub`n" | Set-Content "$p\tools\helper.ps1" -Encoding UTF8
+    ("# Grade - S1`n`n## Grade history`n| 1 | 2026-11-24 | A | initial |`n`n## Assessment`n" + ('detail. ' * 120) + " See ``helper.ps1:1``.`n## Suggestions`n1. none") |
+      Set-Content "$p\grades\S1_GRADE.md" -Encoding UTF8
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+    $ErrorActionPreference = $prev; Pop-Location
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "close-unit.ps1") -Id S1 -Title "One" -ProjectDir $short -NoReindex -SkipVerify -RequireGrade 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "a card citing helper.ps1:1 (it exists, in tools\) was refused with the short project path '$short':`n$out"
+    Assert (Select-String "$p\docs\STORIES.md" -Pattern 'Story S1.*Status: DONE' -Quiet) "did not mark the story DONE"
+  } finally { Remove-Sandbox $sb }
+}
+
+# The same review, second round: the long-form line first trimmed every trailing "\", which turned a drive
+# root (C:\) into 'C:' - drive-RELATIVE, so Push-Location, git -C and every child script given -ProjectDir
+# would act on the cwd of that drive. A real drive-root project needs a root or a subst mapping (a machine
+# change), so the guard is held at source level, and by tidy's refusal, which prints the path it took.
+Test-Case "S47: a drive-root project path is not trimmed to a drive-relative 'C:' (close-unit, tidy)" {
+  foreach ($f in "close-unit.ps1", "tidy.ps1") {
+    $ln = @([System.IO.File]::ReadAllLines((Join-Path $kit $f)) | Where-Object { $_ -match '^\s*\$proj\s*=\s*\(Get-Item -LiteralPath \$ProjectDir' })
+    Assert ($ln.Count -eq 1) "$f : expected ONE line assigning `$proj from Get-Item -LiteralPath `$ProjectDir, found $($ln.Count)"
+    Assert ($ln[0].Contains('GetPathRoot(')) "$f : the trim of `$proj is not guarded by the path root: $($ln[0])"
+    Assert (-not $ln[0].Contains(".FullName.TrimEnd('\')")) "$f : `$proj is trimmed unguarded, so a drive root becomes drive-relative: $($ln[0])"
+  }
+  # a dry run (no -Fix) that must be refused before it looks at anything; the refusal quotes the path as taken
+  $rootDir = $env:SystemDrive + '\'
+  $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "tidy.ps1") -ProjectDir $rootDir -TmpOnly 2>&1 | Out-String)
+  Assert ($LASTEXITCODE -eq 2 -and $o -match 'REFUSING') "tidy did not refuse the drive root '$rootDir' (exit $LASTEXITCODE):`n$o"
+  Assert ($o -match [regex]::Escape("REFUSING: '$rootDir'")) "tidy took the drive root as something other than '$rootDir':`n$o"
+}
+
 Test-Case "0.60.0 #16 (warning part): close-unit and dad-doctor WARN when the shell is elevated, and stay quiet when it is not" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox

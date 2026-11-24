@@ -32,7 +32,8 @@ $kit = $PSScriptRoot
 if (-not (Test-Path -LiteralPath $ProjectDir)) { Write-Host "ERROR: -ProjectDir does not exist: $ProjectDir" -ForegroundColor Red; exit 2 }
 # The LONG form, once. Resolve-Path keeps an 8.3 short path (C:\Users\KOVERM~1\...) while Get-ChildItem's
 # FullName is always long, so the tracked-file list below never matched and a tracked file was swept.
-$proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName.TrimEnd('\')
+# The trim is guarded, as in close-unit.ps1: a drive root trimmed to 'C:' is drive-RELATIVE (the cwd on C:).
+$proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName; if ($proj.Length -gt [System.IO.Path]::GetPathRoot($proj).Length) { $proj = $proj.TrimEnd('\') }
 # Same guard as free-locks: never operate on a root or home path; a real project has a CLAUDE.md/docs.
 $looksLikeProject = (Test-Path (Join-Path $proj "CLAUDE.md")) -or (Test-Path (Join-Path $proj "docs"))
 $depth = ($proj -split '[\\/]' | Where-Object { $_ }).Count
