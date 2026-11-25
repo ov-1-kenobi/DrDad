@@ -8,4 +8,5 @@ if "%~1"=="" (
   exit /b 1
 )
 "%~dp0local-tools\bin\Release\net8.0\local-tools.exe" --reindex "%~1"
-endlocal
+set "RC=%ERRORLEVEL%"
+endlocal & exit /b %RC%

@@ -53,7 +53,8 @@ Do:
    arrived - are exempt; never add a story to that file yourself.) If a story truly has no entry point
    (pure research, a docs-only story), say so and ask me - do not tag an arbitrary task.
    **A task only a HUMAN can do** (a live smoke test, a hardware check, a decision) is tagged `[human]` in
-   its title, so the open human gates can be counted and listed.3. Work out **dependencies** between tasks (and across stories) and a single build order that respects them.
+   its title, so the open human gates can be counted and listed.
+3. Work out **dependencies** between tasks (and across stories) and a single build order that respects them.
 4. Write/refresh **`docs/TASKS.md`** (in the corpus, so it gets indexed) using the structure below.
    Preserve any `[x]` done-state already in the file when regenerating, and keep existing task ids stable
    (only add new ids for new tasks) - grades and done-state are keyed by task id.

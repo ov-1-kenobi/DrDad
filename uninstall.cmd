@@ -8,6 +8,7 @@ echo  DrDad - uninstall
 echo ============================================================
 echo.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1" %*
+set "RC=%ERRORLEVEL%"
 echo.
 pause
-endlocal
+endlocal & exit /b %RC%

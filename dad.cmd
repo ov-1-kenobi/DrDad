@@ -21,7 +21,7 @@ REM     Shorter command lines are less for a 14-32B local model to get wrong.
 REM
 REM The individual <name>.cmd wrappers still exist and still work; this dispatches to them.
 
-setlocal EnableDelayedExpansion
+setlocal EnableExtensions DisableDelayedExpansion
 set "KIT=%~dp0"
 if "%KIT:~-1%"=="\" set "KIT=%KIT:~0,-1%"
 
@@ -31,16 +31,6 @@ if /i "%SUB%"=="-h" goto :usage
 if /i "%SUB%"=="--help" goto :usage
 if /i "%SUB%"=="help" goto :usage
 
-REM Collect the remaining arguments with their original quoting intact.
-shift
-set "ARGS="
-:collect
-if "%~1"=="" goto :resolve
-set "ARGS=!ARGS! %1"
-shift
-goto :collect
-
-:resolve
 REM Accept both `dad doctor` and `dad dad-doctor`; the kit's own scripts are named dad-*.
 set "TARGET=%KIT%\%SUB%.cmd"
 if exist "%TARGET%" goto :run
@@ -52,8 +42,42 @@ echo.
 goto :usage
 
 :run
-call "%TARGET%" %ARGS%
-exit /b %ERRORLEVEL%
+REM Hand the target everything after the subcommand EXACTLY as it was typed - the raw tail of the command
+REM line, which is what the target wrapper forwards when it is run by its own name.
+REM Until T46.23 a shift loop rebuilt the tail one numbered parameter at a time, and cmd.exe splits an
+REM unquoted parameter at a comma, a semicolon and an equals sign: `dad source-tier S010,S011 secondary`,
+REM the form source-tier and source-stats print as the next step, reached the script as three arguments.
+REM The loop also stopped at the first empty "" argument, and it ran with delayed expansion on, which
+REM removed every exclamation mark and caret an argument held.
+REM  1. The tail is captured with delayed expansion OFF and with NO quotes around the assignment, so what
+REM     the caller quoted is still inside quotes when cmd parses that line.
+REM  2. A marker is appended to the capture. An ampersand or a pipe that reaches this script OUTSIDE
+REM     quotes makes cmd end the assignment there and run the rest as a command of its own, and then the
+REM     marker is not at the end of what was captured. That is refused: the target is not run with half
+REM     of its arguments.
+REM  3. Delayed expansion is on only for the lines that take the marker and the subcommand off again; what
+REM     they produce is not parsed a second time. The text searched for is the first parameter as typed,
+REM     and only a name that resolved to an existing wrapper gets this far.
+REM  4. The target is run WITHOUT call, after delayed expansion is off again. call parses its line a
+REM     second time (a quoted caret arrives doubled, a lone percent sign disappears). Without call, control
+REM     does not come back here, so this script cannot pass an exit code on: the caller gets the exit code
+REM     of the LAST command the target wrapper runs. A wrapper that runs anything after its script line
+REM     (echo, pause, endlocal) has to keep the script's code and end with exit /b of it, or a failure
+REM     comes back as 0 - T46.23 (j) in test-kit.ps1 holds every wrapper in this folder to that.
+REM     The line after the hand-off is reached only when the target could not be started at all.
+set "ARGS="
+set ARGS=%* #dad-end#
+setlocal EnableDelayedExpansion
+if not "!ARGS:~-10!"==" #dad-end#" goto :split
+set "ARGS=!ARGS:~0,-10!"
+set "ARGS=!ARGS:*%1=!"
+endlocal & "%TARGET%" %ARGS%
+exit /b 1
+
+:split
+echo dad: cmd.exe cut the arguments at an ampersand or a pipe that was not inside double quotes, and ran
+echo      what followed it as a command of its own. '%SUB%' was NOT run. Put that argument in double quotes.
+exit /b 2
 
 :usage
 echo DrDad - one entry point for every kit operation. Works from Git Bash, cmd and PowerShell.

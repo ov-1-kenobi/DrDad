@@ -12831,6 +12831,436 @@ Test-Case "T46.22 (i): the grade cap binds when the -RequireGrade close itself w
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- T46.23: dad.cmd hands on the raw argument tail
+# dad.cmd rebuilt its arguments one numbered parameter at a time, and cmd.exe splits an unquoted parameter at
+# a comma, a semicolon and an equals sign: 'dad source-tier S010,S011 secondary' - the form source-tier and
+# source-stats print as the next step - reached the script as three arguments (found by qa on T46.18,
+# 2026-11-25). The suite had only ever run the comma list through 'powershell -File source-tier.ps1'.
+#
+# dad.cmd looks for its targets in its OWN folder, so the cases that have to see what a target receives put a
+# byte copy of the repo's dad.cmd beside a probe target in a sandbox. echoargs.cmd has the shape of every kit
+# wrapper (powershell -File <script> plus the raw tail); echoargs.ps1 prints each argument it was given as
+# [i]=<value> and exits N when its first argument is 'exitN'. dad-echoalias.cmd is the same wrapper under a
+# dad- name, for the alias route ('dad echoalias').
+function New-T4623EchoKit([string]$sb) {
+  $k = Join-Path $sb "kit"; New-Item -ItemType Directory -Force $k | Out-Null
+  Copy-Item -LiteralPath (Join-Path $kit "dad.cmd") -Destination (Join-Path $k "dad.cmd")
+  $ascii = New-Object System.Text.ASCIIEncoding
+  $probe = @(
+    '$i = 0',
+    'foreach ($a in $args) { [Console]::Out.WriteLine("[$i]=<$a>"); $i++ }',
+    'if ($args.Count -gt 0 -and "$($args[0])" -match ''^exit(\d+)$'') { exit [int]$Matches[1] }',
+    'exit 0')
+  [System.IO.File]::WriteAllText((Join-Path $k "echoargs.ps1"), (($probe -join "`n") + "`n"), $ascii)
+  $wrapper = "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0echoargs.ps1`" %*`r`n"
+  [System.IO.File]::WriteAllText((Join-Path $k "echoargs.cmd"), $wrapper, $ascii)
+  [System.IO.File]::WriteAllText((Join-Path $k "dad-echoalias.cmd"), $wrapper, $ascii)
+  return $k
+}
+# Emits one string per [i]=<value> line; callers wrap the call in @( ) so that none and one are arrays too.
+function Get-T4623Args([string]$out) {
+  foreach ($m in [regex]::Matches($out, '(?m)^\[\d+\]=<(.*)>\r?$')) { $m.Groups[1].Value }
+}
+# One cmd.exe command line, as it would be typed at a prompt (the shape the other dad.cmd cases use).
+function Invoke-T4623Cmd([string]$line) {
+  $out = (& cmd /c "$line 2>&1" | Out-String)
+  return [pscustomobject]@{ Out = $out; Code = $LASTEXITCODE; Got = @(Get-T4623Args $out) }
+}
+# The same from PowerShell: each element is one argument, as if it had been typed in quotes.
+function Invoke-T4623Ps([string]$exe, [string[]]$argList) {
+  $out = (& $exe @argList 2>&1 | Out-String)
+  return [pscustomobject]@{ Out = $out; Code = $LASTEXITCODE; Got = @(Get-T4623Args $out) }
+}
+function Assert-T4623Got($r, [string[]]$want, [string]$what) {
+  $g = @($r.Got) -join ' | '; $w = @($want) -join ' | '
+  Assert (@($r.Got).Count -eq @($want).Count -and $g -ceq $w) "$what - the target received $(@($r.Got).Count) argument(s) [$g], expected $(@($want).Count) [$w] (exit $($r.Code)):`n$($r.Out)"
+}
+# Git Bash, not WSL's bash.exe in System32: the one that ships beside the git on PATH.
+function Get-T4623GitBash {
+  $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $git) { return $null }
+  $dir = Split-Path $git.Path -Parent
+  foreach ($rel in @('..\bin\bash.exe', 'bash.exe', '..\..\bin\bash.exe')) {
+    $c = Join-Path $dir $rel
+    if (Test-Path -LiteralPath $c) { return (Resolve-Path -LiteralPath $c).Path }
+  }
+  return $null
+}
+
+Test-Case "T46.23 (a): 'dad source-tier S010,S011 secondary' reaches source-tier as ONE id list - two sources resolved, then the console refusal (exit 3) with the ledger untouched - from cmd.exe and from PowerShell" {
+  $sb = New-Sandbox
+  try {
+    $dadCmd = Join-Path $kit "dad.cmd"
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $today = (Get-Date -Format 'yyyy-MM-dd')
+    $ledger = @("# Sources","",
+      "| id | tier | fetched | title | url | published | tiered |",
+      "|---|---|---|---|---|---|---|",
+      "| S010 | unknown | $today | t4623 alpha | https://example.org/a | $today | |",
+      "| S011 | unknown | $today | t4623 beta | https://example.org/b | $today | |",
+      "| S012 | unknown | $today | t4623 gamma | https://example.org/c | $today | |")
+    $ledgerPath = Join-Path $p "docs\SOURCES.md"
+    [System.IO.File]::WriteAllText($ledgerPath, (($ledger -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $before = [System.IO.File]::ReadAllText($ledgerPath)
+    $check = {
+      param([string]$shell, [string]$o, [int]$code)
+      Assert ($o -notmatch 'positional parameter') "${shell}: the comma list was split on its way through dad.cmd - source-tier was handed 'secondary' as a third argument:`n$o"
+      Assert ($o -match "tier as 'secondary': 2 source\(s\)") "${shell}: 'dad source-tier S010,S011 secondary' did not resolve exactly two sources:`n$o"
+      Assert ($o -match '(?m)^\s+S010\s+t4623 alpha' -and $o -match '(?m)^\s+S011\s+t4623 beta' -and $o -notmatch 't4623 gamma') "${shell}: the two sources listed are not S010 and S011 of the fixture ledger:`n$o"
+      Assert ($code -eq 3 -and $o -match 'NOT changed') "${shell}: the run did not end at the console refusal (exit $code, expected 3):`n$o"
+      Assert ($o -match 'dad source-tier S010,S011 secondary') "${shell}: the refusal does not repeat the id list as it was typed:`n$o"
+      Assert ([System.IO.File]::ReadAllText($ledgerPath) -ceq $before) "${shell}: the ledger was changed although nobody was at a console"
+    }
+    # the line as source-tier and source-stats print it, typed at a cmd.exe prompt ...
+    $o = ('y' | & cmd /c "`"$dadCmd`" source-tier S010,S011 secondary -ProjectDir `"$p`" 2>&1" | Out-String)
+    & $check 'cmd.exe' $o $LASTEXITCODE
+    # ... and typed in PowerShell
+    $o = ('y' | & $dadCmd source-tier S010,S011 secondary -ProjectDir $p 2>&1 | Out-String)
+    & $check 'PowerShell' $o $LASTEXITCODE
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.23 (b): through dad.cmd an argument holding '=' and one holding ';' arrive whole, as a comma list does - the same arguments the target's own wrapper receives, from cmd.exe and from PowerShell" {
+  $sb = New-Sandbox
+  try {
+    $k = New-T4623EchoKit $sb
+    $want = @('-Key=val', 'a;b', 'S010,S011', 'x,y;z=1', 'last')
+    $tail = '-Key=val a;b S010,S011 x,y;z=1 last'
+    # the yardstick: the wrapper run by its own name
+    Assert-T4623Got (Invoke-T4623Cmd "`"$k\echoargs.cmd`" $tail") $want "fixture: 'echoargs.cmd $tail' from cmd.exe"
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs $tail"
+    Assert-T4623Got $r $want "cmd.exe: 'dad echoargs $tail'"
+    Assert ($r.Code -eq 0) "cmd.exe: 'dad echoargs $tail' exited $($r.Code), the target exited 0"
+    $r = Invoke-T4623Ps "$k\dad.cmd" (@('echoargs') + $want)
+    Assert-T4623Got $r $want "PowerShell: 'dad echoargs $tail'"
+    Assert ($r.Code -eq 0) "PowerShell: 'dad echoargs $tail' exited $($r.Code), the target exited 0"
+    # each of the three characters on its own, so a failure names the one that was split
+    foreach ($one in @('k=v', 'a;b', 'a,b')) {
+      Assert-T4623Got (Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs $one z") @($one, 'z') "cmd.exe: 'dad echoargs $one z'"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.23 (c): a quoted argument with spaces and a -Title holding parentheses arrive unchanged on the same line as a comma list" {
+  $sb = New-Sandbox
+  try {
+    $k = New-T4623EchoKit $sb
+    $title = 'fix (the) thing, part 2; a=b'
+    $want = @('-Id', 'T1.1', '-Title', $title, 'two words', 'S010,S011', '-Flag')
+    $tail = "-Id T1.1 -Title `"$title`" `"two words`" S010,S011 -Flag"
+    Assert-T4623Got (Invoke-T4623Cmd "`"$k\echoargs.cmd`" $tail") $want "fixture: 'echoargs.cmd $tail' from cmd.exe"
+    Assert-T4623Got (Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs $tail") $want "cmd.exe: 'dad echoargs $tail'"
+    Assert-T4623Got (Invoke-T4623Ps "$k\dad.cmd" (@('echoargs') + $want)) $want "PowerShell: 'dad echoargs $tail'"
+    # a kit folder whose own name has a space and parentheses: the target is still found and still handed the list
+    $k2 = Join-Path $sb "kit (copy) 2"
+    Copy-Item -LiteralPath $k -Destination $k2 -Recurse
+    Assert-T4623Got (Invoke-T4623Cmd "`"$k2\dad.cmd`" echoargs $tail") $want "cmd.exe, kit in '$k2': 'dad echoargs $tail'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.23 (d): 'dad' and 'dad help' still print the usage; a target's exit code comes back through dad and the dad- alias still resolves - each with a comma list on the line" {
+  $dadCmd = Join-Path $kit "dad.cmd"
+  foreach ($form in @('', 'help', '-h', '--help')) {
+    $u = (& cmd /c "`"$dadCmd`" $form 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 1) "'dad $form' exited $code - the usage exits 1"
+    Assert ($u -cmatch '(?m)^DrDad - one entry point' -and $u -match 'Usage: dad <subcommand> \[args\]' -and $u -match '(?m)^\s+dad source-tier S12 primary') "'dad $form' did not print the usage:`n$u"
+    # qa, T46.23: an unknown subcommand prints the usage and exits 1 as well, so the two checks above pass with
+    # the 'help' / '-h' / '--help' lines deleted from dad.cmd. The help forms are answered with the usage ALONE.
+    Assert ($u -notmatch 'unknown subcommand') "'dad $form' was answered as an unknown subcommand:`n$u"
+  }
+  $sb = New-Sandbox
+  try {
+    $k = New-T4623EchoKit $sb
+    # the target's exit code, non-zero and zero, from cmd.exe and from PowerShell
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs exit7 a,b"
+    Assert-T4623Got $r @('exit7', 'a,b') "cmd.exe: 'dad echoargs exit7 a,b'"
+    Assert ($r.Code -eq 7) "cmd.exe: the target exited 7, 'dad echoargs exit7 a,b' returned $($r.Code)"
+    $r = Invoke-T4623Ps "$k\dad.cmd" @('echoargs', 'exit7', 'a,b')
+    Assert-T4623Got $r @('exit7', 'a,b') "PowerShell: 'dad echoargs exit7 a,b'"
+    Assert ($r.Code -eq 7) "PowerShell: the target exited 7, 'dad echoargs exit7 a,b' returned $($r.Code)"
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs fine a,b"
+    Assert ($r.Code -eq 0) "cmd.exe: the target exited 0, 'dad echoargs fine a,b' returned $($r.Code):`n$($r.Out)"
+    # an empty tail is fine: the target runs with no arguments
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs"
+    Assert ($r.Code -eq 0 -and @($r.Got).Count -eq 0 -and -not $r.Out.Trim()) "'dad echoargs' with nothing after it: exit $($r.Code), output:`n$($r.Out)"
+    # 'dad echoalias' -> dad-echoalias.cmd, and the full name too
+    foreach ($sub in @('echoalias', 'dad-echoalias')) {
+      $r = Invoke-T4623Cmd "`"$k\dad.cmd`" $sub exit5 one,two `"three four`""
+      Assert-T4623Got $r @('exit5', 'one,two', 'three four') "cmd.exe: 'dad $sub exit5 one,two `"three four`"'"
+      Assert ($r.Code -eq 5) "cmd.exe: the target exited 5, 'dad $sub ...' returned $($r.Code)"
+    }
+    # an unknown subcommand: said so, then the usage, exit 1 - whatever follows it on the line
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" no-such-t4623 a,b"
+    Assert ($r.Code -eq 1 -and $r.Out -match "dad: unknown subcommand 'no-such-t4623'" -and $r.Out -match 'Usage: dad <subcommand>') "'dad no-such-t4623 a,b': exit $($r.Code), output:`n$($r.Out)"
+    # qa, T46.23: the subcommand is taken off the front of the tail ONCE and AS TYPED. Three one-line variants of
+    # that step passed every case above: removing every occurrence of the name (an argument equal to the
+    # subcommand vanished), and searching for the unquoted name or for %SUB% (a subcommand typed in quotes left
+    # its closing quote at the front of the tail).
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs echoargs x,y C:\x\echoargs"
+    Assert-T4623Got $r @('echoargs', 'x,y', 'C:\x\echoargs') "cmd.exe: 'dad echoargs echoargs x,y C:\x\echoargs' (the subcommand's name again among the arguments)"
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" `"echoargs`" exit7 a,b `"c d`""
+    Assert-T4623Got $r @('exit7', 'a,b', 'c d') "cmd.exe: 'dad `"echoargs`" exit7 a,b `"c d`"' (the subcommand typed in quotes)"
+    Assert ($r.Code -eq 7) "cmd.exe: the target exited 7, 'dad `"echoargs`" exit7 ...' returned $($r.Code)"
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" ECHOARGS echoargs a,b"
+    Assert-T4623Got $r @('echoargs', 'a,b') "cmd.exe: 'dad ECHOARGS echoargs a,b' (the subcommand typed in another case than the argument)"
+    # qa, T46.23: a name that passes 'if exist' but cannot be started (a wildcard does) is not success - the line
+    # after the hand-off is the only thing that says so.
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoarg? a,b"
+    Assert ($r.Code -ne 0 -and @($r.Got).Count -eq 0) "'dad echoarg? a,b' (no such wrapper can be started): exit $($r.Code), the target received [$(@($r.Got) -join ' | ')]:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.23 (e): an exclamation mark, a caret and a percent sign inside quotes, '/?', an empty `"`" argument and a quoted title holding < > ; & | reach the target as typed" {
+  # Before T46.23: the loop ran with delayed expansion on (every ! and ^ was removed), 'call' parsed the line a
+  # second time (a lone % disappeared, and '/?' printed CALL's own help instead of running the target), the
+  # loop's end test stopped at the first "" and dropped what followed, and a quoted & | < or > was re-parsed
+  # outside its quotes (the close-unit -Title entry in docs\RECIPES.md).
+  $sb = New-Sandbox
+  try {
+    $k = New-T4623EchoKit $sb
+    $cwd = Join-Path $sb "cwd"; New-Item -ItemType Directory -Force $cwd | Out-Null
+    $title = 'the kit commits as DrDad <drdad@local>; one & two | three'
+    $want = @('hi! there', 'a^b c', '50% off', '/?', 'a', '', 'b', '-Title', $title)
+    $tail = "`"hi! there`" `"a^b c`" `"50% off`" /? a `"`" b -Title `"$title`""
+    Push-Location $cwd
+    try {
+      $direct = Invoke-T4623Cmd "`"$k\echoargs.cmd`" $tail"
+      $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs $tail"
+      # PowerShell 5.1 does not pass an empty-string argument to a native command at all, so that one is cmd-only
+      $wantPs = @($want | Where-Object { $_ -ne '' })
+      $rp = Invoke-T4623Ps "$k\dad.cmd" (@('echoargs') + $wantPs)
+    } finally { Pop-Location }
+    Assert-T4623Got $direct $want "fixture: 'echoargs.cmd $tail' from cmd.exe"
+    Assert-T4623Got $r $want "cmd.exe: 'dad echoargs $tail'"
+    Assert-T4623Got $rp $wantPs "PowerShell: 'dad echoargs' with the same arguments"
+    $left = @(Get-ChildItem -LiteralPath $cwd -Force | ForEach-Object { $_.Name })
+    Assert ($left.Count -eq 0) "a < or > inside a quoted argument was run as a redirect - the folder the command was typed in now holds: $($left -join ', ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.23 (f): an ampersand that reaches dad.cmd OUTSIDE quotes is refused (exit 2) and the target is not run with the half that was left; the same ampersand inside quotes arrives" {
+  # cmd.exe ends a command at an unquoted & before any script can see it, so what follows is run as a command
+  # of its own. That cannot be prevented from inside a .cmd; what dad.cmd can do is not run the target with a
+  # cut-off argument list and exit 0 (close-unit with half a -Title would close the unit).
+  $sb = New-Sandbox
+  try {
+    $k = New-T4623EchoKit $sb
+    $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs first a^&echo T4623-SPLIT"
+    Assert (@($r.Got).Count -eq 0) "the target was run with a cut-off argument list [$(@($r.Got) -join ' | ')]:`n$($r.Out)"
+    Assert ($r.Code -eq 2) "an argument list cut at an unquoted ampersand: exit $($r.Code), expected 2:`n$($r.Out)"
+    Assert ($r.Out -match "'echoargs' was NOT run" -and $r.Out -match 'double quotes') "the refusal does not say that the target was not run and that the argument needs double quotes:`n$($r.Out)"
+    Assert-T4623Got (Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs first `"a & b`"") @('first', 'a & b') "cmd.exe: 'dad echoargs first `"a & b`"'"
+    # qa, T46.23: the pipe the refusal names. cmd runs the assignment in a child process, so NOTHING is captured -
+    # and an ARGS the caller's environment happens to hold must not stand in for it (dad.cmd clears it first;
+    # with that line deleted every case above still passed).
+    $env:ARGS = 'echoargs T4623-STALE #dad-end#'
+    try { $r = Invoke-T4623Cmd "`"$k\dad.cmd`" echoargs first a^|findstr T4623-NOTHING" } finally { Remove-Item Env:\ARGS -ErrorAction SilentlyContinue }
+    Assert (@($r.Got).Count -eq 0) "an argument list cut at an unquoted pipe: the target was run with [$(@($r.Got) -join ' | ')]:`n$($r.Out)"
+    Assert ($r.Code -eq 2 -and $r.Out -match "'echoargs' was NOT run") "an argument list cut at an unquoted pipe: exit $($r.Code), expected the refusal (2):`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.23 (g): from Git Bash './dad.cmd <sub> <args>' hands the target a comma list, ';' and '=', a quoted argument, parentheses, ! ^ % and the exit code" {
+  $bash = Get-T4623GitBash
+  if (-not $bash) { Skip-Case "Git Bash (bash.exe beside the git on PATH) was not found" }
+  $sb = New-Sandbox
+  try {
+    $k = New-T4623EchoKit $sb
+    $want = @('S010,S011', 'a;b', 'k=v', 'two words', '-Title', 'fix (the) thing', 'hi! a^b 50%', 'x <drdad@local>; y')
+    $typed = Join-Path $sb "typed.sh"
+    $lines = @(
+      "./dad.cmd echoargs S010,S011 'a;b' 'k=v' 'two words' -Title 'fix (the) thing' 'hi! a^b 50%' 'x <drdad@local>; y'",
+      'echo "rc1=$?"',
+      './dad.cmd echoargs exit7 a,b',
+      'echo "rc2=$?"')
+    [System.IO.File]::WriteAllText($typed, (($lines -join "`n") + "`n"), (New-Object System.Text.ASCIIEncoding))
+    Push-Location $k
+    try { $out = (& $bash $typed 2>&1 | Out-String) } finally { Pop-Location }
+    $r = [pscustomobject]@{ Out = $out; Code = $LASTEXITCODE; Got = @(Get-T4623Args $out) }
+    Assert-T4623Got $r ($want + @('exit7', 'a,b')) "Git Bash: the two './dad.cmd echoargs ...' lines"
+    Assert ($out -match '(?m)^rc1=0\r?$' -and $out -match '(?m)^rc2=7\r?$') "Git Bash: the exit codes are not 0 and then the target's 7:`n$out"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.23 (h): taskmap-agent.md step 3 starts its own line - it was glued to the end of step 2's last sentence, so the numbered list lost a step" {
+  $text = [System.IO.File]::ReadAllText((Join-Path $kit "global\agents\taskmap-agent.md"))
+  Assert ($text -match '(?m)^3\. Work out \*\*dependencies\*\*') "global\agents\taskmap-agent.md: '3. Work out **dependencies**' does not start a line"
+  $steps = @([regex]::Matches($text, '(?m)^(\d+)\. ') | ForEach-Object { [int]$_.Groups[1].Value })
+  Assert ($steps.Count -ge 4 -and ($steps[0..3] -join ',') -eq '1,2,3,4') "global\agents\taskmap-agent.md: the numbered steps that start a line begin [$($steps -join ',')], expected 1,2,3,4,..."
+  Assert ($text -notmatch 'listed\.3\. Work out') "global\agents\taskmap-agent.md: step 3 is still glued to '...counted and listed.'"
+}
+
+Test-Case "T46.23 (i): a failing subcommand's exit code reaches the caller through dad.cmd also when its wrapper does not END at the script line (use-model.cmd, reindex.cmd, uninstall.cmd, install.cmd, use-fast.cmd, use-quality.cmd) - through dad from cmd.exe and from PowerShell, and by the wrapper's own name" {
+  # Added by qa on T46.23 (2026-11-25). Until T46.23 dad.cmd ran its target with 'call' and then ended with
+  # 'exit /b %ERRORLEVEL%', so it returned the script's exit code whatever the wrapper did after its script line.
+  # Run without 'call', the exit code of the cmd.exe process is that of the LAST command the wrapper runs:
+  # use-model.cmd and uninstall.cmd go on with 'echo.', 'pause' and 'endlocal', reindex.cmd with 'endlocal', and
+  # that leaves 0 - 'dad use-model <unknown alias>' and a failed 'dad reindex <dir>' came back as success (the
+  # case "ONE shell-neutral entry point: dad <subcommand>, from any shell" calls exit codes the whole contract).
+  # Byte copies of the repo's dad.cmd and of the two such wrappers the usage text names, beside a STUB
+  # use-model.ps1 that prints its arguments and exits 7. Nothing real is switched or indexed: %~dp0 is the
+  # sandbox, and reindex.cmd finds no local-tools.exe there, so the command it runs fails to start.
+  $sb = New-Sandbox
+  try {
+    $k = Join-Path $sb "kit"; New-Item -ItemType Directory -Force $k | Out-Null
+    foreach ($f in @('dad.cmd', 'use-model.cmd', 'reindex.cmd')) { Copy-Item -LiteralPath (Join-Path $kit $f) -Destination (Join-Path $k $f) }
+    $stub = "[Console]::Out.WriteLine('T4623-STUB ' + (`$args -join '|'))`nexit 7`n"
+    [System.IO.File]::WriteAllText((Join-Path $k "use-model.ps1"), $stub, (New-Object System.Text.ASCIIEncoding))
+    # stdin is a pipe here, never the console: use-model.cmd ends with 'pause'
+    $o = ('' | & cmd /c "`"$k\dad.cmd`" use-model no-such-alias 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($o -match 'T4623-STUB no-such-alias') "fixture: 'dad use-model no-such-alias' did not run the stub use-model.ps1 in the sandbox:`n$o"
+    Assert ($code -eq 7) "cmd.exe: use-model.ps1 exited 7, 'dad use-model no-such-alias' returned $code"
+    $o = ('' | & "$k\dad.cmd" use-model no-such-alias 2>&1 | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 7) "PowerShell: use-model.ps1 exited 7, 'dad use-model no-such-alias' returned $code"
+    $o = ('' | & cmd /c "`"$k\dad.cmd`" reindex `"$sb\no-such-docs`" 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -ne 0) "cmd.exe: reindex.cmd could not start local-tools.exe, and 'dad reindex <dir>' returned 0:`n$o"
+
+    # T46.23 follow-up: fixed at the source. Each such wrapper now keeps its script's exit code and ends with
+    # 'exit /b' of it, so the code comes back through dad.cmd AND when the wrapper is run by its own name (until
+    # then every one of these returned 0 by its own name, whatever its script did - install.cmd too, which
+    # printed "Installer exited with code N" and then exited 0).
+    # uninstall.cmd, install.cmd, use-fast.cmd and use-quality.cmd join the two above: byte copies beside STUB
+    # scripts. The real install.ps1 / uninstall.ps1 / use-model.ps1 are never run here (DESIGN R35): a wrapper
+    # starts the script in its OWN folder and nothing else, and that folder is this sandbox - which is checked
+    # before anything is run.
+    foreach ($f in @('uninstall.cmd', 'install.cmd', 'use-fast.cmd', 'use-quality.cmd')) { Copy-Item -LiteralPath (Join-Path $kit $f) -Destination (Join-Path $k $f) }
+    $writeStubs = {
+      param([int]$exitCode)
+      foreach ($s in @('use-model', 'uninstall', 'install')) {
+        $text = "[Console]::Out.WriteLine('T4623-STUB-$s ' + (`$args -join '|'))`nexit $exitCode`n"
+        [System.IO.File]::WriteAllText((Join-Path $k "$s.ps1"), $text, (New-Object System.Text.ASCIIEncoding))
+      }
+    }
+    & $writeStubs 7
+    $kLong = (Get-Item -LiteralPath $k).FullName; $tempLong = (Get-Item -LiteralPath $env:TEMP).FullName
+    Assert ($kLong.StartsWith($tempLong, [StringComparison]::OrdinalIgnoreCase) -and $kLong -ne $kit) "fixture: the wrapper copies are not in a sandbox under TEMP ($kLong)"
+    foreach ($s in @('use-model', 'uninstall', 'install')) {
+      Assert ([System.IO.File]::ReadAllText((Join-Path $k "$s.ps1")).StartsWith("[Console]::Out.WriteLine('T4623-STUB-$s ")) "fixture: $k\$s.ps1 is not the stub"
+    }
+    $runs = @(
+      @{ Sub = 'use-model';   Tail = 'x,y'; Mark = 'T4623-STUB-use-model x,y' },
+      @{ Sub = 'use-fast';    Tail = '';    Mark = 'T4623-STUB-use-model fast' },
+      @{ Sub = 'use-quality'; Tail = '';    Mark = 'T4623-STUB-use-model quality' },
+      @{ Sub = 'uninstall';   Tail = 'x,y'; Mark = 'T4623-STUB-uninstall x,y' },
+      @{ Sub = 'install';     Tail = 'x,y'; Mark = 'T4623-STUB-install x,y' })
+    foreach ($x in $runs) {
+      $typed = ("$($x.Sub) $($x.Tail)").Trim()
+      # by its own name
+      $o = ('' | & cmd /c "`"$k\$($x.Sub).cmd`" $($x.Tail) 2>&1" | Out-String); $code = $LASTEXITCODE
+      Assert ($o.Contains($x.Mark)) "fixture: '$($x.Sub).cmd $($x.Tail)' did not run the stub script in the sandbox:`n$o"
+      Assert ($code -eq 7) "cmd.exe: the script exited 7, '$($x.Sub).cmd $($x.Tail)' run by its own name returned $code"
+      # through dad, from cmd.exe and from PowerShell
+      $o = ('' | & cmd /c "`"$k\dad.cmd`" $typed 2>&1" | Out-String); $code = $LASTEXITCODE
+      Assert ($o.Contains($x.Mark)) "fixture: 'dad $typed' did not run the stub script in the sandbox:`n$o"
+      Assert ($code -eq 7) "cmd.exe: the script exited 7, 'dad $typed' returned $code"
+      $argList = @($x.Sub); if ($x.Tail) { $argList += $x.Tail }
+      $o = ('' | & "$k\dad.cmd" @argList 2>&1 | Out-String); $code = $LASTEXITCODE
+      Assert ($code -eq 7) "PowerShell: the script exited 7, 'dad $typed' returned $code"
+    }
+    # install.cmd still says which code the installer ended with, and now returns it as well
+    $o = ('' | & cmd /c "`"$k\install.cmd`" x,y 2>&1" | Out-String)
+    Assert ($o -match 'Installer exited with code 7\.') "install.cmd no longer prints 'Installer exited with code 7.':`n$o"
+    # what a caller's && / || sees: the failure branch (with the code lost it took the success branch)
+    $o = ('' | & cmd /c "`"$k\dad.cmd`" use-model x,y && echo T4623-AND || echo T4623-OR 2>&1" | Out-String)
+    Assert ($o -match 'T4623-OR' -and $o -notmatch 'T4623-AND') "'dad use-model x,y && ... || ...' took the success branch although use-model.ps1 exited 7:`n$o"
+    # reindex.cmd by its own name: the program it cannot start is a failure there too, the same code as through dad
+    $o = ('' | & cmd /c "`"$k\reindex.cmd`" `"$sb\no-such-docs`" 2>&1" | Out-String); $direct = $LASTEXITCODE
+    $o = ('' | & cmd /c "`"$k\dad.cmd`" reindex `"$sb\no-such-docs`" 2>&1" | Out-String); $viaDad = $LASTEXITCODE
+    Assert ($direct -ne 0 -and $direct -eq $viaDad) "reindex.cmd could not start local-tools.exe: by its own name it returned $direct, through dad $viaDad (expected the same non-zero code)"
+    # the usage paths keep their exit 1 and run no script
+    foreach ($line in @("`"$k\use-model.cmd`"", "`"$k\dad.cmd`" use-model", "`"$k\reindex.cmd`"", "`"$k\dad.cmd`" reindex")) {
+      $o = ('' | & cmd /c "$line 2>&1" | Out-String); $code = $LASTEXITCODE
+      Assert ($code -eq 1 -and $o -match '(?m)^Usage: (use-model|reindex)\.cmd ' -and $o -notmatch 'T4623-STUB') "the usage path of [$line]: exit $code (expected 1, the usage line, no script run):`n$o"
+    }
+    # and success stays success: the same wrappers over stubs that exit 0
+    & $writeStubs 0
+    foreach ($x in $runs) {
+      $typed = ("$($x.Sub) $($x.Tail)").Trim()
+      $o = ('' | & cmd /c "`"$k\$($x.Sub).cmd`" $($x.Tail) 2>&1" | Out-String); $code = $LASTEXITCODE
+      Assert ($o.Contains($x.Mark) -and $code -eq 0) "cmd.exe: the script exited 0, '$($x.Sub).cmd $($x.Tail)' run by its own name returned ${code}:`n$o"
+      $o = ('' | & cmd /c "`"$k\dad.cmd`" $typed 2>&1" | Out-String); $code = $LASTEXITCODE
+      Assert ($o.Contains($x.Mark) -and $code -eq 0) "cmd.exe: the script exited 0, 'dad $typed' returned ${code}:`n$o"
+    }
+    $o = ('' | & cmd /c "`"$k\install.cmd`" x,y 2>&1" | Out-String)
+    Assert ($o -match 'Installer finished\.') "install.cmd over a script that exits 0 does not print 'Installer finished.':`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+# T46.23 (j): dad.cmd hands over to the target wrapper without 'call', so what a caller gets is the exit code of
+# the LAST command that wrapper runs. A wrapper that runs anything after the line that starts its script loses
+# the script's code - 'echo.', 'pause' and 'endlocal' end at 0 - unless it captures the code on the very next
+# line and ends with 'exit /b' of it. $lines = the wrapper's lines; returns $null or what is wrong with it.
+function Get-T4623WrapperExitProblem([string[]]$lines) {
+  $exec = @($lines | Where-Object { $_.Trim() -and $_ -notmatch '^\s*@?(rem(\s|$)|::)' -and $_ -notmatch '^\s*@echo\s+off\s*$' })
+  # the line that starts the script or program: powershell -File <script>, a program in the wrapper's own
+  # folder, or 'uv run <script>'
+  $runner = '(?i)^\s*(powershell(\.exe)?\s.*\s-File\s|"%~dp0[^"]+\.(exe|ps1|py)"|uv\s+run\s)'
+  $last = -1; $scriptLines = 0
+  for ($i = 0; $i -lt $exec.Count; $i++) { if ($exec[$i] -match $runner) { $last = $i; $scriptLines++ } }
+  if ($last -lt 0) { return "no line was recognised as the one that starts its script (powershell -File, a program under %~dp0, uv run) - teach Get-T4623WrapperExitProblem the new form" }
+  # qa, T46.23 re-check: two shapes that passed here and return 0 for a script that exits 7 (measured).
+  # More than one script line: only what follows the LAST one was looked at, and the code of an earlier one is
+  # gone as soon as the next starts. And a script line that goes on with & && || or | on the SAME line (the
+  # '... %* & pause' launcher idiom): the code is that of the last command on the line. A redirect (2>&1) is not that.
+  if ($scriptLines -gt 1) { return "it has $scriptLines script lines - the exit code of every one but the last is lost; this checker judges one script line per wrapper" }
+  $bare = ($exec[$last] -replace '"[^"]*"', '') -replace '\d?[<>]&\d', ''
+  if ($bare -match '[&|]') { return "its script line goes on with another command on the same line [$($exec[$last].Trim())] - the exit code is that of the LAST command on the line" }
+  $after = @(); if ($last + 1 -lt $exec.Count) { $after = @($exec[($last + 1)..($exec.Count - 1)]) }
+  if ($after.Count -eq 0) { return $null }                                             # ends at the script line
+  if ($after.Count -eq 1 -and $after[0] -match '(?i)^\s*exit\s+/b\s+%ERRORLEVEL%\s*$') { return $null }
+  if ($after[0] -notmatch '(?i)^\s*set\s+"RC=%ERRORLEVEL%"\s*$') { return "the line after the script line is [$($after[0].Trim())] - it must be [set `"RC=%ERRORLEVEL%`"], before anything else changes the code" }
+  if ($after[-1] -notmatch '(?i)^\s*(endlocal\s*&\s*)?exit\s+/b\s+%RC%\s*$') { return "its last line is [$($after[-1].Trim())] - it must end with [exit /b %RC%] (after a setlocal: [endlocal & exit /b %RC%])" }
+  $between = @(); if ($after.Count -gt 2) { $between = @($after[1..($after.Count - 2)]) }
+  # qa, T46.23 re-check: any endlocal before the last line (not only one on a line of its own - 'endlocal & echo.'
+  # passed), and an 'exit /b' or 'goto :eof' between the capture and the last line (the last line is never reached).
+  if (@($between | Where-Object { $_ -match '(?i)\bendlocal\b' }).Count) { return "an 'endlocal' before the last line discards RC before 'exit /b %RC%' reads it" }
+  if (@($between | Where-Object { $_ -match '(?i)\bexit\s+/b\b|\bgoto\s+:eof\b' }).Count) { return "an 'exit /b' or 'goto :eof' between the capture and the last line ends the wrapper before 'exit /b %RC%'" }
+  if (@($between | Where-Object { $_ -match '(?i)\bset\s+"?RC=' }).Count) { return "RC is assigned a second time after the script's code was captured" }
+  return $null
+}
+
+Test-Case "T46.23 (j): every .cmd wrapper returns its script's exit code - nothing runs after the script line, or the code is captured on the next line and returned with 'exit /b %RC%'" {
+  # the checker first, on the shapes it has to tell apart (so a green run is not a checker that accepts anything)
+  $run = 'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0x.ps1" %*'
+  $good = @(
+    @('@echo off', 'REM x', $run),
+    @('@echo off', $run, 'exit /b %ERRORLEVEL%'),
+    @('@echo off', 'setlocal', $run, 'set "RC=%ERRORLEVEL%"', 'echo.', 'pause', 'endlocal & exit /b %RC%'),
+    @('@echo off', 'if "%~1"=="" (', '  exit /b 1', ')', '"%~dp0bin\tool.exe" --go "%~1"', 'set "RC=%ERRORLEVEL%"', 'exit /b %RC%'))
+  foreach ($g in $good) { $p = Get-T4623WrapperExitProblem $g; Assert (-not $p) "the checker rejects a wrapper that returns its script's code [$($g -join ' / ')]: $p" }
+  $bad = @(
+    @('@echo off', 'setlocal', $run, 'echo.', 'pause', 'endlocal'),                                       # use-model.cmd before T46.23
+    @('@echo off', 'setlocal', '"%~dp0bin\tool.exe" --go "%~1"', 'endlocal'),                             # reindex.cmd before T46.23
+    @('@echo off', 'setlocal', $run, 'set "RC=%ERRORLEVEL%"', 'echo.', 'pause', 'endlocal'),              # install.cmd before T46.23
+    @('@echo off', 'setlocal', $run, 'echo.', 'set "RC=%ERRORLEVEL%"', 'endlocal & exit /b %RC%'),        # captured too late
+    @('@echo off', 'setlocal', $run, 'set "RC=%ERRORLEVEL%"', 'endlocal', 'exit /b %RC%'),                # RC gone before it is read
+    @('@echo off', 'echo no script here'),                                                                # not recognised: said, not skipped
+    # qa, T46.23 re-check: five shapes the checker accepted; each returned 0 over a script that exits 7
+    @('@echo off', "$run & pause"),                                                                       # the code of 'pause'
+    @('@echo off', "$run || echo failed"),                                                                # the code of 'echo'
+    @('@echo off', 'powershell -NoProfile -File "%~dp0a.ps1"', $run),                                     # a.ps1's code is lost
+    @('@echo off', $run, 'set "RC=%ERRORLEVEL%"', 'exit /b 0', 'exit /b %RC%'),                           # ends before the last line
+    @('@echo off', 'setlocal', $run, 'set "RC=%ERRORLEVEL%"', 'endlocal & echo.', 'exit /b %RC%'))        # RC gone before it is read
+  foreach ($b in $bad) { Assert (Get-T4623WrapperExitProblem $b) "the checker accepts a wrapper that loses its script's exit code [$($b -join ' / ')]" }
+  # ... and a redirect on the script line is not a second command (qa)
+  $p = Get-T4623WrapperExitProblem @('@echo off', "$run > `"%TEMP%\x.log`" 2>&1")
+  Assert (-not $p) "the checker rejects a script line that only redirects its output: $p"
+
+  # every .cmd of the kit. Two are not wrappers of a script: dad.cmd is the dispatcher itself (its hand-off is
+  # covered by the cases above), and apikey.cmd only echoes a placeholder key.
+  $notWrappers = @('dad.cmd', 'apikey.cmd')
+  $all = @(Get-KitFiles @('*.cmd', '*.bat'))
+  $wrappers = @($all | Where-Object { $notWrappers -notcontains $_.Name })
+  Assert ($wrappers.Count -ge 35) "only $($wrappers.Count) wrapper(s) were found - the sweep is not looking at the kit"
+  foreach ($n in $notWrappers) { Assert (@($all | Where-Object { $_.Name -eq $n }).Count -eq 1) "$n, which this case sets aside by name, was not found exactly once" }
+  $offenders = @()
+  foreach ($w in $wrappers) {
+    $p = Get-T4623WrapperExitProblem ([System.IO.File]::ReadAllLines($w.FullName))
+    if ($p) { $offenders += "$($w.FullName.Substring($kit.Length + 1)): $p" }
+  }
+  Assert ($offenders.Count -eq 0) "$($offenders.Count) of $($wrappers.Count) wrapper(s) do not return their script's exit code (through dad.cmd, and by their own name, a failure comes back as 0):`n$($offenders -join "`n")"
+}
+
 Test-Case "0.61.0 #6: suggestions recurring on 3+ cards are listed at every roll-up, and hold the story close once 5 stories closed without a retro; no recurrence = no gate" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox

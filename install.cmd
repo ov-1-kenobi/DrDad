@@ -17,4 +17,4 @@ if "%RC%"=="0" (
 )
 echo.
 pause
-endlocal
+endlocal & exit /b %RC%
