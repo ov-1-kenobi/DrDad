@@ -1715,7 +1715,7 @@
   - [ ] AC2: MODIFIED `C1` - the `Base:` covers `### C1:` through the end of C1b; the apply replaces all of it with the proposal's text. (Blocked on open question 6.)
   - [ ] AC3: REMOVED `C2` - the heading line stays, the body is C7's one REMOVED sentence carrying the date, `(human)`, the change name, the Reason and the Migration (its exact first words for a contract: open question 9), and an ADDED `C2` in a later proposal is refused as taken.
   - [ ] AC4: ADDED `C3` lands after the last contract and carries its `Added` line; ADDED `C1c` lands where the owner's answer to open question 8 puts it.
-  - [ ] AC5: the fenced `### C4:` and `- [x] R2:` lines inside C2 are never taken for items - `MODIFIED C9` is "id not in the design" (exit 1), and a MODIFIED R2 changes the real R2 while the fenced line stays byte-identical.
+  - [ ] AC5: the fenced `### C4:` and `- [x] R2:` lines inside C2 are never taken for items - `MODIFIED C4` is "id not in the design" (exit 1), and a MODIFIED R2 changes the real R2 while the fenced line stays byte-identical.
   - [ ] AC6: a stale contract `Base:` (C1b edited after the impact run) refuses and names C1b; a proposal mixing MODIFIED R2 with MODIFIED C1b applies both in one commit, or neither.
 - **Dev notes:** nothing here is decided beyond C7's text; where an AC says "blocked" or "the owner's answer", the wording of the answer becomes the assertion. If the answers need new contract text, that is a change to a LOCKED design and goes through `/design` (a proposal cannot carry it: changing a contract is what this story builds). The Impact block needs no new rule: a story heading or a task `Refs:` line cites `C<n>` the same way it cites `R<n>`.
 
