@@ -20,13 +20,13 @@
   "visionModel": "gemma3:4b",
   "smallFastModel": "gemma3:4b",
   "_cloudComment": "install.ps1 -Cloud wires Claude Code at Anthropic's API instead of Ollama: each alias resolves to its 'cloud' id below, ANTHROPIC_SMALL_FAST_MODEL becomes cloudSmallFast, and the base-URL redirect is dropped (its absence IS the mode - use-model and dad-doctor read it back).",
-  "cloudSmallFast": "claude-haiku-4-5",
+  "cloudSmallFast": "claude-haiku-5-5",
   "models": [
     {
       "alias": "dev",
       "name": "devstral-cc",
       "from": "devstral",
-      "cloud": "claude-sonnet-5",
+      "cloud": "claude-sonnet-5-5",
       "role": "Devstral Small 24B dense - fast GPU-resident coding, /proto, quick /spec. No CJK drift.",
       "approxVramGb": 14,
       "autoPull": true,
@@ -34,10 +34,10 @@
     },
     {
       "alias": "coder",
-      "name": "qwen3-coder-30b-cc",
-      "from": "qwen3-coder:30b",
-      "cloud": "claude-sonnet-5",
-      "role": "Qwen3-Coder 30B-A3B MoE - recommended everyday /build: strong tools, mostly GPU-resident.",
+      "name": "qwen3.8-27b-cc",
+      "from": "qwen3.8:27b",
+      "cloud": "claude-opus-5-5",
+      "role": "Qwen3.8 27B - tools, thinking, image input, 256K native context (the kit still builds it at this manifest's numCtx). Replaces Qwen3-Coder 30B behind this alias; not yet measured in the kit's loop.",
       "approxVramGb": 18,
       "autoPull": false,
       "default": false
@@ -46,7 +46,7 @@
       "alias": "oss",
       "name": "gpt-oss-20b-cc",
       "from": "gpt-oss:20b",
-      "cloud": "claude-sonnet-5",
+      "cloud": "claude-opus-5-5",
       "role": "gpt-oss-20b MoE (~A3.6B) - THE PLANNER: /design, /stories, /audit. Most literal instruction-follower; smallest VRAM footprint of the reasoners.",
       "approxVramGb": 14,
       "autoPull": false,
@@ -56,7 +56,7 @@
       "alias": "gemma",
       "name": "gemma4-cc",
       "from": "gemma4",
-      "cloud": "claude-sonnet-5",
+      "cloud": "claude-sonnet-5-5",
       "role": "Gemma 4 ~26B DENSE generalist - optional. Dense AND over the VRAM budget at 64K, so it partially offloads: slower than the MoE options. Prefer oss for planning.",
       "approxVramGb": 16,
       "autoPull": false,
@@ -66,8 +66,8 @@
       "alias": "quality",
       "name": "qwen3-coder-next-cc",
       "from": "qwen3-coder-next:q4_K_M",
-      "cloud": "claude-opus-5",
-      "role": "Qwen3-Coder-Next 80B-A3B - most capable: /design contracts, /taskmap, hardest /build. Offloads to RAM (slow).",
+      "cloud": "claude-fable-5-2",
+      "role": "Qwen3-Coder-Next 80B-A3B - most capable, and the local recommendation for /build; also /design contracts and /taskmap. Offloads to RAM (slow).",
       "approxVramGb": 45,
       "autoPull": false,
       "default": false
@@ -76,11 +76,20 @@
       "alias": "fast",
       "name": "qwen3-14b-cc",
       "from": "qwen3:14b",
-      "cloud": "claude-haiku-4-5",
+      "cloud": "claude-haiku-5-5",
       "role": "Dense 14B - quickest, fully on GPU: light edits.",
       "approxVramGb": 9,
       "autoPull": true,
       "default": false
+    }
+  ],
+  "_retiredComment": "Models the kit no longer builds or uses. uninstall -Full reads this list and still removes each name, and dad doctor reports one that is still installed and says how to remove it, so a retired model is never left behind silently. sync-models never builds or pulls an entry here. Append-only.",
+  "retired": [
+    {
+      "name": "qwen3-coder-30b-cc",
+      "from": "qwen3-coder:30b",
+      "retiredOn": "2026-11-24",
+      "why": "Replaced behind the 'coder' alias by qwen3.8-27b-cc (Qwen3.8 27B, the same 18 GB class); its Ollama library page was last updated a year before."
     }
   ]
 }

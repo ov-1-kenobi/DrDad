@@ -1804,7 +1804,7 @@ Test-Case "S29 AC1-AC4: install mode resolution follows C6 (Cloud default, -Loca
     $missing = Join-Path $sb "no-such-settings.json"
     $localFile  = & $mk "local.json"  '{ "env": { "ANTHROPIC_BASE_URL": "http://localhost:11434" } }'
     $hybridFile = & $mk "hybrid.json" '{ "env": { "LOCALTOOLS_HYBRID": "1" } }'
-    $modelFile  = & $mk "model.json"  '{ "env": { "ANTHROPIC_MODEL": "claude-sonnet-5" } }'
+    $modelFile  = & $mk "model.json"  '{ "env": { "ANTHROPIC_MODEL": "claude-sonnet-5-5" } }'
     $badFile    = & $mk "bad.json"    '{ not json'
 
     $r = Resolve-InstallMode $false $false $false $missing
@@ -1864,7 +1864,7 @@ Test-Case "S29 AC1/AC2: dad-doctor reads Cloud and Local back from settings.json
   try {
     $h = Join-Path $sb "home"; New-Item -ItemType Directory -Force "$h\.claude" | Out-Null
     $enc = New-Object System.Text.UTF8Encoding($false)
-    $cloudJson = '{ "env": { "ANTHROPIC_MODEL": "claude-sonnet-5" } }'
+    $cloudJson = '{ "env": { "ANTHROPIC_MODEL": "claude-sonnet-5-5" } }'
     $localJson = '{ "env": { "ANTHROPIC_BASE_URL": "http://localhost:11434", "ANTHROPIC_MODEL": "devstral-cc" } }'
     $outs = @{}
     $origU = $env:USERPROFILE; $origH = $env:HOME; $origP = $env:PATH
@@ -2067,6 +2067,216 @@ Test-Case "install/uninstall drive models from the manifest" {
   Assert ($inst -notmatch '\.Modelfile') "install.ps1 still references .Modelfile paths"
   $un = Get-Content (Join-Path $kit "uninstall.ps1") -Raw
   Assert ($un -match 'models\.json') "uninstall.ps1 does not read models.json for variant names"
+}
+
+Test-Case "S51 AC1: the manifest maps the aliases to the current Claude models, and a Cloud install writes them" {
+  # The owner's table of 2026-11-24 (DESIGN R9). An alias the table does not know fails too, so a new entry
+  # cannot arrive without a decision about its cloud tier.
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  $want = [ordered]@{ quality = 'claude-fable-5-2'; coder = 'claude-opus-5-5'; oss = 'claude-opus-5-5'; dev = 'claude-sonnet-5-5'; gemma = 'claude-sonnet-5-5'; fast = 'claude-haiku-5-5' }
+  $bad = @()
+  foreach ($a in $want.Keys) {
+    $e = @($mf.models | Where-Object { $_.alias -eq $a })
+    if ($e.Count -ne 1) { $bad += "alias '$a' has $($e.Count) entries"; continue }
+    if ("$($e[0].cloud)" -cne $want[$a]) { $bad += "$a -> '$($e[0].cloud)' (want $($want[$a]))" }
+  }
+  foreach ($e in $mf.models) { if (-not $want.Contains("$($e.alias)")) { $bad += "alias '$($e.alias)' is not in this case's table" } }
+  if ("$($mf.cloudSmallFast)" -cne 'claude-haiku-5-5') { $bad += "cloudSmallFast is '$($mf.cloudSmallFast)' (want claude-haiku-5-5)" }
+  Assert ($bad.Count -eq 0) "models.json cloud ids: $($bad -join '; ')"
+  $defaults = @($mf.models | Where-Object { $_.default } | ForEach-Object { $_.alias })
+  Assert ($defaults.Count -eq 1 -and $defaults[0] -eq 'dev') "exactly one entry may carry default: true and it is dev; found: $($defaults -join ', ')"
+
+  # install.ps1 keeps a literal last-resort fall-back. The manifest wins, so every Claude id the installer
+  # spells out must be one the manifest names - a fall-back that goes stale is how the old ids survived.
+  $known = @($mf.models | ForEach-Object { "$($_.cloud)" }) + @("$($mf.cloudSmallFast)")
+  $instText = Get-Content (Join-Path $kit "install.ps1") -Raw
+  $stray = @([regex]::Matches($instText, 'claude-(?:fable|opus|sonnet|haiku)-[0-9][0-9-]*') | ForEach-Object { $_.Value } | Sort-Object -Unique | Where-Object { $known -notcontains $_ })
+  Assert ($stray.Count -eq 0) "install.ps1 spells out Claude model id(s) that models.json does not name: $($stray -join ', ')"
+
+  # A real install.ps1 -Cloud, ONLY through Invoke-SandboxInstall (sandbox env asserted under %TEMP%).
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $mach = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $mach | Out-Null
+    $real = Get-RealMachineSnapshot
+    $o = Invoke-SandboxInstall $h $mach @('-Cloud')
+    $code = $script:LastInstallExit
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed -Cloud install" }
+    Assert ($code -eq 0) "the sandboxed -Cloud install exited $code : $o"
+    $f = Join-Path $h ".claude\settings.json"
+    Assert (Test-Path $f) "the sandboxed -Cloud install wrote no settings.json"
+    $j = Get-Content $f -Raw | ConvertFrom-Json
+    Assert ("$($j.env.ANTHROPIC_MODEL)" -ceq 'claude-sonnet-5-5') "a Cloud install wrote ANTHROPIC_MODEL '$($j.env.ANTHROPIC_MODEL)', expected claude-sonnet-5-5"
+    Assert ("$($j.env.ANTHROPIC_SMALL_FAST_MODEL)" -ceq 'claude-haiku-5-5') "a Cloud install wrote ANTHROPIC_SMALL_FAST_MODEL '$($j.env.ANTHROPIC_SMALL_FAST_MODEL)', expected claude-haiku-5-5"
+    Assert ($o -match 'DEFAULT = claude-sonnet-5-5\b') "the Cloud install's closing lines do not name claude-sonnet-5-5 as the default: $o"
+    Assert ($o -match 'quality -> claude-fable-5-2' -and $o -match 'coder\|oss -> claude-opus-5-5') "the Cloud install's closing lines do not list the tiers as the manifest has them (quality -> claude-fable-5-2, coder|oss -> claude-opus-5-5): $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S51 AC2: no kit file names a superseded model id outside history and the manifest's retired entry" {
+  # Scope: the suite's kit files (.ps1 .cmd .md .json .py) minus history (CHANGELOG, STORIES, TASKS, DESIGN,
+  # VERIFICATION, PROPOSALS, docs\archive, grades) and minus this case's own lines. The retired local model
+  # may be named in models.json ONLY inside its 'retired' array, and elsewhere only on a line that says
+  # 'retired' (a line that exists to handle the retired entry).
+  $oldClaude = '(?i)claude-sonnet-5(?!-5)|claude-opus-5(?!-5)|claude-haiku-4-5|claude-sonnet-4|claude-opus-4'
+  $oldLocal  = '(?i)qwen3-coder-30b-cc|qwen3-coder:30b'
+  foreach ($probe in @('claude-sonnet-5', 'claude-opus-5', 'claude-haiku-4-5', 'claude-sonnet-4-6', 'claude-opus-4-1')) {
+    Assert ($probe -match $oldClaude) "the pattern does not flag '$probe' - this case would prove nothing"
+  }
+  foreach ($probe in @('claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2')) {
+    Assert ($probe -notmatch $oldClaude) "the pattern flags the CURRENT id '$probe'"
+  }
+  $history = @('CHANGELOG.md', 'docs\STORIES.md', 'docs\TASKS.md', 'docs\DESIGN.md', 'VERIFICATION.md', 'PROPOSALS.md')
+  # docs\.index is the search index: gitignored, generated, and a chunked copy of the docs (history included).
+  $historyDirs = @('docs\archive\', 'grades\', 'docs\.index\')
+  $root = $kit.TrimEnd([char]92)
+  $offenders = New-Object System.Collections.Generic.List[string]
+  $scanned = 0
+  foreach ($f in (Get-KitFiles @("*.ps1", "*.cmd", "*.md", "*.json", "*.py"))) {
+    Assert ($f.FullName.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) "kit file outside the kit root: $($f.FullName)"
+    $rel = $f.FullName.Substring($root.Length + 1)
+    if ($history -contains $rel) { continue }
+    if (@($historyDirs | Where-Object { $rel.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { continue }
+    $scanned++
+    $text = [System.IO.File]::ReadAllText($f.FullName)
+    if ($text -notmatch $oldClaude -and $text -notmatch $oldLocal) { continue }
+    $lines = $text -split "`n"
+    $skipFrom = -1; $skipTo = -1    # this case's own lines (test-kit.ps1)
+    $okFrom = -1; $okTo = -1        # the 'retired' array (models.json)
+    if ($rel -eq 'test-kit.ps1') {
+      for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($skipFrom -lt 0) { if ($lines[$i].StartsWith('Test-Case "S51 AC2:')) { $skipFrom = $i } }
+        elseif ($lines[$i].TrimEnd() -eq '}') { $skipTo = $i; break }
+      }
+      Assert ($skipFrom -ge 0 -and $skipTo -gt $skipFrom) "could not find this case's own lines in test-kit.ps1"
+    }
+    if ($rel -eq 'models.json') {
+      for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($okFrom -lt 0) { if ($lines[$i] -match '^\s*"retired"\s*:\s*\[') { $okFrom = $i } }
+        elseif ($lines[$i] -match '^\s*\]') { $okTo = $i; break }
+      }
+    }
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+      if ($i -ge $skipFrom -and $i -le $skipTo) { continue }
+      $ln = $lines[$i]
+      foreach ($mm in [regex]::Matches($ln, $oldClaude)) { $offenders.Add("${rel}:$($i + 1) names '$($mm.Value)'") }
+      foreach ($mm in [regex]::Matches($ln, $oldLocal)) {
+        $allowed = if ($rel -eq 'models.json') { $okFrom -ge 0 -and $i -ge $okFrom -and $i -le $okTo } else { $ln -match '(?i)retired' }
+        if (-not $allowed) { $offenders.Add("${rel}:$($i + 1) names '$($mm.Value)' outside the retired entry") }
+      }
+    }
+  }
+  Assert ($scanned -ge 50) "only $scanned kit files were scanned - the file set or the exclusions are wrong"
+  $shown = @($offenders | Select-Object -First 40)
+  Assert ($offenders.Count -eq 0) "$($offenders.Count) mention(s) of a superseded model id: $($shown -join ' || ')"
+}
+
+Test-Case "S51 AC3: coder resolves to Qwen3.8 27B in Local and Opus 5.5 in Cloud, and the retired model is still removed" {
+  # R35: nothing here reaches the real profile or the real Ollama. use-model and dad-doctor run with
+  # USERPROFILE pointed at a sandbox profile; sync-models and dad-doctor run with PATH narrowed to a FAKE
+  # ollama.cmd that only echoes a model list (the case refuses to launch if 'ollama' resolves anywhere else).
+  # uninstall.ps1 -Full is NOT run: its model removal and OLLAMA_* unsets are not scoped by -ClaudeDir, so the
+  # list of names it would remove is read from its own function, lifted out of the script by the parser.
+  $retiredName = 'qwen3-coder-30b-cc'   # the retired entry: named here only to prove it is still removed
+  $coderLocal = 'qwen3.8-27b-cc'; $coderBase = 'qwen3.8:27b'; $coderCloud = 'claude-opus-5-5'
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  $re = @($mf.retired | Where-Object { $_ -and $_.name -eq $retiredName })
+  Assert ($re.Count -eq 1) "models.json has no 'retired' entry for $retiredName (found $($re.Count))"   # retired entry
+  $re = $re[0]
+  Assert ($re.from -and $re.retiredOn -and $re.why) "the retired entry needs from, retiredOn and why"
+  Assert (@($mf.models | Where-Object { $_.name -eq $re.name -or $_.from -eq $re.from }).Count -eq 0) "the retired model is still a current entry in models.json"
+  Assert ("$($mf._retiredComment)" -match 'uninstall' -and "$($mf._retiredComment)" -match 'doctor') "models.json has no _retiredComment naming uninstall -Full and dad doctor as its readers"
+  $coder = @($mf.models | Where-Object { $_.alias -eq 'coder' })[0]
+  Assert ($coder.name -ceq $coderLocal -and $coder.from -ceq $coderBase) "coder is $($coder.name) from $($coder.from), expected $coderLocal from $coderBase"
+  Assert ($coder.approxVramGb -eq 18 -and -not $coder.autoPull) "coder must be approxVramGb 18 and autoPull false (is $($coder.approxVramGb) / $($coder.autoPull))"
+  Assert ($coder.role -match 'not yet measured in the kit''s loop' -and $coder.role -match 'replaces Qwen3-Coder 30B') "coder's role text must say it replaces Qwen3-Coder 30B and is 'not yet measured in the kit's loop': $($coder.role)"
+  $recommend = @($mf.models | Where-Object { $_.role -match '(?i)recommend[a-z]*[^.]*/build' } | ForEach-Object { $_.alias })
+  Assert ($recommend.Count -eq 1 -and $recommend[0] -eq 'quality') "exactly one role text may call its model the recommendation for /build, and it is quality's; found: $($recommend -join ', ')"
+
+  # the list of names uninstall -Full removes, without running uninstall.ps1
+  $unPath = Join-Path $kit "uninstall.ps1"
+  $tok = $null; $perr = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($unPath, [ref]$tok, [ref]$perr)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-FullRemovalModelNames' }, $true)
+  Assert ($fn) "uninstall.ps1 has no Get-FullRemovalModelNames function (the one list -Full removes, readable without running it)"
+  . ([scriptblock]::Create($fn.Extent.Text))
+  $names = @(Get-FullRemovalModelNames $mfPath)
+  Assert ($names -contains $retiredName) "uninstall -Full would NOT remove $retiredName (retired, 18 GB orphaned): $($names -join ', ')"
+  Assert ($names -contains $coderLocal) "uninstall -Full would not remove $coderLocal : $($names -join ', ')"
+  foreach ($e in $mf.models) { Assert ($names -contains $e.name) "uninstall -Full would not remove $($e.name)" }
+  $unText = Get-Content $unPath -Raw
+  Assert ([regex]::Matches($unText, 'Get-FullRemovalModelNames').Count -ge 2) "uninstall.ps1 defines Get-FullRemovalModelNames but its -Full block does not call it"
+  Assert ([regex]::Matches($unText, '\bollama\s+rm\b').Count -eq 1) "uninstall.ps1 must have exactly one removal call, fed by Get-FullRemovalModelNames"
+
+  $sb = New-Sandbox
+  $real = Get-RealMachineSnapshot
+  try {
+    $h = Join-Path $sb "home"; New-Item -ItemType Directory -Force "$h\.claude" | Out-Null
+    Assert ($h.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "the sandbox profile is not under TEMP: $h"
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $localJson = '{ "env": { "ANTHROPIC_BASE_URL": "http://localhost:11434", "ANTHROPIC_MODEL": "seed" } }'
+    $cloudJson = '{ "env": { "ANTHROPIC_MODEL": "seed" } }'
+
+    # use-model coder: Local-shaped -> the -cc variant; Cloud-shaped -> the cloud id
+    $origU = $env:USERPROFILE
+    foreach ($c in @(@{ label = "Local"; json = $localJson; want = $coderLocal }, @{ label = "Cloud"; json = $cloudJson; want = $coderCloud })) {
+      [System.IO.File]::WriteAllText("$h\.claude\settings.json", $c.json, $enc)
+      try { $env:USERPROFILE = $h; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "use-model.ps1") coder | Out-Null }
+      finally { $env:USERPROFILE = $origU }
+      $got = (Get-Content "$h\.claude\settings.json" -Raw | ConvertFrom-Json).env.ANTHROPIC_MODEL
+      Assert ($got -ceq $c.want) "use-model coder in a $($c.label)-shaped settings file wrote '$got', expected '$($c.want)'"
+    }
+
+    # two fake ollamas: one lists every declared variant PLUS the retired one, one lists nothing
+    $binAll = Join-Path $sb "bin-all"; $binNone = Join-Path $sb "bin-none"
+    New-Item -ItemType Directory -Force $binAll | Out-Null; New-Item -ItemType Directory -Force $binNone | Out-Null
+    $listed = @($mf.models.name) + @($retiredName) + @($mf.embedModel, $mf.visionModel, $mf.smallFastModel) | Where-Object { $_ }
+    Set-Content (Join-Path $binAll "ollama.cmd") "@echo off`r`necho $($listed -join ' ')" -Encoding ASCII
+    Set-Content (Join-Path $binNone "ollama.cmd") "@echo off`r`necho NAME ID SIZE MODIFIED" -Encoding ASCII
+    $runWith = {
+      param([string]$binDir, [string]$scriptPath, [string[]]$scriptArgs)
+      $sU = $env:USERPROFILE; $sH = $env:HOME; $sP = $env:PATH
+      try {
+        $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$binDir;$env:SystemRoot\System32;$PSHOME"
+        $resolved = "$((Get-Command ollama -ErrorAction SilentlyContinue).Source)"
+        Assert ($resolved -and $resolved.StartsWith($binDir, [StringComparison]::OrdinalIgnoreCase)) "refusing to launch: 'ollama' resolves to '$resolved', not the sandbox fake"
+        $out = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $scriptPath @scriptArgs 2>&1 | Out-String)
+        $script:S51Exit = $LASTEXITCODE
+      } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:PATH = $sP }
+      $out
+    }
+
+    # sync-models -Report (read-only): coder's row is Qwen3.8 27B; the retired model is never a row to build
+    $sync = Join-Path $kit "sync-models.ps1"
+    $o = & $runWith $binAll $sync @('-Report')
+    Assert ($script:S51Exit -eq 0) "sync-models -Report exited $($script:S51Exit): $o"
+    Assert ($o -match '(?m)^\s*coder\s+qwen3\.8-27b-cc\s+qwen3\.8:27b\b') "sync-models -Report has no row 'coder $coderLocal $coderBase': $o"
+    $rl = @($o -split "`r?`n" | Where-Object { $_.Contains($retiredName) })
+    Assert ($rl.Count -ge 1) "sync-models -Report does not mention the retired model it found installed: $o"   # retired
+    Assert (@($rl | Where-Object { $_ -notmatch '(?i)retired' }).Count -eq 0) "sync-models -Report names $retiredName on a line that does not say it is retired: $($rl -join ' || ')"
+    Assert ($o.Contains("rm $retiredName")) "sync-models -Report does not say how to remove the retired model: $o"
+    $o2 = & $runWith $binNone $sync @('-Report')
+    Assert ($script:S51Exit -eq 0) "sync-models -Report (nothing installed) exited $($script:S51Exit): $o2"
+    Assert ($o2 -match 'Not built yet:[^\r\n]*\bcoder\b') "sync-models -Report (nothing installed) does not list coder as not built: $o2"
+    Assert (-not $o2.Contains($retiredName) -and -not $o2.Contains("$($re.from)")) "sync-models -Report (nothing installed) lists the retired model or its base as one to build or pull: $o2"
+    $o3 = & $runWith $binAll $sync @('-Report', '-Only', $retiredName)
+    Assert ($script:S51Exit -ne 0 -and $o3 -match '(?i)retired') "sync-models -Only <retired model> must refuse and say it is retired (exit $($script:S51Exit)): $o3"
+
+    # dad-doctor (read-only): a retired model that is still installed is a note with the removal command
+    [System.IO.File]::WriteAllText("$h\.claude\settings.json", $localJson, $enc)
+    Push-Location $sb
+    try { $d = & $runWith $binAll (Join-Path $kit "dad-doctor.ps1") @() } finally { Pop-Location }
+    $dl = @($d -split "`r?`n" | Where-Object { $_.Contains($retiredName) })
+    Assert ($dl.Count -ge 1) "dad-doctor does not report the retired model that is still installed: $d"
+    Assert (@($dl | Where-Object { $_ -match '\[(FAIL|WARN)\s*\]' }).Count -eq 0) "dad-doctor reports the retired model as a failure or warning (it is a note): $($dl -join ' || ')"
+    Assert (@($dl | Where-Object { $_ -match '(?i)retired' }).Count -ge 1) "dad-doctor names $retiredName without saying it is retired: $($dl -join ' || ')"
+    Assert ($d.Contains("rm $retiredName")) "dad-doctor does not say how to remove the retired model: $d"
+    Assert ($d -match "model coder\s+[^\r\n]*qwen3\.8-27b-cc") "dad-doctor's coder row does not name $coderLocal : $d"
+
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed runs" }
+  } finally { Remove-Sandbox $sb }
 }
 
 Test-Case "sync-models -Report runs without changing anything" {
@@ -9464,10 +9674,10 @@ Test-Case "dad-run-summary: tokens label picks the right version constant for cl
     $vl = [regex]::Match($src, '\$MeasuredLocalClaudeCodeVersion\s*=\s*"([0-9][0-9.]*)"').Groups[1].Value
     Assert ($vc -and $vl -and $vc -ne $vl) "cloud/local version constants missing or identical ($vc / $vl)"
     $ts = "2026-01-01T12:30:00.000Z"; $u = '"input_tokens":3,"output_tokens":4,"cache_read_input_tokens":5'
-    Write-RsFile $fx.Dir "cloud.jsonl" ((New-RsEntry "assistant" "c1" "claude-opus-4-1" $u $ts) + "`n")
+    Write-RsFile $fx.Dir "cloud.jsonl" ((New-RsEntry "assistant" "c1" "claude-opus-5-5" $u $ts) + "`n")
     Write-RsFile $fx.Dir "local.jsonl" ((New-RsEntry "assistant" "l1" $ln $u $ts) + "`n")
     Write-RsFile $fx.Dir "unk.jsonl"   ((New-RsEntry "assistant" "u1" "mystery-model-9" $u $ts) + "`n")
-    Write-RsFile $fx.Dir "foreign.jsonl" ((New-RsEntry "assistant" "f1" "claude-opus-4-1" $u $ts -NoStamp) + "`n")
+    Write-RsFile $fx.Dir "foreign.jsonl" ((New-RsEntry "assistant" "f1" "claude-opus-5-5" $u $ts -NoStamp) + "`n")
     Write-RsFile $fx.Dir "empty.jsonl" ""
     $all = @()
     $c = Get-RsTokenLine $fx "cloud.jsonl";  $all += $c

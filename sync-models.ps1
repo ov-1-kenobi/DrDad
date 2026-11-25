@@ -38,9 +38,20 @@ $installed = (ollama list | Out-String)
 $ErrorActionPreference = $prevEap
 function Test-Model([string]$n) { return $installed -match [regex]::Escape($n) }
 
-$targets = $mf.models
-if ($Only) { $targets = $mf.models | Where-Object { $_.alias -eq $Only -or $_.name -eq $Only }
-             if (-not $targets) { throw "no model in models.json matches '$Only'" } }
+# models.json 'retired' (S51): models the kit no longer uses. They are NEVER targets - this script does not
+# build or pull one, even if an entry is left in 'models' by mistake - and -Only with a retired name is
+# refused. One that is still installed is mentioned at the end, with the command that removes it.
+$retired = @($mf.retired | Where-Object { $_ -and $_.name })
+$retiredNames = @($retired | ForEach-Object { $_.name })
+$targets = @($mf.models | Where-Object { $retiredNames -notcontains $_.name })
+if ($Only) {
+  if ($retiredNames -contains $Only) {
+    Write-Host "'$Only' is retired (models.json 'retired') - sync-models does not build or pull a retired model." -ForegroundColor Yellow
+    exit 1
+  }
+  $targets = @($targets | Where-Object { $_.alias -eq $Only -or $_.name -eq $Only })
+  if (-not $targets) { throw "no model in models.json matches '$Only'" }
+}
 
 # The VRAM budget does not vary per model - resolve it ONCE, here, so the report below can print it
 # without an inline if. `$((if(...){...}else{...}))` looks harmless but the inner parens make it an
@@ -116,6 +127,14 @@ if ($missing) {
   Write-Host "Not built yet: $(($missing.Alias) -join ', ')" -ForegroundColor Yellow
   Write-Host "  pull the base first, e.g.  ollama pull $(($mf.models | Where-Object { $_.alias -eq $missing[0].Alias }).from)" -ForegroundColor Yellow
   Write-Host "  then re-run sync-models.cmd   (or 'sync-models.cmd -All' to pull everything - large!)" -ForegroundColor Yellow
+}
+# A retired model that is still installed: say so, and how to remove it. This script never removes anything.
+foreach ($r in $retired) {
+  if (Test-Model $r.name) {
+    Write-Host ""
+    Write-Host "Retired, still installed: $($r.name) (retired $($r.retiredOn)) - the kit no longer builds or uses it." -ForegroundColor Yellow
+    Write-Host "  remove the retired model with:  ollama rm $($r.name)" -ForegroundColor Yellow
+  }
 }
 
 # Supporting models (not chat models - used by the RAG/vision tools).

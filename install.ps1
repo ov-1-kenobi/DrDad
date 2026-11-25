@@ -8,7 +8,7 @@
 # A no-flag re-run KEEPS an already-installed Local or Hybrid mode (contract C6); -Cloud forces Cloud explicitly.
 # -Local combined with -Cloud or -Hybrid exits non-zero before anything is written.
 # Cloud (default; -Cloud forces it): same commands, agents, and gates, on Anthropic's frontier models. Each alias resolves to its
-# models.json 'cloud' id (dev/coder/oss/gemma -> Sonnet 5, fast -> Haiku 4.5, quality -> Opus 5). The Ollama
+# models.json 'cloud' id (the manifest is the ONE place the tiers are listed; the closing lines print them). The Ollama
 # base-URL redirect is dropped - and its ABSENCE is what use-model and dad-doctor read back as "cloud" mode
 # (no separate marker file). The local-tools RAG still uses Ollama on the GPU if present, so cloud mode
 # VERIFIES the embed/vision models are pulled (else RAG degrades to a literal keyword scan).
@@ -234,12 +234,24 @@ try {
 if ($cloudLoop) {
   $mfc = Get-Content (Join-Path $root "models.json") -Raw | ConvertFrom-Json
   $defModel = @($mfc.models | Where-Object { $_.default }) | Select-Object -First 1
-  $defCloud = if ($defModel -and $defModel.cloud) { $defModel.cloud } else { "claude-sonnet-5" }
+  # models.json is the single source of truth for the cloud ids. The two literals in this block are a LAST
+  # RESORT for a manifest that lost its default entry or its cloudSmallFast: the manifest wins whenever it
+  # has a value, and the suite (S51 AC1) fails if a literal here is an id the manifest does not name.
+  $defCloud = if ($defModel -and $defModel.cloud) { $defModel.cloud } else { "claude-sonnet-5-5" }
+  $defAlias = if ($defModel -and $defModel.alias) { $defModel.alias } else { "dev" }
+  # The tier list the closing lines print, built from the manifest: aliases grouped by cloud id, manifest order.
+  $tierMap = [ordered]@{}
+  foreach ($cm in $mfc.models) {
+    if (-not $cm.cloud) { continue }
+    if (-not $tierMap.Contains($cm.cloud)) { $tierMap[$cm.cloud] = @() }
+    $tierMap[$cm.cloud] += $cm.alias
+  }
+  $cloudTiers = (@($tierMap.Keys) | ForEach-Object { "$($tierMap[$_] -join '|') -> $_" }) -join " | "
   foreach ($k in @("ANTHROPIC_BASE_URL","ANTHROPIC_AUTH_TOKEN","ANTHROPIC_API_KEY")) {
     if ($s.env.PSObject.Properties.Name -contains $k) { $s.env.PSObject.Properties.Remove($k) }
   }
   $s.env.ANTHROPIC_MODEL = $defCloud
-  $s.env.ANTHROPIC_SMALL_FAST_MODEL = if ($mfc.cloudSmallFast) { $mfc.cloudSmallFast } else { "claude-haiku-4-5" }
+  $s.env.ANTHROPIC_SMALL_FAST_MODEL = if ($mfc.cloudSmallFast) { $mfc.cloudSmallFast } else { "claude-haiku-5-5" }
   Write-Host "  cloud: base-URL redirect dropped; ANTHROPIC_MODEL=$defCloud (uses your normal Anthropic login)" -ForegroundColor Green
 }
 # HYBRID mode marker: LOCALTOOLS_HYBRID=1 in settings.json env is inherited by the local-tools MCP server
@@ -431,17 +443,17 @@ if ($CopilotCli) {
 
 Write-Host "`n== DONE ==" -ForegroundColor Green
 if ($Hybrid) {
-  Write-Host "MODE = HYBRID (Anthropic API agent loop + local 5080 tools) [$modeReason]. DEFAULT = claude-sonnet-5 (alias 'dev')." -ForegroundColor Green
+  Write-Host "MODE = HYBRID (Anthropic API agent loop + local 5080 tools) [$modeReason]. DEFAULT = $defCloud (alias '$defAlias')." -ForegroundColor Green
   Write-Host "The 5080 runs: semantic RAG (search/corpus), describe_image (UI review), AND local_generate - the" -ForegroundColor Green
   Write-Host "cloud model's drudge co-processor for implementation guesses + test data (LOCALTOOLS_HYBRID=1)." -ForegroundColor Green
-  Write-Host "Switch cloud tiers with use-model: fast -> Haiku 4.5 | dev|coder|oss|gemma -> Sonnet 5 | quality -> Opus 5." -ForegroundColor Green
+  Write-Host "Switch cloud tiers with use-model: $cloudTiers." -ForegroundColor Green
   Write-Host "Next: 1) make sure Claude Code is logged in (run 'claude' once if unsure) and Ollama is running." -ForegroundColor Green
   Write-Host "      2) RESTART Claude Code - hooks load at startup, and the MCP server picks up LOCALTOOLS_HYBRID." -ForegroundColor Green
   Write-Host "      3) Open a project in VS Code; the cloud model can now call local_generate for drafts + test data." -ForegroundColor Green
   Write-Host "      Verify with 'dad doctor' - it reports the local co-processor and lists local_generate." -ForegroundColor Cyan
 } elseif ($mode -eq 'Cloud') {
-  Write-Host "MODE = CLOUD (Anthropic API) [$modeReason]. DEFAULT = claude-sonnet-5 (alias 'dev')." -ForegroundColor Green
-  Write-Host "Switch tiers with use-model:  fast -> Haiku 4.5 (cheap/bulk) | dev|coder|oss|gemma -> Sonnet 5 | quality -> Opus 5 (hard)." -ForegroundColor Green
+  Write-Host "MODE = CLOUD (Anthropic API) [$modeReason]. DEFAULT = $defCloud (alias '$defAlias')." -ForegroundColor Green
+  Write-Host "Switch tiers with use-model:  $cloudTiers." -ForegroundColor Green
   Write-Host "Cost: run bulk on a cheaper alias, 'use-model quality' for the hard parts; prompt caching is automatic." -ForegroundColor Cyan
   Write-Host "Your GPU is still used: local-tools RAG (search/corpus/describe_image) runs on Ollama if present." -ForegroundColor Cyan
   Write-Host "Next: 1) make sure Claude Code is logged in - it uses your normal Anthropic auth (run 'claude' once if unsure)." -ForegroundColor Green

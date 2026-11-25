@@ -209,6 +209,17 @@ if (-not (Test-Path $manifest)) {
       }
     }
   }
+  # Retired models (models.json 'retired', S51): the kit no longer builds or uses them, so one that is still
+  # installed is disk space nothing else in the kit will ever mention. A NOTE - not a FAIL or a WARN, nothing
+  # is broken - with the command that removes it. Checked in every mode: the files are there whichever
+  # backend the agent loop uses.
+  if ($installedModels) {
+    foreach ($r in @($mf.retired | Where-Object { $_ -and $_.name })) {
+      if ($installedModels -match [regex]::Escape($r.name)) {
+        Say "NOTE" "retired model" "$($r.name) is still installed - the kit no longer uses it (retired $($r.retiredOn))" "ollama rm $($r.name)   (frees the retired model; the kit no longer uses it)"
+      }
+    }
+  }
   if ($installedModels -and -not $cloudMode) {
     $built = 0
     # Fit must include the KV cache: at numCtx 64K it adds a few GB, which is what pushes several

@@ -26,6 +26,17 @@ $ErrorActionPreference = "Stop"
 $claude = if ($ClaudeDir) { $ClaudeDir } else { Join-Path $env:USERPROFILE ".claude" }
 $copilotHooks = if ($CopilotDir) { $CopilotDir } else { Join-Path $env:USERPROFILE ".copilot\hooks" }
 
+# The -cc model names -Full removes: every variant models.json declares PLUS every name in its 'retired'
+# list - a model the manifest no longer builds (S51) must still be removable, or it is left on disk with
+# nothing in the kit that knows about it. Reads the manifest and changes nothing, so the suite checks this
+# list by calling the function, without running a teardown.
+function Get-FullRemovalModelNames([string]$ManifestPath) {
+  if (-not (Test-Path -LiteralPath $ManifestPath)) { return @() }
+  $mf = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+  $names = @($mf.models | ForEach-Object { $_.name }) + @($mf.retired | ForEach-Object { $_.name })
+  return @($names | Where-Object { $_ } | Select-Object -Unique)
+}
+
 # Keep these lists in sync with install.ps1 (global\commands and global\agents).
 $commands = @("scaffold","research","document","design","taskmap","proto","spec","build","assets","tidy","stories","diagram","audit","grade","retro","corpus","assess")
 $agents   = @("requirements-agent","architect-agent","taskmap-agent","dev-agent","grade-agent","qa-agent","doc-researcher","research-agent","survey-agent","ui-agent","ux-agent","playtest-agent","security-agent","hygiene-agent","scribe-agent","librarian-agent","corpus-agent","codebase-analyst")
@@ -106,9 +117,8 @@ if ($Full) {
   Write-Host "`n== -Full: removing model variants ==" -ForegroundColor Cyan
   if (Get-Command ollama -ErrorAction SilentlyContinue) {
     $list = (ollama list | Out-String)
-    # Variant names come from models.json so this never goes stale.
-    $mp = Join-Path $PSScriptRoot "models.json"
-    $variants = if (Test-Path $mp) { (Get-Content $mp -Raw | ConvertFrom-Json).models.name } else { @() }
+    # Variant names come from models.json so this never goes stale - current entries and retired ones.
+    $variants = Get-FullRemovalModelNames (Join-Path $PSScriptRoot "models.json")
     foreach ($m in $variants) {
       if ($list -like "*$m*") { ollama rm $m; Write-Host "  removed $m" } else { Write-Host "  ($m not present)" }
     }

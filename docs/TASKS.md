@@ -3622,7 +3622,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 ### [x] T50.1 - [e2e] upgrade-project adds `- Human-gate WIP limit: 10` when the project's CLAUDE.md has no such line   (Story S50)
 - archived: docs/archive/TASKS-S50.md (commit 95d70ba)
 
-### [ ] T51.1 - [e2e] models.json: three cloud tiers on the current Claude ids, Qwen3.8 27B behind `coder`, the retired model still removable   (Story S51)
+### [x] T51.1 - [e2e] models.json: three cloud tiers on the current Claude ids, Qwen3.8 27B behind `coder`, the retired model still removable   (Story S51)
 - **Goal:** story S51 AC1-AC3: the manifest, the installer's fall-backs and the scripts that read the manifest.
 - **Touches:** `models.json`, `install.ps1`, `uninstall.ps1`, `dad-doctor.ps1`, `sync-models.ps1` (only if it must skip the retired entry), `test-kit.ps1`
 - **Do:**
