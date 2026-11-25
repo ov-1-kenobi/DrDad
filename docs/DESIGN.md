@@ -72,7 +72,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
 - [x] R3: Per-project corpora - each project's `.mcp.json` sets `LOCALTOOLS_DOCS_DIR` to its own `docs\`.
 - [x] R4: Staleness handling - opt-in `LOCALTOOLS_AUTO_REINDEX=1` (re-index at search when docs changed) and a
       `--reindex <docsDir>` CLI mode (+ `reindex.cmd`) for one-offs/scheduling.
-- [x] R5: Modes as global slash commands: `/design` (design-first, no code), `/proto` (build-as-you-go),
+- [x] R5: Modes as global slash commands: `/design` (design-first, no code), `/proto` (build-as-you-go; amended 2026-11-24 (human), S49: before a pass that changed code finishes it runs one build-test-commit check through `dad proto-check`, and when the thing prototyped has a command line its options step asks about the conventions - `--help`, exit codes, stdout/stderr, argument style),
       `/spec` (implement a LOCKED doc), `/build` (orchestrate the agent team), `/assets` (Unity art list),
       `/scaffold` (stack-agnostic init), `/stories` (manage STORIES.md), `/taskmap` (shard STORIES.md into
       a task map), `/tidy` (code hygiene + project/dependency integrity), `/diagram` (Mermaid architecture
@@ -143,8 +143,17 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
 - [x] R8: One-command installer (`install.ps1` / `install.cmd`) that detects its own location, builds the model
       `-cc` variants + the C# server, installs commands/agents/`settings.json` with paths auto-fixed
       (JSON parse/serialize, idempotent, move-safe), and tunes Ollama.
+      Amended 2026-11-24 (human), S52: the product is named DrDad in everything a user sees - banners, gate
+      messages, the commit identity `DrDad <drdad@local>`, the managed `~/.bashrc` block, the pre-commit hook
+      header and the dev-path placeholder `C:\Projects\Claude\MCP\DrDad`. Markers and placeholders written
+      under the old name are recognised and replaced, never stacked or refused. The command stays `dad`.
 - [x] R9: Model switching (`use-model.ps1`/`.cmd`, `use-fast`/`use-quality.cmd`) editing `ANTHROPIC_MODEL`; aliases
       `oss`=gpt-oss-20b-cc, `dev`=devstral-cc (default), `fast`=qwen3-14b-cc, `quality`=qwen3-coder-next-cc.
+      Amended 2026-11-24 (human), S51: `coder`=qwen3.8-27b-cc (Qwen3.8 27B; it replaces Qwen3-Coder 30B, which
+      the manifest records as retired so it can still be removed), and `quality` is the local recommendation
+      for `/build`. In Cloud and Hybrid the aliases resolve to `fast`=claude-haiku-5-5, `dev` and
+      `gemma`=claude-sonnet-5-5, `coder` and `oss`=claude-opus-5-5, `quality`=claude-fable-5-2. The manifest
+      (`models.json`, R21) is the source of truth for both lists; this line records the decision.
 - [x] R10: Ollama GPU tuning (flash attention, KV-cache quant, keep-alive) via `ollama-tuning.ps1`.
 - [x] R11: Optional voice loop (`voice.py` + `voice.cmd`, Python managed by uv - a standalone utility, NOT an
       MCP server): push-to-talk mic -> faster-whisper STT (GPU) -> headless `claude -p --continue` (direct
@@ -159,9 +168,11 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       RECOVER triage -> `git checkout`), never hand-reconstructed. `/build` gates on the grade card
       existing on disk and runs an /audit pass at end of scope.
 - [x] R14: Status dashboard: `/scaffold` creates `docs/STATUS.md` (indexed) - done / next ready / dated
-      blockers / notes for the next session. DERIVED working memory: the librarian-agent is its ONLY
-      writer and REGENERATES it from TASKS/STORIES/grades (sources win on conflict) - on `/audit
-      status`, at every AUDIT, and when `/build` stops on a blocker. Sessions read it first to orient.
+      blockers / notes for the next session. DERIVED working memory, with two writers by section (amended 2026-11-24,
+      S48): `close-unit` writes its `## Snapshot` through `doc-stats -UpdateStatus` on every close; the
+      librarian-agent COMPOSES the narrative sections from TASKS/STORIES/grades (sources win on conflict)
+      and the orchestrator applies them - on `/audit status`, at every AUDIT, and when `/build` stops on a
+      blocker. Nobody hand-edits the Snapshot. Sessions read it first to orient.
       ONE status file: ad-hoc root STATUS/BUILD_SUMMARY/NOTES files are prohibited (CLAUDE.md + /build)
       and flagged by the librarian audit.
 - [x] R24: **State findings are COMPUTED, not observed.** R14 made `docs/STATUS.md` derived; this extends
@@ -192,7 +203,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       anything taken from a name rather than logic is marked `(inferred)`, and "cannot determine X" is a
       finding rather than a gap to fill plausibly - a brownfield doc describing an idealised version of the
       code is worse than none, because every agent downstream implements against the fiction. Contracts are
-      derived from `docs/API-SURFACE.md` (real signatures out of the compiled assemblies), which is why
+      derived from `.claude\API-SURFACE.md` (real signatures out of the compiled assemblies; a build product:
+      git-ignored, not indexed, test projects skipped - amended 2026-11-24, CHANGELOG 0.60.0 issue 10), which is why
       this works here at all. `survey-agent` is READ-ONLY and counts tests rather than assuming coverage
       from a csproj.
 - [x] R27: **The retro loop** (`/retro` + `grade-trends.ps1`). Grade cards were per-unit islands: each
@@ -215,13 +227,17 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       compared against what had been there before. The model was not cheating: it was asked to make the
       tests pass, deleting a red test does that, nothing forbade it, and the scoreboard applauded.
       `ratchet.ps1` records counts on each clean close and refuses the next close if any fell. It covers
-      the five surfaces where the same trap was open: **tests** (delete a red test), **stories/tasks
+      the five surfaces where the same trap was open: **tests** (delete a red test; a PowerShell suite counts too - lines that start with `Test-Case "..."` in a
+      `.ps1`, and Pester's `It "..."` in `*.Tests.ps1`, outside `_tmp\`; a suite file that cannot be read is
+      named and not compared for that run, never counted as zero - amended 2026-11-24, S47), **stories/tasks
       totals** (delete an undone unit and 6/14 becomes 6/9), **contracts/requirements** (nothing left to
       violate is not conformance), **sources** (deleting the ledger row silences source-stats), and
       **CLAUDE.md's `Build:` line** (without it close-unit prints "closing WITHOUT verification" and
       proceeds). Grade-card total BYTES too, so a real assessment cannot be replaced by a passing stub.
-      A drop is not always wrong - an obsolete story removed on purpose is fine - so `-AcceptShrink`
-      records the smaller number deliberately. What it must never be is silent. The ratchet FAILS OPEN on
+      A drop is not always wrong - an obsolete story removed on purpose is fine - so `-AcceptShrink -Reason "<who
+      approved it, when, why>"` records the smaller number deliberately; a bare `-AcceptShrink`, or a reason
+      shorter than ten characters, is refused, and the reason lands in the commit (`Shrink-accepted:`) and in
+      the gate log (amended 2026-11-24, CHANGELOG 0.60.0 issue 3). What it must never be is silent. The ratchet FAILS OPEN on
       its own errors, for the same reason dad-guard does: a gate that fails closed on its own bugs stops
       real work and gets switched off. (The first version failed closed and broke three passing tests -
       which is exactly the evidence for the rule.)
@@ -296,6 +312,9 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       refreshes CLAUDE.md's kit-owned sections (Modes/Design docs/Proven recipes/Web/Working agreement)
       by header-prefix splice while preserving user sections (Stack/Build/test/Placeholder/Human-in-loop).
       Run after kit updates; a stale project CLAUDE.md makes local models improvise.
+      Amended 2026-11-24 (human), S50: when the project's CLAUDE.md has no `Human-gate WIP limit` line the
+      upgrade adds `- Human-gate WIP limit: 10` (R46a); a line that is already there - a number, or `off` to
+      decline - is never changed.
 - [x] R21: **Model manifest + doctor** (closing the install / model-management gaps versus other local dev
       frameworks). `models.json` is the SINGLE SOURCE OF TRUTH - alias, `-cc` variant name, base tag, role,
       approx VRAM, autoPull, default, plus `numCtx` and the embed/vision/smallFast support models.
@@ -558,6 +577,65 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       Declining `N` leaves 2.1.285 in place and the install continues; answering `y` updates, then prints
       `[harness] claude-code now 2.1.301 (newer than measured 2.1.285) - re-check: hooks/payload (C2, T9.5),
       usage fields (C4a), local model catalog` and runs the smoke check.
+- [x] R41: **A generated project commits nothing machine-specific, and build products stay out of `docs\`
+      and out of git.** Its `.mcp.json` names the kit through `${DAD_HOME}` and the docs dir relatively; the
+      pre-commit hook (v2) finds the kit through `DAD_HOME` at commit time, falls back to the installing
+      kit, and says "kit not found" when neither resolves; the API surface is written to
+      `.claude\API-SURFACE.md`; `new-project` creates `grades\gates-log.jsonl` before the initial commit;
+      `upgrade-project` converts an older project on each point. (S38; CHANGELOG 0.60.0 issues 1, 10, 15.)
+- [x] R42: **close-unit is the only writer of close state, and a refusal cannot be walked around.**
+      `dad-status-guard.ps1` refuses a story heading that became DONE outside close-unit - in the
+      pre-commit hook and at the start of every close-unit run; `DAD_ALLOW_STATUS_EDIT=1` is the human
+      override, and each refusal is logged (C3). A close whose commit does not land rolls back its tick,
+      stamp, STATUS, RECIPES rows, evidence file and archive. A story that rolled up owes its story-level
+      close (`close-unit -Id <story> -RequireGrade`) before a task of another story may close, and that
+      close always leaves a `<story>:` commit; a re-run that would stage only gate-log lines makes no
+      commit. (S39, S48; CHANGELOG 0.60.0 issues 2, 14. The `-AcceptShrink` reason is R28.)
+- [x] R43: **The dashboard, the scratch folder and the shell's privilege report themselves.** Every close
+      that changes the bookkeeping regenerates the Snapshot of `docs/STATUS.md` (R14); `doc-stats
+      -Findings` reports `[status]` for wrong counts, a template dashboard on a project with work done, or
+      a narrative ten or more closes old. A story close sweeps `_tmp\` files older than one hour and never
+      a file git tracks, whatever form the project path arrives in - an 8.3 short path included (S47).
+      `close-unit` and `dad doctor` WARN when the shell is elevated and never block; `dad doctor` names
+      broad permission allow-rules and `-PrunePermissions` removes them only on a human's yes at a console.
+      (S40, S46, S47; CHANGELOG 0.60.0 issues 4, 18, 16; 0.61.0 issue 16.)
+- [x] R44: **Tests are checked at every task close, and the two test-writing agents do not duplicate each
+      other.** An optional `- Fast test: <command>` line in a project's CLAUDE.md is run on every task
+      close; failure or zero tests refuses the close; the full `Test:` suite still runs at a story close.
+      qa-agent lists the existing tests first and adds only uncovered acceptance criteria or contract
+      examples; dev-agent and qa-agent share one fixtures folder. (S41; CHANGELOG 0.60.0 issue 12, 0.61.0
+      issue 13 - prompts only, no script check, by the owner's choice.)
+- [x] R45: **A grade rests on facts the grader cannot fake, and a suggestion that keeps recurring becomes
+      a decision.** At roll-up close-unit writes `grades\<story>_EVIDENCE.md` (test result, closes blocked
+      for failing tests, findings naming the story, a grade cap); `-RequireGrade` rejects a card that does
+      not quote its Evidence line or grades above the cap. `grade-trends` lists suggestions recurring on
+      three or more cards; close-unit WARNs with them at every roll-up and refuses the next roll-up when
+      five stories have closed since the last recorded retro and something recurs; `grade-trends
+      -RecordRetro` releases it. (S42; CHANGELOG 0.61.0 issues 5, 6. Extends R27.)
+- [x] R46: **Scope and work in progress are bounded by rules the human owns.** (a) `- Human-gate WIP
+      limit: N` in a project's CLAUDE.md: over it, close-unit refuses the first task of a new story and
+      `doc-stats -HumanGates` prints the open gates; no line, or a line without a number such as `off`,
+      means no limit. New projects start at 3; an upgrade adds 10 when the line is absent (R15). (b) A new
+      epic quotes the Goal clause it serves (`- Serves: "..."`); an epic outside the Goal needs a dated
+      human amendment or goes to `## Deferred`; `doc-stats` checks the quote. (c) One task per story is
+      tagged `[e2e]` and runs the real entry point; where `grades\e2e-exempt.txt` exists, close-unit
+      refuses to roll up a story without one. A task only a human can do is tagged `[human]`.
+      (S43, S50; CHANGELOG 0.61.0 issues 7, 8, 9. Extends R36.)
+- [x] R47: **The working documents stay small, and a source's tier says who set it.** The story-level
+      close moves the bodies of the story's ticked tasks to `docs\archive\TASKS-<story>.md` (headings and
+      counts stay; `dad archive-tasks -AllDone [-DryRun]` catches up an old project); `local-tools` does
+      not index `docs\archive\`. security-agent edits a decision in place and moves the old wording to
+      `docs/archive/SECURITY-history.md`. `dad source-tier <ids> primary|secondary` asks a human at the
+      console and stamps `human <date>`; `source-stats` fails an unstamped tier and `-LockCheck` blocks
+      locking a design that cites unknown or unstamped sources. (S44; CHANGELOG 0.61.0 issues 11, 17.
+      Extends R23.)
+- [x] R48: **A reindex costs in proportion to what changed.** `IndexAsync` reuses the stored vector of
+      every chunk whose text is unchanged and returns at once when nothing changed; vectors are float32 in
+      `.index\vectors.bin`, `chunks.json` holds text only, `index.meta` names the embedding model, and the
+      server keeps the parsed index in memory until the files change; an index written by an older kit is
+      read as it is and converted without re-embedding. Measured on the reviewed corpus: 279 MB -> 112 MB,
+      reindex after one tick 136 s -> 1.3 s, one shell search 4.6 s -> 0.4 s. (S45; CHANGELOG 0.61.0.
+      Extends R3, R4.)
 
 ## Contracts (pin BEFORE locking - architect-agent writes these)
 ### C1: R36 planning-cost ratchet - thresholds, pricing message shape, worked examples
@@ -809,7 +887,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
 #### C2 worked example - the exact file the kit installs, and the exact Stop block flow
 - **Worked example (1/2) - `%USERPROFILE%\.copilot\hooks\dad.json` as installed** (source template:
   `copilot-hooks.json`; `install.ps1 -CopilotCli` rewrites the dev-path placeholder
-  `C:\Projects\Claude\MCP\DAD-kit` to the real install root on the PARSED object, because JSON doubles
+  `C:\Projects\Claude\MCP\DrDad` to the real install root on the PARSED object, because JSON doubles
   backslashes and a text replace would match nothing - see `install.ps1`'s -CopilotCli step):
   ```json
   {
@@ -817,14 +895,14 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
     "hooks": {
       "Stop": [
         { "type": "command",
-          "bash":       "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-guard-copilot.ps1\"",
-          "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-guard-copilot.ps1\"",
+          "bash":       "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-guard-copilot.ps1\"",
+          "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-guard-copilot.ps1\"",
           "timeoutSec": 20 }
       ],
       "PreToolUse": [
         { "type": "command",
-          "bash":       "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-loopguard.ps1\"",
-          "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-loopguard.ps1\"",
+          "bash":       "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-loopguard.ps1\"",
+          "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-loopguard.ps1\"",
           "timeoutSec": 10 }
       ]
     }
@@ -866,7 +944,9 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
   MARKER TEST), of which C2d is the worked instance.
 
 ### C3: R38(b) gate-decision log - location, line schema, append semantics, rotation, query, proof
-- **Status: APPROVED 2026-09-29.** R38(b) names FOUR writers (`dad-loopguard.ps1`, `dad-guard.ps1`'s Stop
+- **Status: APPROVED 2026-09-29.** Amended 2026-11-24 (human), S48 and S49: two more writers -
+  `dad-status-guard.ps1` (gate id `status-guard`: one `block` line per refusal, nothing when it allows) and
+  `proto-check.ps1` (gate id `proto-check`, the `/proto` check). The original text follows. R38(b) names FOUR writers (`dad-loopguard.ps1`, `dad-guard.ps1`'s Stop
   hook, `ratchet.ps1`'s shrink refusal, `close-unit.ps1`'s refusal paths) and ONE record. Per R37(c), a
   writer that disagrees with the schema produces NO error - the line is simply wrong or missing and the
   run looks clean - so the schema is pinned HERE, once, before four callers depend on it.
@@ -930,7 +1010,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
   |---|---|---|
   | `v` | int | schema version, currently `1`. Four writers and a committed file that is never migrated. |
   | `ts` | string | UTC, MILLISECOND precision, `yyyy-MM-ddTHH:mm:ss.fffZ`. C4 windows on this. |
-  | `gate` | string | short id. Five today: `loop-guard`, `dad-guard-stop`, `ratchet`, `close-unit-refusal`, `gates-log` (C3d's genesis record). NOT a closed enum - a future gate may add its own. |
+  | `gate` | string | short id. Seven: `loop-guard`, `dad-guard-stop`, `ratchet`, `close-unit-refusal`, `status-guard` and `proto-check` (both added 2026-11-24), `gates-log` (C3d's genesis record). NOT a closed enum - a future gate may add its own. |
   | `decision` | string | `allow` or `block`. No `warn` member (see the C3 header). |
   | `tool` | string | the harness tool name when the gate's payload has one (`loop-guard` does, e.g. `Bash`); `""` otherwise. |
   | `reason` | string | human-readable, through C3a's collapse -> redact -> truncate(300) pipeline. |
@@ -1365,6 +1445,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
   |---|---|
   | why `local-tools` did not list (R39 prose) | FOLDER TRUST. Workspace MCP servers, skills and hooks load only for a TRUSTED folder. Untrusted: `copilot mcp list` shows only `github-mcp-server`; with `COPILOT_ALLOW_ALL=true` (exactly `true`) the cwd is trusted and `local-tools (local)` lists |
   | schema | the kit's project `.mcp.json` works unchanged (`mcpServers`, absolute exe `command`, `env` block, no `type`/`args`); `copilot mcp get local-tools` -> Enabled, local, tools `*`, Source Workspace. `type:"stdio"` / `tools:["*"]` variants also list - key names were never the cause |
+  | portable command (since 0.60.0; UNMEASURED) | a scaffolded project's `.mcp.json` now names the server as `${DAD_HOME}\local-tools\...` with a relative `docs` dir. Whether Claude Code and Copilot CLI expand `${DAD_HOME}` there is NOT measured (T46.6 - it needs an interactive approval only a human can give); the row above describes the absolute-path form that was measured. Added 2026-11-24 |
   | `.github/mcp.json` | works the same as `.mcp.json` |
   | nested launch | a `.mcp.json` at an ancestor git root is picked up from a nested directory |
   | real call | a `list_datasheets` call was answered through the workspace `.mcp.json` (`copilot -p ... -s --allow-all-tools`) |

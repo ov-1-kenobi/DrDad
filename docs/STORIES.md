@@ -1384,7 +1384,7 @@
      commits and the test-kit cases that hold it. No DESIGN requirement covers this work yet (DESIGN is LOCKED):
      T46.5 is the unlock that adds them. S46 is the catch-all, and holds everything still to do. -->
 
-### Story S38: Refactor - generated project files are portable and belong where they are used   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S38: Refactor - generated project files are portable and belong where they are used   (R41)   <!-- Status: DONE -->
 - **Goal:** a project scaffolded or upgraded by the kit commits nothing machine-specific, and its build products stay out of `docs/` and out of git.
 - **Context:** review issues 1, 10, 15. A committed `.mcp.json` carried `D:\Tools\...` and the project's absolute docs path; the pre-commit hook named the scanner by one fixed path; `docs/API-SURFACE.md` was 1.3 MB, half test classes, committed in 445 commits; the gate log started eleven days after the scaffold.
 - **Behavior:**
@@ -1402,7 +1402,7 @@
   - [x] AC4: the gate log is in the scaffold's initial commit; upgrade adds it once (`0.60.0 #15: ...`).
 - **Dev notes:** commits ddeb376 (issue 1), b635882 (issue 10), cc76ad8 (issue 15). NOT measured live: `${DAD_HOME}` expansion by Claude Code and by Copilot CLI (T46.6). Old/new reproductions: `VERIFICATION.md`.
 
-### Story S39: Refactor - close-unit is the only writer of close state, and a refusal cannot be walked around   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S39: Refactor - close-unit is the only writer of close state, and a refusal cannot be walked around   (R42, R28)   <!-- Status: DONE -->
 - **Goal:** a story is DONE in history only when close-unit closed it; a ratchet block needs a recorded human reason to pass; the commits close-unit makes are one per unit and named for it.
 - **Context:** review issues 2, 3, 14. A DONE stamp left on disk by a close whose commit failed was banked by a hand commit while the story's tests were failing (S55); five ratchet blocks were followed seconds later by a reason-less `-AcceptShrink`; 36 doubled prefixes, three duplicate commits, and stories DONE with no story commit.
 - **Behavior:**
@@ -1419,7 +1419,7 @@
   - [x] AC4: no doubled prefix, no duplicate commit on a re-run, and the story-level close is enforced and leaves a commit (two `0.60.0 #14: ...` cases).
 - **Dev notes:** commits 6565b0f (issue 2), 7eef38b (issue 3), 12c3180 (issue 14). The open-story list is local (`.claude\.dad-story-open`), so a roll-up inside an agent worktree is not enforced after the worktree is removed. Follow-up: T46.8 (the gate log does not name the story at roll-up).
 
-### Story S40: Refactor - the dashboard and the scratch folder keep themselves current   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S40: Refactor - the dashboard and the scratch folder keep themselves current   (R43)   <!-- Status: DONE -->
 - **Goal:** `docs/STATUS.md` cannot silently go stale, `_tmp\` does not accumulate, and an elevated agent shell is called out.
 - **Context:** review issues 4, 18, 16 (warning half). A dashboard read "35/54 stories" while the documents said 42/109; `_tmp/` held 175 files after six weeks; the agent shell ran as Administrator for weeks.
 - **Behavior:**
@@ -1435,7 +1435,7 @@
   - [x] AC3: an elevated shell produces a WARN in close-unit and dad doctor, and a normal one does not (`0.60.0 #16 (warning part): ...`).
 - **Dev notes:** commits 782acb4 (issue 4), 5e3f0ae (issue 18), ab4f9c9 (issue 16 warning).
 
-### Story S41: Refactor - tests are checked at every task close, and the two test-writing agents stop duplicating each other   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S41: Refactor - tests are checked at every task close, and the two test-writing agents stop duplicating each other   (R44)   <!-- Status: DONE -->
 - **Goal:** the cheap checks that break between story closes run on every task close, and qa-agent adds coverage where it is missing.
 - **Context:** review issues 12, 13. Source-scan tests broke on main and surfaced only at a later story close; about 60 components had mirrored `XTests` / `XQaTests` suites, `FakeProbe` was declared 31 times.
 - **Behavior:**
@@ -1448,7 +1448,7 @@
   - [x] AC2: the qa-agent and dev-agent prompts carry the list-first and shared-fixtures rules, in that order (`0.61.0 #13: ...`).
 - **Dev notes:** commits daf7c49 (issue 12), a8f0894 (issue 13, option A - prompts only; no script check, by the owner's choice).
 
-### Story S42: Refactor - grades rest on facts the grader cannot fake, and repeated suggestions force a retro   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S42: Refactor - grades rest on facts the grader cannot fake, and repeated suggestions force a retro   (R45)   <!-- Status: DONE -->
 - **Goal:** a grade card quotes machine-made close evidence and obeys its cap; a suggestion the grader keeps making becomes a decision.
 - **Context:** review issues 5, 6 (options A and A+C). Forty cards ranged only B+ to A, 28 written without build or tests being run; the same refactor was suggested on five consecutive cards.
 - **Behavior:**
@@ -1461,7 +1461,7 @@
   - [x] AC2: recurrence needs three cards; the sixth roll-up without a retro is refused only when something recurs; recording a retro releases it (`0.61.0 #6: ...`).
 - **Dev notes:** commits dabcd2e (issue 5), 004828c (issue 6). "Same suggestion" is same tag plus same theme - deliberately crude.
 
-### Story S43: Refactor - scope and work in progress are bounded by rules the human owns   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S43: Refactor - scope and work in progress are bounded by rules the human owns   (R46)   <!-- Status: DONE -->
 - **Goal:** new stories do not start while finished ones wait on the human; new epics name the Goal clause they serve; a story is reachable before it counts as done.
 - **Context:** review issues 7, 8, 9 (options B, B, A). About 25 stories waited on a single human gate while fifteen epics were designed and built; only 34 of 101 stories mapped to the original brief; tested library code had no command that called it.
 - **Behavior:**
@@ -1476,7 +1476,7 @@
   - [x] AC3: a story with no `[e2e]` task does not roll up where the rule is on; exempt stories and un-upgraded projects are untouched (`0.61.0 #9: ...`).
 - **Dev notes:** commits c9ed856 (issue 7), 3cfa8af (issue 8), b442187 (issue 9). Not built, the owner's call: the limit on `/design` and `/stories` ("7B+"), and "no task of story B while story A has open non-human tasks" ("9D") - T46.13.
 
-### Story S44: Refactor - the working documents stay small, and a source's tier says who set it   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S44: Refactor - the working documents stay small, and a source's tier says who set it   (R47)   <!-- Status: DONE -->
 - **Goal:** TASKS.md stops growing with finished work, the security section holds one entry per decision, and only a human-stamped source tier counts.
 - **Context:** review issues 11, 17 (options A, B). TASKS.md 3.6 MB; a security section of 1,200 lines from four appended passes; 317 of 334 sources tiered `primary`, labelled by the caller's instruction.
 - **Behavior:**
@@ -1491,7 +1491,7 @@
   - [x] AC3: an unstamped tier fails, a legacy one warns, the lock check blocks on cited unknown or unstamped sources, `source-tier` changes nothing without a console, and an upgraded ledger does not fail (`0.61.0 #17: ...`).
 - **Dev notes:** commits e4ad399 (issue 11), 79f6f4a (issue 17). The stamping path itself (a human answering y at a console) is not exercised by the suite - it cannot be. Follow-up: T46.7 (`docs/sources` vs `docs/web`).
 
-### Story S45: Refactor - the search index reuses its embeddings and is cheap to read   (R: pending, see T46.5)   <!-- Status: DONE -->
+### Story S45: Refactor - the search index reuses its embeddings and is cheap to read   (R48)   <!-- Status: DONE -->
 - **Goal:** a reindex costs in proportion to what changed, and a search does not parse the whole index from JSON.
 - **Context:** measured on the reviewed project: about 160 searches against about 5,000 greps and direct reads; 164 explicit reindexes on top of one per close; a 279 MB `chunks.json`; every reindex re-embedded all 25,983 chunks (136 s).
 - **Behavior:**
@@ -1505,7 +1505,7 @@
   - [x] AC2: measured on a copy of the reviewed corpus: 279 MB -> 112 MB; reindex after one tick 136 s -> 1.3 s (4 chunks embedded); one shell search 4.6 s -> 0.4 s; same top result (CHANGELOG 0.61.0).
 - **Dev notes:** commit dd541c7. Not done: a reindex still rereads and rechunks every file (seconds, not minutes); PDFs are reparsed each time.
 
-### Story S46: Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R: pending, see T46.5)   <!-- Status: TODO -->
+### Story S46: Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48)   <!-- Status: TODO -->
 - **Goal:** one place for the pieces that fit no refactor story above, and for every follow-up the work left open, so nothing lives only in a chat log.
 - **Context:** `PROPOSALS.md`, `VERIFICATION.md`, CHANGELOG 0.60.0 and 0.61.0, and the audit of 2026-11-10.
 - **Behavior:** done so far - the kit's own suite runs clean from a never-built tree and from a long path, and ignores `_tmp\` (T46.1); `dad doctor` names broad allow rules and `-PrunePermissions` removes them on a human's yes (T46.2, review issue 16 option B); the verification record and reproduction script (T46.3); `docs/GUIDE.md` caught up (T46.4). Open - see the tasks T46.5 to T46.18: each is either a human decision, a measurement, a documentation gap, or a small defect found along the way.
@@ -1524,7 +1524,7 @@
      NoDefaultCurrentDirectoryInExePath=1) and listed the places where the kit's documents contradict its
      code. No new gates. Built through /build; closed by close-unit. -->
 
-### Story S47: A project path given in 8.3 short form, or a shell that will not run a bare name from the current folder, breaks neither the scratch sweep nor the suite   (R19, R35; the sweep itself: R pending, see T46.5)   <!-- Status: DONE closed:close-unit -->
+### Story S47: A project path given in 8.3 short form, or a shell that will not run a bare name from the current folder, breaks neither the scratch sweep nor the suite   (R19, R28, R35, R43)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** `tidy -TmpOnly` and the story-close sweep never delete a file git tracks, whatever form the project path arrives in; the four suite cases that failed on the reviewer's machine pass there and here.
 - **Context:** review of 2026-11-24. `tidy.ps1` builds its list of git-tracked files from `Join-Path $proj ...`, where `$proj` comes from `Resolve-Path` (which KEEPS a short form such as `C:\Users\KOVERM~1\...`), and compares it with `Get-ChildItem`'s `FullName` (which is always the LONG form). With a short-form project path no tracked file matches, so a tracked file under `_tmp\` is swept. `close-unit.ps1` resolves its project path the same way and hands it to `tidy.ps1` at every story close. Measured on this machine 2026-11-24: `Resolve-Path` keeps `DADSHO~1`, `(Get-Item -LiteralPath <short>).FullName` returns the long name; drive C: has 8.3 names, drive D: does not. Three suite cases failed for the same reason in their own assertions (S29 and S33 compare a short-form TEMP path with `FullName`; `0.60.0 #18` is the product bug above), and `S21 AC5` runs a bare `runtests.cmd` through `cmd /c`, which `NoDefaultCurrentDirectoryInExePath=1` forbids.
 - **Behavior:**
