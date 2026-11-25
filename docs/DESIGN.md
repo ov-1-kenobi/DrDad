@@ -636,6 +636,50 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       read as it is and converted without re-embedding. Measured on the reviewed corpus: 279 MB -> 112 MB,
       reindex after one tick 136 s -> 1.3 s, one shell search 4.6 s -> 0.4 s. (S45; CHANGELOG 0.61.0.
       Extends R3, R4.)
+- [ ] R49: **A LOCKED design is changed through a proposal, not by unlocking it to think.**
+      `/change <summary>` writes `docs/changes/<name>/proposal.md` in the format of C7 - why, the delta to
+      requirements and contracts, the impact - and touches nothing else: the design stays LOCKED, STORIES
+      and TASKS are not edited, `/build` goes on. `<name>` is lowercase kebab-case (letters, digits, single
+      hyphens) [S005]. A delta is one of three operations on a STABLE id (`R<n>`, `C<n>`, `C<n><letter>`):
+      ADDED (a new id, the next free one), MODIFIED (the COMPLETE new text of the item, never a diff
+      [S002][S003][S010]) and REMOVED (with a Reason and a Migration [S002][S006]). There is no RENAMED:
+      OpenSpec needs one because it identifies a requirement by its heading text [S003]; here the id is the
+      identity and a new title is a MODIFIED. The Goal, the security decisions, the epics and the solution
+      architecture are outside a proposal's reach; they still go through `/design`. Modelled on OpenSpec's
+      change folders and delta specs [S001][S007]; where it departs is stated in R51. (Decided by the owner
+      2026-11-25; review of 2026-11-24, recommendation 2.)
+- [ ] R50: **What a change touches is computed, not recalled.** `dad change-impact <name>` validates the
+      proposal and writes its Impact block. Valid means: every MODIFIED and REMOVED id exists in the
+      design; every ADDED id is free; MODIFIED and ADDED carry the item's full text; REMOVED carries a
+      Reason and a Migration; no id appears in two operations (OpenSpec's validator makes the same class
+      of check [S004]). The Impact block lists every story whose heading cites an affected id and every
+      task whose `Refs:` line does, split into DONE and open; DONE work is listed "to review"; an ADDED
+      id is listed "no story covers it". For each MODIFIED and REMOVED id it records a `Base:` hash of the
+      text the proposal was written against (C7). It exits 1 on an invalid proposal and is read-only on
+      the design, STORIES and TASKS; the proposal file is the only thing it writes.
+- [ ] R51: **Only the owner applies a change, and the apply is all or nothing.** `dad change-apply <name>`
+      shows what will change and asks at the console; it refuses when its input is not a console, as
+      `dad source-tier` does (R47), so a model cannot approve its own change. It refuses, changing nothing,
+      when the proposal is invalid (R50), when a `Base:` hash no longer matches the design, when an ADDED
+      id has been taken, or when the design file has uncommitted changes. On yes it unlocks the design,
+      applies every operation, stamps each changed item `Amended <date> (human), change <name>`, keeps a
+      REMOVED id as a one-line tombstone (an id is never reused, and the ratchet's requirement count does
+      not drop - R28), runs `source-stats -LockCheck`, re-locks, reindexes, moves the folder to
+      `docs/changes/archive/<YYYY-MM-DD>-<name>/` [S011] and makes ONE commit; any failure on the way puts
+      the design and the folder back (the undo of R42). Three deliberate departures from OpenSpec: it
+      records no base version, so a MODIFIED overwrites text another change altered since [S010]; it
+      writes no trace of the change on the requirement it changed [S010][S011]; and its default workflow
+      has an agent edit the specs by hand under instructions that disagree with each other on whether a
+      partial MODIFIED is allowed [S013], where its command-line archive is transactional [S011][S012].
+      Here the merge is a script, a stale base is a refusal, and the changed item names its change.
+- [ ] R52: **An applied change becomes work, and an unapplied one stays visible.** After the apply,
+      `/change` hands the Impact list to `/stories` and `/taskmap`: every ADDED id gets a story, and every
+      DONE story on the "to review" list gets either a rework task or a dated line in the archived
+      proposal saying why none is needed. `doc-stats -Findings` reports `[change]` for a proposal that
+      names an id the design does not have, whose `Base:` is stale, or that was applied with "to review"
+      items still undecided. `close-unit` WARNS - it does not refuse - when the unit it closes cites an id
+      that an active proposal modifies or removes (the owner's choice, 2026-11-25: a proposal is not yet
+      the contract, and a refusal would let anyone who can write a proposal stall `/build`).
 
 ## Contracts (pin BEFORE locking - architect-agent writes these)
 ### C1: R36 planning-cost ratchet - thresholds, pricing message shape, worked examples
@@ -1700,6 +1744,124 @@ story that needs one must first get it measured and amended into C5 via `/design
   (`-Local`, `-Cloud` or `-Hybrid`) instead.
 - **Out of scope:** removing Local, renaming models or aliases, changing `-CopilotCli`, a separate `dad mode`
   command, and any change to the gates.
+
+### C7: R49-R52 change proposal - file format, item boundaries, the Base hash, what apply writes
+- **Status: DECIDED 2026-11-25 (human).** Not yet implemented.
+- **Decision:** one file per change, `docs/changes/<name>/proposal.md`. Operations are level-3 headings
+  under `## What changes`; the Impact block is generated between two markers; an applied change lives in
+  `docs/changes/archive/<YYYY-MM-DD>-<name>/` and that folder is not indexed.
+- **Format:**
+  ```
+  # Change: <name>
+  Status: PROPOSED
+  Design: <path of the design document, relative to the project>
+  Created: <YYYY-MM-DD>
+
+  ## Why
+  <one to three sentences>
+
+  ## What changes
+
+  ### MODIFIED <id>
+  Base: <12 hex digits>
+  <the complete new text of the item>
+
+  ### ADDED <id>
+  <the complete text of the new item>
+
+  ### REMOVED <id>
+  Base: <12 hex digits>
+  Reason: <why it no longer holds>
+  Migration: <what replaces it; what an existing project does>
+
+  ## Impact
+  <!-- change-impact:begin - written by dad change-impact; do not edit -->
+  ...
+  <!-- change-impact:end -->
+  ```
+  `Status:` is `PROPOSED` until the apply rewrites it as `APPLIED <YYYY-MM-DD> (human)`. Operation headings
+  are matched exactly, upper case, one space, then the id; any other level-3 heading under
+  `## What changes` is an error, as an unrecognised section is in OpenSpec [S004].
+- **Item boundaries:** a REQUIREMENT item starts at the line matching `^\s*[-*]\s*(\[[ x]\]\s*)?R<n>\s*:`
+  (the pattern the ratchet counts) and runs to the line before the next requirement line, the next `## `
+  heading or the end of the file, without trailing blank lines. A CONTRACT item starts at its heading
+  (`### C<n>:` or `#### C<n><letter>:`) and runs to the line before the next heading of the same or a
+  higher level; a `### C<n>` item therefore includes its lettered sub-contracts.
+- **Base hash:** the first 12 hex digits, lower case, of the SHA-256 of the item's text as UTF-8, where the
+  text is the item's lines with trailing whitespace removed, joined with LF and with no final LF.
+  `dad change-impact` writes it; `dad change-apply` recomputes it from the design and refuses on a mismatch.
+- **What apply writes:** MODIFIED - the item is replaced by the proposal's text verbatim (its checkbox
+  included: the author unticks a requirement whose new form is not built), followed by one line
+  `Amended <date> (human), change <name>.` at the item's continuation indent. ADDED - the item is inserted
+  after the last item of its kind, followed by `Added <date> (human), change <name>.`. REMOVED - the item
+  is replaced by ONE line: `- R<n>: REMOVED <date> (human), change <name>: <Reason> Migration: <Migration>`
+  (for a contract, the heading stays and its body becomes that sentence). Order of application: REMOVED,
+  then MODIFIED, then ADDED [S010].
+- **Invariant(s):** (i) the apply is all or nothing - on any refusal or failure the design, the proposal
+  and the folder are byte-identical to before; (ii) an id is never reused and never renumbered; (iii) a
+  proposal never edits the design, and nothing but `dad change-apply` and `/design` changes a LOCKED one;
+  (iv) the generated Impact block is rewritten whole on every `dad change-impact` run and is never
+  hand-edited; (v) the requirement count the ratchet sees never drops through an apply.
+- **Worked example.** (Every example line that is a requirement carries a `| ` gutter, which is NOT part of
+  the file: without it the ratchet and every reader of this document would count the example's R2, R3 and
+  R4 as requirements of the kit. The scripts of R50 and R51 must likewise never take a line inside a
+  fenced code block for the start of an item.) The design holds, among its requirements:
+  ```
+  | - [x] R2: **Export.** The tool exports CSV.
+  | - [x] R3: **Import.** The tool imports CSV.
+  ```
+  STORIES.md has `### Story S1: export a table   (R2)   <!-- Status: DONE closed:close-unit -->`; TASKS.md
+  has an open task T2.1 with `- **Refs:** R3`. `docs/changes/export-json/proposal.md` after
+  `dad change-impact export-json`:
+  ```
+  # Change: export-json
+  Status: PROPOSED
+  Design: docs/DESIGN.md
+  Created: 2026-11-30
+
+  ## Why
+  Two users need JSON; importing moved to a separate tool.
+
+  ## What changes
+
+  ### MODIFIED R2
+  Base: 157297728351
+  | - [ ] R2: **Export.** The tool exports CSV and JSON.
+
+  ### ADDED R4
+  | - [ ] R4: **Encoding.** Every export is UTF-8 without a BOM.
+
+  ### REMOVED R3
+  Base: 919208939e85
+  Reason: importing moved to a separate tool.
+  Migration: use csv2db.
+
+  ## Impact
+  <!-- change-impact:begin - written by dad change-impact; do not edit -->
+  Affected ids: R2 (modified), R3 (removed), R4 (added)
+  Stories citing them: S1 (DONE) cites R2
+  Tasks citing them: T2.1 (open) cites R3
+  DONE work to review: S1
+  No story covers: R4
+  <!-- change-impact:end -->
+  ```
+  (`157297728351` is the hash of the one line `- [x] R2: **Export.** The tool exports CSV.`;
+  `919208939e85` of `- [x] R3: **Import.** The tool imports CSV.`.) After the owner answers yes to
+  `dad change-apply export-json` on 2026-12-01 the design holds:
+  ```
+  | - [ ] R2: **Export.** The tool exports CSV and JSON.
+  |       Amended 2026-12-01 (human), change export-json.
+  | - R3: REMOVED 2026-12-01 (human), change export-json: importing moved to a separate tool. Migration: use csv2db.
+  | - [ ] R4: **Encoding.** Every export is UTF-8 without a BOM.
+  |       Added 2026-12-01 (human), change export-json.
+  ```
+  its `Status:` is LOCKED again, the folder is `docs/changes/archive/2026-12-01-export-json/` with
+  `Status: APPLIED 2026-12-01 (human)` in its proposal, and there is one new commit. Counter-example that
+  MUST refuse: R2 was edited in the design after the proposal was written (its hash is no longer
+  `157297728351`) - the apply prints which id is stale, changes nothing and exits non-zero.
+- **Out of scope:** the Goal, security decisions, epics and solution architecture; merging two proposals
+  into one; a partial MODIFIED; detecting two active proposals that touch the same id before either is
+  applied (the second one's `Base:` goes stale at the first apply, which is the refusal that catches it).
 
 ## Components
 ### local-tools (C# MCP server)
