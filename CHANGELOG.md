@@ -16,8 +16,19 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   `$have*` condition (`-not ((Test-Path $f) -or $haveX)`) and behind `Get-Command <tool>`. Three cases
   added: that check with seeded violations, a text check on the six converted guards, and a child run with
   the tools hidden from PATH that shows SKIP for each guard and PASS for the old `return` shape.
-- Not covered by the static check, on purpose: a guard on `$LASTEXITCODE` and a guard nested in a `try`
-  (both held by the text check instead).
+- Not covered by the static check, on purpose (the comment in `Find-EarlyGuardViolations` has the full
+  list): a guard on `$LASTEXITCODE`; a guard nested in a `try` or in an `elseif` / `else`; a condition that
+  is not one `-not` expression as a whole; a block that is more than a bare `return`; cases not at the top
+  level of the file. ONLY the two `$LASTEXITCODE` guards are additionally held by a text check on their
+  exact spelling; the other shapes are held by nothing.
+- Measured at the story's roll-up (2026-11-25): 372 `Test-Case` definitions (369 at 0.62.0), the full
+  suite ran 378 and exited 0. On the dev machine `python` on PATH is the Microsoft Store stub, so one case
+  that used to print PASS now prints `SKIP  python helpers compile - python on PATH is the Store stub, not
+  an interpreter`.
+- Found by this story's own close, not fixed in it (T46.24): `doc-stats` reported T35.2 as "ticked by a
+  doc-only commit" because the October commit that CREATED the task contains "(T34.3 is [x]). Both S35
+  tasks ... (T35.2 also ...": its pattern matches any added line with `[x]` and, later, the id. The close
+  evidence counted that finding, so S35's grade is capped at B by a false positive.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 
