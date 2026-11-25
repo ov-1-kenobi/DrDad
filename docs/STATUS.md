@@ -44,9 +44,6 @@
 - Nothing mid-flight.
 
 ## Issues & blockers (dated; clear them when resolved)
-- 2026-11-25: RETRO DUE - 5 story closes since the baseline of 2026-11-24 (grades/retro-log.md;
-  `grade-trends -Json`: retroDue true). close-unit refuses the next story ROLL-UP until /retro is recorded
-  (`dad grade-trends -RecordRetro`); its proposals (three at most) need the owner's approval. [human]
 - 2026-11-25: the installed copy (D:\Tools\DrDad -> DrDad-v0.61.0) is older than the repo (0.62.0); `dad`
   on PATH runs the INSTALLED scripts. Re-run install.cmd. [human]
 - 2026-11-25: this repo's CLAUDE.md has no `Human-gate WIP limit` line; `doc-stats -HumanGates` says
@@ -72,6 +69,13 @@
 - 2026-09-22: S7 AC3 / S12 AC6 install re-run deferred pending human consent (R35b).
 
 ## Notes for the next session
+- Retro of 2026-11-25 (owner): ONE change approved - the CHANGELOG entry is opened with a release's first
+  story and each story close adds its paragraph (CLAUDE.md, Working agreement). Not approved: task commits
+  recorded at roll-up; a warning when the installed copy differs from the repo. Check at the next retro
+  whether a release still needed its entry assembled at the end.
+- Owner decisions of 2026-11-25 for 0.63.0 (change flow after LOCK): R49-R52 and C7 as drafted; a change is
+  applied only at the console; close-unit WARNS on a unit citing an id under an active proposal; the
+  OpenSpec sources S001-S013 are cited and were tiered primary by the owner.
 - In this repo call `./dad.cmd` (or the .ps1 directly), not `dad`, until install.cmd has been re-run.
 - 0.62.0 behaviour a user will meet: a close whose only problem is the reindex is now REFUSED (fix it, or
   close again with `-NoReindex`); a project with no git repository keeps nothing (`-NoCommit` is the way

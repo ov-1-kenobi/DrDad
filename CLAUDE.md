@@ -97,6 +97,11 @@ SUMMARY/COMPLETE/NOTES files at the project root; state belongs in TASKS/STORIES
 - **ONE status file:** `docs/STATUS.md` (derived - see the Dashboard bullet). NEVER create ad-hoc
   status/summary/notes files (root STATUS.md, BUILD_SUMMARY.md, NOTES.md, ...). Summaries go in chat;
   state goes in TASKS/STORIES/STATUS via their owners.
+- **The CHANGELOG is written as the release is built** (retro of 2026-11-25, approved by the owner): the
+  FIRST story of a release bumps `VERSION` and the README banner and opens `## <version> - in progress` at
+  the top of `CHANGELOG.md`; every story close after it adds that story's paragraph, with its measured
+  numbers, before the story-level close; the release replaces `in progress` with the date. Never keep the
+  entry in a scratch file to assemble at the end - 0.62.0's sat outside the repo for two days.
 
 ## Proven recipes (docs/RECIPES.md - all sessions AND subagents follow this)
 - **Consult first:** before an unfamiliar shell operation, `search_datasheets` for it - RECIPES.md holds
