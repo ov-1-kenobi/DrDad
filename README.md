@@ -59,9 +59,9 @@ A few of the gates, each from a real incident:
 - **the environment-block detector** - when Windows App Control / WDAC refuses to run a build, the kit
   STOPS and reports it, and forbids agents from disabling your security to get past it (a real run tried).
 - **gate evidence** - `dad gates-smoke` provokes three gates (`loop-guard`, `ratchet-close-refusal`,
-  `dad-guard-stop`) and reports whether each actually fired; every gate decision lands in a committed log
-  (`grades\gates-log.jsonl`); `dad run-summary` reports what a run cost (time, files, findings, gate hits,
-  tokens), each figure labelled with its source.
+  `dad-guard-stop`) and reports whether each actually fired; every block a gate makes is written to a log
+  committed with the project (`grades\gates-log.jsonl`); `dad run-summary` reports what a run cost (time,
+  files, findings, gate hits, tokens), each figure labelled with its source.
 
 17 slash commands and 18 sub-agents sit on top of these, but the gates are the point.
 
@@ -128,9 +128,10 @@ together, and each item names its evidence.
   the one rolling the story up. A human can override the guard; it is a tripwire, not a lock. A task ticked
   by hand outside `close-unit` is flagged.
 - **A gate has to show it fired.** `dad gates-smoke` provokes three gates (`loop-guard`,
-  `ratchet-close-refusal`, `dad-guard-stop`) and reports whether each actually fired, and every decision
-  lands in a committed log. Gates also fail open on their own bugs, on purpose: a gate that fails closed on
-  its own defects stops real work and gets switched off.
+  `ratchet-close-refusal`, `dad-guard-stop`) and reports whether each actually fired, and every block
+  is written to a log committed with the project (an allow leaves a heartbeat, not a line per call). Gates
+  also fail open on their own bugs, on purpose: a gate that fails closed on its own defects stops real work
+  and gets switched off.
 - **A local RAG indexer shaped by watching runs.** The core is ordinary: per-project document corpora,
   chunking, local embeddings, cosine search, one small C# MCP server. Three parts came from failures:
   `API-SURFACE.md`, written by reflecting the exact public signatures out of the compiled assemblies, so a
