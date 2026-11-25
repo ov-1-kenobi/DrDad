@@ -172,6 +172,8 @@ Test-Case "S47 AC4: the suite runs in the strict shell - cmd.exe does not run a 
 # S31: a Test-Case guard that reads a variable assigned only LATER in the file sees $null, so
 # `if (-not $x) { return }` returns early and the case counts as a PASS that ran nothing (17 cases did
 # this with $haveGit). Returns one string per violation; takes TEXT so a seeded violation can be tested.
+# S32 and S35 added the bare-return findings: a guard that ends a case with `return` because a prerequisite
+# flag is false or a tool is missing counts as a PASS that ran nothing - it has to be Skip-Case.
 function Find-EarlyGuardViolations([string]$text) {
   $errs = $null
   $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$errs)
@@ -202,19 +204,48 @@ function Find-EarlyGuardViolations([string]$text) {
     foreach ($st in $sb.ScriptBlock.EndBlock.Statements) {
       if ($st -isnot [System.Management.Automation.Language.IfStatementAst]) { continue }
       $cond = $st.Clauses[0].Item1
+      # every finding below is about a guard whose whole body is a bare `return`
+      $body = @($st.Clauses[0].Item2.Statements)
+      if ($body.Count -ne 1 -or $body[0] -isnot [System.Management.Automation.Language.ReturnStatementAst] -or $body[0].Pipeline) { continue }
+      $gl = $st.Extent.StartLineNumber
+      # S35: Get-Command ANYWHERE in the condition (-not (Get-Command python ...), -not [bool](Get-Command git ...))
+      # - the case ends early on whether a tool is there, which is a silent PASS. Once per guard.
+      $gcs = @($cond.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.CommandElements[0].Extent.Text -eq "Get-Command" }, $true))
+      if ($gcs.Count -gt 0) {
+        $tool = "?"
+        foreach ($el in @($gcs[0].CommandElements | Select-Object -Skip 1)) {
+          if ($el -isnot [System.Management.Automation.Language.CommandParameterAst]) { $tool = $el.Extent.Text; break }
+        }
+        $out.Add("$caseName line ${gl}: bare return on missing tool Get-Command $tool; use Skip-Case so a missing tool counts SKIP")
+      }
       if ($cond -isnot [System.Management.Automation.Language.PipelineAst] -or $cond.PipelineElements.Count -ne 1) { continue }
       $ce = $cond.PipelineElements[0]
       if ($ce -isnot [System.Management.Automation.Language.CommandExpressionAst]) { continue }
       $u = $ce.Expression
       if ($u -isnot [System.Management.Automation.Language.UnaryExpressionAst] -or ($u.TokenKind -ne [System.Management.Automation.Language.TokenKind]::Not -and $u.TokenKind -ne [System.Management.Automation.Language.TokenKind]::Exclaim)) { continue }
-      if ($u.Child -isnot [System.Management.Automation.Language.VariableExpressionAst]) { continue }
-      $body = @($st.Clauses[0].Item2.Statements)
-      if ($body.Count -ne 1 -or $body[0] -isnot [System.Management.Automation.Language.ReturnStatementAst] -or $body[0].Pipeline) { continue }
+      if ($u.Child -isnot [System.Management.Automation.Language.VariableExpressionAst]) {
+        # S35: a COMPOUND guard - -not ((Test-Path $f) -or $haveX), -not ($haveX) - that reads a prerequisite
+        # flag. Once per distinct flag. The text keeps the S32 phrase, so the S32 case covers this shape too.
+        $seen = @{}
+        foreach ($hv in $cond.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and (($n.VariablePath.UserPath -replace "^[A-Za-z]+:", "") -cmatch "^have[A-Z]") }, $true)) {
+          $hn = ($hv.VariablePath.UserPath -replace "^[A-Za-z]+:", "")
+          if ($seen.ContainsKey($hn)) { continue }
+          $seen[$hn] = $true
+          $out.Add("$caseName line ${gl}: bare return on prerequisite flag `$$hn inside a compound guard; use Skip-Case so a missing prerequisite counts SKIP")
+        }
+        continue
+      }
       $v = ($u.Child.VariablePath.UserPath -replace "^[A-Za-z]+:", "")
-      $gl = $st.Extent.StartLineNumber
       # S32: a bare return on a prerequisite flag ($haveGit, ...) is a silent PASS; it must be Skip-Case.
-      # Deliberately not covered: compound guards (the $haveCopilot case) and optional-tool guards
-      # (Get-Command python|dotnet|ollama, $LASTEXITCODE).
+      # S35 added the two shapes above (compound, Get-Command). Still NOT covered, on purpose: a guard on
+      # $LASTEXITCODE (held by text in the 'S35 AC1' case); a guard nested in a try or any other block, and
+      # an elseif / else clause (only the top-level `if` statements of a case body are read); a flag in a
+      # condition that is not ONE -not / ! expression as a whole (`-not $haveA -or -not $haveB`,
+      # `$haveGit -eq $false`); a block that is more than a bare return (`return $null`, a statement and
+      # then return); a flag spelled with a capital H ($HaveGit - the match is case-sensitive); the alias
+      # `gcm` and where.exe; and a Test-Case that is not at the top level of this file (ten today: the
+      # MCP-server cases inside `if (-not $SkipBuild)` and one inside Test-SecretPattern - none holds a
+      # return, measured by qa on 2026-11-25).
       if ($v -cmatch "^have[A-Z]") {
         $out.Add("$caseName line ${gl}: bare return on prerequisite flag `$$v; use Skip-Case so a missing prerequisite counts SKIP")
       }
@@ -226,6 +257,33 @@ function Find-EarlyGuardViolations([string]$text) {
     }
   }
   return $out.ToArray()
+}
+# S35: the optional-tool guards T35.1 converted to Skip-Case, found in TEXT by shape - never by line number.
+# Exactly two leading spaces = a top-level statement of a case body, the only place the detector above reads
+# and the only place a Skip-Case is safe from a case's own catch. One object per shape (its first hit):
+# Name, Head (the `if (<condition>)` part), Guard (Head plus the Skip-Case block, as the real line reads),
+# Reason, Line. Used by the S35 detector case (the real guards turned back in memory) and by the S35 AC3
+# stand-in child run. The shapes are regex text, so no line here is a guard itself.
+function Get-OptionalToolGuards([string]$text) {
+  $q = [char]34
+  $tail = " \{ Skip-Case " + $q + "(?<reason>[^" + $q + "\r\n]+)" + $q + " \}"
+  $heads = [ordered]@{
+    python  = 'if \(-not \(Get-Command python -ErrorAction SilentlyContinue\)\)'
+    dotnet  = 'if \(-not \(Get-Command dotnet -ErrorAction SilentlyContinue\)\)'
+    ollama  = 'if \(-not \(Get-Command ollama -ErrorAction SilentlyContinue\)\)'
+    copilot = 'if \(-not \(\(Test-Path \$hookFile\) -or \$haveCopilot\)\)'
+  }
+  foreach ($k in $heads.Keys) {
+    $m = [regex]::Match($text, "(?m)^  (?<head>" + $heads[$k] + ")" + $tail)
+    if (-not $m.Success) { continue }
+    [pscustomobject]@{
+      Name   = $k
+      Head   = $m.Groups["head"].Value
+      Guard  = $m.Value.Substring(2)
+      Reason = $m.Groups["reason"].Value
+      Line   = $text.Substring(0, $m.Index).Split([char]10).Count
+    }
+  }
 }
 
 Test-Case "no Test-Case guard reads a variable before it is first assigned (S31)" {
@@ -253,6 +311,152 @@ Test-Case "no Test-Case uses a bare return on a prerequisite flag (S32)" {
   Assert (@(Find-EarlyGuardViolations $c | Where-Object { $_ -like "*$kind*" }).Count -eq 0) "mutation (c): Skip-Case guard was reported"
   $d = "`$zzz = 1`nTest-Case `"x`" { if (-not `$zzz) { return } }`n"
   Assert (@(Find-EarlyGuardViolations $d | Where-Object { $_ -like "*$kind*" }).Count -eq 0) "mutation (d): non-flag variable was reported"
+}
+
+Test-Case "no Test-Case uses a bare return on a compound prerequisite or a missing-tool check (S35)" {
+  $kCompound = "inside a compound guard"
+  $kTool = "bare return on missing tool"
+  # only the two S35 kinds are counted, so a finding of an older kind on the same seed does not blur a number
+  $newKinds = { param([string]$t) @(Find-EarlyGuardViolations $t | Where-Object { $_ -like "*$kCompound*" -or $_ -like "*$kTool*" }) }
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "test-kit.ps1"))
+  $real = @(& $newKinds $src)
+  Assert ($real.Count -eq 0) ("bare return guard(s): " + ($real -join "; "))
+  # Mutation checks: the detector must be able to FAIL (a, b, c, f, g, h) and must not over-report (d, e).
+  # The bare block is built from pieces, so no line of this file reads as a bare guard to the text check in
+  # the 'S35 AC1' case below.
+  $ret = "{ " + "return" + " }"
+  $cmp = "((Test-Path `$f) -or `$haveCopilot)"
+  $gcPy = "(Get-Command python -ErrorAction SilentlyContinue)"
+  $a = @(& $newKinds ("Test-Case `"x`" { `$haveCopilot = `$true; if (-not $cmp) $ret }`n"))
+  Assert ($a.Count -eq 1 -and $a[0] -like "*bare return on prerequisite flag `$haveCopilot $kCompound*") ("mutation (a): compound -not guard was not reported exactly once: " + ($a -join "; "))
+  $b = @(& $newKinds ("Test-Case `"x`" { if (-not $gcPy) $ret }`n"))
+  Assert ($b.Count -eq 1 -and $b[0] -like "*$kTool Get-Command python;*") ("mutation (b): Get-Command guard was not reported exactly once: " + ($b -join "; "))
+  $c = @(& $newKinds ("Test-Case `"x`" { if (-not [bool](Get-Command git -ErrorAction SilentlyContinue)) $ret }`n"))
+  Assert ($c.Count -eq 1 -and $c[0] -like "*$kTool Get-Command git;*") ("mutation (c): [bool](Get-Command) guard was not reported exactly once: " + ($c -join "; "))
+  $d1 = @(& $newKinds ("Test-Case `"x`" { `$haveCopilot = `$true; if (-not $cmp) { Skip-Case `"x`" } }`n"))
+  Assert ($d1.Count -eq 0) ("mutation (d): compound Skip-Case guard was reported: " + ($d1 -join "; "))
+  $d2 = @(& $newKinds ("Test-Case `"x`" { if (-not $gcPy) { Skip-Case `"python is not installed`" } }`n"))
+  Assert ($d2.Count -eq 0) ("mutation (d): Get-Command Skip-Case guard was reported: " + ($d2 -join "; "))
+  $e = @(& $newKinds ("`$zzz = 1`nTest-Case `"x`" { if (-not ((Test-Path `$f) -or `$zzz)) $ret }`n"))
+  Assert ($e.Count -eq 0) ("mutation (e): compound guard over a non-flag variable was reported: " + ($e -join "; "))
+  $f2 = @(& $newKinds ("Test-Case `"x`" { `$haveCopilot = `$true; if (!$cmp) $ret }`n"))
+  Assert ($f2.Count -eq 1 -and $f2[0] -like "*`$haveCopilot $kCompound*") ("mutation (f): compound ! guard was not reported exactly once: " + ($f2 -join "; "))
+  # (h) once per DISTINCT flag: two flags, one of them read twice -> two findings
+  $h = @(& $newKinds ("Test-Case `"x`" { if (-not (`$haveA -or `$haveB -or `$haveA)) $ret }`n"))
+  Assert ($h.Count -eq 2 -and @($h | Where-Object { $_ -like "*`$haveA $kCompound*" }).Count -eq 1 -and @($h | Where-Object { $_ -like "*`$haveB $kCompound*" }).Count -eq 1) ("mutation (h): two distinct flags were not reported once each: " + ($h -join "; "))
+  # (g) the REAL converted guards, turned back in memory. The seeds prove the shapes; this proves the detector
+  # reaches the real cases - each guard is a top-level statement of a top-level Test-Case.
+  $guards = @(Get-OptionalToolGuards $src)
+  Assert ($guards.Count -eq 4) ("expected the converted python, dotnet, ollama and copilot guards at case-body level, found only: " + (($guards | ForEach-Object { $_.Name }) -join ", "))
+  $mut = $src
+  foreach ($g in $guards) {
+    $was = "`n  " + $g.Guard
+    $at = $mut.IndexOf($was, [System.StringComparison]::Ordinal)
+    Assert ($at -ge 0) "mutation (g): could not find the $($g.Name) guard again to turn it back"
+    $mut = $mut.Remove($at, $was.Length).Insert($at, "`n  " + $g.Head + " " + $ret)
+  }
+  $back = @(& $newKinds $mut)
+  Assert ($back.Count -eq 4) ("mutation (g): four real guards turned back into a bare return gave $($back.Count) finding(s), expected 4: " + ($back -join "; "))
+  foreach ($g in $guards) {
+    $want = $kTool + " Get-Command " + $g.Name + ";"
+    if ($g.Name -eq "copilot") { $want = "`$haveCopilot " + $kCompound }
+    $hit = @($back | Where-Object { $_ -like ("* line " + $g.Line + ":*") -and $_ -like "*$want*" })
+    Assert ($hit.Count -eq 1) ("mutation (g): the real $($g.Name) guard (line $($g.Line)), turned back into a bare return, was not reported exactly once: " + ($back -join "; "))
+  }
+}
+
+Test-Case "S35 AC1: no optional-tool guard is a bare return - the six converted guards read Skip-Case with a reason" {
+  # Text check, for the two shapes the detector above cannot see: a guard on $LASTEXITCODE and a guard nested
+  # in a try (the ASP.NET fixture build). Patterns and needles are built from pieces so this case does not
+  # count itself.
+  $q = [char]34
+  $bare = "{ " + "return" + " }"
+  $patExit = "LASTEXITCODE -ne 0\) " + [regex]::Escape($bare)
+  $patTool = "-not \(Get-Command (python|dotnet|ollama)[^\r\n]*" + [regex]::Escape($bare)
+  $reasons = @("python is not installed", "python on PATH is the Store stub", "dotnet is not installed",
+    "no ASP.NET Core shared framework", "ollama is not installed", "GitHub Copilot CLI harness not on this machine")
+  $check = {
+    param([string]$t)
+    $p = New-Object System.Collections.Generic.List[string]
+    # neither pattern spans a line, so the whole text is searched at once and the line is counted per hit
+    foreach ($x in [regex]::Matches($t, $patExit)) { $p.Add("line " + $t.Substring(0, $x.Index).Split([char]10).Count + ": bare return on a failed exit code") }
+    foreach ($x in [regex]::Matches($t, $patTool)) { $p.Add("line " + $t.Substring(0, $x.Index).Split([char]10).Count + ": bare return on a missing tool") }
+    foreach ($r in $reasons) {
+      if ($t.IndexOf("Skip-Case " + $q + $r, [System.StringComparison]::Ordinal) -lt 0) { $p.Add("no guard reads Skip-Case with the reason '$r'") }
+    }
+    return $p.ToArray()
+  }
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "test-kit.ps1"))
+  $real = @(& $check $src)
+  Assert ($real.Count -eq 0) ("optional-tool guard(s): " + ($real -join "; "))
+  # Mutation 1: the real Store-stub guard turned back in memory -> the bare line AND the lost reason, nothing else.
+  $hit = [regex]::Match($src, '(?<head>if \(\$LASTEXITCODE -ne 0\)) \{ Skip-Case ' + $q + 'python on PATH is the Store stub[^' + $q + '\r\n]*' + $q + ' \}')
+  Assert $hit.Success "could not find the Store-stub guard to mutate"
+  $stubLine = $src.Substring(0, $hit.Index).Split([char]10).Count
+  $m1 = @(& $check ($src.Remove($hit.Index, $hit.Length).Insert($hit.Index, $hit.Groups["head"].Value + " " + $bare)))
+  Assert ($m1.Count -eq 2 -and $m1[0] -eq "line ${stubLine}: bare return on a failed exit code" -and $m1[1] -like "*'python on PATH is the Store stub'*") ("mutation 1 (exit-code guard back to return) was not reported as one bare line and one lost reason: " + ($m1 -join "; "))
+  # Mutation 2: the real ollama guard turned back -> the bare line AND the lost reason.
+  $g = @(Get-OptionalToolGuards $src | Where-Object { $_.Name -eq "ollama" })
+  Assert ($g.Count -eq 1) "could not find the ollama guard to mutate"
+  $at = $src.IndexOf("`n  " + $g[0].Guard, [System.StringComparison]::Ordinal)
+  Assert ($at -ge 0) "could not find the ollama guard again to mutate it"
+  $m2 = @(& $check ($src.Remove($at + 3, $g[0].Guard.Length).Insert($at + 3, $g[0].Head + " " + $bare)))
+  Assert ($m2.Count -eq 2 -and $m2[0] -eq "line $($g[0].Line): bare return on a missing tool" -and $m2[1] -like "*'ollama is not installed'*") ("mutation 2 (Get-Command guard back to return) was not reported as one bare line and one lost reason: " + ($m2 -join "; "))
+}
+
+Test-Case "S35 AC3: with python, dotnet and ollama hidden from PATH the formerly silent cases report SKIP, not PASS" {
+  # The S31 AC2 mechanism (git) for the other optional tools: the REAL Test-Case/Skip-Case helpers and the
+  # REAL converted guard lines, in a child whose PATH holds no python, dotnet or ollama. Only the guard line
+  # runs - never python, dotnet build or ollama. The Copilot guard reads two locals of its case; the stand-in
+  # sets them to "no hook file, no copilot".
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "test-kit.ps1"))
+  $guards = @(Get-OptionalToolGuards $src)
+  Assert ($guards.Count -eq 4) ("expected the converted python, dotnet, ollama and copilot guards at case-body level, found only: " + (($guards | ForEach-Object { $_.Name }) -join ", "))
+  $tp = $null; $ps5 = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tp, [ref]$null)
+  $fns = $ps5.FindAll({ param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and ($a.Name -eq "Test-Case" -or $a.Name -eq "Skip-Case") }, $false)
+  Assert ($fns.Count -eq 2) "could not extract Test-Case and Skip-Case"
+  $helpers = ($fns | ForEach-Object { $_.Extent.Text }) -join "`n"
+  $ret = "{ " + "return" + " }"
+  $noHook = Join-Path $env:TEMP ("dadkit_s35_nohook_" + [guid]::NewGuid().ToString("N").Substring(0,8) + ".json")   # never created
+  $mk = {
+    param([bool]$oldShape)
+    $s = "`$ErrorActionPreference = 'Stop'; `$SkipBuild = `$true; `$script:pass = 0; `$script:fail = 0; `$script:skip = 0`n" +
+         "`$script:failures = New-Object System.Collections.Generic.List[string]`n" + $helpers + "`n" +
+         "function Assert(`$c, [string]`$m) { if (-not `$c) { throw `$m } }`n"
+    foreach ($t in @("python", "dotnet", "ollama")) {
+      $s += "Write-Output ('HAVE" + $t.ToUpperInvariant() + "=' + [bool](Get-Command " + $t + " -ErrorAction SilentlyContinue))`n"
+    }
+    foreach ($g in $guards) {
+      $line = $g.Guard
+      if ($oldShape) { $line = $g.Head + " " + $ret }
+      $pre = ""
+      if ($g.Name -eq "copilot") { $pre = "  `$hookFile = '" + $noHook.Replace("'", "''") + "'`n  `$haveCopilot = `$false`n" }
+      $s += "Test-Case 'standin-" + $g.Name + "' {`n" + $pre + "  " + $line + "`n  Assert `$false 'body ran'`n}`n"
+    }
+    $s += "Write-Output ('COUNTS pass=' + `$script:pass + ' fail=' + `$script:fail + ' skip=' + `$script:skip)`n"
+    $f = Join-Path $env:TEMP ("dadkit_s35_" + [guid]::NewGuid().ToString("N").Substring(0,8) + ".ps1")
+    [System.IO.File]::WriteAllText($f, $s)
+    $oldPath = $env:Path
+    try {
+      $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+      $o = & "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $f 2>&1 | Out-String
+    } finally { $env:Path = $oldPath; Remove-Item $f -Force -ErrorAction SilentlyContinue }
+    return $o
+  }
+  $good = & $mk $false
+  foreach ($t in @("PYTHON", "DOTNET", "OLLAMA")) {
+    Assert ($good -match ("HAVE" + $t + "=False")) "child still found $t on the reduced PATH, so its guard could not be shown to skip: $good"
+  }
+  foreach ($g in $guards) {
+    Assert ($good -match ("SKIP\s+standin-" + $g.Name + " - " + [regex]::Escape($g.Reason))) "the converted $($g.Name) guard did not report SKIP with its reason: $good"
+  }
+  Assert ($good -match "pass=0 fail=0 skip=4") "child counts wrong for the converted guards: $good"
+  # Mutation: the old guard shape (return) is a vacuous PASS for each of the four - the check must see that.
+  $old = & $mk $true
+  foreach ($g in $guards) {
+    Assert ($old -match ("PASS\s+standin-" + $g.Name + "\b")) "mutation ($($g.Name) guard back to return) was not a PASS: $old"
+  }
+  Assert ($old -match "pass=4 fail=0 skip=0") "mutation (all four guards back to return) did not count four PASSes: $old"
 }
 Test-Case "S31 AC2: with no git on PATH the formerly vacuous cases report SKIP, not PASS" {
   # Static: the converted guards read Skip-Case. Built from pieces so this case does not count itself.

@@ -2,6 +2,23 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.63.0 - in progress
+
+In progress. Entries are added as each story closes (CLAUDE.md, Working agreement).
+
+### Changed - optional-tool test guards report SKIP (S35)
+- test-kit.ps1 on a machine without python, dotnet, ollama or the GitHub Copilot CLI harness: the cases
+  that need the tool now print `SKIP <case> - <reason>` (for example `python is not installed`, or
+  `python on PATH is the Store stub, not an interpreter`) and count as skipped. They used to return early
+  and count as PASS for work that never ran. Six guards in four cases; with every tool present nothing
+  changes.
+- The suite's static check for silent-PASS guards also catches a bare `return` behind a compound
+  `$have*` condition (`-not ((Test-Path $f) -or $haveX)`) and behind `Get-Command <tool>`. Three cases
+  added: that check with seeded violations, a text check on the six converted guards, and a child run with
+  the tools hidden from PATH that shows SKIP for each guard and PASS for the old `return` shape.
+- Not covered by the static check, on purpose: a guard on `$LASTEXITCODE` and a guard nested in a `try`
+  (both held by the text check instead).
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new

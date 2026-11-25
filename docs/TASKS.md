@@ -735,7 +735,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Refs:** Story S35 Behavior bullets 1 and 3, AC1, AC4; `grades/S32_GRADE.md` suggestions 1 and 4; S21 Behavior 4; S31 and S32 (T32.1 did the `$haveGit` guards the same way).
 - **Context:** `Skip-Case "<reason>"` throws `__DAD_SKIP__:<reason>`; `Test-Case` catches it and counts SKIP (S21). Because it throws, a call inside a case's own `try { } catch { }` would be swallowed by that catch - this is why it must be outside any catch (a try/finally is fine, see item 4). A bare `return` counts as PASS. The python Store stub (WindowsApps\python.exe) makes `Get-Command python` succeed with no interpreter, hence the second python guard. Do not touch the `$haveGit` guards, the `Skip-Case "local-tools.exe not built" -NeedsBuild` lines, or `Find-EarlyGuardViolations` (that is T35.2). ASCII only (straight quotes, `-`), PowerShell 5.1.
 
-### [ ] T35.2 - test-kit: detector flags compound `$have*` and `Get-Command` bare-return guards; stand-in child run shows python/dotnet/ollama SKIP; CHANGELOG   (Story S35)
+### [x] T35.2 - test-kit: detector flags compound `$have*` and `Get-Command` bare-return guards; stand-in child run shows python/dotnet/ollama SKIP; CHANGELOG   (Story S35)
 - **Goal:** a future case cannot reintroduce the compound or `Get-Command` silent-PASS guard, the converted optional-tool guards are proven to SKIP when the tool is missing, and the change is recorded.
 - **Touches:** `test-kit.ps1` (`Find-EarlyGuardViolations`, the comment at its S32 block, the cases `"no Test-Case uses a bare return on a prerequisite flag (S32)"` and `"S31 AC2: with no git on PATH ..."` stay unchanged; new cases go directly after the S32 case), `CHANGELOG.md` (one entry).
 - **Do:**
