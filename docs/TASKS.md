@@ -3609,7 +3609,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 ### [x] T48.6 - [e2e] dad-status-guard.ps1 logs each refusal through dad-gates-log.ps1   (Story S48)
 - archived: docs/archive/TASKS-S48.md (commit 567f1f7)
 
-### [ ] T49.1 - README.md and docs/GUIDE.md recommend `/proto` for small jobs   (Story S49)
+### [x] T49.1 - README.md and docs/GUIDE.md recommend `/proto` for small jobs   (Story S49)
 - **Goal:** a reader with a small job finds, in either document, that `/proto` is the path for it, what it gives up, and when to switch (story AC1).
 - **Touches:** `README.md`, `docs/GUIDE.md`, `test-kit.ps1`
 - **Do:**

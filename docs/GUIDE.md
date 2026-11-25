@@ -283,7 +283,13 @@ general software, `docs/TEDD.md` for an experience) as `Status: DRAFT`. Then gro
 - `/taskmap` - shard `STORIES.md` into `docs/TASKS.md`: bite-sized tasks + dependencies, reindexed - so `/spec`/`/build` pull one tight task at a time.
 - `/spec` - implement the LOCKED design faithfully (works a task/story); gaps become questions.
 - `/build` - orchestrate requirements -> dev -> grade -> hygiene -> qa; gated on DESIGN LOCKED.
-- `/proto` - the lightweight alt to /design+/stories: co-design DESIGN + jot stories as you go (DRAFT).
+- `/proto` - the lightweight alt to /design+/stories: co-design the DRAFT design doc, one dated decision at a time, and prototype as you go.
+
+**Small job? Use `/proto`.** For a script, a one-file tool, a spike, or a change that fits in one sitting,
+the pipeline below costs more than the work. `/proto` proposes 2-3 options, waits for your choice, writes
+each decision, dated, into the DRAFT design doc, and prototypes it minimally so you can run it. What it
+gives up: the locked contract, the task map and the per-unit grade. Switch to `/design` when the job grows
+past one sitting, or when someone else (a person or another agent) has to build against the contract.
 
 The design is split by lifecycle: **DESIGN.md/TEDD.md** (contract - requirements/epics/stack, the only lockable doc) | **STORIES.md** (backlog) | **TASKS.md** (task map).
 Lock/unlock: `/design` and `/proto` flip DESIGN `Status:` DRAFT <-> LOCKED **on your confirmation**. STORIES/TASKS stay editable even while DESIGN is LOCKED; never `/spec` a DRAFT DESIGN.
@@ -436,7 +442,8 @@ right alongside the kit. This kit already mirrors its pattern in miniature; BMAD
   `use-fast.cmd` (14B) for trivial ones.
 
 **BMAD vs this kit's own commands:**
-- **POCs / quick work:** the kit's `/proto` `/spec` `/build` - lighter, less ceremony.
+- **POCs / quick work:** the kit's `/proto` `/spec` `/build` - lighter, less ceremony. For a small job,
+  start with `/proto` (see "Small job? Use `/proto`." under "The build-and-test loop").
 - **Larger structured projects:** BMAD's full PRD -> architecture -> stories pipeline.
 - Same machine, same offline stack. BMAD installs under its own agent/command names; if any name
   collides with the kit's (`/scaffold` `/design` `/spec` `/proto` `/build` `/assets`), the last one installed

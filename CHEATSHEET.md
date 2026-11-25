@@ -47,7 +47,7 @@ profile fragment `templates/<stack>/PROFILE.md` (dotnet | avalonia | python | em
   ->  /taskmap (optional: shard STORIES.md into TASKS.md - bite-sized tasks + deps, indexed)
   ->  lock DESIGN, then /spec  OR  /build   (implement; works the next ready task if TASKS.md exists)
   ->  you verify (run it; report back)
-(/proto is the lightweight alt to /design+/stories: co-design DESIGN + jot stories as you go.)
+(/proto is the lightweight alt to /design+/stories: co-design the DRAFT design doc, one dated decision at a time.)
 ```
 
 `/build` cost discipline: **per TASK only dev + qa run**, then `close-unit.ps1` does the bookkeeping

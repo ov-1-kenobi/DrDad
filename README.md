@@ -234,6 +234,12 @@ Open it in VS Code with the Claude Code extension, then drive the loop:
 `/design` -> `/stories` -> `/taskmap` -> `/build`. During a long pass, run `dad watch` in a second terminal -
 it alerts if the session goes silent (the signature of a spiralling sub-agent).
 
+For a small job - a script, a one-file tool, a spike, a change that fits in one sitting - that loop costs
+more than the work. Use `/proto` instead: you and the agent decide as you go, and each decision is written,
+dated, into the DRAFT design doc. It gives up the locked contract, the task map and the per-unit grade.
+Switch to `/design` when the job grows past one sitting, or when someone else (a person or another agent)
+has to build against the contract.
+
 Full manual: **[docs/GUIDE.md](docs/GUIDE.md)**. Every subcommand: run `dad` with no arguments.
 
 ---

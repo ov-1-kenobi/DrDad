@@ -2823,6 +2823,54 @@ Test-Case "S48 AC6: README and GUIDE say the root settings.json is the Local-sha
   Assert (-not (& $missing '' 'settings.json holds the installed config.')) "seed: with no Ollama base URL in the template the sentence is not required"
 }
 
+# A recommendation of /proto for a small job is ONE paragraph (Get-DocParagraphs: a run of non-blank lines; at
+# most 12 of them) that names /proto, says 'small job(s)', names at least two of the three things /proto gives
+# up (locked, task map, grade) and names /design, the mode to switch to. Pure: text in, the first line number
+# of every paragraph that qualifies out (empty = the document does not make the recommendation).
+function Get-ProtoRecommendationLines([string]$Text) {
+  $hits = @(); $lines = @($Text -split "\r?\n")
+  foreach ($p in @(Get-DocParagraphs $Text)) {
+    $n = 0
+    while ((($p.Line - 1 + $n) -lt $lines.Count) -and ($lines[$p.Line - 1 + $n].Trim() -ne '')) { $n++ }
+    if ($n -gt 12) { continue }
+    if ($p.Text -cnotmatch '(?<!\w)/proto\b') { continue }
+    if ($p.Text -notmatch '(?i)\bsmall\s+jobs?\b') { continue }
+    $given = @('\blocked\b', '\btask\s+map\b', '\bgrade\b' | Where-Object { $p.Text -match ('(?i)' + $_) })
+    if ($given.Count -lt 2) { continue }
+    if ($p.Text -cnotmatch '(?<!\w)/design\b') { continue }
+    # the switch has to be SAID: a modes list that merely names /proto, /design, LOCKED and grade is not a
+    # recommendation (GUIDE's own list would have qualified with the two words 'small job' added to it)
+    if ($p.Text -notmatch '(?i)\bswitch\b[^.]{0,60}/design\b') { continue }
+    $hits += $p.Line
+  }
+  return $hits
+}
+
+Test-Case "S49 AC1: README and GUIDE recommend /proto for small jobs, say what it gives up and when to switch to /design" {
+  foreach ($f in @("README.md", "docs\GUIDE.md")) {
+    $r = @(Get-ProtoRecommendationLines (Get-Content (Join-Path $kit $f) -Raw))
+    Assert ($r.Count -gt 0) "$f has no paragraph (at most 12 lines) that names /proto, says 'small job', names at least two of locked / task map / grade (what it gives up) and names /design (when to switch) - a reader with a small job is not pointed at /proto"
+  }
+
+  # Seeds. 'small job' and 'task map' are wrapped across a line break in the good text on purpose.
+  $use  = @('For a small', 'job - a script, a spike - use `/proto`: each decision is written, dated, into the DRAFT design doc.')
+  $cost = 'It gives up the locked contract, the task', 'map and the per-unit grade.'
+  $sw   = 'Switch to `/design` when the job grows past one sitting.'
+  $doc  = { param([string[]]$Body) (@('# R', '') + $Body + @('')) -join "`n" }
+  $r = @(Get-ProtoRecommendationLines (& $doc ($use + $cost + $sw)))
+  Assert (($r.Count -eq 1) -and ($r[0] -eq 3)) ("seed: the whole recommendation in one paragraph must qualify at line 3, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-ProtoRecommendationLines (& $doc ($use + $cost)))
+  Assert ($r.Count -eq 0) ("seed: /proto and 'small job' with no switch condition (no /design) must not qualify, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-ProtoRecommendationLines (& $doc ($use + 'It gives up the locked contract.' + $sw)))
+  Assert ($r.Count -eq 0) ("seed: naming only one of locked / task map / grade must not qualify, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-ProtoRecommendationLines (& $doc ($use + $cost + '' + $sw)))
+  Assert ($r.Count -eq 0) ("seed: the switch condition in the NEXT paragraph must not qualify, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-ProtoRecommendationLines (& $doc ($use + $cost + $sw + @(1..8 | ForEach-Object { "filler line $_" }))))
+  Assert ($r.Count -eq 0) ("seed: a 13-line paragraph is not a short passage and must not qualify, got: [" + ($r -join '; ') + "]")
+  $r = @(Get-ProtoRecommendationLines (& $doc (@('For a small job see docs/proto and docs/design: locked, task map, grade.'))))
+  Assert ($r.Count -eq 0) ("seed: a path that merely ends in /proto or /design is not the command and must not qualify, got: [" + ($r -join '; ') + "]")
+}
+
 Test-Case "dad-doctor's Copilot harness section renders without erroring" {
   # The R37 section was previously covered only by the parse check and C2f's static assertions - nothing
   # ever RAN it. Guarded so it never becomes environment-dependent (the trap the corpus shell-door case
