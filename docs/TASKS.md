@@ -3447,7 +3447,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** none
 - **Refs:** commit d07166e; audit finding of 2026-11-10.
 
-### [ ] T46.5 - [human] /design unlock: add requirements for the 0.60.0 / 0.61.0 behaviors and correct three stale passages   (Story S46)
+### [x] T46.5 - [human] /design unlock: add requirements for the 0.60.0 / 0.61.0 behaviors and correct three stale passages   (Story S46)
 - **Goal:** the LOCKED contract describes the kit as it now behaves.
 - **Touches:** `docs/DESIGN.md` (via `/design`, unlock -> edit -> relock; the human approves each change).
 - **Do:** (1) R28 (about line 223): `-AcceptShrink` now needs `-Reason`. (2) R26 (about line 195): the API surface lives in `.claude\API-SURFACE.md`. (3) C5a schema row (about line 1367): the project `.mcp.json` command is `${DAD_HOME}\...`, pending T46.6. (4) Add requirements, or extend existing ones, for: the status guard and bookkeeping roll-back, the story-level close rule, `Fast test:`, the STATUS regeneration, the `_tmp` sweep, the elevated-shell warning, close evidence and the grade cap, the retro gate, the human-gate WIP limit, `Serves:` / `## Deferred`, `[e2e]`, task archiving, human source tiers, the incremental index. (5) Replace "(R: pending, see T46.5)" on S38-S46 with the real ids.
