@@ -5,7 +5,8 @@ argument-hint: [idea or open question to explore]
 We are in **PROTO mode**.
 
 Read `CLAUDE.md` for this project's design-doc path (default `docs/DESIGN.md`), build/test
-commands, and placeholder convention.
+commands, and placeholder convention. If its `Build:` / `Test:` lines are still `<...>` placeholders,
+fill them in with me before the first prototype - ASK, do not guess.
 
 Rules:
 - The design doc already exists (from `/scaffold`) as a living DRAFT - you MAY edit it.
@@ -28,7 +29,11 @@ Loop:
    The CLI conventions go in as ONE dated decision, so `/spec` and `/build` implement them instead of
    re-deciding.
 4. Prototype it minimally (per the project's placeholder convention) so I can run/see it fast.
-5. Short "look at this" note (what to check), then iterate.
+5. Check - one check per pass that changed code: `dad proto-check -Title "<topic>"`. It builds, runs the
+   tests and commits the pass as `proto: <topic>`. Red = nothing was committed: fix what it names and
+   re-run. If it is still red after two fixes, stop and show me the red output.
+6. Short "look at this" note (what to check) that quotes the check's last line verbatim - green
+   (`proto-check OK`), yellow or red - then iterate. Never call a pass done on a red check.
 
 When the spec feels solid, OFFER to set `Status: LOCKED` (on my OK, flip the header + reindex), then
 suggest `/taskmap` (optional task map) and `/spec` or `/build`.

@@ -60,35 +60,12 @@ function Write-GateLog([string]$decision, [string]$why) {
   } catch { }
 }
 
-# Pull a command out of CLAUDE.md's "## Build / test" block ("Build" or "Test").
-function Get-ClaudeCommand([string]$kind) {
-  $cm = Join-Path $proj "CLAUDE.md"
-  if (-not (Test-Path $cm)) { return "" }
-  $raw = Get-Content $cm -Raw
-  # Prefer the backtick-quoted command when the line has one. A model routinely appends trailing prose
-  # after the closing backtick (e.g. "- Build: `npm run build` (root workspace)") - the old single regex
-  # required only whitespace after the closing backtick, so that trailing text made the WHOLE line fail
-  # to match and silently returned "". Match the backtick span on its own first; only if the line carries
-  # no backticks at all, fall back to the rest of the line, trimmed.
-  $m = [regex]::Match($raw, "(?m)^\s*-\s*\*{0,2}$kind\*{0,2}\s*:\s*``([^``\r\n]+)``")
-  if (-not $m.Success) {
-    $m = [regex]::Match($raw, "(?m)^\s*-\s*\*{0,2}$kind\*{0,2}\s*:\s*([^\r\n]+?)\s*$")
-  }
-  if (-not $m.Success) { return "" }
-  $v = $m.Groups[1].Value.Trim()
-  if ($v -match '^<' -or $v -match 'set in .design') { return "" }   # unfilled placeholder
-  return $v
-}
-
-# Run a command in a CHILD shell (never Invoke-Expression: a string containing 'exit' would kill us).
-function Invoke-Verify([string]$cmd) {
-  Push-Location $proj
-  $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-  try   { $out = (cmd /c "$cmd" | Out-String); $code = $LASTEXITCODE }
-  catch { $out = $_.Exception.Message; $code = 1 }
-  finally { $ErrorActionPreference = $prevEap; Pop-Location }
-  return [pscustomobject]@{ Output = $out; Code = $code }
-}
+# Get-ClaudeCommand (read a command out of CLAUDE.md), Invoke-Verify (run it in a child shell) and
+# Get-TestCount (how many tests it reports) live in verify-lib.ps1 since S49: proto-check.ps1 needs the same
+# three, and two copies of the test-count patterns would drift. They were moved unchanged and read $proj
+# (set above) exactly as they did when they were defined here.
+if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "verify-lib.ps1"))) { Write-Host "ERROR: verify-lib.ps1 is missing next to close-unit.ps1 - this kit copy is incomplete; recopy the kit or re-run install.cmd. Nothing was closed." -ForegroundColor Red; exit 1 }
+. (Join-Path $PSScriptRoot "verify-lib.ps1")
 
 # A file-lock build failure where the locked OUTPUT is already newer than every source input means the
 # build output is current (a running app holds it; nothing changed) - killing that app would be pointless.
@@ -189,22 +166,6 @@ function Show-EnvBlock([string]$output) {
   Write-Host "  is an environment decision only you can make.' Then wait. The unit is NOT closed, but nothing" -ForegroundColor Cyan
   Write-Host "  is wrong with the code, so do not 'fix' it." -ForegroundColor Cyan
   return $true
-}
-
-# How many tests actually ran? -1 = could not tell. A story must never close on 0 or unknown: mediamotor
-# had six test projects missing from the .sln, so 'dotnet test' printed "Build succeeded" and ran NOTHING.
-# Each pattern takes its LAST match: runners print their totals at the END, so earlier "N passed" text (a
-# test NAME, a log line) must not win. 2026-10-01: a test named "...; 0 passed refuses" printed on a PASS
-# line made first-match read 0 and refuse a green 243-test run (T21.3).
-function Get-TestCount([string]$out) {
-  foreach ($rx in @('(?im)^\s*Total:\s*(\d+)', '(?i)Total tests:\s*(\d+)', '(?i)Tests run:\s*(\d+)',
-                    '(?i)(\d+)\s+passed', '(?i)Passed:\s*(\d+)', '(?i)(\d+)\s+test\(s\)')) {
-    $ms = [regex]::Matches($out, $rx)
-    if ($ms.Count -gt 0) { return [int]$ms[$ms.Count - 1].Groups[1].Value }
-  }
-  # "No test matches the given testcase filter" is dotnet's exit-0 answer to a --filter that selects nothing.
-  if ($out -match '(?i)(no tests? (were run|to run|ran|available)|zero tests|found 0 test|no test matches)') { return 0 }
-  return -1
 }
 
 # A grade card must be a real assessment, not a stub. Same thresholds the /build gate uses.

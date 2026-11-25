@@ -1466,6 +1466,7 @@ Test-Case "every .ps1 has a .cmd wrapper" {
     if ($f.Name -eq "docs-dir.ps1") { continue }   # dot-sourced library (S19), not a runnable command
     if ($f.Name -eq "harness-versions.ps1") { continue }   # dot-sourced library (S17), not a runnable command
     if ($f.Name -eq "install-mode.ps1") { continue }   # dot-sourced library (S29), not a runnable command
+    if ($f.Name -eq "verify-lib.ps1") { continue }   # dot-sourced library (S49), not a runnable command
     Assert (Test-Path (Join-Path $kit "$($f.BaseName).cmd")) "$($f.Name) has no .cmd wrapper"
   }
 }
@@ -7639,9 +7640,10 @@ Test-Case "S21 AC5: close-unit takes the LAST 'N passed' - a decoy '0 passed' li
 }
 
 Test-Case "close-unit Get-TestCount: last match wins; echo fixtures, decoy, and dotnet 'Total tests'" {
-  $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "close-unit.ps1"), [ref]$null, [ref]$null)
+  # S49: the function moved, unchanged, to verify-lib.ps1 (close-unit.ps1 and proto-check.ps1 both load it)
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "verify-lib.ps1"), [ref]$null, [ref]$null)
   $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-TestCount' }, $true)
-  Assert ($null -ne $fn) "Get-TestCount is not defined in close-unit.ps1"
+  Assert ($null -ne $fn) "Get-TestCount is not defined in verify-lib.ps1 (the file close-unit.ps1 loads it from)"
   . ([scriptblock]::Create($fn.Extent.Text))
   $n = Get-TestCount "== 0 passed, 0 failed, 3 skipped ==`r`n"
   Assert ($n -eq 0) "single-line '0 passed' summary -> $n, expected 0"
@@ -9745,6 +9747,14 @@ function Invoke-Pf([string]$p, [string[]]$more) {
   $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "close-unit.ps1") -ProjectDir $p -NoReindex @more 2>&1 | Out-String)
   return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
 }
+# S49: the same fixture, through /proto's check. $p may be the long or the 8.3 short spelling of the folder.
+function Invoke-ProtoCheck([string]$p, [string]$title) {
+  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "proto-check.ps1") -ProjectDir $p -Title $title 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+function Get-PfCommitCount([string]$p) { return [int]((git -C $p rev-list --count HEAD | Out-String).Trim()) }
+function Get-PfSubject([string]$p) { return (git -C $p log -1 --format=%s | Out-String).Trim() }
+function Get-PfDirty([string]$p) { return (git -C $p status --porcelain -uall | Out-String).Trim() }
 
 Test-Case "0.60.0 #1: new-project writes a PORTABLE .mcp.json (no absolute path) and a v2 hook that finds the kit through DAD_HOME" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
@@ -10618,6 +10628,455 @@ Test-Case "0.60.0 #16 (warning part): close-unit and dad-doctor WARN when the sh
     try { $d = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String) } finally { Pop-Location }
     Assert ($d -match '(?m)OK.*shell\s+not elevated') "dad-doctor did not report a normal shell as OK"
   } finally { $env:DAD_ASSUME_ELEVATED = $keep; Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- S49 AC2: /proto's one check (proto-check.ps1)
+# /proto had no build, no test and no commit anywhere, so a pass could end on code nobody had run. It has no
+# task or story id either, so close-unit cannot be its check. proto-check.ps1 is "build, test, commit on
+# green" and nothing else: the cases below run the real entry point on the close-unit fixture project.
+Test-Case "S49 AC2: dad proto-check builds, tests and commits on green, and commits nothing on red" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $guard = Join-Path $kit "dad-guard.ps1"
+  $lastPc = { param($d) $l = @(Get-GL $d "proto-check"); if ($l.Count) { $l[$l.Count - 1] } else { $null } }
+  $staged = { param($d) (git -C $d diff --cached --name-only | Out-String).Trim() }
+
+  # --- one project through whole passes: red tests, green, nothing changed (twice), a second pass ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $tasks0 = [System.IO.File]::ReadAllText("$p\docs\TASKS.md"); $stories0 = [System.IO.File]::ReadAllText("$p\docs\STORIES.md")
+    $n0 = Get-PfCommitCount $p
+    # what a /proto pass leaves behind: a DRAFT design with a dated decision, and code
+    New-Item -ItemType Directory -Force "$p\src" | Out-Null
+    "# Design`n`nStatus: DRAFT`n`n- 2026-11-24: csv export writes to stdout" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    "public class Tool { }" | Set-Content "$p\src\Tool.cs" -Encoding UTF8
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $guard -Check -ProjectDir $p | Out-Null
+    Assert ($LASTEXITCODE -eq 1) "fixture: the stop guard does not block the uncommitted code this pass wrote"
+
+    # (c) red tests: no commit, exit 1, a block line - and the stop guard keeps blocking
+    "x" | Set-Content "$p\fail.flag"
+    $x = Invoke-ProtoCheck $p "csv export"
+    Assert ($x.Code -eq 1) "(c) red tests: exit $($x.Code), expected 1:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "(c) red tests: a commit was made:`n$($x.Out)"
+    Assert ($x.Out -match '(?i)tests\s+failed' -and $x.Out -match '(?i)nothing\s+was\s+committed') "(c) red tests: the output does not say the tests failed and nothing was committed:`n$($x.Out)"
+    Assert ($x.Out -match 'Total: 3') "(c) red tests: the tail of the failing output was not printed:`n$($x.Out)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "block" -and $g.reason -match 'tests failed') "(c) red tests: the last proto-check gate line is not a block naming the tests: $($g | ConvertTo-Json -Compress)"
+    Assert (-not (& $staged $p)) "(c) red tests: something was left staged: $(& $staged $p)"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $guard -Check -ProjectDir $p | Out-Null
+    Assert ($LASTEXITCODE -eq 1) "(c) a RED proto-check satisfied the stop guard"
+    Remove-Item "$p\fail.flag" -Force
+
+    # (a) green with a Test: line: exactly ONE commit, 'proto: <title>', a clean tree, the allow line INSIDE it
+    $x = Invoke-ProtoCheck $p "csv export"
+    Assert ($x.Code -eq 0) "(a) green: exit $($x.Code), expected 0:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq ($n0 + 1)) "(a) green: expected exactly ONE new commit, got $((Get-PfCommitCount $p) - $n0):`n$($x.Out)"
+    Assert ((Get-PfSubject $p) -ceq "proto: csv export") "(a) green: the commit subject is '$(Get-PfSubject $p)', expected 'proto: csv export'"
+    Assert (-not (Get-PfDirty $p)) "(a) green: the tree is not clean after the commit:`n$(Get-PfDirty $p)"
+    $sha = (git -C $p rev-parse --short HEAD | Out-String).Trim()
+    Assert ($x.Out.Contains($sha)) "(a) green: the output does not print the short sha ${sha}:`n$($x.Out)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "allow" -and $g.reason -match 'build ok' -and $g.reason -match '3 test\(s\) ran') "(a) green: the last proto-check gate line is not an allow naming the build and the 3 tests: $($g | ConvertTo-Json -Compress)"
+    $inHead = @((git -C $p show "HEAD:grades/gates-log.jsonl" | Out-String) -split "`r?`n" | Where-Object { $_.Trim() })
+    Assert ($inHead.Count -gt 0) "(a) green: grades/gates-log.jsonl is not in the commit"
+    $lastInHead = $inHead[$inHead.Count - 1] | ConvertFrom-Json
+    Assert ($lastInHead.gate -eq "proto-check" -and $lastInHead.decision -eq "allow" -and $lastInHead.ts -eq $g.ts) "(a) green: the allow line is not INSIDE the commit (the committed log ends with: $($inHead[$inHead.Count - 1]))"
+    $stat = (git -C $p show --stat --format=%s HEAD | Out-String)
+    Assert ($stat -match 'src/Tool\.cs' -and $stat -match 'docs/DESIGN\.md' -and $stat -match 'gates-log\.jsonl') "(a) green: the commit does not hold the pass's files and the gate log:`n$stat"
+    # the Stop hook: the same evidence a close-unit close leaves (a commit, and the stamp)
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $guard -Check -ProjectDir $p | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "(a) the stop guard still blocks after a green proto-check"
+    Assert (Test-Path "$p\.claude\.dad-verified") "(a) a green proto-check did not write the .dad-verified stamp close-unit writes"
+
+    # (g) nothing changed: exit 0 and NO new commit. The run's own gate-log line is all it leaves, and that
+    #     line alone is never a reason to commit - so the second round still commits nothing.
+    foreach ($round in 1..2) {
+      $x = Invoke-ProtoCheck $p "csv export"
+      Assert ($x.Code -eq 0) "(g) round ${round}: exit $($x.Code), expected 0:`n$($x.Out)"
+      Assert ((Get-PfCommitCount $p) -eq ($n0 + 1)) "(g) round ${round}: a run with nothing changed made a commit:`n$($x.Out)"
+      Assert ($x.Out -match '(?i)nothing\s+to\s+commit') "(g) round ${round}: the output does not say there was nothing to commit:`n$($x.Out)"
+      $d = Get-PfDirty $p
+      Assert (-not $d -or $d -match '^M\s+grades/gates-log\.jsonl$') "(g) round ${round}: the run left more than its own gate-log line: $d"
+    }
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "allow" -and $g.reason -match 'nothing to commit') "(g) the last proto-check gate line is not an allow saying nothing to commit: $($g | ConvertTo-Json -Compress)"
+
+    # (h) a leading 'proto:' in -Title is not doubled; the lines (g) left ride along, so the tree is clean again
+    "public class Tool2 { }" | Set-Content "$p\src\Tool2.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "proto: second pass"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 2)) "(h) second pass: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s):`n$($x.Out)"
+    Assert ((Get-PfSubject $p) -ceq "proto: second pass") "(h) the commit subject is '$(Get-PfSubject $p)', expected 'proto: second pass'"
+    Assert (-not (Get-PfDirty $p)) "(h) the tree is not clean after the second pass:`n$(Get-PfDirty $p)"
+    # a title with nothing in it after the prefix is a usage error, not a commit named 'proto:'
+    "public class Tool3 { }" | Set-Content "$p\src\Tool3.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "proto:"
+    Assert ($x.Code -ne 0 -and (Get-PfCommitCount $p) -eq ($n0 + 2)) "a -Title that is empty once 'proto:' is stripped was accepted (exit $($x.Code)):`n$($x.Out)"
+
+    # (i) NOT a unit close: headings untouched, no evidence file, nothing new in docs\, no ratchet, no close line
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md") -ceq $tasks0) "(i) proto-check changed docs\TASKS.md"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\STORIES.md") -ceq $stories0) "(i) proto-check changed docs\STORIES.md"
+    $gradeFiles = (@(Get-ChildItem "$p\grades" -File -Recurse | ForEach-Object { $_.Name }) | Sort-Object) -join ","
+    Assert ($gradeFiles -eq "gates-log.jsonl") "(i) grades\ holds more than the gate log (an evidence file?): $gradeFiles"
+    $docFiles = (@(Get-ChildItem "$p\docs" -File -Recurse | ForEach-Object { $_.Name }) | Sort-Object) -join ","
+    Assert ($docFiles -eq "DESIGN.md,STORIES.md,TASKS.md") "(i) proto-check wrote into docs\ (a STATUS snapshot, RECIPES, an archive?): $docFiles"
+    Assert (-not (Test-Path "$p\.claude\.dad-ratchet.json")) "(i) proto-check ran the ratchet (a baseline file appeared)"
+    Assert (@(Get-GL $p "ratchet").Count -eq 0 -and @(Get-GL $p "close-unit-refusal").Count -eq 0) "(i) proto-check logged under the ratchet's or close-unit's gate id"
+  } finally { Remove-Sandbox $sb }
+
+  # --- (b) red build, then no Build: line at all ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $n0 = Get-PfCommitCount $p
+    "@echo off`r`necho widget.cs(3,1): error XY1234: widget broke`r`nexit /b 1" | Set-Content "$p\tools\fake-build.cmd" -Encoding ASCII
+    $cm = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ($cm.Contains('`exit 0`')) "fixture: New-PfFixture's Build line changed shape"
+    [System.IO.File]::WriteAllText("$p\CLAUDE.md", $cm.Replace('`exit 0`', '`tools\fake-build.cmd`'), (New-Object System.Text.UTF8Encoding($false)))
+    $x = Invoke-ProtoCheck $p "widget"
+    Assert ($x.Code -eq 1) "(b) red build: exit $($x.Code), expected 1:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "(b) red build: a commit was made:`n$($x.Out)"
+    Assert ($x.Out -match 'widget broke') "(b) red build: the tail of the failing build output was not printed:`n$($x.Out)"
+    Assert ($x.Out -notmatch 'fake-test') "(b) red build: the tests ran although the build was red:`n$($x.Out)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "block" -and $g.reason -match 'build failed') "(b) red build: the last proto-check gate line is not a block naming the build: $($g | ConvertTo-Json -Compress)"
+    Assert (-not (& $staged $p)) "(b) red build: something was left staged: $(& $staged $p)"
+    Assert (-not (Test-Path "$p\.claude\.dad-verified")) "(b) a red build wrote the .dad-verified stamp"
+
+    "# Project: t`n`n## Build / test`n- Test:  ``tools\fake-test.cmd``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "widget"
+    Assert ($x.Code -eq 1 -and (Get-PfCommitCount $p) -eq $n0) "no Build: line: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - expected 1 and none:`n$($x.Out)"
+    Assert ($x.Out -match '(?i)no\s+build\s+command' -and $x.Out -notmatch 'fake-test') "no Build: line: the output does not say so, or the tests ran anyway:`n$($x.Out)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "block" -and $g.reason -match 'no build command') "no Build: line: no block line saying so: $($g | ConvertTo-Json -Compress)"
+  } finally { Remove-Sandbox $sb }
+
+  # --- (d) a test command that reports ZERO tests is red ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $n0 = Get-PfCommitCount $p
+    "@echo off`r`necho Total: 0`r`nexit /b 0" | Set-Content "$p\tools\fake-test.cmd" -Encoding ASCII
+    $x = Invoke-ProtoCheck $p "zero"
+    Assert ($x.Code -eq 1 -and (Get-PfCommitCount $p) -eq $n0) "(d) zero tests: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - expected 1 and none:`n$($x.Out)"
+    Assert ($x.Out -match '(?i)zero\s+tests') "(d) zero tests: the output does not say zero tests ran:`n$($x.Out)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "block" -and $g.reason -match 'zero tests') "(d) zero tests: no block line saying so: $($g | ConvertTo-Json -Compress)"
+  } finally { Remove-Sandbox $sb }
+
+  # --- (e) a Fast test: line runs INSTEAD of Test: (Test: would fail here; the scan reports 1 test, not 3) ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb -FastTest
+    $n0 = Get-PfCommitCount $p
+    "x" | Set-Content "$p\fail.flag"
+    "public class More { }" | Set-Content "$p\tests\More.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "fast"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "(e) Fast test present: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - the failing Test: command ran instead of Fast test:?`n$($x.Out)"
+    Assert ($x.Out -match 'fake-scan' -and $x.Out -notmatch 'fake-test') "(e) the output does not show the Fast test command alone:`n$($x.Out)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "allow" -and $g.reason -match '1 test\(s\) ran') "(e) the allow line does not carry the Fast test's count (1): $($g | ConvertTo-Json -Compress)"
+    # and a red Fast test is red
+    "x" | Set-Content "$p\scan.flag"
+    "public class More2 { }" | Set-Content "$p\tests\More2.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "fast"
+    Assert ($x.Code -eq 1 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "(e) a red Fast test: exit $($x.Code), $((Get-PfCommitCount $p) - $n0 - 1) new commit(s) - expected 1 and none:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+
+  # --- (f) no test line: build only, the plain note, exit 0, one commit; and a folder that is no repository ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $n0 = Get-PfCommitCount $p
+    "# Project: t`n`n## Build / test`n- Build: ``exit 0``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "build only"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "(f) no test line: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - expected 0 and one:`n$($x.Out)"
+    Assert ($x.Out -match '(?i)nothing\s+was\s+tested') "(f) no test line: the output does not say nothing was tested:`n$($x.Out)"
+    Assert ((Get-PfSubject $p) -ceq "proto: build only" -and -not (Get-PfDirty $p)) "(f) no test line: subject '$(Get-PfSubject $p)', dirty: $(Get-PfDirty $p)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "allow" -and $g.reason -match 'nothing tested') "(f) the allow line does not say nothing was tested: $($g | ConvertTo-Json -Compress)"
+
+    $np = Join-Path $sb "plain"; New-Item -ItemType Directory -Force $np | Out-Null
+    "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 2``" | Set-Content "$np\CLAUDE.md" -Encoding UTF8
+    $x = Invoke-ProtoCheck $np "no repo"
+    Assert ($x.Code -eq 0) "no repository: a green check exited $($x.Code), expected 0:`n$($x.Out)"
+    Assert ($x.Out -match '(?i)no\s+git\s+repository' -and -not (Test-Path "$np\.git")) "no repository: the output does not say there is no repository to commit to (or one was created):`n$($x.Out)"
+    "# Project: t`n`n## Build / test`n- Build: ``exit 5``" | Set-Content "$np\CLAUDE.md" -Encoding UTF8
+    $x = Invoke-ProtoCheck $np "no repo"
+    Assert ($x.Code -eq 1) "no repository: a red build exited $($x.Code), expected 1:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+
+  # --- YELLOW (owner's decision, 2026-11-24): a test command that exits 0 and prints NO test count. It passes
+  #     and commits (exit 0), but nothing confirms a test ran: a WARN instead of "tests verified", the result
+  #     line says YELLOW, the allow line carries the condition, and no "verified" stamp is written. The commit
+  #     alone satisfies the stop guard. Both commands: Test:, then Fast test:. ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $n0 = Get-PfCommitCount $p
+    New-Item -ItemType Directory -Force "$p\src" | Out-Null
+    "# Design`n`nStatus: DRAFT" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    $round = 0
+    foreach ($cm in @("- Build: ``exit 0```n- Test:  ``cmd /c echo all good``",
+                      "- Build: ``exit 0```n- Test:  ``tools\fake-test.cmd```n- Fast test: ``cmd /c echo all good``")) {
+      $round++
+      $kind = if ($round -eq 1) { "Test:" } else { "Fast test:" }
+      "# Project: t`n`n## Build / test`n$cm" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+      "public class Y$round { }" | Set-Content "$p\src\Y$round.cs" -Encoding UTF8
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $guard -Check -ProjectDir $p | Out-Null
+      Assert ($LASTEXITCODE -eq 1) "yellow ($kind) fixture: the stop guard does not block the uncommitted code"
+      $x = Invoke-ProtoCheck $p "yellow $round"
+      Assert ($x.Code -eq 0) "yellow ($kind): exit $($x.Code), expected 0 - no count is a warning, not a refusal:`n$($x.Out)"
+      Assert ((Get-PfCommitCount $p) -eq ($n0 + $round)) "yellow ($kind): expected exactly one new commit, got $((Get-PfCommitCount $p) - $n0 - $round + 1):`n$($x.Out)"
+      Assert ((Get-PfSubject $p) -ceq "proto: yellow $round") "yellow ($kind): the commit subject is '$(Get-PfSubject $p)'"
+      Assert ($x.Out -cmatch '(?m)^\s*WARN\b.*NO TEST COUNT') "yellow ($kind): no WARN line saying NO TEST COUNT:`n$($x.Out)"
+      Assert ($x.Out -cmatch 'proto-check YELLOW' -and $x.Out -cnotmatch '(?m)^proto-check OK') "yellow ($kind): the result line does not say 'proto-check YELLOW' (or still says OK):`n$($x.Out)"
+      Assert ($x.Out -notmatch '(?i)tests\s+verified') "yellow ($kind): the output still calls the tests verified:`n$($x.Out)"
+      Assert (($x.Out -replace '\s+', ' ').Contains("'$kind'")) "yellow ($kind): the warning does not name the CLAUDE.md line that ran ('$kind'):`n$($x.Out)"
+      $g = & $lastPc $p
+      Assert ($g -and $g.decision -eq "allow" -and $g.reason -cmatch 'NO TEST COUNT' -and $g.reason -match 'build ok') "yellow ($kind): the gate line is not an allow whose reason carries NO TEST COUNT: $($g | ConvertTo-Json -Compress)"
+      Assert (-not (Test-Path "$p\.claude\.dad-verified")) "yellow ($kind): a run nothing verified wrote the .dad-verified stamp"
+      Assert (-not (Get-PfDirty $p)) "yellow ($kind): the tree is not clean after the commit:`n$(Get-PfDirty $p)"
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $guard -Check -ProjectDir $p | Out-Null
+      Assert ($LASTEXITCODE -eq 0) "yellow ($kind): the stop guard blocks after a yellow run although its commit left no uncommitted code"
+    }
+    # yellow with nothing to commit is still yellow, and still no stamp
+    $x = Invoke-ProtoCheck $p "yellow again"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 2)) "yellow, nothing changed: exit $($x.Code), $((Get-PfCommitCount $p) - $n0 - 2) new commit(s):`n$($x.Out)"
+    Assert ($x.Out -cmatch 'proto-check YELLOW' -and $x.Out -match '(?i)nothing\s+to\s+commit') "yellow, nothing changed: the output does not say YELLOW and nothing to commit:`n$($x.Out)"
+    Assert (-not (Test-Path "$p\.claude\.dad-verified")) "yellow, nothing changed: the .dad-verified stamp was written"
+  } finally { Remove-Sandbox $sb }
+
+  # --- a project whose .gitignore does NOT list .claude/: the stamp is session state and is never committed,
+  #     and it is never a reason to commit (run 2 used to commit the stamp run 1 had left) ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $n0 = Get-PfCommitCount $p
+    "_tmp/`n*.flag" | Set-Content "$p\.gitignore" -Encoding ASCII
+    "public class More { }" | Set-Content "$p\tests\More.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "no ignore"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) ".claude not ignored, run 1: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s):`n$($x.Out)"
+    Assert (Test-Path "$p\.claude\.dad-verified") ".claude not ignored: fixture - the green run wrote no stamp, so run 2 proves nothing"
+    $x = Invoke-ProtoCheck $p "no ignore"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) ".claude not ignored, run 2 (nothing changed): $((Get-PfCommitCount $p) - $n0 - 1) more commit(s) - the stamp was taken for a change:`n$($x.Out)"
+    Assert ($x.Out -match '(?i)nothing\s+to\s+commit') ".claude not ignored, run 2: the output does not say nothing to commit:`n$($x.Out)"
+    # and a real change beside it commits the change, not the stamp
+    "public class More2 { }" | Set-Content "$p\tests\More2.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "no ignore 2"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 2)) ".claude not ignored, run 3 (a real change): exit $($x.Code), $((Get-PfCommitCount $p) - $n0 - 1) more commit(s):`n$($x.Out)"
+    $tracked = (git -C $p ls-files .claude | Out-String).Trim()
+    Assert (-not $tracked) ".claude not ignored: proto-check committed session state: $tracked"
+    Assert ((git -C $p ls-files tests/More2.cs | Out-String).Trim()) ".claude not ignored: the real change was not committed"
+    # only the KIT's state files (.claude\.dad-*) are held back: a file the project keeps under .claude\ on
+    # purpose - its own settings, its own agents - is a real change and is committed like any other
+    '{ "note": "project settings" }' | Set-Content "$p\.claude\settings.json" -Encoding ASCII
+    $x = Invoke-ProtoCheck $p @("-Title","project settings")
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 3)) ".claude not ignored, run 4 (a project file under .claude\): exit $($x.Code), $((Get-PfCommitCount $p) - $n0 - 2) more commit(s):`n$($x.Out)"
+    $tracked = @(git -C $p ls-files .claude | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    Assert (($tracked.Count -eq 1) -and ($tracked[0] -eq '.claude/settings.json')) ".claude not ignored, run 4: expected exactly .claude/settings.json tracked, got: $($tracked -join ', ')"
+  } finally { Remove-Sandbox $sb }
+
+  # --- the project's pre-commit hook still runs on this commit: a refusal is reported, exit 1, nothing staged ---
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb -WithHook
+    $n0 = Get-PfCommitCount $p
+    ("aws_access_key_id = AKIA" + ("Q" * 16)) | Set-Content "$p\tools\settings.txt" -Encoding ASCII
+    $x = Invoke-ProtoCheck $p "leak"
+    Assert ($x.Code -eq 1 -and (Get-PfCommitCount $p) -eq $n0) "hook refusal: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - expected 1 and none:`n$($x.Out)"
+    Assert ($x.Out -match '(?i)pre-commit\s+hook') "hook refusal: the output does not name the pre-commit hook:`n$($x.Out)"
+    $g = & $lastPc $p
+    Assert ($g -and $g.decision -eq "block" -and $g.reason -match 'commit') "hook refusal: the last proto-check gate line is not a block naming the commit: $($g | ConvertTo-Json -Compress)"
+    Assert (-not (& $staged $p)) "hook refusal: the refused files were left staged: $(& $staged $p)"
+    Remove-Item "$p\tools\settings.txt" -Force
+    "ok" | Set-Content "$p\tools\settings.txt" -Encoding ASCII
+    $x = Invoke-ProtoCheck $p "no leak"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "with the hook installed a clean pass did not commit (exit $($x.Code)):`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+# (j) The S47 shape: $proj must be the LONG form, or git's paths and FullName-based work disagree about one folder.
+Test-Case "S49 AC2: dad proto-check commits when -ProjectDir is given in 8.3 short form" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  # the fixture lands in <sandbox>\long fixture folder\proj: a parent the volume has to give a short name
+  $p = New-PfFixture (Join-Path $sb "long fixture folder")
+  $pFull = (Get-Item -LiteralPath $p).FullName
+  $short = [string](cmd /c "for %I in (`"$p`") do @echo %~sI" | Select-Object -First 1)
+  $short = $short.Trim()
+  # Skip-Case travels as an exception, so it is called BEFORE the case's own try
+  if (-not $short -or -not (Test-Path -LiteralPath $short) -or $short -eq $pFull) {
+    Remove-Sandbox $sb
+    Skip-Case "8.3 short names are disabled on the volume that holds TEMP"
+  }
+  try {
+    $n0 = Get-PfCommitCount $p
+    New-Item -ItemType Directory -Force "$p\src" | Out-Null
+    "public class Tool { }" | Set-Content "$p\src\Tool.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $short "short path"
+    Assert ($x.Code -eq 0) "proto-check with -ProjectDir '$short': exit $($x.Code):`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq ($n0 + 1) -and (Get-PfSubject $p) -ceq "proto: short path") "with -ProjectDir '$short': $((Get-PfCommitCount $p) - $n0) commit(s), subject '$(Get-PfSubject $p)'"
+    Assert (-not (Get-PfDirty $p)) "with -ProjectDir '$short' the tree is not clean after the commit:`n$(Get-PfDirty $p)"
+    # the project line shows which spelling the script worked with (whitespace dropped: captured output may wrap)
+    Assert (($x.Out -replace '\s', '').Contains(($pFull -replace '\s', '')) -and $x.Out -notmatch '~\d') "the output does not name the project by its LONG path '$pFull' (the short form was not normalised):`n$($x.Out)"
+    $g = @(Get-GL $p "proto-check")
+    Assert ($g.Count -eq 1 -and $g[0].decision -eq "allow") "with -ProjectDir '$short' the gate log did not land in the project (lines: $($g.Count))"
+  } finally { Remove-Sandbox $sb }
+}
+
+# The price of one definition: both scripts now need verify-lib.ps1 beside them. An incomplete kit copy used
+# to die on the dot-source with a raw CommandNotFoundException; it must say what is missing and change nothing.
+Test-Case "S49: close-unit and proto-check name a missing verify-lib.ps1, exit 1 and change nothing" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $n0 = Get-PfCommitCount $p
+    $tasks0 = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+    "public class More { }" | Set-Content "$p\tests\More.cs" -Encoding UTF8
+    $dirty0 = Get-PfDirty $p
+    foreach ($name in "close-unit.ps1", "proto-check.ps1") {
+      $alone = Join-Path $sb ("alone-" + $name.Replace(".ps1", "")); New-Item -ItemType Directory -Force $alone | Out-Null
+      Copy-Item (Join-Path $kit $name) $alone
+      $more = if ($name -eq "close-unit.ps1") { @("-Id", "T1.1", "-Title", "u", "-NoReindex") } else { @("-Title", "u") }
+      $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $alone $name) -ProjectDir $p @more 2>&1 | Out-String)
+      $code = $LASTEXITCODE
+      $flat = $out -replace '\s+', ' '
+      Assert ($code -eq 1) "$name without verify-lib.ps1: exit $code, expected 1:`n$out"
+      Assert ($flat -match 'ERROR: verify-lib\.ps1 is missing next to ' + [regex]::Escape($name)) "$name without verify-lib.ps1 does not say 'ERROR: verify-lib.ps1 is missing next to $name':`n$out"
+      Assert ($flat -match 'install\.cmd') "$name without verify-lib.ps1 does not say how to repair the kit copy (install.cmd):`n$out"
+      Assert ($out -notmatch 'CommandNotFoundException|is not recognized as the name') "$name without verify-lib.ps1 still shows the raw PowerShell error:`n$out"
+      Assert ((Get-PfCommitCount $p) -eq $n0) "$name without verify-lib.ps1 made a commit"
+      Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md") -ceq $tasks0) "$name without verify-lib.ps1 changed docs\TASKS.md"
+      Assert ((Get-PfDirty $p) -ceq $dirty0) "$name without verify-lib.ps1 changed the working tree: $(Get-PfDirty $p)"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+# The prose half: proto.md sends a pass through the check, dad lists it, and the three verify functions have
+# ONE definition. Takes TEXT so a seeded violation can be tested; returns one string per problem.
+function Find-ProtoCheckStepProblems([string]$text) {
+  $out = New-Object System.Collections.Generic.List[string]
+  $lines = @($text -split "\r?\n")
+  $cmdLines = @(0..($lines.Count - 1) | Where-Object { $lines[$_].Contains('dad proto-check') })
+  if ($cmdLines.Count -eq 0 -or -not $lines[$cmdLines[0]].Contains('dad proto-check -Title')) { $out.Add("does not name 'dad proto-check -Title'"); return $out.ToArray() }
+  if ($cmdLines.Count -gt 1) { $out.Add("names 'dad proto-check' on more than one line - the check is ONE step") }
+  # A step is the line that starts 'N. ' plus the lines below it, up to the next step or a blank line.
+  # -> (first line, last line) of the numbered step that holds line $i; nothing when $i is in no step.
+  $stepOf = { param([int]$i)
+    $s = $i
+    while ($s -ge 0 -and $lines[$s].Trim() -ne '' -and $lines[$s] -notmatch '^\d+\. ') { $s-- }
+    if ($s -lt 0 -or $lines[$s] -notmatch '^\d+\. ') { return }
+    $e = $s
+    while (($e + 1) -lt $lines.Count -and $lines[$e + 1].Trim() -ne '' -and $lines[$e + 1] -notmatch '^\d+\. ') { $e++ }
+    $s; $e
+  }
+  # (round 2, qa) The check used to be a paragraph AFTER the loop: a small model ends its turn at the last
+  # numbered step, the "look at this" note, before anything was built. It is a loop step now: after the
+  # prototype step, before the note - and the note carries its result.
+  $check = @(& $stepOf $cmdLines[0])
+  if ($check.Count -ne 2) { $out.Add("the check is not inside a numbered loop step - a model that stops at the last numbered step never runs it"); return $out.ToArray() }
+  $protoAt = -1; $lookAt = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($protoAt -lt 0 -and $lines[$i] -cmatch '^\d+\. Prototype\b') { $protoAt = $i }
+    if ($lookAt -lt 0 -and $lines[$i] -match 'look at this') { $lookAt = $i }
+  }
+  $look = @(); if ($lookAt -ge 0) { $look = @(& $stepOf $lookAt) }
+  if ($protoAt -lt 0) { $out.Add("no step starts with 'Prototype'") }
+  elseif ($check[0] -le $protoAt) { $out.Add("the check step is not AFTER the prototype step - there is nothing to build yet") }
+  if ($look.Count -ne 2) { $out.Add("no numbered step carries the 'look at this' note") }
+  elseif ($check[0] -ge $look[0]) { $out.Add("the check step is not BEFORE the 'look at this' step - the note would be written before anything was built or tested") }
+  $step = ($lines[$check[0]..$check[1]]) -join "`n"
+  foreach ($need in @(@('a pass that changed code', '(?i)changed\s+code'),
+                      @('one check per pass', '(?i)\bone\b[^.]*\bper\s+pass\b'),
+                      @('after a red check: fix, then re-run', '(?is)\bred\b.*\bfix\b.*\bre-run\b'),
+                      @('still red after two fixes: stop and show the red output', '(?is)still\s+red\s+after\s+two\s+fixes.*\bstop\b.*\bshow\b'))) {
+    if ($step -notmatch $need[1]) { $out.Add("the check step does not say: $($need[0])") }
+  }
+  if ($step -cmatch '\bONCE\b') { $out.Add("the check step says ONCE beside 're-run' - a small model reads that as a contradiction; say 'one check per pass'") }
+  if ($look.Count -eq 2) {
+    $note = ($lines[$look[0]..$look[1]]) -join "`n"
+    foreach ($need in @(@("the check's result, verbatim", '(?i)verbatim'), @('green / yellow / red', '(?is)\bgreen\b.*\byellow\b.*\bred\b'),
+                        @('never ... done on a red check', '(?is)\bnever\b.*\bdone\b.*\bred\b'))) {
+      if ($note -notmatch $need[1]) { $out.Add("the 'look at this' step does not say: $($need[0])") }
+    }
+  }
+  # A fresh scaffold's CLAUDE.md still has '<set in /design ...>' on its Build / Test lines, so the first check
+  # would be red. The paragraph that says to read CLAUDE.md says to fill them in first - by asking.
+  $readAt = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -cmatch '^Read\s+`CLAUDE\.md`') { $readAt = $i; break } }
+  if ($readAt -lt 0) { $out.Add("no paragraph starts with: Read ``CLAUDE.md``") }
+  else {
+    $e = $readAt; while (($e + 1) -lt $lines.Count -and $lines[$e + 1].Trim() -ne '') { $e++ }
+    $para = ($lines[$readAt..$e]) -join "`n"
+    foreach ($need in @(@('the Build: line', 'Build:'), @('the Test: line', 'Test:'), @('placeholder', '(?i)placeholder'),
+                        @('ASK (upper case - ask, never guess)', '\bASK\b'), @('before the first prototype', '(?i)before\s+the\s+first\s+prototype'))) {
+      if ($para -cnotmatch $need[1]) { $out.Add("the 'Read CLAUDE.md' paragraph does not name: $($need[0])") }
+    }
+  }
+  $n = @($text.TrimEnd() -split "\r?\n").Count
+  if ($n -gt 44) { $out.Add("the file is $n lines - small models read it; keep it to 44 lines or fewer") }
+  return $out.ToArray()
+}
+
+Test-Case "S49 AC2: /proto names the check, and dad lists it" {
+  $text = ([System.IO.File]::ReadAllText((Join-Path $kit "global\commands\proto.md"))) -replace "`r`n", "`n"
+  $r = @(Find-ProtoCheckStepProblems $text)
+  Assert ($r.Count -eq 0) ("global\commands\proto.md: " + ($r -join "; "))
+  # Seeds, cut from the real file: the check step removed; moved below the 'look at this' step; turned back
+  # into a paragraph after the loop (the shape a small model stops short of); and the placeholder sentence gone.
+  $m = [regex]::Match($text, '(?m)^\d+\. .*dad proto-check -Title.*\n(?:[ \t]+.*\n)*')
+  Assert $m.Success "seed: could not cut the check step out of proto.md"
+  $without = $text.Remove($m.Index, $m.Length)
+  $r = @(Find-ProtoCheckStepProblems $without)
+  Assert ($r.Count -eq 1 -and $r[0] -like "does not name*") ("seed: proto.md without the step must report it missing, got: [" + ($r -join '; ') + "]")
+  $lk = [regex]::Match($without, '(?m)^\d+\. .*look at this.*\n(?:[ \t]+.*\n)*')
+  Assert $lk.Success "seed: could not find the 'look at this' step in proto.md"
+  $r = @(Find-ProtoCheckStepProblems ($without.Insert($lk.Index + $lk.Length, $m.Value)))
+  Assert (@($r | Where-Object { $_ -like "*not BEFORE the 'look at this' step*" }).Count -eq 1) ("seed: the check step moved below the 'look at this' step must be reported, got: [" + ($r -join '; ') + "]")
+  $r = @(Find-ProtoCheckStepProblems ($without.Insert($lk.Index + $lk.Length, "`n" + ($m.Value -replace '^\d+\. ', ''))))
+  Assert ($r.Count -eq 1 -and $r[0] -like "*not inside a numbered loop step*") ("seed: the check as a paragraph after the loop must be reported, got: [" + ($r -join '; ') + "]")
+  $r = @(Find-ProtoCheckStepProblems ($text -replace '(?i)placeholders?', 'values'))
+  Assert (@($r | Where-Object { $_ -like "*'Read CLAUDE.md' paragraph does not name: placeholder*" }).Count -eq 1) ("seed: proto.md that no longer mentions the placeholders must be reported, got: [" + ($r -join '; ') + "]")
+
+  # dad lists it under "Closing work out", and the line PRINTS as written (an unescaped < or > in an echo is
+  # read as a redirect: the line vanishes and cmd prints an error instead).
+  $dadCmd = Join-Path $kit "dad.cmd"
+  $src = @([System.IO.File]::ReadAllLines($dadCmd) | Where-Object { $_ -match '^echo\s+dad proto-check -Title ' })
+  Assert ($src.Count -eq 1) "dad.cmd has $($src.Count) usage line(s) starting 'dad proto-check -Title' (expected 1)"
+  Assert ($src[0] -notmatch '[<>^|&%!]') "dad.cmd's proto-check usage line carries a character cmd treats specially: $($src[0])"
+  $usage = @((& cmd /c "`"$dadCmd`" 2>&1" | Out-String) -split "`r?`n")
+  $at = -1; $closing = -1; $lifecycle = -1
+  for ($i = 0; $i -lt $usage.Count; $i++) {
+    if ($usage[$i] -match '^\s+dad proto-check -Title ') { $at = $i }
+    if ($usage[$i] -match '^\s+Closing work out') { $closing = $i }
+    if ($usage[$i] -match '^\s+Project lifecycle') { $lifecycle = $i }
+  }
+  Assert ($at -ge 0) "dad's printed usage has no 'dad proto-check -Title' line"
+  Assert ($closing -ge 0 -and $closing -lt $at -and $at -lt $lifecycle) "dad's usage lists proto-check outside 'Closing work out' (line $at; section $closing..$lifecycle)"
+  Assert ($usage[$at].TrimEnd() -ceq ($src[0] -replace '^echo ', '').TrimEnd()) "dad's proto-check usage line does not print as written:`n$($usage[$at])`nvs`n$($src[0])"
+
+  # the wrapper: close-unit.cmd's shape, CRLF throughout
+  $pc = [System.IO.File]::ReadAllText((Join-Path $kit "proto-check.cmd"))
+  $cu = [System.IO.File]::ReadAllText((Join-Path $kit "close-unit.cmd"))
+  Assert (-not ($pc -match "(?<!`r)`n")) "proto-check.cmd has bare LF (not CRLF)"
+  Assert ($pc.EndsWith("`r`n")) "proto-check.cmd does not end in CRLF"
+  $norm = { param($t, $n) (($t -replace $n, 'NAME') -split "`r`n" | Where-Object { $_ -notmatch '^REM ' }) -join "|" }
+  Assert ((& $norm $pc 'proto-check') -ceq (& $norm $cu 'close-unit')) "proto-check.cmd's shape differs from close-unit.cmd's:`n$(& $norm $pc 'proto-check')`nvs`n$(& $norm $cu 'close-unit')"
+
+  # ONE definition of the three verify functions: verify-lib.ps1 holds them, both scripts load it, neither
+  # carries a copy (a second copy of the test-count patterns is the drift the shared file exists to prevent).
+  $defs = @{}
+  foreach ($n in "verify-lib.ps1", "close-unit.ps1", "proto-check.ps1") {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit $n), [ref]$null, [ref]$null)
+    $defs[$n] = @($ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Get-ClaudeCommand','Invoke-Verify','Get-TestCount' }, $true) | ForEach-Object { $_.Name })
+  }
+  Assert ((($defs["verify-lib.ps1"] | Sort-Object) -join ",") -eq "Get-ClaudeCommand,Get-TestCount,Invoke-Verify") "verify-lib.ps1 does not define exactly the three verify functions: $($defs['verify-lib.ps1'] -join ',')"
+  foreach ($n in "close-unit.ps1", "proto-check.ps1") {
+    Assert ($defs[$n].Count -eq 0) "$n carries its own copy of: $($defs[$n] -join ', ')"
+    Assert ([System.IO.File]::ReadAllText((Join-Path $kit $n)) -match '(?m)^\. \(Join-Path \$PSScriptRoot "verify-lib\.ps1"\)') "$n does not dot-source verify-lib.ps1"
+  }
+  Assert ([System.IO.File]::ReadAllText((Join-Path $kit "proto-check.ps1")) -match '-Gate "proto-check"') "proto-check.ps1 does not log under gate id 'proto-check' (DESIGN C3)"
 }
 
 # ---------------------------------------------------------------- 0.61.0: Tier 2 of the GDN review

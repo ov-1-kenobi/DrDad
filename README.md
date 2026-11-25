@@ -238,7 +238,9 @@ For a small job - a script, a one-file tool, a spike, a change that fits in one 
 more than the work. Use `/proto` instead: you and the agent decide as you go, and each decision is written,
 dated, into the DRAFT design doc. It gives up the locked contract, the task map and the per-unit grade.
 Switch to `/design` when the job grows past one sitting, or when someone else (a person or another agent)
-has to build against the contract.
+has to build against the contract. A `/proto` pass that changed code ends with `dad proto-check` (build,
+test, commit on green; a red check commits nothing), and for a command-line tool it starts by asking about
+its conventions (`--help`, exit codes, stdout/stderr, argument style).
 
 Full manual: **[docs/GUIDE.md](docs/GUIDE.md)**. Every subcommand: run `dad` with no arguments.
 

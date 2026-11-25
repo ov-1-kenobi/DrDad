@@ -62,7 +62,7 @@ foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\unity\
   $t = Get-Content $p -Raw
   if ($t -notmatch 'DAD-kit') { $bad += "$rel lost the dev-path placeholder" }
 }
-foreach ($rel in @("VERSION", "install.cmd", "install.ps1", "models.json", "test-kit.ps1")) {
+foreach ($rel in @("VERSION", "install.cmd", "install.ps1", "models.json", "test-kit.ps1", "verify-lib.ps1")) {
   if (-not (Test-Path (Join-Path $dest $rel))) { $bad += "$rel missing" }
 }
 if ($bad.Count) {

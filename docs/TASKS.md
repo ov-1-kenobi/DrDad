@@ -3621,7 +3621,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** T48.6
 - **Context:** Story S49, requested by the owner 2026-11-24: "Recommend /proto for small jobs in the README and GUIDE." `README.md` does not contain `/proto`; `docs/GUIDE.md` mentions it at lines 265, 268, 270, 341, 418 and 421 without recommending it. S48 rewrites parts of both files first (counts, modes, the settings.json template paragraph), which is why this task follows it. All kit text is ASCII. Iterate with `powershell -NoProfile -ExecutionPolicy Bypass -File .\_tmp\run-cases.ps1 -Only "<regex on the case name>"`.
 
-### [ ] T49.2 - [e2e] `/proto` runs one build-test-commit check before it finishes   (Story S49)
+### [x] T49.2 - [e2e] `/proto` runs one build-test-commit check before it finishes   (Story S49)
 - **Goal:** a `/proto` pass that changed code does not end on code nobody built or tested, and its green result is committed (story AC2).
 - **Touches:** `global/commands/proto.md`, `test-kit.ps1`; plus ONE new script and its `.cmd` wrapper if the open question below is decided for the script route (then also `dad.cmd`'s usage text, `uninstall.ps1`'s lists if the suite's inventory cases require it, and `README.md` / `docs/GUIDE.md` / `CHEATSHEET.md` rows for the new subcommand).
 - **Do:**
