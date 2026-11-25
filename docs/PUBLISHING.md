@@ -85,9 +85,11 @@ the artifact:
 ```
 powershell -ExecutionPolicy Bypass -File .\package-kit.ps1 -OutDir C:\src\drdad-release
 ```
-The asset is named **`DrDad-v<x>.zip`** (`package-kit.ps1`'s `$name`). You will still see `DAD-kit` inside,
-in the dev-path placeholder (`C:\Projects\Claude\MCP\DAD-kit`) that `install.ps1` rewrites to the real
-install location - that is by design, not a leftover; see `CLAUDE.md`'s Conventions section.
+The asset is named **`DrDad-v<x>.zip`** (`package-kit.ps1`'s `$name`). The config files inside carry the
+dev-path placeholder (`C:\Projects\Claude\MCP\DrDad`) that `install.ps1` rewrites to the real install
+location - that is by design, not a leftover; see `CLAUDE.md`'s Conventions section. `package-kit.ps1`
+refuses to build a package whose `.mcp.json` files have lost it. A copy made before 0.62.0 carries the
+placeholder under the product's previous name, and `install.ps1` rewrites that one as well.
 
 ## 5. Repo hygiene (once)
 - [ ] The clean copy already ships `.gitignore`, `LICENSE` (MIT), `CONTRIBUTING.md`, `SECURITY.md`, the

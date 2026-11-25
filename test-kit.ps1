@@ -104,6 +104,11 @@ function Get-KitFiles([string[]]$include) {
     ($parts -notcontains '_tmp')
   }
 }
+# The dev-path placeholder the committed config files carry and install.ps1 rewrites (DESIGN R8), under the
+# current product name and under the previous one - which the installer and dad-doctor still recognise. The
+# previous name is built by concatenation, so the suite's own text never spells it ('S52 AC1' sweeps this file).
+$kitDevPath    = 'C:\Projects\Claude\MCP\DrDad'
+$kitDevPathPre = 'C:\Projects\Claude\MCP\' + 'DAD' + '-kit'
 
 Write-Host "== DrDad test suite ==" -ForegroundColor Cyan
 
@@ -508,7 +513,7 @@ function Find-MissingRunnableScripts([object[]]$Docs, [string]$ScriptRoot) {
     }
     $pendingNames = $pendingByDir[$dir]
     # any reference to a kit script, however it is written: via the dev-path placeholder, or bare
-    foreach ($m in [regex]::Matches($text, '(?i)(?:DAD-kit[\\/])?([A-Za-z0-9_.-]+\.(?:ps1|cmd))')) {
+    foreach ($m in [regex]::Matches($text, '(?i)(?:DrDad[\\/])?([A-Za-z0-9_.-]+\.(?:ps1|cmd))')) {
       $name = $m.Groups[1].Value
       # only judge names that LOOK like kit scripts: the kit is flat, so a real one sits at its root
       if ($name -match '(?i)^(setup|build|run|deploy|foo|bar|example|script|my)') { continue }
@@ -526,7 +531,7 @@ function Find-MissingRunnableScripts([object[]]$Docs, [string]$ScriptRoot) {
 }
 
 Test-Case "every kit file the docs tell you to RUN actually exists" {
-  # /research's last step said `-File "...\DAD-kit\reindex.ps1" docs`. There is no reindex.ps1 - only
+  # /research's last step said `-File "<the dev-path placeholder>\reindex.ps1" docs`. There is no reindex.ps1 - only
   # reindex.cmd, which takes an absolute path. So the final step of the kit's ONLY online mode failed with
   # "no such file", and the model, having just been told the gate passed, reported the corpus was
   # searchable. Every later offline command then queried an index missing the sources just captured.
@@ -1093,13 +1098,21 @@ Test-Case "dev-path placeholder preserved in ALL configs (move-safety)" {
     $p = Join-Path $kit $rel
     if (-not (Test-Path $p)) { continue }
     $s = Get-Content $p -Raw
-    Assert ($s -match 'DAD-kit') "$rel lost the DAD-kit placeholder"
+    # as JSON text holds it: every backslash doubled
+    Assert ($s.Contains($kitDevPath.Replace('\', '\\') + '\\')) "$rel lost the dev-path placeholder ($kitDevPath)"
     Assert ($s -notmatch 'claude-local') "$rel has this machine's path baked in"
   }
 }
 
 Test-Case "package-kit produces a clean, installable copy" {
   $sb = New-Sandbox
+  # The package is copied from the LIVE folder, so the scratch folder has to be excluded by name. A probe
+  # file is put there for the duration of this case (a fresh clone has no _tmp at all, and an assertion
+  # that nothing from an absent folder was packaged would prove nothing). Found 2026-11-25: _tmp shipped.
+  $scratch = Join-Path $kit "_tmp"; $madeScratch = -not (Test-Path -LiteralPath $scratch)
+  if ($madeScratch) { New-Item -ItemType Directory -Force $scratch | Out-Null }
+  $probe = Join-Path $scratch ("package-probe-" + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".txt")
+  "scratch - must never be packaged" | Set-Content -LiteralPath $probe -Encoding ASCII
   try {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "package-kit.ps1") -OutDir $sb -Folder | Out-Null
     Assert ($LASTEXITCODE -eq 0) "package-kit exited $LASTEXITCODE"
@@ -1109,11 +1122,17 @@ Test-Case "package-kit produces a clean, installable copy" {
     foreach ($f in @("VERSION","install.cmd","models.json","test-kit.ps1","local-tools\Tools.cs")) {
       Assert (Test-Path (Join-Path $out $f)) "package missing $f"
     }
-    foreach ($junk in @("local-tools\bin","local-tools\obj","_tempReference","docs\.index",".git")) {
+    foreach ($junk in @("local-tools\bin","local-tools\obj","_tempReference","docs\.index",".git","_tmp")) {
       Assert (-not (Test-Path (Join-Path $out $junk))) "package should not contain $junk"
     }
-    Assert ((Get-Content (Join-Path $out ".mcp.json") -Raw) -match 'DAD-kit') "packaged .mcp.json lost the placeholder"
-  } finally { Remove-Sandbox $sb }
+    $leaked = @(Get-ChildItem -LiteralPath $out -Recurse -File -Force | Where-Object { $_.Name -like 'package-probe-*' })
+    Assert ($leaked.Count -eq 0) "a file from the kit's _tmp scratch folder was packaged: $(($leaked | ForEach-Object { $_.FullName.Substring($out.Length + 1) }) -join ', ')"
+    Assert ((Get-Content (Join-Path $out ".mcp.json") -Raw).Contains($kitDevPath.Replace('\', '\\') + '\\')) "packaged .mcp.json lost the placeholder"
+  } finally {
+    Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+    if ($madeScratch) { Remove-Item -LiteralPath $scratch -Force -Recurse -ErrorAction SilentlyContinue }
+    Remove-Sandbox $sb
+  }
 }
 
 # ---------------------------------------------------------------- inventory consistency
@@ -1392,7 +1411,7 @@ Test-Case "install rewrites the dev-path placeholder in BOTH commands and agents
   $lines = Get-Content (Join-Path $kit "install.ps1")
   foreach ($dir in @('commands', 'agents')) {
     $hasPlaceholder = @(Get-ChildItem (Join-Path $kit "global\$dir") -Filter *.md |
-                        Where-Object { (Get-Content $_.FullName -Raw) -match 'DAD-kit' }).Count -gt 0
+                        Where-Object { $t = Get-Content $_.FullName -Raw; $t.Contains($kitDevPath) -or $t.Contains($kitDevPathPre) }).Count -gt 0
     if (-not $hasPlaceholder) { continue }
     # find the line that enumerates that folder, then look a few lines ahead for the placeholder rewrite
     $idx = -1
@@ -1401,8 +1420,8 @@ Test-Case "install rewrites the dev-path placeholder in BOTH commands and agents
     }
     Assert ($idx -ge 0) "install.ps1 does not enumerate global\$dir with Get-ChildItem (a plain Copy-Item cannot rewrite paths)"
     $window = ($lines[$idx..([Math]::Min($idx + 4, $lines.Count - 1))] -join "`n")
-    Assert ($window -like '*Replace($old*') `
-      "install.ps1 enumerates global\$dir but does not Replace(`$old ...) - the dev-path placeholder would ship unrewritten"
+    Assert ($window -like '*Convert-DevPath *') `
+      "install.ps1 enumerates global\$dir but does not call Convert-DevPath on what it copies - the dev-path placeholder would ship unrewritten"
   }
 }
 
@@ -1890,14 +1909,17 @@ Test-Case "S29 AC1/AC2: dad-doctor reads Cloud and Local back from settings.json
 # ASSERTS both paths are under %TEMP% and that all three sandbox env vars are set before it launches the real
 # install.ps1; PATH is narrowed for the child so no real ollama/node/npm/claude/copilot is reached. The child's exit
 # code is left in $script:LastInstallExit. (The first parameter is NOT named $Home: that is an automatic variable.)
-function Invoke-SandboxInstall([string]$SandboxHome, [string]$Machine, [string[]]$Flags) {
+# -KitRoot (S52 AC5): run the install.ps1 of a kit COPY instead of the repository's. A copy is accepted only
+# under %TEMP% - the installer writes nothing into its own folder in sandbox mode, and a copy is a fixture.
+function Invoke-SandboxInstall([string]$SandboxHome, [string]$Machine, [string[]]$Flags, [string]$KitRoot = $kit) {
   $tmpRoot = $env:TEMP
   foreach ($p in @($SandboxHome, $Machine)) { Assert ($p -and $p.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: sandbox path is not under TEMP: $p" }
+  Assert ($KitRoot -eq $kit -or $KitRoot.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: a kit copy must be under TEMP: $KitRoot"
   $sU = $env:USERPROFILE; $sH = $env:HOME; $sS = $env:DAD_INSTALL_SANDBOX; $sP = $env:PATH
   try {
     $env:USERPROFILE = $SandboxHome; $env:HOME = $SandboxHome; $env:DAD_INSTALL_SANDBOX = $Machine; $env:PATH = "$env:SystemRoot\System32;$PSHOME"
     Assert ($env:USERPROFILE -eq $SandboxHome -and $env:HOME -eq $SandboxHome -and $env:DAD_INSTALL_SANDBOX -eq $Machine) "Run-Install: sandbox env vars not set, refusing to launch"
-    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "install.ps1") @Flags -Yes 2>&1 | Out-String)
+    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $KitRoot "install.ps1") @Flags -Yes 2>&1 | Out-String)
     $script:LastInstallExit = $LASTEXITCODE
   } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:DAD_INSTALL_SANDBOX = $sS; $env:PATH = $sP }
   $o
@@ -2019,8 +2041,13 @@ function Test-CopilotWithMode([string]$Mode) {
     $dj = Join-Path $h1 ".copilot\hooks\dad.json"
     Assert (Test-Path $dj) "dad.json exists: $dj was not written by -$Mode -CopilotCli"
     $txt = Get-Content $dj -Raw
-    Assert (-not $txt.Contains('Projects\\Claude\\MCP\\DAD-kit')) "placeholder: dad.json still holds the JSON-escaped dev-path placeholder"
-    Assert (-not $txt.Contains('C:\Projects\Claude\MCP\DAD-kit')) "placeholder: dad.json still holds the dev-path placeholder"
+    # neither the current placeholder nor the one written under the previous product name (S52 AC5); the kit's
+    # own folder is masked first, so a kit that itself lives at the placeholder path is not misread
+    $txtM = $txt.Replace($kit.Replace('\', '\\'), '<kit>').Replace($kit, '<kit>')
+    foreach ($ph in @($kitDevPath, $kitDevPathPre)) {
+      Assert (-not $txtM.Contains($ph.Replace('\', '\\'))) "placeholder: dad.json still holds the JSON-escaped dev-path placeholder ($ph)"
+      Assert (-not $txtM.Contains($ph)) "placeholder: dad.json still holds the dev-path placeholder ($ph)"
+    }
     $cj = $txt | ConvertFrom-Json
     $cmds = @($cj.hooks.PSObject.Properties.Name | ForEach-Object { $cj.hooks.$_ } | ForEach-Object { @($_.bash) + @($_.powershell) } | Where-Object { $_ })
     Assert ($cmds.Count -gt 0) "dad.json holds no bash/powershell hook commands"
@@ -2564,34 +2591,63 @@ Test-Case "the VRAM fit math runs and classifies correctly (no ollama needed)" {
 }
 
 Test-Case "the stop-guard path check does not flag a healthy install" {
-  # A kit installed at D:\...\DAD-kit\ is CORRECT, but its path contains the substring the check used
-  # to look for, so a clean install reported "still points at the dev placeholder". Verify the rule
-  # against all three cases. dad-doctor reads the real %USERPROFILE% settings, so exercise the rule
-  # here rather than mutating the developer's own install.
+  # A kit installed in a folder that carries the same NAME as the placeholder's last segment is CORRECT, but
+  # its path contains the substring the check used to look for, so a clean install reported "still points at
+  # the dev placeholder". Verify the rule against all three outcomes, for the placeholder under the current
+  # product name and under the previous one (S52 AC5). The rule is mirrored here because the kit's folder is
+  # an input to it and the suite cannot move the kit; the placeholder outcome is then read from a REAL
+  # dad-doctor run below.
+  $names = @((Split-Path $kitDevPath -Leaf), (Split-Path $kitDevPathPre -Leaf))
   $rule = {
     param($stopCmd, $kitDir)
     $expected = Join-Path $kitDir "dad-guard.ps1"
-    $placeholder = 'C:\Projects\Claude\MCP\DAD-kit\dad-guard.ps1'
     if ($stopCmd -like "*$expected*") { "OK" }
-    elseif ($stopCmd -like "*$placeholder*") { "PLACEHOLDER" }
+    elseif (@(@($kitDevPath, $kitDevPathPre) | Where-Object { $stopCmd -like "*$_\dad-guard.ps1*" }).Count) { "PLACEHOLDER" }
     else { "ELSEWHERE" }
   }
-  # A REAL directory, named DAD-kit - the shape that broke. (Join-Path throws on a drive that does not
-  # exist, so a made-up D:\ path would leave $expected null and -like "**" would match anything.)
+  # A REAL directory with the placeholder's folder name - the shape that broke. (Join-Path throws on a drive
+  # that does not exist, so a made-up D:\ path would leave $expected null and -like "**" would match anything.)
   $sb = New-Sandbox
   try {
-    $installed = Join-Path $sb "DAD-kit"; New-Item -ItemType Directory -Force $installed | Out-Null
-    Assert ((& $rule "powershell -File `"$installed\dad-guard.ps1`"" $installed) -eq "OK") `
-      "a correctly installed kit whose folder is named DAD-kit was flagged"
-    Assert ((& $rule 'powershell -File "C:\Projects\Claude\MCP\DAD-kit\dad-guard.ps1"' $installed) -eq "PLACEHOLDER") `
-      "an un-rewritten placeholder path was not detected"
-    Assert ((& $rule "powershell -File `"$sb\other\dad-guard.ps1`"" $installed) -eq "ELSEWHERE") `
-      "a hook pointing at a different kit copy was not detected"
+    foreach ($name in $names) {
+      $installed = Join-Path $sb $name; New-Item -ItemType Directory -Force $installed | Out-Null
+      Assert ((& $rule "powershell -File `"$installed\dad-guard.ps1`"" $installed) -eq "OK") `
+        "a correctly installed kit whose folder is named $name was flagged"
+      foreach ($ph in @($kitDevPath, $kitDevPathPre)) {
+        Assert ((& $rule ('powershell -File "' + $ph + '\dad-guard.ps1"') $installed) -eq "PLACEHOLDER") `
+          "an un-rewritten placeholder path ($ph) was not detected for a kit in a folder named $name"
+      }
+      Assert ((& $rule "powershell -File `"$sb\other\dad-guard.ps1`"" $installed) -eq "ELSEWHERE") `
+        "a hook pointing at a different kit copy was not detected"
+    }
+    # The shipped script, for real: a sandbox profile whose settings.json is the kit's own, NOT rewritten by an
+    # install - once as committed (the current placeholder) and once with the previous placeholder in its
+    # place. dad-doctor is read-only and reads the profile through USERPROFILE; PATH is narrowed for the child.
+    $h = Join-Path $sb "home"; New-Item -ItemType Directory -Force "$h\.claude" | Out-Null
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $raw = [System.IO.File]::ReadAllText((Join-Path $kit "settings.json"))
+    $esc = { param([string]$s) $s.Replace('\', '\\') }
+    Assert ($raw.Contains((& $esc $kitDevPath))) "fixture: the kit's settings.json does not hold the dev-path placeholder"
+    $origU = $env:USERPROFILE; $origH = $env:HOME; $origP = $env:PATH
+    $outs = @{}
+    Push-Location $sb
+    try {
+      $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$env:SystemRoot\System32;$PSHOME"
+      foreach ($c in @(@{ n = "current"; t = $raw }, @{ n = "previous"; t = $raw.Replace((& $esc $kitDevPath), (& $esc $kitDevPathPre)) })) {
+        [System.IO.File]::WriteAllText("$h\.claude\settings.json", $c.t, $enc)
+        $outs[$c.n] = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
+      }
+    } finally { Pop-Location; $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP }
+    foreach ($n in @("current", "previous")) {
+      foreach ($g in @("stop guard", "loop guard")) {
+        Assert ($outs[$n] -match ('\[WARN\] ' + $g + '\s+still points at the dev placeholder path')) "dad-doctor did not report the $g as an unrewritten placeholder ($n product name):`n$($outs[$n])"
+      }
+    }
   } finally { Remove-Sandbox $sb }
-  # and the shipped script must use the resolved path, not the old substring
+  # and the shipped script must use the resolved path, not a substring made of the placeholder's folder name
   $doc = Get-Content (Join-Path $kit "dad-doctor.ps1") -Raw
   Assert ($doc -match 'expectedGuard') "dad-doctor is not comparing against the resolved kit path"
-  Assert ($doc -notmatch "'DAD-kit\\\\dad-guard'") "dad-doctor still uses the substring match that flagged healthy installs"
+  Assert ($doc -notmatch ("'(" + ($names -join '|') + ")\\\\dad-guard'")) "dad-doctor still uses the substring match that flagged healthy installs"
 }
 
 Test-Case "dad-doctor runs and reports (exit code reflects failures only)" {
@@ -2696,12 +2752,12 @@ Test-Case "settings.json wires dad-guard as a Stop hook, at a rewritable path" {
   # It must carry the placeholder, and install must reach it through the PARSED object. JSON escapes
   # backslashes, so a raw-text replace of C:\Projects\... finds nothing on disk - a bug I shipped and
   # caught here. This asserts the shape install.ps1 depends on.
-  $devPath = 'C:\Projects\Claude\MCP\DAD-kit'
+  $devPath = $kitDevPath
   Assert ((($cmds -join " ") -match [regex]::Escape($devPath))) "hook command does not use the dev-path placeholder"
   $rewritten = @($cmds | ForEach-Object { $_.Replace($devPath, "D:\elsewhere") })
   Assert (($rewritten -join " ") -notmatch [regex]::Escape($devPath)) "placeholder is not rewritable via the parsed object"
   $inst = Get-Content (Join-Path $kit "install.ps1") -Raw
-  Assert ($inst -match '\$h\.command\s*=\s*\$h\.command\.Replace') "install.ps1 does not rewrite the hook command"
+  Assert ($inst -match '\$h\.command\s*=\s*Convert-DevPath\s+\$h\.command\b') "install.ps1 does not rewrite the hook command"
   # RUN the teardown against a sandbox, rather than grepping uninstall.ps1 for "Remove('Stop')". That grep
   # pinned an implementation detail: generalising the removal to cover a second hook event (PreToolUse)
   # broke the test while making the code correct. A hook left behind pointing at a deleted script fires on
@@ -2760,7 +2816,7 @@ Test-Case "copilot-hooks.json is the shape Copilot CLI actually loads" {
     }
   }
   # Same placeholder contract as settings.json: install.ps1 rewrites it on the PARSED object.
-  $devPath = 'C:\Projects\Claude\MCP\DAD-kit'
+  $devPath = $kitDevPath
   $all = @($evts | ForEach-Object { $j.hooks.$_ } | ForEach-Object { @($_.bash) + @($_.powershell) }) -join " "
   Assert ($all -match [regex]::Escape($devPath)) "copilot-hooks.json does not use the dev-path placeholder"
   $inst = Get-Content (Join-Path $kit "install.ps1") -Raw
@@ -7915,7 +7971,7 @@ Test-Case "scaffold general: docs + wiring + git + hook" {
     Assert ($cm -match '## Secrets') "CLAUDE.md missing Secrets section"
     $j = Get-Content (Join-Path $p ".mcp.json") -Raw | ConvertFrom-Json
     Assert ($j.mcpServers.'local-tools'.env.LOCALTOOLS_DOCS_DIR -eq "docs") "docs dir not wired as the relative 'docs'"
-    Assert ($j.mcpServers.'local-tools'.command -notmatch 'DAD-kit') "exe path not rewritten to this kit"
+    Assert (-not $j.mcpServers.'local-tools'.command.Contains($kitDevPath) -and -not $j.mcpServers.'local-tools'.command.Contains($kitDevPathPre)) "exe path not rewritten to this kit (it still holds the dev-path placeholder)"
     Assert ((Get-Content (Join-Path $p ".mcp.json") -Raw) -notmatch '[A-Za-z]:\\') "a fresh .mcp.json contains an absolute drive path"
     $gi = Get-Content (Join-Path $p ".gitignore") -Raw
     Assert ($gi -match '\.env') ".gitignore missing .env"
@@ -10345,7 +10401,8 @@ Test-Case "0.60.0 #1 upgrade path: upgrade-project rewrites an absolute .mcp.jso
     Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     git init -q; git config core.autocrlf false; git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
     $ErrorActionPreference = $prev; Pop-Location
-    $v1 = "#!/bin/sh`n# DAD-kit pre-commit`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $kit 'scan-secrets.ps1')`" -Staged -Quiet`nexit `$?`n"
+    # the header a hook written before 0.62.0 carries; the previous name is built by concatenation (S52 AC1)
+    $v1 = "#!/bin/sh`n# " + ('DAD' + '-kit') + " pre-commit`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $kit 'scan-secrets.ps1')`" -Staged -Quiet`nexit `$?`n"
     [System.IO.File]::WriteAllText("$p\.git\hooks\pre-commit", $v1, (New-Object System.Text.UTF8Encoding($false)))
     $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p 2>&1 | Out-String)
     Assert ($LASTEXITCODE -eq 0) "upgrade-project failed:`n$o"
@@ -12802,6 +12859,190 @@ Test-Case "S52 AC4: old-name markers are recognised - one bashrc block after ins
     Assert ([System.IO.File]::ReadAllText($hookPath) -ceq $foreign) "(vii) a foreign pre-commit hook was changed:`n$o"
     Assert ($o -match 'leaving it alone') "(vii) install-hooks did not say it left the foreign hook alone:`n$o"
   } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S52 AC5: the installer rewrites the new and the old dev-path placeholder, and the package carries the new one" {
+  # DESIGN R8: the placeholder is C:\Projects\Claude\MCP\DrDad, and one written under the previous product
+  # name is still recognised and replaced. Four parts, every write under %TEMP% (R35):
+  #   (1) the REPOSITORY's install.ps1, through Invoke-SandboxInstall: nothing installed holds a placeholder;
+  #   (2) package-kit.ps1 into the sandbox: the packaged config files carry the new placeholder, none the old;
+  #   (3) that package patched back to the OLD placeholder - what a copy made before 0.62.0 carries - and
+  #       installed by ITS OWN install.ps1 through the same seam: again nothing installed holds a placeholder;
+  #       the copy's package-kit.ps1 then refuses to package a tree that holds the previous placeholder;
+  #   (4) the rewrite as a FUNCTION on text: both forms in one pass, and a kit folder whose own path begins
+  #       with a placeholder (a second pass over the result would rewrite the path that was just written).
+  # The previous name is built by concatenation ($kitDevPathPre too), so this case adds no occurrence of it.
+  $oldName = 'DAD' + '-kit'
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  $json = { param([string]$s) $s.Replace('\', '\\') }      # a path as JSON text holds it: backslashes doubled
+  $forms = @($kitDevPath, $kitDevPathPre, (& $json $kitDevPath), (& $json $kitDevPathPre))
+  $flags = @('-Cloud', '-CopilotCli')
+  # What one sandboxed install left behind; returns the kit folder the installer ran from. That folder is
+  # read from the installer's own record (machine-env.txt, DAD_HOME=<root>) and masked before the search: a
+  # kit that itself lives at the placeholder path is installed correctly when its files name that path.
+  $checkInstall = {
+    param([string]$label, [string]$h, [string]$m, [string]$o)
+    Assert ($script:LastInstallExit -eq 0) "$label the sandboxed install exited $($script:LastInstallExit):`n$o"
+    $rec = Join-Path $m "machine-env.txt"
+    Assert (Test-Path -LiteralPath $rec) "$label $rec was not written (the sandbox branch did not run):`n$o"
+    $root = [regex]::Match([System.IO.File]::ReadAllText($rec), '(?m)^DAD_HOME=(.+?)\r?$').Groups[1].Value
+    Assert ($root) "$label machine-env.txt holds no DAD_HOME line"
+    $settings = Join-Path $h ".claude\settings.json"; $copilot = Join-Path $h ".copilot\hooks\dad.json"
+    foreach ($f in @($settings, $copilot)) { Assert (Test-Path -LiteralPath $f) "$label the install did not write $f" }
+    $files = @($settings, $copilot) +
+             @(Get-ChildItem -LiteralPath (Join-Path $h ".claude\commands") -Filter *.md -File | ForEach-Object { $_.FullName }) +
+             @(Get-ChildItem -LiteralPath (Join-Path $h ".claude\agents") -Filter *.md -File | ForEach-Object { $_.FullName })
+    Assert ($files.Count -ge 20) "$label only $($files.Count) installed file(s) found to inspect"
+    foreach ($f in $files) {
+      $t = [System.IO.File]::ReadAllText($f).Replace((& $json $root), '<kit>').Replace($root, '<kit>')
+      $left = @($forms | Where-Object { $t.Contains($_) })
+      Assert ($left.Count -eq 0) "$label installed $(Split-Path $f -Leaf) still holds a dev-path placeholder: $($left -join ' | ')"
+    }
+    $s = [System.IO.File]::ReadAllText($settings) | ConvertFrom-Json
+    $cmds = @($s.hooks.PSObject.Properties.Name | ForEach-Object { $s.hooks.$_ } | ForEach-Object { $_.hooks } | ForEach-Object { $_.command } | Where-Object { $_ })
+    Assert ($cmds.Count -ge 2) "$label settings.json holds $($cmds.Count) hook command(s), expected the Stop and the PreToolUse hook"
+    $cj = [System.IO.File]::ReadAllText($copilot) | ConvertFrom-Json
+    $ccmds = @($cj.hooks.PSObject.Properties.Name | ForEach-Object { $cj.hooks.$_ } | ForEach-Object { @($_.bash) + @($_.powershell) } | Where-Object { $_ })
+    Assert ($ccmds.Count -ge 4) "$label dad.json holds $($ccmds.Count) hook command(s), expected bash and powershell for the Stop and the PreToolUse hook"
+    foreach ($c in @($cmds + $ccmds)) {
+      Assert ($c.Contains('"' + $root + '\dad-')) "$label a hook command does not run a script in the kit folder ${root}: $c"
+    }
+    $sc = [System.IO.File]::ReadAllText((Join-Path $h ".claude\commands\scaffold.md"))
+    Assert ($sc.Contains('Kit path: `' + $root + '`')) "$label the installed /scaffold does not name the kit folder $root"
+    $root
+  }
+
+  $sb = New-Sandbox
+  $real = Get-RealMachineSnapshot
+  try {
+    # (1) the repository as it stands
+    $h1 = Join-Path $sb "home1"; $m1 = Join-Path $sb "machine1"
+    New-Item -ItemType Directory -Force $h1 | Out-Null; New-Item -ItemType Directory -Force $m1 | Out-Null
+    $o = Invoke-SandboxInstall $h1 $m1 $flags
+    $null = & $checkInstall "(1)" $h1 $m1 $o
+
+    # (2) the package
+    $out = Join-Path $sb "out"
+    $po = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "package-kit.ps1") -OutDir $out -Folder 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "(2) package-kit exited $LASTEXITCODE :`n$po"
+    $pkg = Join-Path $out ("DrDad-v" + (Get-Content (Join-Path $kit "VERSION") -Raw).Trim())
+    Assert (Test-Path -LiteralPath (Join-Path $pkg "install.ps1")) "(2) the package folder $pkg holds no install.ps1"
+    $carriers = @("settings.json", "copilot-hooks.json", ".mcp.json", "templates\_common\.mcp.json", "templates\unity\.mcp.json", "global\commands\scaffold.md")
+    foreach ($rel in $carriers) {
+      $t = [System.IO.File]::ReadAllText((Join-Path $pkg $rel))
+      $want = if ($rel -like '*.json') { & $json $kitDevPath } else { $kitDevPath }
+      Assert ($t.Contains($want + $(if ($rel -like '*.json') { '\\' } else { '`' }))) "(2) packaged $rel does not carry the new placeholder $want"
+      Assert ($t.IndexOf($oldName, [StringComparison]::OrdinalIgnoreCase) -lt 0) "(2) packaged $rel still says $oldName"
+    }
+
+    # (3) the package as a copy made before 0.62.0 would be: every placeholder under the previous name
+    $toOld = {
+      param([string]$rel)
+      $p = Join-Path $pkg $rel
+      $from = if ($rel -like '*.json') { & $json $kitDevPath } else { $kitDevPath }
+      $to = if ($rel -like '*.json') { & $json $kitDevPathPre } else { $kitDevPathPre }
+      $t = [System.IO.File]::ReadAllText($p)
+      Assert ($t.Contains($from)) "(3) fixture: packaged $rel holds no new placeholder to turn back"
+      $t = $t.Replace($from, $to)
+      Assert ($t.Contains($to) -and -not $t.Contains($from)) "(3) fixture: packaged $rel was not turned back to the previous placeholder"
+      [System.IO.File]::WriteAllText($p, $t, $enc)
+    }
+    foreach ($rel in @("settings.json", "copilot-hooks.json", "global\commands\scaffold.md")) { & $toOld $rel }
+    # No agent file carries the placeholder today, so the agents copy would go unobserved: one agent in the
+    # COPY gets a line of each form.
+    [System.IO.File]::AppendAllText((Join-Path $pkg "global\agents\dev-agent.md"), "`nprobe-pre: $kitDevPathPre\probe-pre.ps1`nprobe-new: $kitDevPath\probe-new.ps1`n", $enc)
+    $h3 = Join-Path $sb "home3"; $m3 = Join-Path $sb "machine3"
+    New-Item -ItemType Directory -Force $h3 | Out-Null; New-Item -ItemType Directory -Force $m3 | Out-Null
+    $o = Invoke-SandboxInstall $h3 $m3 $flags $pkg
+    $root3 = & $checkInstall "(3)" $h3 $m3 $o
+    Assert ((Get-Item -LiteralPath $root3).FullName -eq (Get-Item -LiteralPath $pkg).FullName) "(3) the install did not run from the kit copy $pkg (DAD_HOME=$root3)"
+    $ag = [System.IO.File]::ReadAllText((Join-Path $h3 ".claude\agents\dev-agent.md"))
+    Assert ($ag.Contains("probe-pre: $root3\probe-pre.ps1") -and $ag.Contains("probe-new: $root3\probe-new.ps1")) "(3) the installed agent file does not name the kit folder in both probe lines:`n$(($ag -split "`n" | Select-Object -Last 3) -join "`n")"
+    # ... and package-kit's move-safety check does not take the previous placeholder for the current one: the
+    # COPY's package-kit.ps1, run on the copy once a template is turned back as well, refuses to package it.
+    & $toOld "templates\_common\.mcp.json"
+    $po = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg "package-kit.ps1") -OutDir (Join-Path $sb "out2") -Folder 2>&1 | Out-String)
+    $pcode = $LASTEXITCODE
+    Assert ($pcode -eq 1 -and $po.Contains('templates\_common\.mcp.json lost the dev-path placeholder')) "(3) package-kit did not refuse a tree whose template carries the previous placeholder (exit $pcode):`n$po"
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed installs" }
+  } finally { Remove-Sandbox $sb }
+
+  # (4) the rewrite itself, without an install
+  $tok = $null; $perr = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "install.ps1"), [ref]$tok, [ref]$perr)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Convert-DevPath' }, $true)
+  Assert ($fn) "(4) install.ps1 has no Convert-DevPath function (the placeholder rewrite, callable on text without an install)"
+  $consts = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and @('$old', '$oldPre') -contains $n.Left.Extent.Text }, $false))
+  Assert ($consts.Count -eq 2) "(4) install.ps1 does not assign `$old and `$oldPre once each at its top level (found $($consts.Count) assignment(s))"
+  $old = $null; $oldPre = $null   # declared here; the dot-sourced lines lifted from install.ps1 assign both
+  . ([scriptblock]::Create(((@($consts | ForEach-Object { $_.Extent.Text }) + $fn.Extent.Text) -join "`n")))
+  Assert ($old -ceq $kitDevPath) "(4) install.ps1's `$old is '$old', expected the placeholder $kitDevPath"
+  Assert ($oldPre -ceq $kitDevPathPre) "(4) install.ps1's `$oldPre is '$oldPre', expected the previous placeholder"
+  $to = 'D:\kits\here'
+  $both = "a `"$kitDevPathPre\one.ps1`" b `"$kitDevPath\two.ps1`" c"
+  $rows = @(
+    @{ n = "the new placeholder";      to = $to; t = "run `"$kitDevPath\dad-guard.ps1`" now";    want = "run `"$to\dad-guard.ps1`" now" },
+    @{ n = "the previous placeholder"; to = $to; t = "run `"$kitDevPathPre\dad-guard.ps1`" now"; want = "run `"$to\dad-guard.ps1`" now" },
+    @{ n = "both in one text";         to = $to; t = $both;                                      want = "a `"$to\one.ps1`" b `"$to\two.ps1`" c" },
+    @{ n = "no placeholder";           to = $to; t = 'C:\Projects\Claude\other\x.ps1 stays';     want = 'C:\Projects\Claude\other\x.ps1 stays' },
+    @{ n = "a kit folder whose path begins with the previous placeholder"; to = ($kitDevPathPre + '-0.61'); t = $both; want = "a `"$kitDevPathPre-0.61\one.ps1`" b `"$kitDevPathPre-0.61\two.ps1`" c" },
+    @{ n = "a kit folder whose path begins with the new placeholder";      to = ($kitDevPath + '\current'); t = $both; want = "a `"$kitDevPath\current\one.ps1`" b `"$kitDevPath\current\two.ps1`" c" },
+    @{ n = "a kit folder with a dollar sign in its name";                  to = 'D:\kits\a$1b$&c';          t = $both; want = 'a "D:\kits\a$1b$&c\one.ps1" b "D:\kits\a$1b$&c\two.ps1" c' }
+  )
+  foreach ($r in $rows) {
+    $got = Convert-DevPath $r.t $r.to
+    Assert ($got -ceq $r.want) "(4) $($r.n): got '$got', expected '$($r.want)'"
+  }
+}
+
+Test-Case "S52 AC1: nothing outside history says the old product name, except lines marked as matching it on purpose" {
+  # The product is DrDad (DESIGN R8). The previous name may stand in two kinds of place only:
+  #   - HISTORY, which stays as written: the changelog, the story and task maps, the archive, the grade cards,
+  #     the design document (its amendments say when the name changed), the verification and proposal records,
+  #     the examples, and the search index built from all of those;
+  #   - a line that exists to RECOGNISE the previous name - an install, a hook or a placeholder written before
+  #     0.62.0 - which says so in a comment containing 'pre-0.62.0' ON THAT LINE, and which $allowed lists.
+  # The search ignores case, so the previous commit e-mail and any lowercase form count as well. One name is
+  # not the product's: the project stamp file '.dad-kit-version' is a '.dad-*' state file - the TOOL's name,
+  # which the story leaves alone - so that exact token is taken out of a line before the search.
+  # The previous name is built by concatenation: this case's own source is swept like any other file.
+  $oldName = 'DAD' + '-kit'
+  $mark = 'pre-0.62.0'
+  $stamp = '.' + $oldName.ToLower() + '-version'
+  $historyFiles = @('CHANGELOG.md', 'VERIFICATION.md', 'PROPOSALS.md', 'docs\STORIES.md', 'docs\TASKS.md', 'docs\DESIGN.md')
+  $historyDirs = @('docs\archive\', 'docs\.index\', 'grades\', 'examples\')
+  # The allowed lines: the file, a fragment that picks out the line, and what the line recognises.
+  $allowed = @(
+    @{ f = 'install.ps1';       has = '$oldPre = ';               why = 'the placeholder of a kit copy made before 0.62.0 is still rewritten' },
+    @{ f = 'install.ps1';       has = '$anyBlock = ';             why = 'a .bashrc block written under the previous name is replaced, not stacked' },
+    @{ f = 'uninstall.ps1';     has = '[regex]::Replace($Text, '; why = 'a .bashrc block written under the previous name is removed' },
+    @{ f = 'install-hooks.ps1'; has = '$kitHeader = ';            why = 'a pre-commit hook written under the previous name is upgraded, not refused as foreign' },
+    @{ f = 'dad-doctor.ps1';    has = '$devRoots = ';             why = 'an unrewritten placeholder of either name is reported as one' }
+  )
+  $files = @(Get-KitFiles @('*.ps1', '*.cmd', '*.md', '*.json', '*.py', '*.yml', '*.cs', '*.csproj', '*.html', 'dad', 'LICENSE', 'VERSION', '.gitignore', '.gitattributes'))
+  $scanned = 0; $offenders = @(); $marked = @()
+  foreach ($f in $files) {
+    $rel = $f.FullName.Substring($kit.Length + 1)
+    if ($historyFiles -contains $rel) { continue }
+    if (@($historyDirs | Where-Object { $rel.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count) { continue }
+    $scanned++
+    $n = 0
+    foreach ($line in [System.IO.File]::ReadAllLines($f.FullName)) {
+      $n++
+      if ($line.Replace($stamp, '').IndexOf($oldName, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+      if ($line.Contains($mark)) { $marked += [pscustomobject]@{ Rel = $rel; N = $n; Line = $line }; continue }
+      $offenders += "${rel}:$n  $($line.Trim())"
+    }
+  }
+  Assert ($scanned -ge 80) "the sweep read only $scanned file(s) - it is not looking at the kit"
+  Assert ($offenders.Count -eq 0) "$($offenders.Count) line(s) outside history still say the previous product name ($oldName) and are not marked '$mark':`n$($offenders -join "`n")"
+  foreach ($a in $allowed) {
+    $hit = @($marked | Where-Object { $_.Rel -eq $a.f -and $_.Line.Contains($a.has) })
+    Assert ($hit.Count -eq 1) "expected exactly one line marked '$mark' in $($a.f) containing '$($a.has)' ($($a.why)); found $($hit.Count)"
+  }
+  $unlisted = @($marked | Where-Object { $ml = $_; @($allowed | Where-Object { $ml.Rel -eq $_.f -and $ml.Line.Contains($_.has) }).Count -eq 0 } | ForEach-Object { "$($_.Rel):$($_.N)  $($_.Line.Trim())" })
+  Assert ($unlisted.Count -eq 0) "$($unlisted.Count) line(s) name the previous product name under a '$mark' marker but are not on this case's list of allowed lines:`n$($unlisted -join "`n")"
 }
 
 # ---------------------------------------------------------------- summary

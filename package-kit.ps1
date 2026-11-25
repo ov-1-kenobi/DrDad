@@ -33,7 +33,10 @@ $name = "DrDad-v$version"
 & (Join-Path $kit "scan-secrets.ps1") -Path $kit -Quiet
 if ($LASTEXITCODE -ne 0) { Write-Host "package-kit: ABORTED - scan-secrets found something. Fix it first." -ForegroundColor Red; exit 1 }
 
-$exclude = @("bin","obj","_tempReference",".index",".claude","__pycache__",".vs")
+# _tmp is the kit's own gitignored scratch folder. The package is copied from the live folder, not from git,
+# so without this entry whatever sat in _tmp - notes, logs, a pasted report - shipped inside the release zip
+# (found 2026-11-25: the folder held two of the owner's working documents).
+$exclude = @("bin","obj","_tempReference",".index",".claude","__pycache__",".vs","_tmp")
 if (-not $IncludeGit) { $exclude += ".git" }
 
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("adkit-pkg-" + [guid]::NewGuid().ToString("N").Substring(0,8))
@@ -60,7 +63,9 @@ foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\unity\
   $p = Join-Path $dest $rel
   if (-not (Test-Path $p)) { $bad += "$rel missing"; continue }
   $t = Get-Content $p -Raw
-  if ($t -notmatch 'DAD-kit') { $bad += "$rel lost the dev-path placeholder" }
+  # The placeholder as JSON text holds it: every backslash doubled. Only the CURRENT name passes - a file
+  # that still carries the placeholder under the previous product name is not what this version ships.
+  if (-not $t.Contains('C:\\Projects\\Claude\\MCP\\DrDad\\')) { $bad += "$rel lost the dev-path placeholder" }
 }
 foreach ($rel in @("VERSION", "install.cmd", "install.ps1", "models.json", "test-kit.ps1", "verify-lib.ps1")) {
   if (-not (Test-Path (Join-Path $dest $rel))) { $bad += "$rel missing" }

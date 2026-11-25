@@ -214,9 +214,10 @@ also writes `%USERPROFILE%\.copilot\hooks\dad.json`, so the same stop guard and 
 installs the global commands/agents and `settings.json` (paths auto-fixed), and puts `dad` on your PATH.
 
 (Prefer not to clone? A zipped release installs the same way - extract it and run `install.cmd`. The release
-asset is named `DrDad-v<x>.zip`. You will still see `DAD-kit` inside, in the dev-path placeholder
-(`C:\Projects\Claude\MCP\DAD-kit`) that `install.ps1` rewrites to the real install location - that's by
-design, not a leftover.)
+asset is named `DrDad-v<x>.zip`. The config files inside carry a dev-path placeholder
+(`C:\Projects\Claude\MCP\DrDad`) that `install.ps1` rewrites to the real install location - that's by
+design, not a leftover. A copy made before 0.62.0 carries the placeholder under the product's previous
+name; the installer rewrites that one as well.)
 
 Then, in a new shell:
 

@@ -23,7 +23,8 @@
 param([switch]$Cloud, [switch]$Hybrid, [switch]$Local, [switch]$CopilotCli, [switch]$Yes)
 $ErrorActionPreference = "Stop"
 $root  = $PSScriptRoot
-$old    = 'C:\Projects\Claude\MCP\DAD-kit'            # dev-path placeholder baked into the markdown command files
+$old    = 'C:\Projects\Claude\MCP\DrDad'              # dev-path placeholder baked into the config files and the markdown command files
+$oldPre = 'C:\Projects\Claude\MCP\DAD-kit'   # pre-0.62.0: the old name is matched on purpose - a kit copy made before 0.62.0 (or a file patched by hand) carries the placeholder under it
 $claude = Join-Path $env:USERPROFILE ".claude"
 # S29/C6: resolve the install mode BEFORE anything is written. A flag conflict exits here, with nothing touched.
 . (Join-Path $root "install-mode.ps1")
@@ -66,6 +67,16 @@ function Read-Consent($prompt, [bool]$defaultYes) {
 }
 function Write-NoBom($path, $content) {
   [System.IO.File]::WriteAllText($path, $content, (New-Object System.Text.UTF8Encoding($false)))
+}
+# The dev-path placeholder -> the folder this kit really lives in, under EITHER product name ($old, $oldPre:
+# S52 AC5, DESIGN R8). ONE pass over the text, not one Replace per name: a kit folder whose own path begins
+# with a placeholder (...\MCP\DrDad\current, or a folder still named as before the rename) would otherwise be
+# rewritten a second time inside the path the first pass had just written. Works on TEXT; for JSON, call it on
+# the values of the PARSED object (see step 7). '$' is doubled because it is special in a regex replacement.
+function Convert-DevPath([string]$Text, [string]$To) {
+  if (-not $Text) { return $Text }
+  $either = [regex]::Escape($old) + '|' + [regex]::Escape($oldPre)
+  return [regex]::Replace($Text, $either, $To.Replace('$', '$$'))
 }
 # Pull an Ollama model only if it is not already present (idempotent). Used by cloud/hybrid to guarantee the
 # local-tools RAG (and, in hybrid, local_generate) actually run on the GPU instead of silently degrading.
@@ -200,12 +211,12 @@ foreach ($r in $retiredAgents) {
   if (Test-Path $rp) { Remove-Item $rp -Force; Write-Host "  removed retired $r" -ForegroundColor Yellow }
 }
 Get-ChildItem (Join-Path $root "global\commands") -File | ForEach-Object {
-  Write-NoBom (Join-Path $claude "commands\$($_.Name)") ((Get-Content $_.FullName -Raw -Encoding UTF8).Replace($old, $root))
+  Write-NoBom (Join-Path $claude "commands\$($_.Name)") (Convert-DevPath (Get-Content $_.FullName -Raw -Encoding UTF8) $root)
 }
 # Agents get the SAME placeholder rewrite as commands - librarian-agent invokes doc-stats.ps1 by absolute
 # path, and a plain copy would leave it pointing at the dev machine's folder.
 Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
-  Write-NoBom (Join-Path $claude "agents\$($_.Name)") ((Get-Content $_.FullName -Raw -Encoding UTF8).Replace($old, $root))
+  Write-NoBom (Join-Path $claude "agents\$($_.Name)") (Convert-DevPath (Get-Content $_.FullName -Raw -Encoding UTF8) $root)
 }
 Write-Host "  commands: /scaffold /research /document /design /taskmap /proto /spec /build /assets /tidy /stories /diagram /audit /grade /retro /corpus /assess   agents: requirements/architect/taskmap/dev/ui/ux/playtest/grade/scribe/hygiene/qa/doc-researcher/research/survey/security/librarian/corpus/codebase-analyst"
 
@@ -224,7 +235,7 @@ $s = Get-Content (Join-Path $root "settings.json") -Raw | ConvertFrom-Json
 try {
   foreach ($evt in $s.hooks.PSObject.Properties.Name) {
     foreach ($entry in $s.hooks.$evt) {
-      foreach ($h in $entry.hooks) { if ($h.command) { $h.command = $h.command.Replace($old, $root) } }
+      foreach ($h in $entry.hooks) { if ($h.command) { $h.command = Convert-DevPath $h.command $root } }
     }
   }
 } catch { }
@@ -424,8 +435,8 @@ if ($CopilotCli) {
   try {
     foreach ($evt in $cj.hooks.PSObject.Properties.Name) {
       foreach ($h in $cj.hooks.$evt) {
-        if ($h.bash)       { $h.bash       = $h.bash.Replace($old, $root) }
-        if ($h.powershell) { $h.powershell = $h.powershell.Replace($old, $root) }
+        if ($h.bash)       { $h.bash       = Convert-DevPath $h.bash $root }
+        if ($h.powershell) { $h.powershell = Convert-DevPath $h.powershell $root }
       }
     }
   } catch { }

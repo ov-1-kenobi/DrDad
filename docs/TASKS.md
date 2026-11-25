@@ -3692,7 +3692,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Context:** Story S52. Real machine state is off limits (R35): every case uses a sandbox profile and a sandbox project. `uninstall.ps1`'s bashrc cleanup is scoped by its sandbox parameters since S1 - read how before writing the case.
 - **Refs:** DESIGN R8, R20 (the pre-commit hook), R35 (sandboxed verification); Stories S1 (uninstall scoping) and S38 (hook v2); the suite cases on the managed `~/.bashrc` block and `0.61.0 hook:`.
 
-### [ ] T52.4 - [e2e] the dev-path placeholder becomes `C:\Projects\Claude\MCP\DrDad`, the installer rewrites both names, and nothing outside history says DAD-kit   (Story S52)
+### [x] T52.4 - [e2e] the dev-path placeholder becomes `C:\Projects\Claude\MCP\DrDad`, the installer rewrites both names, and nothing outside history says DAD-kit   (Story S52)
 - **Goal:** story S52 AC5 and AC1 - the final sweep.
 - **Touches:** `settings.json`, `.mcp.json`, `copilot-hooks.json`, `templates/_common/.mcp.json`, `templates/unity/.mcp.json`, `install.ps1`, `package-kit.ps1`, `README.md`, `docs/PUBLISHING.md`, `docs/GUIDE.md`, `test-kit.ps1`. The kit's own `CLAUDE.md` names the placeholder in its Conventions section: report the exact line to change and do NOT edit that file - the orchestrator applies it.
 - **Do:**

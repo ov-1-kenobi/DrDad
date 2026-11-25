@@ -9,7 +9,7 @@
 #
 #   dad publish-run -ProjectDir C:\src\cms3 -Transcript C:\...\run.txt -Label s2-auth
 #   dad publish-run -ProjectDir . -Transcript run.txt                 (runs repo defaults to the project)
-#   dad publish-run ... -RunsRepo C:\src\dad-kit-runs                 (a SEPARATE proving-ground repo)
+#   dad publish-run ... -RunsRepo C:\src\drdad-runs                   (a SEPARATE proving-ground repo)
 #   dad publish-run ... -NoCommit                                     (stage the files, do not commit)
 #
 # THE SECRET GATE IS NOT OPTIONAL. The transcript is scanned before it is copied; any hit ABORTS the whole

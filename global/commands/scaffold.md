@@ -5,7 +5,7 @@ argument-hint: <general|experience>  (general software vs an interactive/game/XR
 Scaffold this project by RUNNING the kit's deterministic script. Do NOT hand-copy files - the script lays
 down the DrDad structure AND creates the right design doc as `Status: DRAFT`.
 
-Kit path: `C:\Projects\Claude\MCP\DAD-kit`   (install rewrites this to the real location)
+Kit path: `C:\Projects\Claude\MCP\DrDad`   (install rewrites this to the real location)
 
 First decide the project KIND (this picks the design doc; the STACK is decided FIRST inside `/design`):
 - **general** -> `docs/DESIGN.md` - a general software project (CLI, service, app, library, ...).

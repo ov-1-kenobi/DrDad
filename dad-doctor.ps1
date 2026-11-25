@@ -353,18 +353,21 @@ if (-not (Test-Path $settings)) {
     if ($s.permissions.defaultMode -eq 'acceptEdits') { Say "OK" "permission mode" "acceptEdits" }
     else { Say "WARN" "permission mode" "$($s.permissions.defaultMode) - agents may stall on prompts" "set permissions.defaultMode to acceptEdits" }
 
+    # The dev-path placeholder install.ps1 rewrites to the kit's real folder, under the current product name
+    # and the previous one: a hook command that still holds either was never rewritten (used by the stop-guard
+    # and the loop-guard checks below).
+    $devRoots = @('C:\Projects\Claude\MCP\DrDad', 'C:\Projects\Claude\MCP\DAD-kit')   # pre-0.62.0: the old name is matched on purpose - settings written from a kit copy made before 0.62.0 can hold the placeholder under it
     # The stop guard. Without it, every gate in the kit is one the model can decline to invoke.
     $stopCmd = ""
     try { $stopCmd = ($s.hooks.Stop | ForEach-Object { $_.hooks } | ForEach-Object { $_.command }) -join " " } catch { }
     if ($stopCmd -match 'dad-guard') {
       # Compare against THIS kit's real path, the way the .mcp.json check does. Matching on the
-      # substring 'DAD-kit\dad-guard' was wrong: a correctly installed kit whose folder is simply
-      # NAMED DAD-kit contains that substring too, so a healthy install got reported as broken.
+      # substring '<the placeholder's folder name>\dad-guard' was wrong: a correctly installed kit whose
+      # folder simply carries that NAME contains the substring too, so a healthy install got reported as broken.
       $expectedGuard = Join-Path $kit "dad-guard.ps1"
-      $devPlaceholder = 'C:\Projects\Claude\MCP\DAD-kit\dad-guard.ps1'
       if ($stopCmd -like "*$expectedGuard*") {
         Say "OK" "stop guard" "dad-guard.ps1 wired as a Stop hook"
-      } elseif ($stopCmd -like "*$devPlaceholder*") {
+      } elseif (@($devRoots | Where-Object { $stopCmd -like "*$_\dad-guard.ps1*" }).Count) {
         Say "WARN" "stop guard" "still points at the dev placeholder path" "re-run install.cmd from the kit's real location"
       } else {
         Say "WARN" "stop guard" "points at another copy of the kit, not $expectedGuard" `
@@ -400,10 +403,9 @@ if (-not (Test-Path $settings)) {
     try { $preCmd = ($s.hooks.PreToolUse | ForEach-Object { $_.hooks } | ForEach-Object { $_.command }) -join " " } catch { }
     if ($preCmd -match 'dad-loopguard') {
       $expectedLoop = Join-Path $kit "dad-loopguard.ps1"
-      $devLoop = 'C:\Projects\Claude\MCP\DAD-kit\dad-loopguard.ps1'
       if ($preCmd -like "*$expectedLoop*") {
         Say "OK" "loop guard" "dad-loopguard.ps1 wired as a PreToolUse hook"
-      } elseif ($preCmd -like "*$devLoop*") {
+      } elseif (@($devRoots | Where-Object { $preCmd -like "*$_\dad-loopguard.ps1*" }).Count) {
         Say "WARN" "loop guard" "still points at the dev placeholder path" "re-run install.cmd from the kit's real location"
       } else {
         Say "WARN" "loop guard" "points at another copy of the kit, not $expectedLoop" `

@@ -4,16 +4,16 @@
                   "Stop":  [
                                {
                                    "type":  "command",
-                                   "bash":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-guard-copilot.ps1\"",
-                                   "powershell":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-guard-copilot.ps1\"",
+                                   "bash":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-guard-copilot.ps1\"",
+                                   "powershell":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-guard-copilot.ps1\"",
                                    "timeoutSec":  20
                                }
                            ],
                   "PreToolUse":  [
                                      {
                                          "type":  "command",
-                                         "bash":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-loopguard.ps1\"",
-                                         "powershell":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DAD-kit\\dad-loopguard.ps1\"",
+                                         "bash":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-loopguard.ps1\"",
+                                         "powershell":  "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Projects\\Claude\\MCP\\DrDad\\dad-loopguard.ps1\"",
                                          "timeoutSec":  10
                                      }
                                  ]

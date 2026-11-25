@@ -71,7 +71,7 @@ Add a `Test-Case` for any bug you fix here - that is how this gate stays useful.
 - **Keep ALL kit text ASCII** (`.ps1`, `.cmd`, `.md`, `.json`): no em-dashes (use `-`), arrows (use `->`),
   or smart quotes. PS 5.1 misparses non-ASCII in scripts, and command/agent descriptions get mangled when
   `install` copies them and when shown in a cp437/cp1252 console. Use `->`, `-`, `<->`, straight quotes.
-- **Preserve the dev-path placeholder** `C:\Projects\Claude\MCP\DAD-kit` in config files - `install.ps1`
+- **Preserve the dev-path placeholder** `C:\Projects\Claude\MCP\DrDad` in config files - `install.ps1`
   rewrites it to the real install location. Do NOT replace it with a hard-coded absolute path.
   ONE deliberate exception: the kit repo's own root `.mcp.json` `command` points at the INSTALLED copy
   (`D:\Tools\DrDad\...\local-tools.exe`, via the version link) so a kit session never runs - and so never
