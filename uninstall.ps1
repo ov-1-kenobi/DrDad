@@ -37,6 +37,16 @@ function Get-FullRemovalModelNames([string]$ManifestPath) {
   return @($names | Where-Object { $_ } | Select-Object -Unique)
 }
 
+# The text of a .bashrc with every managed block install.ps1 wrote removed - under EITHER product name
+# (S52 AC4). A function that only transforms text, so the suite checks the strip by calling it: the section
+# that uses it is skipped under -ClaudeDir and must never be run against a real profile by a test.
+# \1: a block ends at the end marker of its OWN name. Each marker must be a WHOLE LINE (trailing blanks and
+# a CR allowed), so marker text that is only mentioned inside a line stays. The pattern is the same text as
+# install.ps1's $anyBlock - the suite compares the two.
+function Remove-KitBashrcBlock([string]$Text) {
+  return [regex]::Replace($Text, '(?ms)\r?\n?^# >>> (DrDad|DAD-kit) >>>[ \t]*\r?$.*?^# <<< \1 <<<[ \t]*\r?$\n?', "`n")   # pre-0.62.0: the old name is matched on purpose - a block written by an install made before 0.62.0 is still removed
+}
+
 # Keep these lists in sync with install.ps1 (global\commands and global\agents).
 $commands = @("scaffold","research","document","design","taskmap","proto","spec","build","assets","tidy","stories","diagram","audit","grade","retro","corpus","assess")
 $agents   = @("requirements-agent","architect-agent","taskmap-agent","dev-agent","grade-agent","qa-agent","doc-researcher","research-agent","survey-agent","ui-agent","ux-agent","playtest-agent","security-agent","hygiene-agent","scribe-agent","librarian-agent","corpus-agent","codebase-analyst")
@@ -160,7 +170,7 @@ try {
   $bashrc = Join-Path $bashHome ".bashrc"
   if (Test-Path $bashrc) {
     $t = [System.IO.File]::ReadAllText($bashrc)
-    $stripped = [regex]::Replace($t, "(?s)\r?\n?# >>> DAD-kit >>>.*?# <<< DAD-kit <<<\r?\n?", "`n")
+    $stripped = Remove-KitBashrcBlock $t
     if ($stripped -ne $t) {
       [System.IO.File]::WriteAllText($bashrc, ($stripped -replace "`r`n","`n"), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host "  removed the DrDad block from ~/.bashrc"

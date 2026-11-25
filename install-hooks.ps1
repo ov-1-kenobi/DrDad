@@ -29,6 +29,11 @@ $hookPath = Join-Path $hookDir "pre-commit"
 
 $scannerPath = Join-Path $kit "scan-secrets.ps1"
 
+# The header line of a hook this kit wrote, under EITHER product name; group 1 is the name the hook carries.
+# A hook that still carries the previous name is the kit's own: its header is renamed in place when the hook
+# is healthy, and it is rewritten whole only where a hook of the current name would be too (S52 AC4, DESIGN R8).
+$kitHeader = '(?m)^# (DrDad|DAD-kit) pre-commit\b'   # pre-0.62.0: the old name is matched on purpose - hooks written before 0.62.0 carry it
+
 # Coexistence: never hijack another tool's hook setup. If the project already manages hooks (husky,
 # pre-commit, lefthook) or has its own pre-commit, leave it and print how to add our scan to THEIR config.
 $foreign = @()
@@ -59,6 +64,19 @@ if ((Test-Path $hookPath) -and -not $Force) {
       if (-not $envKit) { $envKit = [Environment]::GetEnvironmentVariable("DAD_HOME", "User") }
       $ok = ($envKit -and (Test-Path -LiteralPath (Join-Path $envKit "scan-secrets.ps1"))) -or
             ($fb -and (Test-Path -LiteralPath (Join-Path $fb "scan-secrets.ps1")))
+      # A healthy v2 hook is left alone. One whose header still carries the kit's previous name gets ONLY
+      # that name replaced, in place: its owner may have added lines of their own, and a full rewrite would
+      # drop them with no backup. Same hook version - how the kit is found has not changed.
+      $hm = [regex]::Match($existing, $kitHeader)
+      if ($ok -and $hm.Success -and $hm.Groups[1].Value -cne 'DrDad') {
+        # ReadAllText, not $existing: Get-Content decodes a BOM-less file as ANSI under PS 5.1, which would
+        # re-encode any non-ASCII text of the owner's on the way back out.
+        $raw = [System.IO.File]::ReadAllText($hookPath)
+        $renamed = ([regex]$kitHeader).Replace($raw, '# DrDad pre-commit', 1)
+        [System.IO.File]::WriteAllText($hookPath, $renamed, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "  hooks: pre-commit header renamed to DrDad - nothing else in the hook was changed" -ForegroundColor Green
+        return
+      }
       if ($ok) {
         Write-Host "  hooks: pre-commit already installed" -ForegroundColor Green
         return
@@ -91,7 +109,7 @@ if ((Test-Path $hookPath) -and -not $Force) {
 $fallback = $kit.Replace('\', '/').TrimEnd('/')
 $hook = @"
 #!/bin/sh
-# DAD-kit pre-commit (dad-hook-version: 2): block credentials from entering history, and keep close-unit
+# DrDad pre-commit (dad-hook-version: 2): block credentials from entering history, and keep close-unit
 # the only writer of a story's DONE marker. Bypass (rarely): git commit --no-verify
 kit="`$DAD_HOME"
 fallback='$fallback'

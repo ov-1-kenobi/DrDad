@@ -339,11 +339,17 @@ try {
   }
   $bashrc = Join-Path $bashHome ".bashrc"
   $bashRoot = '/' + $root.Substring(0,1).ToLower() + ($root.Substring(2) -replace '\\','/')
-  $begin = "# >>> DAD-kit >>>"; $end = "# <<< DAD-kit <<<"
+  $begin = "# >>> DrDad >>>"; $end = "# <<< DrDad <<<"
+  # A prior managed block under EITHER product name, so that a block written under the previous name is
+  # REPLACED and never stacked (S52 AC4, DESIGN R8). \1: a block ends at the end marker of its OWN name, so
+  # a begin marker with no end (a hand-damaged file) cannot swallow the user's lines up to the next block.
+  # Each marker must be a WHOLE LINE (trailing blanks and a CR allowed): marker text that is only mentioned
+  # inside a line - an echo, a comment - is the user's text. Single-quoted: it holds regex '$' anchors.
+  $anyBlock = '(?ms)\r?\n?^# >>> (DrDad|DAD-kit) >>>[ \t]*\r?$.*?^# <<< \1 <<<[ \t]*\r?$\n?'   # pre-0.62.0: the old name is matched on purpose - installs made before 0.62.0 wrote the block under it
   $block = "$begin`nexport DAD_HOME=`"$bashRoot`"`ncase `":`$PATH:`" in *`":`$DAD_HOME:`"*) ;; *) export PATH=`"`$DAD_HOME:`$PATH`";; esac`n$end`n"
   $existing = if (Test-Path $bashrc) { [System.IO.File]::ReadAllText($bashrc) } else { "" }
-  # strip any prior managed block, then append the fresh one (idempotent)
-  $stripped = [regex]::Replace($existing, "(?s)\r?\n?" + [regex]::Escape($begin) + ".*?" + [regex]::Escape($end) + "\r?\n?", "`n")
+  # strip every prior managed block (either name), then append the fresh one (idempotent)
+  $stripped = [regex]::Replace($existing, $anyBlock, "`n")
   $stripped = $stripped.TrimEnd("`r","`n")
   $out = if ($stripped) { $stripped + "`n`n" + $block } else { $block }
   [System.IO.File]::WriteAllText($bashrc, ($out -replace "`r`n","`n"), (New-Object System.Text.UTF8Encoding($false)))

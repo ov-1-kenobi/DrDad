@@ -833,18 +833,18 @@ Test-Case "the kit reaches EVERY shell: dad shim + DAD_HOME + PATH, install/unin
 
   $inst = Get-Content (Join-Path $kit "install.ps1") -Raw
   Assert ($inst -match 'SetEnvironmentVariable\("DAD_HOME"') "install does not set DAD_HOME"
-  Assert ($inst.Contains('# >>> DAD-kit >>>')) "install does not write a managed ~/.bashrc block"
+  Assert ($inst.Contains('# >>> DrDad >>>')) "install does not write a managed ~/.bashrc block"
   Assert ($inst.Contains('.ToLower()')) "install does not convert the kit path to bash form for .bashrc"
 
   $unin = Get-Content (Join-Path $kit "uninstall.ps1") -Raw
   Assert ($unin.Contains('DAD_HOME')) "uninstall does not remove DAD_HOME"
-  Assert ($unin.Contains('# >>> DAD-kit >>>')) "uninstall does not strip the ~/.bashrc block"
+  Assert ($unin -match '# >>> \(?DrDad\b') "uninstall does not strip the ~/.bashrc block"
   Assert ($unin.Contains('USER PATH')) "uninstall does not remove the kit from PATH"
 
   # IDEMPOTENCY, checked deterministically: the exact strip+append install uses must not stack blocks when
   # run twice. Replicate it on a fixture. (Single-quoted markers so PowerShell does not read >>> as a
   # redirection.)
-  $bMark = '# >>> DAD-kit >>>'; $eMark = '# <<< DAD-kit <<<'
+  $bMark = '# >>> DrDad >>>'; $eMark = '# <<< DrDad <<<'
   $blk = $bMark + "`n" + 'export DAD_HOME="/d/x"' + "`n" + $eMark + "`n"
   $rx = "(?s)\r?\n?" + [regex]::Escape($bMark) + ".*?" + [regex]::Escape($eMark) + "\r?\n?"
   function Apply($existing) {
@@ -854,10 +854,10 @@ Test-Case "the kit reaches EVERY shell: dad shim + DAD_HOME + PATH, install/unin
   $once = Apply 'export FOO=1'
   $twice = Apply $once
   $blockCount = ([regex]::Matches($twice, [regex]::Escape($bMark))).Count
-  Assert ($blockCount -eq 1) "re-install stacked a second DAD-kit block in ~/.bashrc (found $blockCount)"
+  Assert ($blockCount -eq 1) "re-install stacked a second DrDad block in ~/.bashrc (found $blockCount)"
   Assert ($twice.Contains('export FOO=1')) "the .bashrc rewrite dropped the user's own lines"
   $removed = [regex]::Replace($twice, $rx, "`n")
-  Assert (-not $removed.Contains('DAD-kit')) "uninstall's strip left the block behind"
+  Assert (-not $removed.Contains($bMark) -and -not $removed.Contains($eMark)) "uninstall's strip left the block behind"
   Assert ($removed.Contains('export FOO=1')) "uninstall's strip removed the user's own lines"
 }
 
@@ -12606,6 +12606,202 @@ Test-Case "S52 AC3: the kit commits as DrDad <drdad@local>, and its scaffold and
              Where-Object { $t = [System.IO.File]::ReadAllText($_.FullName); $t.Contains($oldEmail) -or $t.Contains($oldUser) } |
              ForEach-Object { $_.Name })
   Assert ($stale.Count -eq 0) "(6) $($stale.Count) kit script(s) still commit under the previous identity: $($stale -join ', ')"
+}
+
+Test-Case "S52 AC4: old-name markers are recognised - one bashrc block after install, either name stripped by uninstall, an old-header hook upgraded in place" {
+  # DESIGN R8: markers written under the previous product name are recognised and replaced, never stacked
+  # or refused. Three parts, every one on a sandbox under %TEMP% (R35):
+  #   A. install.ps1, run for real through Invoke-SandboxInstall (its .bashrc is <machine dir>\.bashrc);
+  #   B. uninstall.ps1's strip, called as a FUNCTION on text: the script skips its whole cross-shell section
+  #      under -ClaudeDir (S1), so there is no sandboxed run of that section to observe;
+  #   C. install-hooks.ps1 on a fixture repository, followed by real commits through the hook it wrote.
+  # The previous name is built by concatenation so that this case adds no occurrence of it to the kit's text
+  # (same idiom as 'S52 AC3' (6)). It stands here because it uses New-PfFixture (see the note in 'S52 AC3').
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $oldName = 'DAD' + '-kit'
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  $oldB = '# >>> ' + $oldName + ' >>>'; $oldE = '# <<< ' + $oldName + ' <<<'
+  $newB = '# >>> DrDad >>>'; $newE = '# <<< DrDad <<<'
+  $beginCount = { param([string]$t) ([regex]::Matches($t, '(?m)^# >>> .+ >>>\r?$')).Count }
+  $userA = "export FOO=1`nalias ll='ls -l'`n"
+  $userB = "# my own tail`nexport BAR=2`n"
+  $userM = "export MID=3`n"
+  $oldBlock = $oldB + "`n" + 'export DAD_HOME="/c/old/place"' + "`n" + 'export PATH="$DAD_HOME:$PATH"' + "`n" + $oldE + "`n"
+  $newBlock = $newB + "`n" + 'export DAD_HOME="/c/half/finished"' + "`n" + $newE + "`n"
+
+  # ---- A. install over a profile that holds an old-name block
+  $sb = New-Sandbox
+  $real = Get-RealMachineSnapshot
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $rc = Join-Path $m ".bashrc"
+    $kitBash = '/' + $kit.Substring(0, 1).ToLower() + ($kit.Substring(2) -replace '\\', '/')
+    # (i) user lines + an OLD-name block + more user lines
+    [System.IO.File]::WriteAllText($rc, ($userA + $oldBlock + $userB), $enc)
+    $o = Invoke-SandboxInstall $h $m @()
+    Assert ($script:LastInstallExit -eq 0) "(i) the sandboxed install failed (exit $($script:LastInstallExit)):`n$o"
+    $t1 = [System.IO.File]::ReadAllText($rc)
+    Assert ((& $beginCount $t1) -eq 1) "(i) expected exactly ONE managed block after installing over an old-name block, found $(& $beginCount $t1):`n$t1"
+    Assert (-not $t1.Contains($oldName)) "(i) the old-name block is still in .bashrc (stacked, not replaced):`n$t1"
+    Assert ($t1.StartsWith(($userA + $userB + "`n" + $newB + "`n"), [StringComparison]::Ordinal)) "(i) the user's lines are not byte-identical and in place ahead of one new-name block:`n$t1"
+    Assert ($t1.EndsWith(("`n" + $newE + "`n"), [StringComparison]::Ordinal)) "(i) .bashrc does not end with the new end marker:`n$t1"
+    Assert ($t1.Contains('export DAD_HOME="' + $kitBash + '"') -and -not $t1.Contains('/c/old/place')) "(i) the block does not carry the current content (DAD_HOME=$kitBash):`n$t1"
+    # (ii) a second install changes nothing
+    $o = Invoke-SandboxInstall $h $m @()
+    Assert ($script:LastInstallExit -eq 0) "(ii) the second sandboxed install failed (exit $($script:LastInstallExit)):`n$o"
+    Assert ([System.IO.File]::ReadAllText($rc) -ceq $t1) "(ii) a second install changed .bashrc:`n$([System.IO.File]::ReadAllText($rc))"
+    # (iii) BOTH an old and a new block (a half-finished run) -> one new block
+    [System.IO.File]::WriteAllText($rc, ($userA + $oldBlock + $userB + "`n" + $newBlock), $enc)
+    $o = Invoke-SandboxInstall $h $m @()
+    Assert ($script:LastInstallExit -eq 0) "(iii) the sandboxed install failed (exit $($script:LastInstallExit)):`n$o"
+    $t3 = [System.IO.File]::ReadAllText($rc)
+    Assert ((& $beginCount $t3) -eq 1 -and -not $t3.Contains($oldName)) "(iii) a file holding an old AND a new block did not end with one new block:`n$t3"
+    Assert ($t3 -ceq $t1) "(iii) the result differs from a clean install over the same user lines:`n$t3"
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed installs" }
+  } finally { Remove-Sandbox $sb }
+
+  # ---- B. (iv) uninstall's strip, without running a teardown
+  $unPath = Join-Path $kit "uninstall.ps1"
+  $tok = $null; $perr = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($unPath, [ref]$tok, [ref]$perr)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Remove-KitBashrcBlock' }, $true)
+  Assert ($fn) "(iv) uninstall.ps1 has no Remove-KitBashrcBlock function (the strip of the managed .bashrc block, callable on text without a teardown)"
+  . ([scriptblock]::Create($fn.Extent.Text))
+  Assert ([regex]::Matches([System.IO.File]::ReadAllText($unPath), 'Remove-KitBashrcBlock').Count -ge 2) "(iv) uninstall.ps1 defines Remove-KitBashrcBlock but its .bashrc cleanup does not call it"
+  $rows = @(
+    @{ n = "an old-name block";        t = $userA + $oldBlock + $userB;                     want = $userA + $userB },
+    @{ n = "a new-name block";         t = $userA + $newBlock + $userB;                     want = $userA + $userB },
+    @{ n = "an old and a new block";   t = $userA + $oldBlock + $userM + $newBlock + $userB; want = $userA + $userM + $userB },
+    @{ n = "no block";                 t = $userA + $userB;                                 want = $userA + $userB }
+  )
+  foreach ($r in $rows) {
+    $got = Remove-KitBashrcBlock $r.t
+    Assert (-not $got.Contains('>>>') -and -not $got.Contains('<<<')) "(iv) $($r.n): a marker is left after uninstall's strip:`n$got"
+    Assert ($got -ceq $r.want) "(iv) $($r.n): what is left is not byte-identical to the user's lines:`n$got"
+  }
+  # the shape install leaves (block last, one blank line ahead of it): the user's lines survive, nothing else does
+  $got = Remove-KitBashrcBlock ($userA + $userB + "`n" + $newBlock)
+  Assert ($got.StartsWith(($userA + $userB), [StringComparison]::Ordinal) -and $got.Substring(($userA + $userB).Length).Trim("`n").Length -eq 0) "(iv) block at the end of the file: more than newlines is left after the user's lines:`n$got"
+  # a begin marker with NO end of its own name (a hand-damaged file) must not swallow the user's lines up to
+  # the end of the next block: a block ends at the end marker of its own name
+  $got = Remove-KitBashrcBlock ($userA + $oldB + "`n" + $userM + $newBlock + $userB)
+  Assert ($got -ceq ($userA + $oldB + "`n" + $userM + $userB)) "(iv) a dangling old begin marker: the strip removed more than the one complete block:`n$got"
+  # A marker is a WHOLE LINE (trailing blanks and a CR allowed). Marker text that is only MENTIONED inside a
+  # line - in an echo, in a comment - is not a marker, and the line it sits in is the user's.
+  $mention = 'echo "see ' + $oldB + ' in your bashrc"' + "`n"
+  $got = Remove-KitBashrcBlock ($userA + $mention + $userM + $oldBlock + $userB)
+  Assert ($got -ceq ($userA + $mention + $userM + $userB)) "(iv) a begin marker mentioned mid-line ahead of a real block: the strip removed more than the real block:`n$got"
+  $bothInOne = 'echo "' + $oldB + ' ... ' + $oldE + '"' + "`n"
+  $got = Remove-KitBashrcBlock ($userA + $bothInOne + $userB)
+  Assert ($got -ceq ($userA + $bothInOne + $userB)) "(iv) one line that mentions both markers was treated as a block:`n$got"
+  $padded = $oldB + "  `n" + 'export DAD_HOME="/c/old/place"' + "`n" + $oldE + " `t`n"
+  $got = Remove-KitBashrcBlock ($userA + $padded + $userB)
+  Assert ($got -ceq ($userA + $userB)) "(iv) a block whose marker lines end in blanks was not removed:`n$got"
+  # a CRLF file: the block goes, and no two of the user's lines are glued together
+  $got = Remove-KitBashrcBlock (($userA + $oldBlock + $userB).Replace("`n", "`r`n"))
+  Assert (-not $got.Contains($oldName)) "(iv) CRLF file: the block was not removed:`n$got"
+  Assert (((@($got -split "\r?\n")) -join "|") -ceq ((@(($userA + $userB) -split "`n")) -join "|")) "(iv) CRLF file: the user's lines are not intact, line by line, after the strip:`n$got"
+  # the block at the very start of the file, and as the entire file: gone; at most one newline stands in for it
+  $got = Remove-KitBashrcBlock ($oldBlock + $userB)
+  Assert ($got.TrimStart("`n") -ceq $userB -and $got.Length -le ($userB.Length + 1)) "(iv) block at the very start of the file: expected the user's lines after at most one newline:`n$got"
+  $got = "" + (Remove-KitBashrcBlock $oldBlock)
+  Assert ($got.Length -le 1 -and $got.Trim("`n").Length -eq 0) "(iv) the block as the entire file: expected nothing or one newline, got $($got.Length) characters:`n$got"
+  # install.ps1 and uninstall.ps1 each carry the block pattern; it must be the same text in both
+  $patLit = '(["''])\(\?ms\)[^"'']*>>>[^"'']*<<<[^"'']*\1'
+  $patI = [regex]::Match([System.IO.File]::ReadAllText((Join-Path $kit "install.ps1")), $patLit).Value
+  $patU = [regex]::Match([System.IO.File]::ReadAllText($unPath), $patLit).Value
+  Assert ($patI -and $patI -ceq $patU) "(iv) install.ps1 and uninstall.ps1 do not use the same managed-block pattern:`n  install:   $patI`n  uninstall: $patU"
+
+  # ---- C. the pre-commit hook
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb -WithHook
+    $ih = Join-Path $kit "install-hooks.ps1"
+    $hookPath = Join-Path $p ".git\hooks\pre-commit"
+    $newHdr = '# DrDad pre-commit (dad-hook-version: 2)'
+    $cur = [System.IO.File]::ReadAllText($hookPath)
+    Assert ($cur.Contains("`n" + $newHdr)) "install-hooks does not write the header '$newHdr':`n$(($cur -split "`n" | Select-Object -First 3) -join "`n")"
+    Assert (-not $cur.Contains($oldName)) "the hook install-hooks writes still carries the old name"
+    $refused = {
+      param([string]$label, [string]$why)
+      git -C $p add -A 2>&1 | Out-Null
+      $co = (git -C $p -c user.name=a -c user.email=a@a commit -m "by hand" 2>&1 | Out-String)
+      $code = $LASTEXITCODE
+      Assert ($code -ne 0) "$label the upgraded hook let the commit through:`n$co"
+      Assert ($co -match $why) "$label the commit was refused, but not with '$why':`n$co"
+      git -C $p reset -q --hard 2>&1 | Out-Null
+    }
+    $proveHook = {
+      param([string]$label)
+      # the scanner: a fake token, built at run time (never a real credential, never present in the kit's text)
+      ("gh" + "p_" + ('d' * 36)) | Set-Content "$p\leak.md" -Encoding ASCII
+      & $refused $label 'secret scan failed'
+      Remove-Item "$p\leak.md" -Force -ErrorAction SilentlyContinue
+      # the status guard: a story marked DONE by hand
+      $forged = [System.IO.File]::ReadAllText("$p\docs\STORIES.md").Replace("### Story S1: One   <!-- Status: TODO -->", "### Story S1: One   <!-- Status: DONE closed:close-unit -->")
+      [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $forged, $enc)
+      & $refused $label 'story status guard refused'
+      # and an ordinary commit still goes through it
+      "n" | Set-Content "$p\docs\note-$([guid]::NewGuid().ToString('N').Substring(0,6)).md" -Encoding ASCII
+      git -C $p add -A 2>&1 | Out-Null
+      $co = (git -C $p -c user.name=a -c user.email=a@a commit -m "note" 2>&1 | Out-String)
+      Assert ($LASTEXITCODE -eq 0) "$label an ordinary commit failed through the upgraded hook:`n$co"
+      $co   # what the ordinary commit printed (the hook's own output included)
+    }
+
+    # (v) the v2 hook an older kit wrote: today's hook with the old name in its header
+    $oldV2 = [regex]::Replace($cur, '(?m)^# \S+ pre-commit', ('# ' + $oldName + ' pre-commit'))
+    Assert ($oldV2.Contains('# ' + $oldName + ' pre-commit (dad-hook-version: 2)')) "fixture: could not build the old v2 header"
+    [System.IO.File]::WriteAllText($hookPath, $oldV2, $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ih -ProjectDir $p 2>&1 | Out-String)
+    $now = [System.IO.File]::ReadAllText($hookPath)
+    Assert ($o -notmatch 'leaving it alone') "(v) a hook with the old v2 header was refused as foreign:`n$o"
+    Assert ($now.Contains($newHdr) -and -not $now.Contains($oldName)) "(v) a hook with the old v2 header was not upgraded in place:`n$o`n$(($now -split "`n" | Select-Object -First 3) -join "`n")"
+    Assert ($now -ceq $cur) "(v) the upgraded hook differs from a freshly written one"
+    $null = & $proveHook "(v)"
+    # a second run leaves the upgraded hook alone
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ih -ProjectDir $p 2>&1 | Out-String)
+    Assert ([System.IO.File]::ReadAllText($hookPath) -ceq $cur -and $o -match 'already installed') "(v) a second run did not report the upgraded hook as already installed:`n$o"
+
+    # (v-b) the same old-header v2 hook, CUSTOMISED by its owner (a line of their own ahead of the kit's):
+    # only the product name in the header may change - a full rewrite would drop the owner's line, unbacked
+    $at = $oldV2.IndexOf('kit="$DAD_HOME"')
+    Assert ($at -gt 0) "fixture: the v2 hook has no kit= line to put the owner's line ahead of"
+    # (the owner's comment holds one non-ASCII letter, built at run time: it must come back as the same bytes)
+    $custom = $oldV2.Insert($at, ("# owner: caf" + [char]0xE9 + "`necho MY-OWN-CHECK`n"))
+    $wantCustom = $custom.Replace(('# ' + $oldName + ' pre-commit'), '# DrDad pre-commit')
+    [System.IO.File]::WriteAllText($hookPath, $custom, $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ih -ProjectDir $p 2>&1 | Out-String)
+    $now = [System.IO.File]::ReadAllText($hookPath)
+    Assert ($now.Contains($newHdr) -and -not $now.Contains($oldName)) "(v-b) the customised old-header hook does not carry the DrDad header:`n$o"
+    Assert ($now.Contains("echo MY-OWN-CHECK`n")) "(v-b) the owner's own line was lost when the old-header hook was upgraded:`n$o"
+    Assert ($now -ceq $wantCustom) "(v-b) the upgraded hook differs from the original in more than the header's product name:`n$o`n$now"
+    $co = "" + (& $proveHook "(v-b)")
+    Assert ($co -match 'MY-OWN-CHECK') "(v-b) an ordinary commit through the upgraded hook did not run the owner's own line:`n$co"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ih -ProjectDir $p 2>&1 | Out-String)
+    Assert ([System.IO.File]::ReadAllText($hookPath) -ceq $wantCustom -and $o -match 'already installed') "(v-b) a second run did not leave the customised hook alone as already installed:`n$o"
+
+    # (vi) the v1 hook (before 0.60.0): old header, the scanner named by one fixed path that still exists
+    $v1 = "#!/bin/sh`n# " + $oldName + " pre-commit: block credentials from entering history. Bypass (rarely): git commit --no-verify`n" +
+          "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $kit 'scan-secrets.ps1')`" -Staged -Quiet`n" +
+          "status=`$?`nif [ `$status -ne 0 ]; then`n  echo `"pre-commit: secret scan failed - commit aborted.`"`n  exit 1`nfi`nexit 0`n"
+    [System.IO.File]::WriteAllText($hookPath, $v1, $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ih -ProjectDir $p 2>&1 | Out-String)
+    $now = [System.IO.File]::ReadAllText($hookPath)
+    Assert ($o -notmatch 'leaving it alone') "(vi) a v1 hook with the old header was refused as foreign:`n$o"
+    Assert ($now.Contains($newHdr) -and -not $now.Contains($oldName)) "(vi) a v1 hook with the old header was not upgraded in place:`n$o"
+    Assert ($now -ceq $cur) "(vi) the upgraded v1 hook differs from a freshly written one"
+    $null = & $proveHook "(vi)"
+
+    # (vii) a hook that is not the kit's: left byte-identical, and the script says so
+    $foreign = "#!/bin/sh`n# my team's own checks`nnpm test`nexit `$?`n"
+    [System.IO.File]::WriteAllText($hookPath, $foreign, $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ih -ProjectDir $p 2>&1 | Out-String)
+    Assert ([System.IO.File]::ReadAllText($hookPath) -ceq $foreign) "(vii) a foreign pre-commit hook was changed:`n$o"
+    Assert ($o -match 'leaving it alone') "(vii) install-hooks did not say it left the foreign hook alone:`n$o"
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- summary

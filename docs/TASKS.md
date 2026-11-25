@@ -3680,7 +3680,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Context:** Story S52. `close-unit.ps1` commits with `git -c user.name=... -c user.email=...` so a close works on a machine with no git identity configured. `doc-stats` finds a unit's commit by the unit id in the subject, not by author (confirm it).
 - **Refs:** DESIGN R13 (the scaffold commit and its `-c` identity fall-back), R15 (upgrade baseline); Story S39 (close-unit commits); the suite case `the old brand is gone, and pre-rename projects still work`.
 
-### [ ] T52.3 - markers: the `~/.bashrc` block and the hook header carry the new name, and the old ones are recognised and replaced   (Story S52)
+### [x] T52.3 - markers: the `~/.bashrc` block and the hook header carry the new name, and the old ones are recognised and replaced   (Story S52)
 - **Goal:** story S52 AC4.
 - **Touches:** `install.ps1`, `uninstall.ps1`, `install-hooks.ps1`, `upgrade-project.ps1` (if it detects the hook by header), `test-kit.ps1`
 - **Do:**

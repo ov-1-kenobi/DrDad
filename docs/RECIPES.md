@@ -134,6 +134,18 @@
 - **Gotcha:** `/api/show` replies with a very large JSON (the whole licence text), so parse it - do not dump it. A `python` one-liner failed here (Python is not installed); Invoke-RestMethod parses it natively in 5.1. Read-only: it changes nothing. Needs Ollama up (it returns nothing and times out when it is down).
 - **Verified:** 2026-10-03, Sonnet 5.5 (Ollama 0.35.0: qwen3-14b-cc -> `num_ctx 65536`, `qwen3.context_length = 40960`)
 
+- **Command:** `./dad.cmd close-unit -Id T52.2 -Title "the kit commits as DrDad at drdad-local"` (from Git Bash, in the kit repo)
+- **Does:** closes a unit with the REPO's scripts; in this repo the bare `dad` resolves to the installed copy.
+- **When:** every close while working on the kit itself.
+- **Gotcha:** keep `<`, `>`, `;`, `&` and `|` OUT of `-Title`. `dad.cmd` hands its arguments on through `call`, and cmd.exe re-parses them: a title holding `<drdad@local>; ...` reached `close-unit.ps1` as broken arguments and it stopped with `MissingArgument` before ticking or committing anything. Plain words, digits, dots, colons, dashes and apostrophes are fine.
+- **Verified:** 2026-11-25, Fable 5.2 (failed with the angle brackets, worked without)
+
+- **Command:** `powershell -NoProfile -ExecutionPolicy Bypass -File .\_tmp\run-cases.ps1 -Only "S47|ratchet"` where `run-cases.ps1` copies `test-kit.ps1` to `%TEMP%`, inserts `if ($name -notmatch $env:DAD_ONLY) { return }` as the first line of `function Test-Case`, replaces `$kit = $PSScriptRoot` with the repo path, and runs the copy with `-SkipBuild`
+- **Does:** runs only the suite cases whose NAME matches a regex, in seconds instead of the full 15-35 minutes; the real `test-kit.ps1` is never changed.
+- **When:** iterating on one change. The full, unfiltered suite is still the gate (close-unit runs it at every story close).
+- **Gotcha:** `_tmp\` is swept at every story close (files over an hour old), so the helper has to be put back; never write log files into the repo's `_tmp\` during a run - the secret scan inside the package-kit case throws on a file another process holds open. Cases that need the built `local-tools.exe` SKIP under `-SkipBuild`.
+- **Verified:** 2026-11-24, Fable 5.2
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |
