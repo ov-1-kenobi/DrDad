@@ -3314,18 +3314,10 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - archived: docs/archive/TASKS-S40.md
 
 ### [x] T41.1 - close-unit runs CLAUDE.md's optional `Fast test:` on every task close   (Story S41)
-- **Goal:** source-scan and other cheap tests fail at the task that breaks them.
-- **Touches:** `close-unit.ps1`, `templates/generic/CLAUDE.md`, `templates/dotnet/PROFILE.md`, `upgrade-project.ps1`.
-- **Acceptance:** `0.60.0 #12: ...` passes.
-- **Depends on:** none
-- **Refs:** commit daf7c49; review issue 12.
+- archived: docs/archive/TASKS-S41.md
 
 ### [x] T41.2 - qa-agent / dev-agent prompts: list existing tests first, add only uncovered ones, one fixtures folder   (Story S41)
-- **Goal:** no mirrored test suites; shared helpers.
-- **Touches:** `global/agents/qa-agent.md`, `global/agents/dev-agent.md`.
-- **Acceptance:** `0.61.0 #13: ...` passes.
-- **Depends on:** none
-- **Refs:** commit a8f0894; review issue 13, option A.
+- archived: docs/archive/TASKS-S41.md
 
 ### [x] T42.1 - close evidence file at roll-up; `-RequireGrade` checks the quoted line and the grade cap   (Story S42)
 - **Goal:** the grader sees the test history of the story, and cannot grade above B over it.
