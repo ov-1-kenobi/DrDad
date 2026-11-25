@@ -1,4 +1,4 @@
-# new-project.ps1 - deterministic, STACK-AGNOSTIC DAD-kit scaffolder (no local-model involved).
+# new-project.ps1 - deterministic, STACK-AGNOSTIC DrDad scaffolder (no local-model involved).
 # Lays down the DAD structure: a generic CLAUDE.md + .mcp.json (wired) + docs/ + the design doc as DRAFT.
 # The KIND (general vs experience) picks WHICH design doc is created. The STACK is decided FIRST inside
 # /design (step 2) - scaffold stays stack-agnostic so the choice is made with the requirements in view.

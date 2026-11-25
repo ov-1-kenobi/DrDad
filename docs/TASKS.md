@@ -3654,7 +3654,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** T51.1
 - **Refs:** Story S16; DESIGN R1, R40.
 
-### [ ] T52.1 - text a user reads says DrDad: banners, the Stop-hook message, headers, the two GUIDE lines   (Story S52)
+### [x] T52.1 - text a user reads says DrDad: banners, the Stop-hook message, headers, the two GUIDE lines   (Story S52)
 - **Goal:** story S52 AC2 and the kind (a) strings.
 - **Touches:** `dad.cmd`, `dad-guard.ps1`, `install.ps1`, `uninstall.ps1`, `uninstall.cmd`, `publish-run.ps1`, `dad-doctor.ps1`, `new-project.ps1`, `new-project.cmd`, `voice.cmd`, `voice.py`, `global/commands/scaffold.md`, `docs/GUIDE.md`, `test-kit.ps1`
 - **Do:**

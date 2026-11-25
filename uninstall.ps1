@@ -163,7 +163,7 @@ try {
     $stripped = [regex]::Replace($t, "(?s)\r?\n?# >>> DAD-kit >>>.*?# <<< DAD-kit <<<\r?\n?", "`n")
     if ($stripped -ne $t) {
       [System.IO.File]::WriteAllText($bashrc, ($stripped -replace "`r`n","`n"), (New-Object System.Text.UTF8Encoding($false)))
-      Write-Host "  removed the DAD-kit block from ~/.bashrc"
+      Write-Host "  removed the DrDad block from ~/.bashrc"
     }
   }
 } catch { }

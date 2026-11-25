@@ -50,7 +50,7 @@ On a Local install you can unplug the internet after step 2 - everything from he
 
 ## Install once, use everywhere (folder lifecycle)
 
-- This folder is the kit's **permanent home** - put it somewhere stable (e.g. `C:\src\DAD-kit`).
+- This folder is the kit's **permanent home** - put it somewhere stable (e.g. `C:\src\DrDad`).
   It holds the built `local-tools.exe`, the `templates/`, and `apikey.cmd`.
 - Run `install.ps1` **once**. It installs the commands/agents/`settings.json` into `%USERPROFILE%\.claude\`
   (global) and points them at this folder. After that, `/scaffold` `/design` `/spec` `/proto` `/build` `/assets`
@@ -232,7 +232,7 @@ The C# server is **built once** (shared exe). Each project gets its **own** docu
 and its own index, simply by giving the project its own `.mcp.json`:
 
 ```
-<shared>  DAD-kit\local-tools\bin\Release\net8.0\local-tools.exe   <- built once
+<shared>  DrDad\local-tools\bin\Release\net8.0\local-tools.exe   <- built once
 
 MyUnityGame\
   .mcp.json          <- from templates\, LOCALTOOLS_DOCS_DIR -> MyUnityGame\docs

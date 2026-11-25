@@ -94,7 +94,7 @@ $haveNomic = $models -match "nomic-embed-text"
 if (-not $haveDotnet){ Write-Host "  [stop] .NET 8+ SDK required to build the server. Install it, then re-run." -ForegroundColor Yellow }
 
 $kitVersion = if (Test-Path (Join-Path $root "VERSION")) { (Get-Content (Join-Path $root "VERSION") -Raw).Trim() } else { "unknown" }
-Write-Host "`n== DAD-kit $kitVersion ==" -ForegroundColor Green
+Write-Host "`n== DrDad $kitVersion ==" -ForegroundColor Green
 
 Write-Host "`n== 1) Models ==" -ForegroundColor Cyan
 # One manifest drives everything (aliases, -cc variants, cloud ids). Add a model = one JSON entry.
@@ -347,7 +347,7 @@ try {
   $stripped = $stripped.TrimEnd("`r","`n")
   $out = if ($stripped) { $stripped + "`n`n" + $block } else { $block }
   [System.IO.File]::WriteAllText($bashrc, ($out -replace "`r`n","`n"), (New-Object System.Text.UTF8Encoding($false)))
-  Write-Host "  updated $bashrc (DAD-kit block: exports DAD_HOME + adds it to PATH for interactive Git Bash)" -ForegroundColor Green
+  Write-Host "  updated $bashrc (DrDad block: exports DAD_HOME + adds it to PATH for interactive Git Bash)" -ForegroundColor Green
 } catch { Write-Host "  could not update ~/.bashrc (Git Bash): $($_.Exception.Message) - not fatal; the Windows PATH already covers the Bash tool" -ForegroundColor Yellow }
 
 if ($mode -ne 'Cloud') {

@@ -1,5 +1,5 @@
 @echo off
-REM dad.cmd - THE single entry point for every DAD-kit operation.
+REM dad.cmd - THE single entry point for every DrDad operation.
 REM
 REM   dad                       list the subcommands
 REM   dad doc-stats -Findings   run doc-stats
@@ -56,7 +56,7 @@ call "%TARGET%" %ARGS%
 exit /b %ERRORLEVEL%
 
 :usage
-echo DAD-kit - one entry point for every kit operation. Works from Git Bash, cmd and PowerShell.
+echo DrDad - one entry point for every kit operation. Works from Git Bash, cmd and PowerShell.
 echo.
 echo   Usage: dad ^<subcommand^> [args]
 echo.
@@ -92,7 +92,7 @@ echo   Project lifecycle:
 echo     dad new-project general [dir] scaffold (the KIND is required and comes first)
 echo     dad upgrade-project [dir]     retrofit an existing project to this kit
 echo     dad reindex "<dir>\docs"      rebuild the RAG index
-echo     dad publish-run -Transcript <f> -ProjectDir <p>   secret-scan + record a run in runs\ (commits, never pushes)
+echo     dad publish-run -Transcript ^<f^> -ProjectDir ^<p^>   secret-scan + record a run in runs\ (commits, never pushes)
 echo     dad scan-secrets              credential scan
 echo.
 echo   Knowledge corpora (cited banks projects consult instead of re-researching the web):

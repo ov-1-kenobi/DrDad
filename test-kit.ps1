@@ -105,7 +105,7 @@ function Get-KitFiles([string[]]$include) {
   }
 }
 
-Write-Host "== DAD-kit test suite ==" -ForegroundColor Cyan
+Write-Host "== DrDad test suite ==" -ForegroundColor Cyan
 
 # A NEVER-BUILT tree (a fresh clone, an unpacked release zip): six cases above the server section need
 # local-tools.exe and failed with "built artifact missing on a FULL run" although the build case, far below
@@ -3812,6 +3812,101 @@ Test-Case "the old brand is gone, and pre-rename projects still work" {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb | Out-Null
     Assert ($LASTEXITCODE -eq 0) "the pre-rename AD-ALLOW-SECRET marker stopped suppressing"
   } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S52 AC2: the banners, the usage text and the Stop-hook message say DrDad" {
+  # The product is DrDad (DESIGN R8); the command stays 'dad'. The review of 2026-11-24 counted 291 Stop-hook
+  # blocks in one project that opened with the previous product name. Every check below reads REAL output -
+  # what a person or a model is shown - except the uninstaller, which is read from source and never run.
+  # The previous name is built by concatenation so that this case adds no occurrence of it to the kit's text.
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $oldName = 'DAD' + '-kit'
+  # A kit checked out into a folder that happens to carry the previous name prints that folder in every
+  # path. A folder's name is not the product's, so the kit's own location is masked before the search.
+  $mask = { param([string]$s) $s.Replace($kit, '<kit>') }
+
+  # (1) 'dad' with no arguments. What cmd prints for an echo line: a caret outside double quotes escapes the
+  # next character and is not printed. An UNESCAPED < or > in an echo is a redirect - the line vanishes and
+  # cmd prints "The system cannot find the file specified." in its place (seen 2026-11-24).
+  $dadCmd = Join-Path $kit "dad.cmd"
+  $srcLines = [System.IO.File]::ReadAllLines($dadCmd)
+  $from = [Array]::IndexOf($srcLines, ':usage')
+  Assert ($from -ge 0) "dad.cmd has no :usage label"
+  $printed = {
+    param([string]$s)
+    $b = New-Object System.Text.StringBuilder; $inQuotes = $false
+    for ($i = 0; $i -lt $s.Length; $i++) {
+      $c = $s[$i]
+      if ($c -eq '"') { $inQuotes = -not $inQuotes }
+      if ($c -eq '^' -and -not $inQuotes -and $i + 1 -lt $s.Length) { $i++; $c = $s[$i] }
+      [void]$b.Append($c)
+    }
+    $b.ToString().TrimEnd()
+  }
+  $want = @($srcLines[($from + 1)..($srcLines.Count - 1)] | Where-Object { $_ -match '^echo ' } | ForEach-Object { & $printed ($_.Substring(5)) })
+  Assert ($want.Count -ge 30) "dad.cmd's usage block has only $($want.Count) echo line(s) - the block was not found as expected"
+  $sb = New-Sandbox
+  try {
+    Push-Location $sb
+    try { $usage = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String) } finally { Pop-Location }
+    $left = @(Get-ChildItem -LiteralPath $sb -Force | ForEach-Object { $_.Name })
+  } finally { Remove-Sandbox $sb }
+  $got = @($usage -split "`r?`n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ })
+  Assert ($got.Count -ge 1 -and $got[0] -cmatch '^DrDad - ') "dad's usage does not open with 'DrDad - ': $($got[0])"
+  Assert (-not $usage.Contains($oldName)) "dad's usage still says $oldName"
+  Assert ($usage -notmatch '(?i)cannot find the file') "dad's usage prints a 'cannot find the file' error in the middle of its text:`n$usage"
+  Assert ($left.Count -eq 0) "dad with no arguments wrote into the folder it was run from (an unescaped > in an echo is a redirect): $($left -join ', ')"
+  $missing = @($want | Where-Object { $got -cnotcontains $_ })
+  Assert ($missing.Count -eq 0) "dad's usage swallowed $($missing.Count) line(s) that dad.cmd echoes (an unescaped < or > in an echo is a redirect):`n$($missing -join "`n")"
+  Assert ($got.Count -eq $want.Count) "dad's usage prints $($got.Count) non-blank line(s), dad.cmd echoes $($want.Count)"
+  $reindex = @($got | Where-Object { $_ -match '^\s+dad reindex ' })
+  Assert ($reindex.Count -eq 1 -and $reindex[0].Contains('"<dir>\docs"') -and $reindex[0] -match 'rebuild the RAG index$') "dad's reindex usage line does not print in full: $($reindex -join ' / ')"
+
+  $sb = New-Sandbox
+  try {
+    # (2) The Stop hook, as Claude Code runs it: the payload on stdin, the decision as JSON on stdout. The
+    # fixture is the one 'dad-guard BLOCKS unverified code' uses - a committed project plus one new code file.
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    New-Item -ItemType Directory -Force "$p\src" | Out-Null
+    "# Design`n`nStatus: LOCKED" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+    $ErrorActionPreference = $prev; Pop-Location
+    "public class Thing { }" | Set-Content "$p\src\Thing.cs" -Encoding UTF8
+    $payload = '{"session_id":"s52-ac2","cwd":"' + $p.Replace('\', '\\') + '","stop_hook_active":false}'
+    $hookOut = ($payload | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-guard.ps1") 2>$null | Out-String)
+    Assert ($LASTEXITCODE -eq 2) "the Stop hook did not block the fixture's unverified code file (exit $LASTEXITCODE): $hookOut"
+    $reason = [string]($hookOut | ConvertFrom-Json).reason
+    Assert ($reason.StartsWith('DrDad stop guard:', [StringComparison]::Ordinal)) "the Stop-hook block message opens '$($reason.Substring(0, [Math]::Min(40, $reason.Length)))', expected 'DrDad stop guard:'"
+    Assert (-not (& $mask $reason).Contains($oldName)) "the Stop-hook block message still says ${oldName}:`n$reason"
+
+    # (3) A real install.ps1, ONLY through Invoke-SandboxInstall (sandbox env asserted under %TEMP%).
+    $h = Join-Path $sb "home"; $mach = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $mach | Out-Null
+    $real = Get-RealMachineSnapshot
+    $o = Invoke-SandboxInstall $h $mach @('-Cloud')
+    $code = $script:LastInstallExit
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed install" }
+    Assert ($code -eq 0) "the sandboxed install exited $code : $o"
+    $oLines = @((& $mask $o) -split "`r?`n")
+    $banner = @($oLines | Where-Object { $_ -cmatch '^== DrDad \S+ ==\s*$' })
+    Assert ($banner.Count -eq 1) "the install output has $($banner.Count) banner line(s) of the form '== DrDad <version> ==':`n$(($oLines | Where-Object { $_ -match '^== ' }) -join "`n")"
+    $stale = @($oLines | Where-Object { $_.Contains($oldName) })
+    Assert ($stale.Count -eq 0) "the install output still says $oldName in $($stale.Count) line(s):`n$($stale -join "`n")"
+  } finally { Remove-Sandbox $sb }
+
+  # (4) The uninstaller, from SOURCE (it is never run here): the banner uninstall.cmd echoes, and the line
+  # uninstall.ps1 prints when it strips the Git Bash block.
+  $unCmd = [System.IO.File]::ReadAllLines((Join-Path $kit "uninstall.cmd"))
+  Assert (@($unCmd | Where-Object { $_ -cmatch '^echo\s+DrDad - uninstall\s*$' }).Count -eq 1) "uninstall.cmd's banner does not read 'DrDad - uninstall'"
+  Assert (@($unCmd | Where-Object { $_.Contains($oldName) }).Count -eq 0) "uninstall.cmd still says $oldName"
+  $unSays = @([System.IO.File]::ReadAllLines((Join-Path $kit "uninstall.ps1")) | Where-Object { $_ -match 'Write-Host' -and $_.Contains($oldName) })
+  Assert ($unSays.Count -eq 0) "uninstall.ps1 still prints ${oldName}: $($unSays -join ' / ')"
+  # and the suite's own banner
+  Assert (@([System.IO.File]::ReadAllLines((Join-Path $kit "test-kit.ps1")) | Where-Object { $_ -cmatch '^Write-Host "== DrDad test suite =="' }).Count -eq 1) "test-kit.ps1's own banner does not read '== DrDad test suite =='"
 }
 
 Test-Case "S1 is a WALKING skeleton, and the kit says so where stories get written" {

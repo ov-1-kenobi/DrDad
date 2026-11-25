@@ -113,7 +113,7 @@ $meta = @(
 # --- append one line to runs/INDEX.md -------------------------------------------------------------
 $index = Join-Path $destParent "INDEX.md"
 if (-not (Test-Path $index)) {
-  [System.IO.File]::WriteAllText($index, "# Runs`n`nEach row is a published DAD-kit run: the transcript, the computed state at publish time, and provenance.`n`n| date | project | tasks done | kit | model | folder |`n|------|---------|-----------|-----|-------|--------|`n", (New-Object System.Text.UTF8Encoding($false)))
+  [System.IO.File]::WriteAllText($index, "# Runs`n`nEach row is a published DrDad run: the transcript, the computed state at publish time, and provenance.`n`n| date | project | tasks done | kit | model | folder |`n|------|---------|-----------|-----|-------|--------|`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 $tasksLine = ""
 try { $tasksLine = (Select-String -Path (Join-Path $dest "doc-stats.txt") -Pattern 'tasks\s*:\s*(.+)$' | Select-Object -First 1).Matches[0].Groups[1].Value.Trim() } catch { }

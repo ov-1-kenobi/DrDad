@@ -1,4 +1,4 @@
-# dad-doctor.ps1 - readiness check for the DAD-kit stack. Read-only: it DIAGNOSES and points at the fixer,
+# dad-doctor.ps1 - readiness check for the DrDad stack. Read-only: it DIAGNOSES and points at the fixer,
 # it never changes anything (same split as the librarian: inspect + route).
 #
 # Named dad-doctor, not /doctor, because Claude Code already owns the /doctor command.

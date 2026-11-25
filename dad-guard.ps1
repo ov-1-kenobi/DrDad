@@ -298,7 +298,7 @@ $show = ($mine | Select-Object -First 6) -join ", "
 $more = if ($mine.Count -gt 6) { " (+$($mine.Count - 6) more)" } else { "" }
 $context = if ($inherited.Count) { "`n($($inherited.Count) other file(s) were already uncommitted when this session started - not yours to answer for, but they still need closing eventually.)`n" } else { "" }
 Block @"
-DAD-kit stop guard: this session changed $($mine.Count) code file(s) and nothing has verified them - $show$more
+DrDad stop guard: this session changed $($mine.Count) code file(s) and nothing has verified them - $show$more
 $context
 Do not end the turn here. Do ONE of these now:
 
