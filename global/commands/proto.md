@@ -18,9 +18,15 @@ Rules:
 Topic: **$ARGUMENTS**
 
 Loop:
-1. Propose 2-3 options with tradeoffs; recommend one.
+1. Propose 2-3 options with tradeoffs; recommend one. If the thing has a command line, the options include
+   its conventions - ASK, don't assume: what `--help` / `-h` prints (usage, every argument, one example);
+   the exit codes (0 for success; which non-zero code for which failure; a usage error is its own code);
+   what goes to stdout (the result) and what to stderr (diagnostics); and the argument style (subcommands
+   or flags; long and short forms).
 2. WAIT for my choice (don't assume).
 3. Record the dated (YYYY-MM-DD) decision into the design doc; re-index with `index_datasheets`.
+   The CLI conventions go in as ONE dated decision, so `/spec` and `/build` implement them instead of
+   re-deciding.
 4. Prototype it minimally (per the project's placeholder convention) so I can run/see it fast.
 5. Short "look at this" note (what to check), then iterate.
 

@@ -1477,6 +1477,59 @@ Test-Case "each command has description frontmatter" {
   }
 }
 
+# S49 AC3: /proto asks about a command line's conventions in its OPTIONS step - above the wait, and so
+# before any code is written. A step is the line that starts 'N. ' plus what follows it, up to the line
+# that starts the next step. Returns one string per problem; takes TEXT so a seeded violation can be tested.
+function Find-ProtoCliConventionProblems([string]$text) {
+  $lines = @($text -split "\r?\n")
+  $out = New-Object System.Collections.Generic.List[string]
+  $start = @{}   # step number -> index of its first line; each step is looked for below the one before it
+  $from = 0
+  foreach ($n in 1..4) {
+    $start[$n] = -1
+    for ($i = $from; $i -lt $lines.Count; $i++) { if ($lines[$i].StartsWith("$n. ")) { $start[$n] = $i; break } }
+    if ($start[$n] -lt 0) { $out.Add("the loop has no line starting '$n. ' (looked below the start of the step before it)"); return $out.ToArray() }
+    $from = $start[$n] + 1
+  }
+  $step1 = ($lines[$start[1]..($start[2] - 1)]) -join "`n"
+  $step3 = ($lines[$start[3]..($start[4] - 1)]) -join "`n"
+  # \s+ between two words: a phrase wrapped across a line break still counts.
+  $needs = @(@('--help', '--help'), @('exit code', '(?i)exit\s+code'), @('stdout', 'stdout'), @('stderr', 'stderr'),
+             @('argument style', '(?i)argument\s+style'), @('ASK (upper case - ask, never assume)', '\bASK\b'))
+  foreach ($need in $needs) {
+    if ($step1 -cnotmatch $need[1]) { $out.Add("step 1 (the options step) does not name $($need[0])") }
+  }
+  if ($step3 -cnotmatch 'dated') { $out.Add("step 3 (record the decision) does not say 'dated'") }
+  if ($step3 -cnotmatch '(?i)CLI\s+conventions') { $out.Add("step 3 (record the decision) does not mention the CLI conventions") }
+  # The conventions are asked before any code: options (step 1) -> a WAIT step -> the prototype step.
+  $wait = -1; $proto = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($wait -lt 0 -and $lines[$i] -cmatch '^\d+\. WAIT\b') { $wait = $i }
+    if ($proto -lt 0 -and $lines[$i] -cmatch '^\d+\. Prototype\b') { $proto = $i }
+  }
+  if ($wait -lt $start[2]) { $out.Add("no step starting 'WAIT' follows the options step") }
+  if ($proto -lt 0) { $out.Add("no step starts with 'Prototype'") }
+  elseif ($proto -lt $wait) { $out.Add("the prototype step comes before the WAIT step - code would be written before the conventions are chosen") }
+  return $out.ToArray()
+}
+
+Test-Case "S49 AC3: /proto's options step asks about CLI conventions before code is written" {
+  $text = Get-Content (Join-Path $kit "global\commands\proto.md") -Raw
+  $r = @(Find-ProtoCliConventionProblems $text)
+  Assert ($r.Count -eq 0) ("global\commands\proto.md: " + ($r -join "; "))
+
+  # Seed: the SAME file with step 1's conventions moved below step 4 (asked after the prototype) must fail.
+  $s1 = [regex]::Match($text, '(?ms)^1\. (.*?)(?=^2\. )')
+  Assert $s1.Success "seed: could not cut step 1 out of proto.md"
+  $moved = $text.Remove($s1.Index, $s1.Length).Insert($s1.Index, "1. Propose 2-3 options with tradeoffs; recommend one.`n")
+  $s4 = [regex]::Match($moved, '(?m)^4\. .*\n(?:[ \t]+.*\n)*')
+  Assert $s4.Success "seed: could not find the end of step 4 in proto.md"
+  $moved = $moved.Insert($s4.Index + $s4.Length, "   " + $s1.Groups[1].Value.TrimEnd() + "`n")
+  Assert ($moved.Contains('--help') -and $moved.Contains('stderr')) "seed: the moved text lost the conventions - it must still carry them, only too late"
+  $r = @(Find-ProtoCliConventionProblems $moved)
+  Assert (@($r | Where-Object { $_ -like "step 1*" }).Count -eq 6) ("seed: conventions moved below step 4 must report all six step-1 names missing, got: [" + ($r -join '; ') + "]")
+}
+
 # ---------------------------------------------------------------- models manifest
 Write-Host "-- models --" -ForegroundColor Cyan
 $mfPath = Join-Path $kit "models.json"

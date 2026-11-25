@@ -3634,7 +3634,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** T49.1
 - **Context:** Story S49, owner's request 2026-11-24: "Give /proto one cheap build-test-commit check before it finishes." Today `global/commands/proto.md` (28 lines) has no build, test or commit step. "Cheap" is why `Fast test:` is preferred when present (close-unit runs that subset on every task close; the full `Test:` suite of this kit takes about 35 minutes). `/proto` works on a DRAFT design and has no task or story ids, so `close-unit` as it stands cannot be the check. The Stop hook (`dad-guard.ps1`) already blocks a turn that changed code files nothing verified; read how it decides "verified" (Grep it for `verif`) and make sure a green check satisfies it, so a `/proto` pass does not end with the hook firing right after its own check. DESIGN R5 gets an amending clause for this at the 0.62.0 unlock (T46.5). After `global/commands/proto.md` changes, `install.cmd` must be re-run by the human for a live `/proto` to use it - list that as a manual step.
 
-### [ ] T49.3 - `/proto`'s options step asks about CLI conventions (`--help`, exit codes, stdout/stderr, argument style)   (Story S49)
+### [x] T49.3 - `/proto`'s options step asks about CLI conventions (`--help`, exit codes, stdout/stderr, argument style)   (Story S49)
 - **Goal:** a command-line prototype gets its conventions by decision, not by accident (story AC3).
 - **Touches:** `global/commands/proto.md`, `test-kit.ps1`
 - **Do:**
