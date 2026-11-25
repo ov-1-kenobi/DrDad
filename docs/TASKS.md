@@ -3341,11 +3341,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - archived: docs/archive/TASKS-S44.md
 
 ### [x] T45.1 - Rag.cs: reuse embeddings, skip an unchanged corpus, binary vectors, in-memory index, read old indexes   (Story S45)
-- **Goal:** reindexing costs what changed; searching does not parse vectors from JSON.
-- **Touches:** `local-tools/Rag.cs`, `local-tools/README.md`.
-- **Acceptance:** `0.61.0 index: a reindex reuses unchanged chunks ...` passes; the measured table is in CHANGELOG 0.61.0.
-- **Depends on:** none
-- **Refs:** commit dd541c7.
+- archived: docs/archive/TASKS-S45.md
 
 ### [x] T46.1 - test-kit: build once on a never-built tree, tolerate a long kit path, ignore `_tmp\`   (Story S46)
 - **Goal:** the suite passes from an unpacked release zip.
