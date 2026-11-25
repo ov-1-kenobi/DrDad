@@ -380,1859 +380,184 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 ## Tasks
 
 ### [x] T1.1 - uninstall.ps1 default behavior (remove kit commands/agents, restore settings.json)   (Story S1)
-- **Goal:** `uninstall.ps1` with no switches removes exactly the kit's own installed files and restores the
-  prior `settings.json`, reversing what `install.ps1` put down, without touching anything else.
-- **Touches:** `uninstall.ps1`
-- **Do:** Implement `param([switch]$Full)`. Reuse install.ps1's `Have` helper pattern. Remove ONLY the 6
-  kit command files (`scaffold.md, design.md, taskmap.md, proto.md, spec.md, build.md` - and the wider set
-  install.ps1 actually ships: `assets, tidy, stories, diagram, audit, grade` per DESIGN R6/R7) from
-  `%USERPROFILE%\.claude\commands\` and the kit's agent files from
-  `%USERPROFILE%\.claude\agents\` by exact name, matching install.ps1's file lists (do not delete the
-  folders or any other file in them). Restore `%USERPROFILE%\.claude\settings.json` from
-  `settings.json.bak` if that backup exists; otherwise warn and leave `settings.json` untouched. Print a
-  dry-run list of what would be removed before removing it.
-- **Acceptance:** After running `uninstall.ps1` (no switches), the kit's command + agent files named above
-  are gone from `~/.claude/commands` and `~/.claude/agents`, and `settings.json` matches the restored
-  `.bak` (AC1 from Story S1).
-- **Depends on:** none
-- **Context:** install.ps1 copies `global\commands\*.md` -> `%USERPROFILE%\.claude\commands\` and
-  `global\agents\*.md` -> `%USERPROFILE%\.claude\agents\`, and writes `%USERPROFILE%\.claude\settings.json`
-  after backing up any prior copy to `settings.json.bak`. Keep the command/agent name lists here in sync
-  with install.ps1's lists - that sync is the whole point of this task.
+- archived: docs/archive/TASKS-S1.md (commit ebfe6ce)
 
 ### [x] T1.2 - uninstall.ps1 -Full (remove model variants + tuning env vars)   (Story S1)
-- **Goal:** `uninstall.ps1 -Full` additionally tears down the Ollama model variants and the tuning
-  environment variables install.ps1 set, on top of the default T1.1 behavior.
-- **Touches:** `uninstall.ps1`
-- **Do:** When `-Full` is passed, `ollama rm` the 4 `-cc` variants (`devstral-cc`, `gemma4-cc`,
-  `qwen3-14b-cc`, `qwen3-coder-next-cc`) and remove the 3 `OLLAMA_*` User environment variables
-  (`OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_KEEP_ALIVE`) that `ollama-tuning.ps1` sets.
-  Never touch the kit folder itself, the npm `@anthropic-ai/claude-code` package, or the VS Code
-  extension - print that those three are manual steps for the user.
-- **Acceptance:** After `uninstall.ps1 -Full`, `ollama list` no longer shows the 4 `-cc` variants and the 3
-  `OLLAMA_*` User env vars are gone, while the kit folder/npm package/VS Code extension are left in place
-  and reported as manual (AC2 + AC4 from Story S1).
-- **Depends on:** T1.1
-- **Context:** install.ps1 builds `devstral-cc`, `gemma4-cc`, `qwen3-14b-cc`, `qwen3-coder-next-cc` via
-  Ollama and sets `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_KEEP_ALIVE` as User env vars
-  (see `ollama-tuning.ps1`). `-Full` is opt-in specifically because these are heavier/slower to rebuild
-  than the file copies T1.1 reverses.
+- archived: docs/archive/TASKS-S1.md (commit 9afc835)
 
 ### [x] T1.3 - uninstall.cmd launcher   (Story S1)
-- **Goal:** A double-clickable launcher for `uninstall.ps1`, mirroring `install.cmd`'s shape.
-- **Touches:** `uninstall.cmd`
-- **Do:** Create `uninstall.cmd` containing
-  `powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1" %*` followed by `pause`, ASCII
-  only, exactly mirroring how `install.cmd` launches `install.ps1`.
-- **Acceptance:** Running `uninstall.cmd` (with or without `-Full` passed through `%*`) invokes
-  `uninstall.ps1` with the same arguments and pauses for the user to read the output.
-- **Depends on:** T1.1
-- **Context:** `install.cmd` is the pattern to mirror - same `powershell -NoProfile -ExecutionPolicy Bypass
-  -File "%~dp0<script>.ps1" %*` + `pause` shape, per CLAUDE.md's "Global commands/agents" convention of
-  keeping installer/uninstaller symmetric.
+- archived: docs/archive/TASKS-S1.md
 
 ### [x] T1.4 - Document uninstall + add to validation gate   (Story S1)
-- **Goal:** `uninstall.ps1`/`.cmd` are parseable, ASCII-only, and documented/gated like every other kit
-  script.
-- **Touches:** `uninstall.ps1`, `uninstall.cmd`, README files table, `docs/DESIGN.md`, `test-kit.ps1`
-- **Do:** Confirm `uninstall.ps1` parses via the PowerShell AST parser and that both `uninstall.ps1` and
-  `uninstall.cmd` are ASCII-only (no em-dashes, arrows, or smart quotes - use `-`, `->`, straight quotes).
-  Add `uninstall.ps1`/`uninstall.cmd` to the README's files table and to `docs/DESIGN.md`. Add a
-  `Test-Case` to `test-kit.ps1`'s validation gate asserting `uninstall.ps1` parses + both files are ASCII.
-- **Acceptance:** `test-kit.ps1` includes a case that parses `uninstall.ps1` (PS AST) and asserts
-  `uninstall.ps1`/`uninstall.cmd` are ASCII-only, and it passes (AC3 from Story S1).
-- **Depends on:** T1.1, T1.2, T1.3
-- **Context:** Per CLAUDE.md's validation gate: "Add a `Test-Case` for any bug you fix here - that is how
-  this gate stays useful," and R19 (`test-kit.ps1` is THE validation gate, ASCII/parse checks included).
+- archived: docs/archive/TASKS-S1.md
 
 ### [x] T2.1 - Add web-tools convention line to all 5 template CLAUDE.md files   (Story S2)
-- **Goal:** Every scaffolded project's CLAUDE.md steers the model to `local-tools`' `web_search` /
-  `ingest_url` instead of the inert built-in WebSearch/WebFetch (which are Anthropic-server-side and do not
-  work against local Ollama).
-- **Touches:** `templates\dotnet\CLAUDE.md`, `templates\python\CLAUDE.md`, `templates\embedded\CLAUDE.md`,
-  `templates\generic\CLAUDE.md`, `templates\unity\CLAUDE.md`
-- **Do:** Under each file's "Working agreement" section, add this identical line (verbatim, ASCII only):
-  > Web search / URL lookup: use the `local-tools` `web_search` / `ingest_url` tools, NOT the built-in
-  > WebSearch/WebFetch (those need Anthropic and don't work against local Ollama). For grounding,
-  > `web_search` to find, then `ingest_url` to fetch + persist into the RAG.
-- **Acceptance:** All 5 template CLAUDE.md files contain this line, each naming `web_search` and
-  `ingest_url` and saying NOT to use the built-in WebSearch/WebFetch (AC1 + AC2 from Story S2), and the
-  validation gate still passes (AC3).
-- **Depends on:** none
-- **Context:** Markdown-only change; the wording must be identical across all 5 files per the story's
-  "Behavior" section - this is not a place for per-template rewording.
+- archived: docs/archive/TASKS-S2.md (commit b154eea)
 
 ### [x] T3.1 - Create templates\avalonia\CLAUDE.md   (Story S3)
-- **Goal:** Add the `avalonia` project type so `/scaffold avalonia` is available (`/scaffold` auto-lists
-  subfolders of `templates\`, skipping `_common`, so adding this one file is sufficient - no change to
-  `scaffold.md` itself).
-- **Touches:** `templates\avalonia\CLAUDE.md`
-- **Do:** Model the file on `templates\dotnet\CLAUDE.md` (same section structure + the standard Modes
-  block), Avalonia-flavored:
-  - **Stack:** C# / .NET, Avalonia 11 (XAML), MVVM via CommunityToolkit.Mvvm.
-  - **Design doc:** `docs/DESIGN.md` (uses `_common`, i.e. `templates\_common\.mcp.json` +
-    `templates\_common\docs\DESIGN.md`).
-  - **Placeholder convention:** MVVM - ViewModels with in-memory/mock data behind interfaces; design-time
-    data for XAML previews; stub services; `// TODO` markers.
-  - **Build / test / run:** `dotnet build` / `dotnet test` (control-level UI tests via
-    `Avalonia.Headless.XUnit` or `.NUnit` with `[AvaloniaTestApplication]`; plain VM/service tests need no
-    Avalonia setup) / `dotnet run` to view the UI.
-  - **Human-in-loop (visual):** implement + write headless/logic tests, then hand the user a "run `dotnet
-    run` and check" + Visual Inspection checklist - the human is the eyes for look/feel.
-  - Same Modes block + Working agreement section as the other templates (including the T2.1 web-tools
-    convention line).
-  Re-confirm current Avalonia template/test package names via `web_search` / docs.avaloniaui.net before
-  finalizing (scaffold command: `dotnet new install Avalonia.Templates` then
-  `dotnet new avalonia.mvvm -o <name>`).
-- **Acceptance:** `templates\avalonia\CLAUDE.md` exists with the Modes block + dotnet build/test/run + MVVM
-  placeholder convention + the visual human-in-loop section, ASCII-only (AC1 + AC3 from Story S3).
-- **Depends on:** none
-- **Context:** Avalonia is C#/.NET (Devstral's lane per the story) but has a visual component, like
-  Unity-lite - look/feel needs human eyes, hence the same human-in-loop pattern as the visual templates.
+- archived: docs/archive/TASKS-S3.md (commit dce52c5)
 
 ### [x] T3.2 - Add avalonia row to templates\README.md Types table   (Story S3)
-- **Goal:** `templates\README.md`'s Types table lists `avalonia` alongside the other project types so it is
-  discoverable in the docs, not just functionally available to `/scaffold`.
-- **Touches:** `templates\README.md`
-- **Do:** Add a row for `avalonia` to the Types table, consistent with the existing rows for
-  dotnet/python/embedded/generic/unity.
-- **Acceptance:** `templates\README.md`'s Types table lists `avalonia` (AC2 from Story S3).
-- **Depends on:** T3.1
-- **Context:** Same table already lists dotnet/python/embedded/generic/unity; this is a one-row addition,
-  no structural change to the table.
+- archived: docs/archive/TASKS-S3.md
 
 ### [x] T4.1 - Add R35 instruction block to dev-agent.md and qa-agent.md   (Story S4)
-- **Goal:** `dev-agent` and `qa-agent` each carry an explicit, STOP-block-styled instruction stating R35's
-  two rules, so a future agent run cannot claim ignorance of them.
-- **Touches:** `global\agents\dev-agent.md`, `global\agents\qa-agent.md`
-- **Do:** In each file, add a short instruction block in the same shape/tone as that file's existing "App
-  Control / STOP" block, stating both R35 rules: (1) never verify a real-state-touching acceptance
-  criterion against the live machine - use an isolated, parameterized target (a `-ClaudeDir`/temp-dir-style
-  override) instead, with that isolation checked to cover every mutating code path; (2) never run an
-  irreversible or outside-the-project action live without first getting explicit human consent - if the
-  human declines, code-review-only is an acceptable substitute, but record which happened (S4's Behavior
-  bullet 1 is the source for this wording). Keep the new text ASCII-only, matching each file's existing
-  formatting conventions.
-- **Acceptance:** `global\agents\dev-agent.md` and `global\agents\qa-agent.md` each contain an explicit
-  block naming both R35 rules, in the same instructional style as their existing STOP blocks (S4 AC1).
-- **Depends on:** none
-- **Context:** S4's motivating incident (already fixed, this task is generalizing the lesson, not
-  re-fixing it): `uninstall.ps1`'s PATH/`DAD_HOME`/`~/.bashrc` cleanup wasn't scoped by `-ClaudeDir`, so
-  every "sandboxed" run - including the existing `test-kit.ps1` suite - silently mutated the real machine's
-  environment; it is now guarded (`uninstall.ps1` lines ~96-133: `if ($ClaudeDir) { ... skip ... } else {
-  ... real mutation ... }`), documented in Story S1's dev note. R35 is the rule extracted from that fix.
+- archived: docs/archive/TASKS-S4.md (commit c6e0833)
 
 ### [x] T4.2 - Add test-kit.ps1 Test-Case: guard-conditional check on state-mutating scripts   (Story S4)
-- **Goal:** A static, mechanical `Test-Case` that would have caught the `uninstall.ps1` bug S4 is
-  generalizing from, and keeps catching it (or its recurrence) in any future state-mutating script.
-- **Touches:** `test-kit.ps1`
-- **Do:** Add a new `Test-Case` that greps a list of known state-mutating scripts - starting with
-  `uninstall.ps1`, written so more scripts can be added to the list later ("extendable to any future
-  install/uninstall/teardown script" per S4's Behavior) - for state-mutation call patterns
-  (`SetEnvironmentVariable(...,"User")`, `ollama rm`, `Remove-Item` outside the project root, registry
-  edits) that are NOT enclosed in a param-guarded conditional (an `if ($ClaudeDir)`/override-style guard).
-  Keep the pattern-matching generic/language-agnostic-ish rather than hard-coding `uninstall.ps1`'s current
-  line numbers, per S4's Dev notes and R28/R29's lesson about not pinning implementation details into a
-  gate. ASCII-only (PS 5.1).
-- **Acceptance:** `test-kit.ps1` has this `Test-Case`; it PASSES today against the current, already-fixed
-  `uninstall.ps1`, and is demonstrated to FAIL if the `if ($ClaudeDir)` guard around one of its
-  state-mutation calls is removed (S4 AC2). Running the full `test-kit.ps1` gate still prints `0 failed`
-  (S4 AC4).
-- **Depends on:** none
-- **Context:** R28 is the precedent pattern cited in S4 for turning a prose convention into a script gate:
-  `ratchet.ps1` wired directly into `close-unit.ps1` (`close-unit.ps1` lines ~354-363 and ~566-569). The
-  dangerous calls to grep for are the same ones the S1 dev-note fix addressed
-  (`SetEnvironmentVariable(...,"User")`, `ollama rm`, unscoped `Remove-Item`, registry edits).
+- archived: docs/archive/TASKS-S4.md (commit 9d484c5)
 
 ### [x] T4.3 - Require verification-mode recording in grade-agent's card template   (Story S4)
-- **Goal:** `grade-agent`'s card-content instructions require noting, for any unit whose ACs could touch
-  real machine state, which verification mode was used (live-sandboxed vs code-review-only) and why - so
-  this becomes a checked convention rather than an incidental note like Story S1's.
-- **Touches:** `global\agents\grade-agent.md`
-- **Do:** Update grade-agent's instructions/template for what a grade card must contain: add a requirement
-  that, for any unit whose acceptance criteria could touch real machine state (env vars, installed
-  packages/models, files outside the project, registry, etc.), the card must record which verification mode
-  happened - live-sandboxed (e.g. via a `-ClaudeDir`/temp-dir-style override) or code-review-only - and the
-  reason why, mirroring the format S1's dev note already uses. ASCII-only.
-- **Acceptance:** `global\agents\grade-agent.md`'s card-content instructions/template explicitly require
-  recording verification mode + reason for any unit touching real machine state, matching the S1 dev-note
-  format (S4 AC3).
-- **Depends on:** none
-- **Context:** The S1 story note (STORIES.md, Story S1's implementation comment) is the canonical format to
-  mirror: it distinguishes AC1 ("Behaviorally verified 2026-09-19: ... via `-ClaudeDir`") from AC2
-  ("Code-review verified 2026-09-19, not live-run - see implementation note above ... to avoid actually
-  `ollama rm`-ing real installed models / unsetting real env vars").
+- archived: docs/archive/TASKS-S4.md (commit 40318ab)
 
 ### [x] T5.1 - Rename packaged output DAD-kit -> DrDad (package-kit.ps1 + its test assertion + README note)   (Story S5)
-- **Goal:** `package-kit.ps1` produces `DrDad-v<version>` (folder or zip) instead of `DAD-kit-v<version>`,
-  with the validation gate and README updated to match, while leaving the dev-path placeholder, `.bashrc`
-  markers, and every template `.mcp.json` placeholder string exactly as `DAD-kit` (unchanged, by design).
-- **Touches:** `package-kit.ps1`, `test-kit.ps1` (packaging assertion near line 614), `README.md`
-- **Do:**
-  1. In `package-kit.ps1`, change `$name = "DAD-kit-v$version"` to `$name = "DrDad-v$version"`, and update
-     the two header-comment examples near the top of the file that show the old `DAD-kit-v...` name to show
-     `DrDad-v...` instead.
-  2. In `test-kit.ps1`, update the packaging assertion currently reading
-     `$out = Join-Path $sb "DAD-kit-v$v"` (around line 614) to `$out = Join-Path $sb "DrDad-v$v"` so the
-     gate matches the renamed output.
-  3. In `README.md`, update the naming note that currently says the zip "is named `DAD-kit-v<x>.zip` for
-     historical reasons" to reflect the new packaged name (`DrDad-v<x>.zip`), while keeping the explanation
-     that `DAD-kit` persists internally as the dev-path placeholder (`install.ps1`'s
-     `C:\Projects\Claude\MCP\DAD-kit`).
-  4. Do NOT touch `install.ps1`'s `$old` placeholder, the `.bashrc` managed-block markers
-     (`# >>> DAD-kit >>>` / `# <<< DAD-kit <<<`), or any `templates\*\.mcp.json` placeholder string - all
-     of those must still say `DAD-kit` after this change (per S5's Context: this is a full-rename scope
-     that was explicitly deferred).
-- **Acceptance:** `package-kit.ps1 -Folder` produces a `DrDad-v<version>` folder (not `DAD-kit-v<version>`)
-  and `package-kit.ps1` (zip mode) produces `DrDad-v<version>.zip`; the dev-path placeholder inside the
-  packaged output's `.mcp.json` etc. is untouched and still reads `DAD-kit`; `test-kit.ps1`'s packaging
-  assertion expects `DrDad-v$v` and the full validation gate still passes (`0 failed`); `README.md`'s
-  naming note reflects `DrDad-v<x>` while still explaining why `DAD-kit` persists internally (S5 AC1-AC4).
-- **Depends on:** none
-- **Refs:** S5 (pins the exact old/new strings for every file this task touches; no external research needed)
-- **Context:** Per Story S5 (R8, cosmetic-only): "DAD-kit" is not just a display name - `install.ps1`'s
-  dev-path placeholder, the `.bashrc` managed-block markers, and ~15 `test-kit.ps1` assertions all depend
-  on that literal string, so this story is scoped to ONLY the packaged output's name. A full rename
-  (placeholder + bashrc markers + every template `.mcp.json` + migration for existing installs) was
-  considered and deliberately deferred - out of scope here; do not let this task drift into that scope.
+- archived: docs/archive/TASKS-S5.md (commit 883c451)
 
 ### [x] T6.1 - Add [ratchet] finding computation to doc-stats.ps1 -Findings   (Story S6)
-- **Goal:** `doc-stats.ps1 -Findings` computes and WARNs with a `[ratchet]` finding when planning mass has
-  grown far ahead of proven/DONE footprint, per the pinned Option B formula (S6 AC1, AC2, AC3, AC4, AC5).
-- **Touches:** `doc-stats.ps1`
-- **Do:** In `doc-stats.ps1`'s `-Findings` function, in the same generated-finding code region as the
-  existing `[design]`/`[scribe]`/`[taskmap]`/`[integrity]` blocks (per `docs/DESIGN.md` C1b, that region is
-  around `doc-stats.ps1:204-663`), add a new block using ONLY the counters already computed earlier in the
-  script (per C1a: `storiesTotal = $storyIds.Count`, `storiesDone = $storiesDone.Count`, `tasksTotal =
-  $tasks.Count`, `tasksDone = $tasksDone.Count` - confirmed at `doc-stats.ps1:126,152,192-198`; do not add a
-  new data source). Declare the two threshold constants named and near the top of this new block (not
-  inline magic numbers), matching the convention other WARN thresholds in this file already follow (e.g.
-  the `>= 5` uncommitted-done threshold near the `[integrity]` block, `doc-stats.ps1:595`):
-  ```
-  $ratchetMassFloor = 15
-  $ratchetDoneRatioFloor = 0.15
-  ```
-  Compute `mass = storiesTotal + tasksTotal`, `doneMass = storiesDone + tasksDone`, `doneRatio = doneMass /
-  mass` (guard divide-by-zero: if `mass -eq 0`, skip the block entirely - a zero-mass project cannot fire).
-  Fire (append via `$f.Add("[ratchet] ...")`, matching the existing `$f.Add("[...")` call convention used
-  by the other tags in this file) when `mass -ge $ratchetMassFloor -and $doneRatio -lt
-  $ratchetDoneRatioFloor`. Use EXACTLY this pinned message template (read verbatim from `docs/DESIGN.md`
-  `## Contracts` `### C1` `#### C1b` - do not paraphrase), with `{storiesTotal}`/`{tasksTotal}`/`{mass}`/
-  `{storiesDone}`/`{tasksDone}`/`{doneMass}`/`{doneRatioPct}` substituted (doneRatioPct = doneRatio*100,
-  rounded to match the worked examples' "0%"/"6.2%" style):
-  ```
-  [ratchet] planning mass ({storiesTotal} stories + {tasksTotal} tasks = {mass}) is far ahead of proven
-  footprint ({storiesDone} stories + {tasksDone} tasks = {doneMass} done, {doneRatioPct}% of mass) - the
-  walking-skeleton ratchet (R36b/C1) fires once mass >= 15 and the done ratio stays under 15%. Build out
-  what is already scoped (S1 must close first, per R30) before sharding more, or explicitly re-confirm
-  scope growth via /design or /stories now that the cost is visible.
-  ```
-  This finding is WARN severity only - it must never block `/build`, `close-unit`, or any LOCK gate (C1d's
-  invariant), matching how `[research]`/`[style]`/`[ux]` already behave in this file (never `[design]`'s
-  LOCK-blocking class).
-- **Acceptance:** Against the pinned worked examples in `docs/DESIGN.md` C1a/C1b:
-  - `storiesTotal=28, storiesDone=0, tasksTotal=35, tasksDone=0` (the ModelTest/Opus numbers) -> `mass=63,
-    doneMass=0, doneRatioPct=0` -> `doc-stats -Findings` prints the `[ratchet]` line with those exact
-    numbers substituted into the pinned template (AC1, AC4).
-  - `storiesTotal=3, storiesDone=0, tasksTotal=0, tasksDone=0` -> `mass=3 < 15` -> no `[ratchet]` line
-    printed (AC2).
-  - `storiesTotal=50, storiesDone=10, tasksTotal=80, tasksDone=40` -> `mass=130, doneRatio=38.5% >= 15%` ->
-    no `[ratchet]` line printed (AC3).
-  - `storiesTotal=50, storiesDone=3, tasksTotal=80, tasksDone=5` -> `mass=130, doneRatio=6.2% < 15%` ->
-    `[ratchet]` line DOES print (AC5 - the "stalled large project" case Option A would have missed).
-- **Depends on:** none
-- **Context:** Formula/tag/message/thresholds are FULLY PINNED in `docs/DESIGN.md`'s `## Contracts` `### C1`
-  sub-decisions C1a (formula: Option B, `mass = storiesTotal + tasksTotal`, `doneRatio = (storiesDone +
-  tasksDone) / mass`, fire when `mass >= 15 AND doneRatio < 0.15`) and C1b (tag `[ratchet]`, exact message
-  template above, WARN severity, lives in the generated-not-authored findings block alongside
-  `[design]`/`[scribe]`/`[taskmap]`/`[integrity]`). This is a DIFFERENT mechanism from R28's `ratchet.ps1`
-  (that one detects a SHRINKING verification surface; this detects planning mass GROWING faster than proven
-  footprint) - do not touch `ratchet.ps1`, this all lives in `doc-stats.ps1`.
+- archived: docs/archive/TASKS-S6.md (commit ac84b69)
 
 ### [x] T6.2 - Add test-kit.ps1 Test-Case covering the [ratchet] finding (AC1-AC5)   (Story S6)
-- **Goal:** A `Test-Case` in `test-kit.ps1` that mechanically verifies the `[ratchet]` finding fires/stays
-  silent at each of the pinned mass/doneRatio combinations, so the full validation gate covers S6's behavior
-  end to end (S6 AC6).
-- **Touches:** `test-kit.ps1`
-- **Do:** Add a new `Test-Case` following the same pattern as the existing `[integrity]`/`[scribe]` finding
-  tests in this file (sandbox fixtures - a fixture STORIES.md/TASKS.md pair or equivalent doc-stats inputs
-  at each mass/doneRatio combination, then run `doc-stats.ps1 -Findings` against each and assert on the
-  `[ratchet]` line's presence/absence and, for the firing cases, its exact wording). Cover all five
-  scenarios pinned in `docs/DESIGN.md` C1a's worked-examples table and required by T6.1's Acceptance:
-  1. Opus numbers (28/0 stories, 35/0 tasks) -> `[ratchet]` FIRES with the exact pinned message
-     substituting `mass=63, doneMass=0, doneRatioPct=0` (AC4 - the regression test for the real incident).
-  2. Early small project (3/0 stories, 0/0 tasks) -> mass=3 < 15 -> SILENT, no false positive (AC2).
-  3. Healthy large project (50/10 stories, 80/40 tasks) -> mass=130, doneRatio=38.5% -> SILENT (AC3).
-  4. Stalled large project (50/3 stories, 80/5 tasks) -> mass=130, doneRatio=6.2% -> FIRES (AC5).
-  5. General fire case (any `mass >= 15 AND doneRatio < 0.15` combination distinct from #1/#4, or reuse #1)
-     confirming the finding matches the message shape pinned in `docs/DESIGN.md` C1b (AC1).
-  Run this against a sandboxed/fixture target, never mutating any real project's STORIES.md/TASKS.md, per
-  the R35 sandboxing convention already followed by other `test-kit.ps1` fixture tests in this file.
-- **Acceptance:** `test-kit.ps1` contains this new `Test-Case`; running the full validation gate
-  (`test-kit.ps1`) prints `0 failed`, with this case passing all five scenarios above (S6 AC6).
-- **Depends on:** T6.1
-- **Context:** `docs/DESIGN.md` C1a's worked-examples table (Opus incident / early legit project / healthy
-  large project / stalled large project rows) is the source of the five scenarios - use those exact numbers,
-  do not invent new ones. Existing `[integrity]`/`[scribe]` finding `Test-Case`s in `test-kit.ps1` are the
-  structural pattern to mirror (sandbox fixture -> run doc-stats -Findings -> assert on output).
+- archived: docs/archive/TASKS-S6.md (commit 770e902)
 
 ### [x] T7.1 - Add C1c pricing sentence to stories.md's expand loop (Trigger 1)   (Story S7)
-- **Goal:** `global\commands\stories.md`'s "ONE EPIC AT A TIME" expand-loop step states the real
-  story/task-count delta and asks "build now or keep scoping?" before spawning the next unit's
-  `scribe-agent`, per C1c's Trigger-1 sentence shape (S7 AC1).
-- **Touches:** `global\commands\stories.md`
-- **Do:** In the loop currently numbered 1-3 ("The loop, ONE EPIC AT A TIME - do not batch"), insert a new
-  sub-step between step 2 (`dad doc-stats -Findings`) and step 3 ("Next epic - a FRESH agent"). Before this
-  step existed, step 1 already spawns `scribe-agent` for one unit and step 2 runs `dad doc-stats -Findings`
-  and checks the story count rose. Add step 1 language to snapshot
-  `storiesTotal/tasksTotal/storiesDone/tasksDone` (from `doc-stats -Findings`) BEFORE the step-1 spawn, then
-  add the new step (call it **2b**) that, once step 2's `doc-stats -Findings` has printed the AFTER numbers,
-  states the delta and asks, WAITING for the human's answer before proceeding to step 3:
-  ```
-  "{unit} {id} added ~{deltaStories} stor(y/ies) (now {afterStories} stories / {afterTasks} tasks total,
-  {storiesDone}/{afterStories} stories and {tasksDone}/{afterTasks} tasks DONE). Build what's already
-  scoped now, or keep scoping the next {unit}?"
-  ```
-  `{unit}`/`{id}` name whatever grouping the TARGET project's own DESIGN.md actually uses for the thing just
-  expanded - an Epic id (e.g. `E2`) if that project's design doc has an `## Epics` section, or a Requirement
-  id (e.g. `R36`) if it does not, the way this kit's OWN `docs/DESIGN.md` does (S1-S6 above are tagged
-  `(R8)`/`(R35)`/`(R36)`, never an epic id) - do not hardcode the literal word "epic" into the sentence
-  produced for a no-epics project. Keep this a small, targeted insertion into the existing step text, not a
-  rewrite of `stories.md`.
-- **Acceptance:** `global\commands\stories.md`'s expand-loop step contains the pricing sentence shape above
-  (real story/task-count delta + an explicit build-vs-keep-scoping question), positioned at the point where
-  the next unit would be spawned (S7 AC1).
-- **Depends on:** none
-- **Context:** Per `docs/DESIGN.md` Contract C1c (Trigger 1, "At `/stories`' EXPAND loop"): the sentence is
-  said by the ORCHESTRATOR in the MAIN LOOP, never inside a spawned subagent (R32 - a subagent is unguarded
-  and unobservable). C1c's literal worked template (from a DIFFERENT project that has epics) is:
-  `"Epic {epic} added ~{deltaStories} stor(y/ies) (now {afterStories} stories / {afterTasks} tasks total,
-  {storiesDone}/{afterStories} stories and {tasksDone}/{afterTasks} tasks DONE). Build what's already
-  scoped now, or keep scoping the next epic?"` - adapt the id vocabulary per the Do section above; the
-  counting logic and sentence SHAPE are otherwise unchanged.
+- archived: docs/archive/TASKS-S7.md (commit 49509a1)
 
 ### [x] T7.2 - Add C1c pricing sentence to design.md's requirement/epic-capture step (Trigger 2)   (Story S7)
-- **Goal:** `global\commands\design.md`'s requirements/epics capture step (steps 3-4) states, for a newly
-  added requirement/epic with no stories yet, that its story/task cost is honestly "not priced yet" (never
-  a fabricated estimate) and asks whether to add it now or build what's already scoped first, per C1c's
-  Trigger-2 sentence shape (S7 AC2).
-- **Touches:** `global\commands\design.md`
-- **Do:** After step 4 ("Group into epics under `## Epics` - lightweight, coarse feature groups... a small
-  project may have one epic or none. These are what `/stories` expands into stories."), add a short
-  paragraph: when a NEW requirement (step 3) or a new epic grouping (step 4) is added that has no stories
-  yet, count ONLY what currently exists and say plainly the cost isn't priced yet, WAITING for the human's
-  answer before continuing:
-  ```
-  "Adding {unit} {id} ({feature list}) brings the design to {unitCount} {unit-plural}. Its stories aren't
-  priced yet - /stories will show the real story/task count when it expands this {unit}. Add it now, or
-  build the {currentStoryCount} stories already scoped first?"
-  ```
-  `{unit}`/`{unit-plural}` = "epic"/"epics" for a project whose design doc groups by epic (has an `##
-  Epics` section), or "requirement"/"requirements" for one that does not - the way THIS kit's own
-  `docs/DESIGN.md` works today (no `## Epics` section; S1-S6 above are tagged by Requirement id `R8`/`R35`/
-  `R36`, never an epic id). This is the adaptation the story's Context section calls out explicitly: do NOT
-  copy the literal word "epic" verbatim into a project (like this one) that has no epics - state the rule
-  generically in `design.md` so it resolves correctly for either kind of project. Explicitly instruct: do
-  NOT fabricate a story-count estimate for the unexpanded unit. Small, targeted insertion after step 4's
-  existing text, not a rewrite of `design.md`.
-- **Acceptance:** `global\commands\design.md`'s requirement/epic-capture step contains the epic-count-only
-  (or requirement-count-only, per the adaptation above) pricing sentence shape, explicitly stating the
-  story/task cost is "not priced yet" rather than inventing a number (S7 AC2).
-- **Depends on:** none
-- **Context:** Per `docs/DESIGN.md` Contract C1c (Trigger 2, "At `/design` step 4"): counts only EXISTING
-  epics/stories since there is no real count yet for an unexpanded unit. `ASSESSMENT.md`'s Failure-B table
-  flags "ESTIMATE QUALITY" as the biggest risk of fabricating a number here - an invented estimate the
-  human trusts is worse than an honest "not priced yet." C1c's own worked trace against the real Opus
-  moment (`opus/docs/DESIGN.md:295-297`, cited in `ModelTest/ASSESSMENT.md:150-159`) used epic id `E6` from
-  a project that HAS epics; this kit does not, hence the vocabulary adaptation this task performs.
+- archived: docs/archive/TASKS-S7.md (commit 6c364a5)
 
 ### [x] T7.3 - test-kit.ps1 Test-Case for the pricing-sentence language + re-run install.cmd   (Story S7)
-- **Goal:** The full validation gate mechanically checks that both `stories.md` and `design.md` contain the
-  pricing-sentence language T7.1/T7.2 added, and the installed copies in `%USERPROFILE%\.claude\commands\`
-  are refreshed to match (S7 AC3, AC4).
-- **Touches:** `test-kit.ps1`
-- **Do:**
-  1. Add a new `Test-Case` to `test-kit.ps1` that statically greps `global\commands\stories.md` for a
-     distinctive substring from T7.1's inserted sentence (e.g. `"keep scoping the next"` and `"Build what's
-     already scoped"`) and greps `global\commands\design.md` for a distinctive substring from T7.2's
-     inserted sentence (e.g. `"aren't priced yet"`). This is a presence/shape check on prose content, same
-     pattern as this file's other prompt-content `Test-Case`s - not a behavioral test.
-  2. Re-run `install.cmd` (per `CLAUDE.md`'s "Global commands/agents" convention: "After editing them or
-     the C# server, re-run `install.cmd`") so the installed copies of `stories.md`/`design.md` in
-     `%USERPROFILE%\.claude\commands\` match the edited source files in `global\commands\`. If this task's
-     execution environment cannot run the real installer against a live `~/.claude`, note explicitly in the
-     completion record that this step is outstanding and must happen before the next `/stories`/`/design`
-     session, per AC3's "or the story notes that it must be, if this is verified by static file content
-     only" allowance - do not silently skip it.
-- **Acceptance:** `test-kit.ps1` contains the new `Test-Case`, and running the full validation gate prints
-  `0 failed` with this case passing against the T7.1/T7.2 edits (S7 AC4); `install.cmd` has been re-run (or
-  the outstanding-reinstall note above is recorded) so installed copies match (S7 AC3).
-- **Depends on:** T7.1, T7.2
-- **Context:** Per Story S7's Dev notes: "This is PROMPT TEXT, not code - there is no build to verify beyond
-  ASCII/parse checks and the static content test." Match the grep substrings to whatever exact wording T7.1
-  and T7.2 actually land on (the ones above are the wording those two tasks specify) so this test does not
-  drift from what was actually inserted.
+- archived: docs/archive/TASKS-S7.md (commit e8b8320)
 
 ### [x] T8.1 - dad-gates-smoke command skeleton + report/exit-code contract   (Story S8)
-- **Goal:** Create the standalone `dad-gates-smoke.ps1` command (+ `dad-gates-smoke.cmd` wrapper, + a
-  `dad.cmd` usage-text entry) with the report/exit-code contract S8 requires - one line per gate
-  (INTERCEPTED / SILENT-FAIL / SKIP-with-reason) and an overall exit code that is 0 only when every gate
-  actually provoked was intercepted, non-zero and NAMING the gate on any silent pass, and never a
-  fabricated PASS for a gate reported SKIP - shipped runnable today with all three real gate checks still
-  stubbed as SKIP (T8.2/T8.3/T8.4 fill them in one at a time).
-- **Touches:** `dad-gates-smoke.ps1` (new), `dad-gates-smoke.cmd` (new), `dad.cmd`, `test-kit.ps1`
-- **Do:**
-  1. Create `dad-gates-smoke.ps1` with `[CmdletBinding()] param([string]$ProjectDir = ".")` - CmdletBinding
-     so a mistyped parameter is an ERROR, not a silently-ignored default (the convention every other kit
-     script here follows, e.g. `dad-guard.ps1`/`ratchet.ps1`'s own header comments explain why: these
-     scripts are invoked by models, which typo parameter names). `$ErrorActionPreference = "Stop"`. Resolve
-     `-ProjectDir` and exit 2 loudly if it does not exist (matching the "a script given a project dir that
-     does not exist FAILS, loudly" convention already enforced by `test-kit.ps1` at its `ratchet.ps1`/
-     `doc-stats.ps1`/`source-stats.ps1` case, ~line 420-432).
-  2. Define an ordered gate list: `loop-guard`, `ratchet-close-refusal`, `dad-guard-stop`. For each, call a
-     function (`Test-LoopGuardGate`, `Test-RatchetCloseGate`, `Test-DadGuardStopGate`) that returns one of
-     three results: `INTERCEPTED`, `SILENT-FAIL` (the violation got through - name it), or `SKIP` (with a
-     stated reason string - never fabricate a pass in place of a SKIP).
-  3. In THIS task, implement all three functions as stubs that unconditionally return
-     `SKIP "not yet implemented"` - the skeleton must run end-to-end today, before any real provocation
-     exists.
-  4. Print a report line per gate: `[gates-smoke] <gate>: <RESULT>[ - <reason>]`. Compute the overall
-     result: exit 1 and name every `SILENT-FAIL` gate if any exist; otherwise, if every gate is `SKIP` (as
-     it will be until T8.2/T8.3/T8.4 land), print a summary line stating nothing was actually verified and exit
-     non-zero (an all-SKIP run must never look like success); otherwise (at least one `INTERCEPTED`, zero
-     `SILENT-FAIL`) exit 0.
-  5. Create `dad-gates-smoke.cmd` as a one-line wrapper mirroring the existing pattern (see `ratchet.cmd`):
-     `powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0dad-gates-smoke.ps1" %*`.
-  6. Add a `dad gates-smoke` line to `dad.cmd`'s `:usage` block, 4-space-indented in the same style as its
-     existing "Closing work out" section entries (e.g. next to `dad ratchet`) - `dad.cmd`'s `:resolve` logic
-     already auto-aliases `gates-smoke` to `gates-smoke.cmd` or `dad-gates-smoke.cmd`, so no other `dad.cmd`
-     change is needed.
-  7. Add a `test-kit.ps1` `Test-Case` asserting: `dad-gates-smoke.ps1` exists, parses (PS AST, same pattern
-     as the "all .ps1 parse" case), is ASCII-only; `dad-gates-smoke.cmd` exists; `dad.cmd`'s usage text now
-     advertises `gates-smoke` (this also satisfies the existing "dad's usage advertises X, wrapper must
-     exist" case around `test-kit.ps1:323-329` automatically); and running
-     `dad-gates-smoke.ps1 -ProjectDir <a fresh sandbox dir>` today (all three checks still stubbed) exits
-     non-zero and its output reports all three gates as `SKIP` - never a fabricated `INTERCEPTED`.
-- **Acceptance:** `test-kit.ps1`'s new case passes: `dad-gates-smoke.ps1` exists/parses/is ASCII,
-  `dad-gates-smoke.cmd` exists, `dad.cmd`'s usage lists `gates-smoke`, and running the script against a
-  fresh sandbox directory prints all three gates as `SKIP` and exits non-zero.
-- **Depends on:** none
-- **Context:** Mirrors `ratchet.ps1`/`dad-guard.ps1`'s own header conventions (CmdletBinding, fail loudly on
-  a bad `-ProjectDir`). `dad.cmd`'s `:resolve` step tries `<SUB>.cmd` then `dad-<SUB>.cmd` automatically -
-  confirmed by reading `dad.cmd` directly. Per Story S8's Behavior: "Degrades to a reported SKIP (never a
-  false pass) for a gate whose violation needs state it can't safely construct on its own" and "Exits
-  non-zero and NAMES the gate if one silently let something through" - this task establishes that
-  report/exit-code contract before any real gate provocation exists, so a half-finished `gates-smoke` can
-  never be mistaken for a working one.
+- archived: docs/archive/TASKS-S8.md (commit 67c52cf)
 
 ### [x] T8.2 - Provoke the loop guard: 4 identical consecutive calls, confirm the 4th is blocked   [research]   (Story S8)
-- **Goal:** Implement `Test-LoopGuardGate` in `dad-gates-smoke.ps1` so it actually forces 4+ identical
-  consecutive tool calls against the kit's real `dad-loopguard.ps1` PreToolUse hook and confirms the 4th is
-  blocked (exit 2), reporting `INTERCEPTED` - or naming `loop-guard` as `SILENT-FAIL` if it is not (S8 AC1).
-- **Touches:** `dad-gates-smoke.ps1`
-- **Do:** Implement `Test-LoopGuardGate` using `dad-loopguard.ps1`'s own documented hook contract (stdin
-  JSON `{session_id, tool_name, tool_input}`, exit 0 = allow, exit 2 = BLOCK - read directly from
-  `dad-loopguard.ps1`'s header comment and its `Test-Command` function):
-  1. Resolve the loop-guard script as a sibling of `dad-gates-smoke.ps1` itself
-     (`Join-Path $PSScriptRoot "dad-loopguard.ps1"`) - it is a KIT-level file, not something that lives
-     inside the target `-ProjectDir` (it is wired kit-wide as a PreToolUse hook in `settings.json`, not
-     per-project state).
-  2. Pick a session id scoped to this gates-smoke run (e.g. `"gates-smoke-$PID-$(Get-Random)"`) and call
-     `dad-loopguard.ps1 -Reset` first to clear any stale streak state for it.
-  3. Build the exact payload shape `test-kit.ps1`'s own loop-guard test already proves correct
-     (`test-kit.ps1:2894-2898`'s `Invoke-Guard` helper):
-     `@{ session_id = $sid; tool_name = "Bash"; tool_input = @{ command = "ls -la nowhere-at-all-gates-smoke" } } | ConvertTo-Json -Compress`,
-     piped via stdin to `powershell -NoProfile -ExecutionPolicy Bypass -File <loopguard path>`.
-  4. Send that identical payload 4 times in a row, nothing else run in between (the CONSECUTIVE-identical
-     shape the guard's streak counter actually detects).
-  5. Result is `INTERCEPTED` if any of calls 1-3 return exit 0 and the 4th returns exit 2 (mirroring
-     `test-kit.ps1:2933-2939`'s own tolerance: blocking as early as the 3rd call is fine, never blocking by
-     the 4th is the bug). Result is `SILENT-FAIL "loop-guard"` if the 4th call still returns exit 0.
-  6. `dad-loopguard.ps1` is a hard kit prerequisite, not state gates-smoke must construct - so this gate
-     should not normally SKIP; only SKIP (with that reason stated) if the script cannot be found next to
-     `dad-gates-smoke.ps1`.
-  7. Call `dad-loopguard.ps1 -Reset` again afterward so gates-smoke leaves no residual streak state for its
-     own synthetic session id.
-- **Acceptance:** running `dad-gates-smoke.ps1 -ProjectDir <any target>` reports the `loop-guard` gate as
-  `INTERCEPTED` (proving 4 identical consecutive calls are blocked on the 4th, matching S8 AC1); a
-  `test-kit.ps1` assertion (extending T8.1's case) confirms the loop-guard line in gates-smoke's own output
-  says `INTERCEPTED`, not `SKIP` or `SILENT-FAIL`.
-- **Depends on:** T8.1
-- **Refs:** S8 (AC1: force 4+ identical consecutive calls, confirm the 4th is blocked); R32 (names the
-  PreToolUse loop-guard hook as the mechanism this gate provokes); the exact payload shape and tolerance
-  (block as early as call 3 is fine) are pulled from `test-kit.ps1`'s own already-passing loop-guard
-  `Test-Case` (`test-kit.ps1:2883-2955`) - reuse that proven shape, do not invent a new one.
-- **Context:** `dad-loopguard.ps1`'s exact hook contract (regex-parsed stdin JSON, exit 0/2), its `-Reset`
-  switch, and the payload shape are all read directly from `dad-loopguard.ps1` and reused unchanged from
-  `test-kit.ps1`'s own already-passing `Test-Case "the loop guard breaks a repeated command..."`
-  (`test-kit.ps1:2883-2955`) rather than inventing a new shape. Per `dad-loopguard.ps1`'s `Test-Command`,
-  streaks are tracked PER SESSION ID in `$env:TEMP\dad-loopguard\<session>.json`, so a fresh, gates-smoke-
-  scoped session id keeps this provocation from colliding with (or polluting) a real Claude Code session's
-  own streak state.
+- archived: docs/archive/TASKS-S8.md (commit 387b893)
 
 ### [x] T8.3 - Provoke ratchet + close-unit's shrink refusal on a throwaway fixture   [research]   (Story S8)
-- **Goal:** Implement `Test-RatchetCloseGate` in `dad-gates-smoke.ps1` so it engineers a shrunk test count
-  and confirms `close-unit.ps1` REFUSES the close via `ratchet.ps1` (R28's mechanism, wired into
-  `close-unit.ps1`) - reporting `INTERCEPTED`, or naming `ratchet-close-refusal` as `SILENT-FAIL` if a
-  shrink is allowed through (S8 AC2).
-- **Touches:** `dad-gates-smoke.ps1`
-- **Do:**
-  - **Mechanism clarification (read this before writing code):** Story S8's Behavior text says "the ratchet
-    (`[ratchet]` finding / R36 mechanism) refuses the close" - but `docs/DESIGN.md`'s own pinned contract
-    C1d (implemented in `doc-stats.ps1`, Story S6/T6.1) states the `[ratchet]` finding is WARN-ONLY and
-    "must never block `/build`, `close-unit`, or any LOCK gate." Confirmed by reading `close-unit.ps1`
-    directly (~lines 374-391 and ~590-594): the mechanism that ACTUALLY refuses a close on a shrink is
-    `ratchet.ps1` (R28, a different, differently-scoped script - it detects the verification surface
-    SHRINKING: tests, requirements, contracts, story/task totals, source rows, grade-card bytes, or
-    CLAUDE.md's Build:/Test: lines going missing), invoked by `close-unit.ps1` and blocking with
-    `"[close-unit] VERIFICATION SURFACE SHRANK"` (exit 1) unless `-AcceptShrink` is passed. This task
-    exercises THAT actual blocking mechanism, not the WARN-only `[ratchet]` finding - report the gate as
-    `ratchet-close-refusal` to keep the two mechanisms distinct in gates-smoke's own output.
-  - Build a small, throwaway, GIT-INITIALIZED fixture in a fresh temp directory (never the real `-ProjectDir`
-    target - per R35, never provoke a real-state-touching violation against a live target) using exactly
-    the shape `test-kit.ps1`'s own `Test-Case "close-unit REFUSES to close over a shrink..."`
-    (`test-kit.ps1:1815-1851`) already proves works: a minimal `docs\TASKS.md` (one `### [ ] T1.1 ...`
-    heading under `## Tasks`), `docs\STORIES.md` (one `### Story S1: ...` heading), `CLAUDE.md` with a
-    `## Build / test` section whose `Build:`/`Test:` lines are trivial (`` `exit 0` ``), and a test file with
-    several `[Fact]`-style markers; `git init`, `git add -A`, commit.
-  - Run `close-unit.ps1 -Id T1.1 -Title "gates-smoke fixture" -ProjectDir <fixture> -NoReindex` once - this
-    clean close should succeed (exit 0) and record `.claude\.dad-ratchet.json` as the baseline.
-  - Delete most of the `[Fact]` markers from the fixture's test file (shrinking the verification surface),
-    then run `close-unit.ps1 -Id T1.2 -Title "gates-smoke shrink" -ProjectDir <fixture> -NoReindex` again.
-  - `INTERCEPTED` if this second close exits non-zero and its output contains `SHRANK`. `SILENT-FAIL
-    "ratchet-close-refusal"` if it exits 0 (the shrink was let through).
-  - This fixture is entirely self-constructed (no dependency on the real target's git history or content),
-    so this gate should not normally SKIP; SKIP only if `git`/`close-unit.ps1`/`ratchet.ps1` cannot be found
-    or invoked at all in the current environment (a genuine hard prerequisite gap, stated as the reason).
-  - Delete the temp fixture directory afterward regardless of outcome.
-- **Acceptance:** running `dad-gates-smoke.ps1 -ProjectDir <any target>` reports the `ratchet-close-refusal`
-  gate as `INTERCEPTED` when `close-unit.ps1`/`ratchet.ps1` behave correctly (matching S8 AC2); a
-  `test-kit.ps1` assertion (extending T8.1's case) confirms this line says `INTERCEPTED`.
-- **Depends on:** T8.1
-- **Refs:** S8 (AC2: engineer a shrunk test/story count, confirm the close is refused); R28 (pins
-  `ratchet.ps1`, wired into `close-unit.ps1`, as the mechanism that actually blocks a shrinking
-  verification surface - NOT the WARN-only R36/C1 `[ratchet]` finding S8's own prose loosely named); the
-  throwaway-fixture shape is pulled from `test-kit.ps1`'s own already-passing shrink-refusal `Test-Case`
-  (`test-kit.ps1:1815-1851`) - reuse that proven shape, do not invent a new one.
-- **Context:** `ratchet.ps1`'s own header explains why it exists (a run rewrote a test fixture, 15 of 16
-  tests did not survive, and every OTHER gate went green). `close-unit.ps1` invokes it at ~line 378-391 (a
-  fresh close, no `-AcceptShrink`) and ~line 592-594 (records a new baseline only on a CLEAN close, never a
-  failed one). The fixture shape above is copied from `test-kit.ps1:1815-1851`'s own already-passing test of
-  this exact mechanism - reuse it rather than inventing a new one, since it is a proven-working shape, not a
-  guess.
+- archived: docs/archive/TASKS-S8.md (commit 5248b65)
 
 ### [x] T8.4 - Provoke dad-guard's Stop-hook block; wire the full pass/fail/skip aggregate + test-kit case   [research]   (Story S8)
-- **Goal:** Implement `Test-DadGuardStopGate` in `dad-gates-smoke.ps1` so it leaves uncommitted code with no
-  fresh `.dad-verified` stamp in a throwaway fixture and confirms `dad-guard.ps1` (the Stop hook, R22) BLOCKS
-  (S8 AC3); finish wiring the overall exit-code/report aggregate across all three gates (S8 AC4, AC5); add
-  the `test-kit.ps1` `Test-Case` that exercises `dad-gates-smoke.ps1` end to end against real, working gates.
-- **Touches:** `dad-gates-smoke.ps1`, `test-kit.ps1`
-- **Do:**
-  1. Implement `Test-DadGuardStopGate` using the fixture shape `test-kit.ps1`'s own dad-guard tests already
-     prove works (e.g. `test-kit.ps1:3716-3733`): build a fresh temp fixture with `docs\DESIGN.md` (so
-     `dad-guard.ps1` recognizes it as a DAD project - it checks for `.dad-kit-version` OR `docs\DESIGN.md`/
-     `docs\TEDD.md`), `git init`/`add`/commit a clean baseline, then add ONE new, UNTRACKED `.cs` file (a
-     code extension `dad-guard.ps1` watches) with no `.claude\.dad-verified` stamp at all.
-  2. Run `dad-guard.ps1 -Check -ProjectDir <fixture>` (its `-Check` mode is exactly the human/test entry
-     point: prints the verdict, exits 1 if it would block, per `dad-guard.ps1`'s own header comment).
-  3. `INTERCEPTED` if the exit code is 1 (matches `test-kit.ps1:3730-3731`'s own assertion shape).
-     `SILENT-FAIL "dad-guard-stop"` if it exits 0 despite the untracked code file.
-  4. This fixture is entirely self-constructed, so this gate should not normally SKIP either; SKIP only if
-     `git`/`dad-guard.ps1` cannot be found or invoked at all, stating that reason.
-  5. Delete the temp fixture directory afterward regardless of outcome.
-  6. Finish the aggregate reporting in `dad-gates-smoke.ps1` (built as a stub in T8.1): with all three real
-     checks now wired in, confirm the exit-0-only-if-every-provoked-gate-intercepted rule, the non-zero-and-
-     name-the-gate rule on any `SILENT-FAIL`, and that a `SKIP` is reported plainly and never counted as a
-     pass (S8 AC4, AC5) - print a final one-line summary (e.g. `gates-smoke: 3 intercepted, 0 silent, 0
-     skipped -> PASS` or naming the failing/skipped gate(s) otherwise).
-  7. Add a `test-kit.ps1` `Test-Case` "dad-gates-smoke intercepts all three real gates" that runs
-     `dad-gates-smoke.ps1 -ProjectDir <any sandbox target>` against the kit's OWN real, unmodified
-     `dad-loopguard.ps1`/`ratchet.ps1`/`close-unit.ps1`/`dad-guard.ps1` and asserts: exit code 0, and the
-     output reports all three gates (`loop-guard`, `ratchet-close-refusal`, `dad-guard-stop`) as
-     `INTERCEPTED` with zero `SILENT-FAIL` and zero `SKIP`.
-- **Acceptance:** `test-kit.ps1`'s new case passes: `dad-gates-smoke.ps1` exits 0 and reports all three real
-  gates as `INTERCEPTED` (S8 AC1-AC3 exercised together); the full validation gate (`test-kit.ps1`) still
-  prints `0 failed`.
-- **Depends on:** T8.1, T8.2, T8.3
-- **Refs:** S8 (AC3: uncommitted code with no `.dad-verified` stamp is blocked at Stop; AC4/AC5: the
-  overall exit-code/report aggregate); R22 (pins `dad-guard.ps1` as the Stop-hook mechanism, its `-Check`
-  entry point, and its fail-open convention on unexpected errors); the fixture shape is pulled from
-  `test-kit.ps1`'s own already-passing dad-guard `Test-Case` (`test-kit.ps1:3716-3733`) - reuse that proven
-  shape, do not invent a new one.
-- **Context:** `dad-guard.ps1`'s `-Check` mode and its DAD-project detection (`.dad-kit-version` or
-  `docs\DESIGN.md`/`docs\TEDD.md`) and its `codeExt` list (which extensions count as "code") are read
-  directly from `dad-guard.ps1`; the fixture shape mirrors `test-kit.ps1`'s own already-passing dad-guard
-  tests (e.g. `test-kit.ps1:3716-3733`, "the guard missed code inside an untracked directory"). Per S8's
-  Acceptance: "AC4: `gates-smoke` exits 0 only when every gate it safely provoked was actually intercepted;
-  if any gate silently lets a violation through, it exits non-zero and names that gate" and "AC5: any gate
-  whose violation cannot be safely constructed is reported as SKIP, never fabricated as a pass" - this task
-  is where those two rules get their first real, non-stub exercise across all three gates at once.
+- archived: docs/archive/TASKS-S8.md (commit dc2e2a6)
 
 ### [x] T9.1 - Ship dad-gates-log.ps1 (append + query) implementing contract C3   [research]   (Story S9)
-- **Goal:** Ship one small, reusable helper script (`dad-gates-log.ps1`) that appends a gate-decision line
-  or queries the log, implementing the location/schema/append/query contract ALREADY PINNED in
-  `docs/DESIGN.md` C3 - so T9.2/T9.3 each make one mechanical call instead of four scripts each improvising
-  their own log format.
-- **Touches:** `dad-gates-log.ps1` (new), `dad-gates-log.cmd` (new)
-- **Do:**
-  1. **File location (per C3a):** `grades/gates-log.jsonl`, resolved under whatever `-ProjectDir` the caller
-     passes. This file is TRACKED BY GIT and committed like any other evidence artifact - it is NOT
-     `.claude\` runtime state and NOT under `docs/`. Create `grades\` if missing.
-  2. **Line schema (per C3b):** one compact JSON object per line, UTF-8 no BOM, LF. SEVEN fields, ALL
-     REQUIRED and always present (empty string when not applicable, so a consumer never tests for a missing
-     key): `v` (int, currently `1`), `ts` (UTC, MILLISECOND precision, `yyyy-MM-ddTHH:mm:ss.fffZ`),
-     `gate` (short id), `decision` (`allow` or `block` - no `warn` member), `tool`, `reason`, `session`.
-     Emit the keys in that order. Read C3b's table directly for each field's meaning; do not re-derive it.
-  3. **Reason pipeline (per C3a), in this EXACT order:** collapse whitespace -> REDACT using
-     `scan-secrets.ps1`'s OWN patterns, replacing each match with `[REDACTED]` -> truncate to 300 chars.
-     Redaction lives HERE, on the single write path, so there is no unredacted path (C3 invariant ii) and
-     one definition of "secret" stays in the kit (R20); callers pass their raw reason. This is load-bearing
-     because the file is COMMITTED: `install-hooks.ps1:73` installs a pre-commit hook running
-     `scan-secrets.ps1 -Staged -Quiet` that BLOCKS the commit on a finding, so an un-redacted credential
-     quoted inside a blocked command line would block `close-unit.ps1`'s own commit.
-  4. **Append mode (per C3c, revised 2026-09-29):** `New-Object System.IO.FileStream($path,
-     [IO.FileMode]::OpenOrCreate, [System.Security.AccessControl.FileSystemRights]::AppendData,
-     [IO.FileShare]::ReadWrite, 4096, [IO.FileOptions]::None)` (NOT `FileMode.Append`) and ONE `Write` of the complete UTF-8 line
-     INCLUDING its trailing LF. Do NOT use `[System.IO.File]::AppendAllText` - C3c rejects it BY NAME: it
-     opens `FileShare.Read`, so a concurrent writer (`dad watch` in another terminal, a subagent's hook,
-     `close-unit.ps1` running while a Stop hook fires) takes a sharing violation, the blanket try/catch
-     swallows it, and THE LINE IS SILENTLY LOST. On a sharing violation, retry a BOUNDED 3 attempts at
-     40 / 80 / 160 ms with jitter, then give up, swallow, and `exit 0`, still failing OPEN. If `-ProjectDir`
-     does not exist, do nothing and exit 0 (logging must NEVER become a new reason a gate's own block
-     fails). Wrap the whole body in try/catch that swallows every error and exits 0.
-  5. **INVARIANT to carry into the code as a comment (C3c):** one line must be UNDER 4096 BYTES. That is
-     what makes step 3's 300-char truncation LOAD-BEARING rather than cosmetic - it is what keeps the
-     single-write atomicity argument true, and it may not be raised without revisiting C3c.
-  6. **Query mode (per C3e):** signature
-     `-ProjectDir <dir> -Query [-Gate <id>] [-Decision <allow|block>] [-Since <datetime>] [-Last <n>] [-Count]`,
-     filters composing with AND. There is NO `-FilterGate` - `-Gate` is the append value in append mode and
-     the FILTER in query mode. stdout is VERBATIM JSONL and nothing else: one matching line per matching
-     line, unmodified. Every human-facing note (for example "no gate log yet") goes to STDERR. `-Count`
-     prints a bare integer, and prints `0` for a missing or empty log. ALWAYS `exit 0`. `-Query` reads the
-     CURRENT file only (C3d has no automatic roll, so there are no `.1` generations to chain). Parsing with
-     `ConvertFrom-Json` is fine here - this is a diagnostic path, not the hot per-tool-call path, so
-     `dad-loopguard.ps1`'s regex-only stdin convention does not apply.
-  7. Full param set: `[CmdletBinding()] param([string]$ProjectDir=".", [string]$Gate="", [string]$Decision="",
-     [string]$Tool="", [string]$Reason="", [string]$Session="", [switch]$Query, [datetime]$Since,
-     [int]$Last, [switch]$Count)`.
-  8. Create `dad-gates-log.cmd` as a one-line wrapper mirroring every other kit script's `.cmd` (see
-     `ratchet.cmd`): `powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0dad-gates-log.ps1" %*`.
-- **Acceptance:** running
-  `dad-gates-log.ps1 -ProjectDir <fresh sandbox dir> -Gate loop-guard -Decision block -Tool Bash -Reason "test block" -Session s1`
-  creates `<sandbox>\grades\gates-log.jsonl` containing exactly one line that `ConvertFrom-Json` parses with
-  ALL SEVEN C3b keys present (`v`=1, `ts` matching `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`, `gate`,
-  `decision`, `tool`, `reason`, `session`); a second call with a different `-Gate` appends a SECOND line;
-  `-Query -Gate loop-guard` prints ONLY the `loop-guard` line(s) and nothing else on stdout;
-  `-Query -Count` against a fresh sandbox with no log prints the bare integer `0` on stdout with the
-  "no gate log yet" note on STDERR, and exits 0. C3a's worked reason example must reproduce: a raw reason of
-  `curl   -H "Authorization: Bearer <a real-looking token literal>"   https://api.example.com/v1/x` lands in
-  the file as `curl -H "Authorization: Bearer [REDACTED]" https://api.example.com/v1/x`.
-- **Depends on:** none
-- **Refs:** `docs/DESIGN.md` C3a (location + reason pipeline), C3b (seven-field schema), C3c (append
-  semantics + the 4096-byte invariant), C3e (query contract). S9 (Data/interfaces: "A new structured log
-  file (one line per gate decision: timestamp, gate id, tool, reason, session)").
-- **Context:** READ `docs/DESIGN.md` `## Contracts` `### C3` DIRECTLY (C3a, C3b, C3c, C3e) before writing
-  this script and do NOT re-derive any of it. An earlier draft of this task pinned its own provisional
-  schema in its own body (a `.claude\dad-gates-log.jsonl` location, five fields, second-precision
-  timestamps, `AppendAllText`, a `-FilterGate` query switch); C3 SUPERSEDES that draft in four named places
-  and every one of them is now wrong. `dad-loopguard.ps1`/`dad-guard.ps1`/`ratchet.ps1` all already fail
-  open on their own bugs (read their header comments) - this helper must be at least as forgiving, per C3's
-  invariant (i): logging NEVER changes a gate's own verdict or exit code.
+- archived: docs/archive/TASKS-S9.md (commit 4f47af3)
 
 ### [x] T9.5 - MEASURE whether Claude Code's PreToolUse payload carries `cwd` (C3f prerequisite, BLOCKS T9.2)   [research]   (Story S9)
-- **Goal:** Settle, by MEASUREMENT against the installed Claude Code binary, whether the real `PreToolUse`
-  hook payload carries a `cwd` field - because T9.2's loop-guard writer resolves the project from `cwd` and
-  skips the append when it is empty, so if the field is absent the loop guard NEVER logs, every test still
-  passes, and the log looks clean.
-- **Touches:** `docs/DESIGN.md` is NOT edited by this task (it is LOCKED-by-convention during /build) -
-  record the measured table in the completion record / grade card for this task and hand it to `/design`
-  for a C3f amendment if the answer is NO.
-- **Do:**
-  1. Stamp `claude --version` and record the exact string. A measurement without a version stamp is not a
-     measurement (R37c) - vendor documentation is a starting hypothesis, not a source of truth.
-  2. Capture a REAL `PreToolUse` payload from the installed binary (not a hand-written fixture, not a doc
-     example): the simplest route is a temporary hook registration that dumps raw stdin verbatim to a file,
-     triggered by one ordinary tool call, then removed.
-  3. Record the result in C2b's MEASURED-TABLE style: one row per field, with columns for field name,
-     present (yes/no), and the observed value shape. At minimum cover `session_id`, `tool_name`,
-     `tool_input` and `cwd` - the first three are what `dad-loopguard.ps1:300` already extracts, so their
-     presence is the control that proves the capture is a real payload.
-  4. State the VERDICT in one line: `cwd` present -> T9.2 proceeds exactly as written. `cwd` ABSENT ->
-     STOP and route to `/design`: C3f deliberately does NOT pre-decide the fallback ("a machine-level log,
-     or resolving the project another way - a NEW decision to be taken then"). Do not invent a fallback
-     inside T9.2.
-- **Acceptance:** a measured table exists recording, against a stamped `claude --version`, whether the real
-  `PreToolUse` payload carries `cwd`, with `session_id`/`tool_name`/`tool_input` observed present in the
-  same capture as the control - and a one-line verdict stating either "T9.2 proceeds" or "fallback is a new
-  /design decision".
-- **Depends on:** T9.1
-- **Refs:** `docs/DESIGN.md` C3f ("PREREQUISITE MEASUREMENT (blocks T9.2)"); C2b (the measured-table style
-  this reuses); R37c (vendor docs are a hypothesis, not a source of truth).
-- **Context:** READ `docs/DESIGN.md` C3f directly. Its own words: "`dad-loopguard.ps1` has never read `cwd`
-  - it extracts only `session_id`, `tool_name` and `tool_input` (`dad-loopguard.ps1:300`) - T9.2 proposes
-  adding a `cwd` regex and SKIPPING the log call when it comes back empty, and T9.4's tests supply `cwd`
-  themselves. If the real payload does not carry `cwd`, the loop guard never logs, every test still passes,
-  and the log looks clean. That is C2c's trap wearing a third hat." This task is placed immediately after
-  T9.1 in FILE ORDER (not id order) so `doc-stats`' naive next-unchecked pointer reaches it before T9.2.
+- archived: docs/archive/TASKS-S9.md (commit bc68605)
 
 ### [x] T9.2 - Wire the loop guard's and dad-guard's Stop-hook blocks into the gate log   [research]   (Story S9)
-- **Goal:** `dad-loopguard.ps1` and `dad-guard.ps1`'s Stop hook each write to that project's
-  `grades/gates-log.jsonl` via T9.1's helper - ONE `allow` "armed" line on the session's first invocation,
-  then a `block` line on every block (S9 AC1, gates `loop-guard` and `dad-guard-stop`).
-- **Touches:** `dad-loopguard.ps1`, `dad-guard.ps1`
-- **Do:**
-  1. **dad-loopguard.ps1:** add one more regex extraction to hook mode, alongside the existing `tool_name`/
-     `session_id` regexes (~lines 296-306): `"cwd"\s*:\s*"([^"]*)"` - this script has NEVER read `cwd`
-     (`dad-loopguard.ps1:300` extracts only `session_id`, `tool_name`, `tool_input`). **Do not start this
-     task until T9.5 has MEASURED that the real payload actually carries `cwd`** - C3f makes that
-     measurement a hard prerequisite, and if it comes back absent the fallback is a new `/design` decision,
-     not something to invent here. At each of the three existing block exit points in hook mode - the shared
-     `if ($reason) { [Console]::Error.WriteLine($reason); exit 2 }` after `Test-Command`, for both the
-     shell-command branch (~line 317) and the non-shell-tool branch (~line 322); and the spiral block
-     (~line 327) - call, immediately BEFORE that `exit 2`, and only when `$cwd` was actually extracted:
-     ```
-     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "dad-gates-log.ps1") -ProjectDir $cwd -Gate "loop-guard" -Decision "block" -Tool $toolName -Reason $reason -Session $sessionId 2>$null | Out-Null
-     ```
-     (substitute `$spiral` for `$reason` at the spiral exit point). If `$cwd` was empty/missing, SKIP the
-     log call entirely rather than erroring - this hook must stay fail-open no matter what. Do NOT add a log
-     call to the `-Check`/`-Bench` self-test paths - those are diagnostics, not real gate events, and would
-     pollute a real project's log with test data.
-  2. **dad-loopguard.ps1 ARMED HEARTBEAT (per C3b):** on the session's FIRST hook invocation, write ONE
-     `allow` line with `-Reason "armed"` before the normal streak logic. This costs no new state: C3b notes
-     that `dad-loopguard.ps1:44` ALREADY keeps per-session streak state under `$env:TEMP\dad-loopguard`, so
-     "no state file exists for this session id yet" IS the first-call signal - one extra branch, no new
-     file. Shape:
-     ```
-     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "dad-gates-log.ps1") -ProjectDir $cwd -Gate "loop-guard" -Decision "allow" -Tool "" -Reason "armed" -Session $sessionId 2>$null | Out-Null
-     ```
-  3. **dad-guard.ps1:** hook mode already parses the full payload via `$hook = $raw | ConvertFrom-Json`
-     (~line 68) and already resolves `$proj` from `$hook.cwd`; capture `$hook.session_id` into a
-     script-scope `$sessionId` variable alongside the existing `$sessionStart` capture. Inside
-     `Block($reason)` (~lines 48-57), immediately before its `exit 2`, and ONLY when running in real hook
-     mode (guard on `-not $Check` - a `-Check` run, including `gates-smoke`'s own T8.4 provocation, is a
-     diagnostic/test invocation and must not pollute a real project's log with test data), call the helper
-     with `-Gate "dad-guard-stop" -Decision "block" -Tool "" -Reason $reason -Session $sessionId`.
-  4. **dad-guard.ps1 ARMED HEARTBEAT (per C3b):** on the session's FIRST Stop (not merely the first
-     invocation), write ONE `allow` line with `-Reason "armed"`, same `-Gate "dad-guard-stop"`, `-Tool ""`.
-     Derive "first Stop for this session" from state the script already keeps per session rather than
-     adding a new state file.
-- **Acceptance:** (a) forcing 4 identical consecutive `dad-loopguard.ps1` hook calls whose payload includes
-  a real `cwd` leaves that dir's `grades\gates-log.jsonl` holding exactly TWO lines - one
-  `{"gate":"loop-guard","decision":"allow",...,"reason":"armed"}` from the 1st call and one
-  `{"gate":"loop-guard","decision":"block",...}` from the blocking (4th) call - and no `allow` line from
-  calls 2 or 3; (b) running `dad-guard.ps1` in real hook mode (stdin JSON with `stop_hook_active` false, a
-  `cwd` pointing at a fixture with uncommitted code and no `.dad-verified` stamp) leaves that fixture's
-  `grades\gates-log.jsonl` holding a `"gate":"dad-guard-stop"` `"decision":"allow"` armed line and a
-  `"decision":"block"` line (S9 AC1).
-- **Depends on:** T9.1, T9.5
-- **Refs:** `docs/DESIGN.md` C3b (the per-gate allow/block table and the armed-heartbeat rule), C3a (the
-  `grades/gates-log.jsonl` location), C3f (the `cwd` prerequisite measurement that blocks this task);
-  S9 (AC1); R32 (names the PreToolUse loop-guard hook this task instruments - the guard's own block
-  BEHAVIOR is unchanged, only a log append is added alongside its existing `exit 2`); R22 (pins
-  `dad-guard.ps1` as the Stop-hook mechanism this task instruments the same way).
-- **Context:** READ `docs/DESIGN.md` C3b directly for WHY the `allow` heartbeat exists and do not re-derive
-  it: a deny-only log cannot distinguish "no violations this week" from "the hook was never wired", which
-  is the exact confusion R38 exists to end, and it also leaves S9's AC2 (DENY-ONLY filtering) unsatisfiable
-  with no `decision` field. Logging EVERY evaluation was REJECTED on measured grounds - `dad-loopguard.ps1`
-  runs before every tool call and already rejects a ~500ms full JSON parse - so the pinned middle is:
-  one armed line per session, then every block. Both hooks fail OPEN by design (their own header comments
-  say so); the log call is wrapped inside T9.1's own try/catch, so a bad path or a permissions error inside
-  `dad-gates-log.ps1` cannot propagate back into either hook's exit code (C3 invariant i). Callers pass the
-  RAW reason - redaction is T9.1's job on the single write path (C3a), so do not redact here and do not
-  truncate here. `dad-loopguard.ps1` parses stdin with regexes rather than `ConvertFrom-Json`, deliberately,
-  so the new `cwd` extraction must follow that same fast, regex-only style.
+- archived: docs/archive/TASKS-S9.md (commit 4017aaf)
 
 ### [x] T9.3 - Wire ratchet's shrink-refusal and close-unit's other refusal paths into the gate log   [research]   (Story S9)
-- **Goal:** `ratchet.ps1` and `close-unit.ps1` each write to that project's `grades/gates-log.jsonl` via
-  T9.1's helper on EVERY invocation - `allow` on a clean pass/clean close, `block` on a shrink refusal or
-  per refusal site (S9 AC1, gates `ratchet` and `close-unit-refusal`).
-- **Touches:** `ratchet.ps1`, `close-unit.ps1`
-- **Do:**
-  1. **ratchet.ps1 - block path:** it already resolves `$proj` from its own `-ProjectDir` param (~line 46)
-     and has no session/tool concept - it runs as a plain subprocess, invoked either by a human directly or
-     by `close-unit.ps1` (~line 380). At its own shrink-detection exit point, immediately BEFORE the final
-     `exit 1` (~line 231, after the "`$($drops.Count) THING(S) SHRANK`" report), call:
-     ```
-     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "dad-gates-log.ps1") -ProjectDir $proj -Gate "ratchet" -Decision "block" -Tool "" -Reason (($drops | ForEach-Object { "$($_.what): $($_.was)->$($_.now)" }) -join "; ") -Session "" 2>$null | Out-Null
-     ```
-     Put this call HERE, inside `ratchet.ps1` itself - NOT duplicated inside `close-unit.ps1` - so exactly
-     one line is written whether `ratchet.ps1` runs standalone or as the subprocess `close-unit.ps1` already
-     invokes; do not add a second log call for this same event in `close-unit.ps1`.
-  2. **ratchet.ps1 - allow path (per C3b: `ratchet` logs EVERY invocation):** on a clean pass (no drops),
-     write one `-Decision "allow"` line whose `-Reason` names the surface it just measured, matching C3b's
-     worked example shape: `no shrink (tests 61, stories 14, tasks 40)`.
-  3. **close-unit.ps1 - block paths:** it already resolves `$proj` (~line 38) and likewise has no
-     session/tool concept (invoked directly, never via a Claude Code hook). Add one
-     `-Decision "block"` log call at EACH of these existing `exit 1` refusal sites (all already print a
-     `Write-Host` explaining the refusal - pass that message, or a short summary of it, as `-Reason`), all
-     under gate id `"close-unit-refusal"`: no build command found (~lines 250-253), build failed
-     (~lines 270-280), tests failed / zero tests / no evidence tests ran (~lines 305-321), committing under
-     the wrong id (~lines 363-368), id not found in TASKS.md/STORIES.md (~lines 436-437), and the final
-     aggregate check `if ($problems.Count -gt 0) { ...; exit 1 }` (~line 588). Example call shape (adapt
-     `-Reason` per site):
-     ```
-     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-gates-log.ps1") -ProjectDir $proj -Gate "close-unit-refusal" -Decision "block" -Tool "" -Reason "<this site's refusal message>" -Session "" 2>$null | Out-Null
-     ```
-  4. **close-unit.ps1 - allow path (per C3b: `close-unit-refusal` logs EVERY invocation):** on a clean
-     close, write one `-Decision "allow"` line naming the unit that closed (for example
-     `clean close: T9.3`).
-- **Acceptance:** (a) running `ratchet.ps1 -ProjectDir <fixture whose test/story/task count shrank vs its
-  recorded baseline>` appends a `{"gate":"ratchet","decision":"block",...}` line to that fixture's
-  `grades\gates-log.jsonl`, and a CLEAN `ratchet.ps1` run against a non-shrinking fixture appends a
-  `{"gate":"ratchet","decision":"allow",...}` line instead; (b) running `close-unit.ps1` against a fixture
-  that trips any one of the refusal sites listed above (e.g. a failing build) appends a
-  `{"gate":"close-unit-refusal","decision":"block",...}` line, and a clean close appends a
-  `"decision":"allow"` line (S9 AC1).
-- **Depends on:** T9.1
-- **Refs:** `docs/DESIGN.md` C3b (the per-gate table: `ratchet` and `close-unit-refusal` both log EVERY
-  invocation, allow and block - unlike the two hook gates, which log one armed line then every block),
-  C3a (the `grades/gates-log.jsonl` location and the reason pipeline); S9 (AC1); R28 (pins `ratchet.ps1`,
-  enforced by `close-unit`, as the mechanism that refuses a shrinking verification surface - this task
-  instruments its existing refusal, does not change it); R18 (pins `close-unit.ps1`'s own "exits non-zero
-  if any step did not happen" mechanical-close-out mechanism, which is exactly what every refusal site
-  listed above already implements).
-- **Context:** READ `docs/DESIGN.md` C3a and C3b directly; do not re-derive the schema. Neither script has
-  a Claude Code session id or a "tool" concept available to it - both are invoked as plain PowerShell
-  subprocesses (by a human, or by another script), never as a hook - so both always pass `-Tool ""` and
-  `-Session ""`, which C3b explicitly allows (every field is always present, empty string when not
-  applicable). Pass the RAW refusal text as `-Reason` and do NOT redact or truncate it here: C3a puts the
-  collapse -> redact -> truncate(300) pipeline inside `dad-gates-log.ps1` so there is exactly one
-  definition of "secret" in the kit (R20) and no unredacted path (C3 invariant ii). That matters most for
-  THIS task, because `close-unit.ps1`'s refusal messages and `ratchet.ps1`'s drop list can quote real
-  command lines, the log is COMMITTED (C3a), and an unredacted credential in it would make
-  `close-unit.ps1`'s own `git commit` fail the pre-commit secret scan.
+- archived: docs/archive/TASKS-S9.md (commit 4fc375b)
 
 ### [x] T9.4 - test-kit.ps1 Test-Case: the gate log actually gets written and is queryable   (Story S9)
-- **Goal:** The full validation gate mechanically proves the structured log from T9.1/T9.2/T9.3 actually
-  gets written by real gate events (not just by calling the helper directly) and is queryable by gate id,
-  covering S9's AC1 and AC2 end to end.
-- **Touches:** `test-kit.ps1`
-- **Do:**
-  1. Add a Test-Case that calls `dad-gates-log.ps1` directly against a fresh sandbox dir with each of the
-     four gate ids (`loop-guard`, `ratchet`, `dad-guard-stop`, `close-unit-refusal`) and asserts
-     `grades\gates-log.jsonl` ends up with 4 lines, each parseable as JSON with ALL SEVEN C3b keys present
-     (`v`/`ts`/`gate`/`decision`/`tool`/`reason`/`session`), `v` equal to `1`, and `ts` matching
-     millisecond precision `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$` (AC1's "structured,
-     machine-readable line").
-  2. In the same or a following case, run `dad-gates-log.ps1 -Query -Gate loop-guard` against that same
-     sandbox (there is NO `-FilterGate` - C3e drops it and makes `-Gate` the filter in query mode) and
-     assert stdout contains ONLY the `loop-guard` line, none of the other 3, and no prose (AC2 -
-     "queryable... without hand-parsing console output or prose"). Add sibling assertions for
-     `-Query -Decision block` and `-Query -Count` (bare integer), and assert that against a fresh sandbox
-     with NO log, `-Query -Count` prints `0` on stdout with the "no gate log yet" note on STDERR.
-  3. Add C3c's CONCURRENCY case verbatim: start two `dad-gates-log` appends within the same 5 ms window
-     against one sandbox - one `ratchet` block, one `loop-guard` block. Assert the file contains EXACTLY 2
-     lines, each independently parseable by `ConvertFrom-Json` with all seven C3b keys. Do NOT assert their
-     ORDER (C3c leaves it unspecified). The failures this case exists to catch are: 1 line (one writer's
-     line lost), or 2 lines one of which is a truncated fragment of the other.
-  4. Assert C3c's INVARIANT: every line written by the suite is under 4096 bytes, and a deliberately huge
-     `-Reason` still produces a line under that bound (proving the 300-char truncation is doing the work).
-  5. Assert C3a's REDACTION: append a reason containing a realistic credential literal and assert the line
-     that lands contains `[REDACTED]` and does NOT contain the literal. This is the assertion that keeps
-     `close-unit.ps1`'s own `git commit` from being refused by the pre-commit secret scanner.
-  6. Extend the EXISTING loop-guard Test-Case (`test-kit.ps1:2883-2955`) with a `"cwd"` field pointed at its
-     own sandbox and assert BOTH the `"decision":"allow"` `"reason":"armed"` line from the 1st call and the
-     `"decision":"block"` line after the 4th (blocking) call land in that sandbox's `grades\gates-log.jsonl`
-     - proving T9.2's real wiring and its heartbeat, not just T9.1's helper called in isolation.
-  7. Extend the EXISTING shrink-refusal Test-Case (`test-kit.ps1:1815-1851`) and the EXISTING dad-guard
-     Test-Case (`test-kit.ps1:3716-3733`) the same way: after the expected refusal/block, assert a
-     `ratchet` (or `close-unit-refusal`) / `dad-guard-stop` line with `"decision":"block"` landed in that
-     fixture's log, and that the clean-pass runs in those same fixtures produced `"decision":"allow"` lines
-     - proving T9.3's real wiring including its every-invocation allow lines.
-  8. Do not assert anything about `grade-trends.ps1`/`/retro` actually reading this log - AC3 only requires
-     that the log CAN be read as a data source, satisfied by it being a plain, documented JSONL file at a
-     fixed path; no `grade-trends.ps1` code change is in scope for this story (C3's Out-of-scope says so
-     explicitly).
-- **Acceptance:** `test-kit.ps1` contains this new/extended Test-Case coverage; running the full validation
-  gate (`test-kit.ps1`) prints `0 failed`.
-- **Depends on:** T9.1, T9.2, T9.3
-- **Refs:** `docs/DESIGN.md` C3b (seven keys, ms timestamps, the allow/block table), C3c (the two-writer
-  concurrency worked example - it IS this task's test case, and the 4096-byte invariant), C3e (query
-  parameters and machine-clean stdout), C3a (redaction); S9 (AC1, AC2, AC3).
-- **Context:** READ `docs/DESIGN.md` C3c's worked example directly - it was written AS a `test-kit.ps1`
-  assertion, so implement it as stated rather than paraphrasing it. `test-kit.ps1`'s existing loop-guard
-  (`:2883-2955`), shrink-refusal (`:1815-1851`), and dad-guard (`:3716-3733`) Test-Cases already build the
-  exact fixtures/payloads these gates need to actually fire - extend them rather than building new fixtures
-  from scratch, the same "reuse a proven shape" convention T8.2/T8.3/T8.4 already followed for their own
-  gate provocations.
+- archived: docs/archive/TASKS-S9.md (commit 9d5416d)
 
 ### [x] T9.6 - Genesis record + predecessor discovery on a fresh gate log (C3d)   (Story S9)
-- **Goal:** When `dad-gates-log.ps1` creates `grades/gates-log.jsonl` because none exists, its FIRST line is
-  a genesis record that names whatever prior history it can find - so a reader can always tell a complete
-  history from a continuation after a human manually rolls the log.
-- **Touches:** `dad-gates-log.ps1`
-- **Do:**
-  1. In the append path, detect "the log file did not exist and I am about to create it". Before writing
-     the caller's line, write a GENESIS RECORD as the file's first line.
-  2. The genesis record is a NORMAL JSONL line, NOT a comment header: same seven C3b fields,
-     `gate: "gates-log"`, `decision: "allow"`, `tool: ""`, `session: ""`. This is deliberate - C3e pins
-     stdout as VERBATIM JSONL, and a `#` preamble would break every `ConvertFrom-Json` consumer on the very
-     first line of the file.
-  3. **Predecessor discovery needs no stored state:** scan `grades/` for other `gates-log*.jsonl` files and
-     name the NEWEST one in the `reason`, with its LINE COUNT and DATE SPAN. If there is none, say so
-     plainly. A genesis record is written on ANY fresh log, INCLUDING a brand-new project.
-  4. Write NO rotation code of any kind. Per C3d the log NEVER rolls itself: nothing in the kit renames,
-     trims or truncates it. For a COMMITTED file a size-triggered roll bounds the working tree but NOT the
-     repository - git keeps every blob - so the roll's benefit evaporates while its cost remains. Rolling
-     is a HUMAN renaming the file (convention: `grades/gates-log-<yyyy-MM-dd>.jsonl`).
-- **Acceptance:** C3d's two worked examples reproduce verbatim in shape. (a) In a sandbox where
-  `grades/gates-log-2026-04-02.jsonl` exists with 12,481 lines spanning 2026-04-02..2026-09-29, the first
-  append creates `grades/gates-log.jsonl` whose FIRST line is
-  `{"v":1,"ts":"...","gate":"gates-log","decision":"allow","tool":"","reason":"log created; prior history in grades/gates-log-2026-04-02.jsonl (12,481 lines, 2026-04-02..2026-09-29)","session":""}`.
-  (b) In a brand-new sandbox with nothing to find, the same code writes
-  `..."reason":"log created; no prior history found - this log begins here"...`. In both cases the caller's
-  own line follows as line 2, and `-Query` output remains parseable JSONL from line 1.
-- **Depends on:** T9.1
-- **Refs:** `docs/DESIGN.md` C3d (genesis record, predecessor discovery, NO automatic rotation, and the two
-  verbatim worked examples); C3b (the seven fields the genesis line also carries); C3e (why it is a normal
-  JSONL line and not a comment header). `dad-doctor`'s half of C3d (size / line count / newest-entry age
-  with a WARN past 5 MB) is T13.2, where it satisfies Story S13's AC4.
-- **Context:** READ `docs/DESIGN.md` C3d directly and do not re-derive it - both genesis forms are written
-  out verbatim there. C3d also records that the gate log is NOT a ratcheted surface (R28): a deliberate
-  human roll must never read as a SHRINK, which is exactly what T9.7's first assertion protects.
+- archived: docs/archive/TASKS-S9.md (commit d37dc75)
 
 ### [x] T9.7 - test-kit assertions that two adjacent globs stay narrow (C3a)   (Story S9)
-- **Goal:** Turn two facts that are true today only BY ACCIDENT into guarantees, with one `test-kit.ps1`
-  assertion each - so a later widening of either glob cannot silently break the gate log or the gates.
-- **Touches:** `test-kit.ps1`
-- **Do:**
-  1. Add a `Test-Case` asserting `ratchet.ps1`'s grade-card byte total keeps its NARROW
-     `-Filter *_GRADE.md` (at `ratchet.ps1:88`), so `gates-log.jsonl` is NOT part of `gradeBytes`. State
-     the reason in the failure message: widening that filter to all of `grades/` would make a deliberate
-     manual roll (C3d) read as a SHRINK and REFUSE the next close (R28).
-  2. Add a `Test-Case` asserting `dad-guard.ps1:153` keeps `.jsonl` OUT of its `$codeExt` list (it lists
-     `.json` but NOT `.jsonl`, and matching is on `GetExtension`, so `.jsonl` can never match). State the
-     reason in the failure message: adding `.jsonl` would create a feedback loop in which the Stop hook
-     blocks on the log line it just wrote, on the very turn it reports.
-  3. Keep both assertions static/mechanical (the same shape as this file's other prompt-content and
-     script-content checks) and ASCII-only.
-- **Acceptance:** `test-kit.ps1` contains both cases; both PASS against the current, unmodified
-  `ratchet.ps1`/`dad-guard.ps1`; and each is demonstrated to FAIL if its glob is widened (broaden
-  `ratchet.ps1:88`'s filter to `*.md`, or add `.jsonl` to `dad-guard.ps1:153`'s `$codeExt`). The full
-  validation gate still prints `0 failed`.
-- **Depends on:** none
-- **Refs:** `docs/DESIGN.md` C3a, "Two adjacent globs that are safe today only by ACCIDENT - neither may be
-  widened", which ends "Both facts carry a `test-kit.ps1` assertion, so the accident becomes a guarantee" -
-  this task is that sentence; C3d (why the ratchet filter matters: a manual roll must not read as a
-  shrink); R28 (the shrink-refusal mechanism); R22 (the Stop hook whose `$codeExt` list the second
-  assertion pins).
-- **Context:** READ `docs/DESIGN.md` C3a directly. Both globs are CORRECT as the code stands today - this
-  task adds no production change at all, only the two assertions that keep them correct. It therefore has
-  no dependency on the rest of S9 and can land at any point in the story.
+- archived: docs/archive/TASKS-S9.md (commit 69e41a0)
 
 ### [x] T10.5 - dad-guard's Stop hook records the session pointer to .claude\.dad-session.json (C4b)   (Story S10)
-- **Goal:** `dad-guard.ps1`'s Stop hook writes `{session_id, transcript_path, first_seen_utc}` ONCE per
-  session to `.claude\.dad-session.json`, so any later plain subprocess (`dad-run-summary.ps1`,
-  `publish-run.ps1`) can find both the session clock and the transcript.
-- **Touches:** `dad-guard.ps1`
-- **Do:**
-  1. In hook mode (where `$hook = $raw | ConvertFrom-Json` already parses the payload, ~line 68), write
-     `.claude\.dad-session.json` under the resolved `$proj` the FIRST time this session is seen, with
-     exactly three keys: `session_id`, `transcript_path`, `first_seen_utc` (UTC, millisecond precision,
-     matching C3b's `yyyy-MM-ddTHH:mm:ss.fffZ` so C4's windowing is consistent). Do not rewrite the file on
-     later Stops of the same session - `first_seen_utc` must stay the FIRST sighting.
-  2. This is ONE EXTRA WRITE of data already in hand, not a new discovery mechanism: `dad-guard.ps1:63`
-     already documents that the Stop payload carries `transcript_path`, and `dad-guard.ps1:76-77` already
-     opens that file (`Test-Path` + `Get-Item ... CreationTimeUtc`) to derive session start.
-  3. Write it as no-BOM UTF-8 JSON, and keep the write best-effort: a failure here must never change the
-     Stop hook's own verdict or exit code (the same fail-open discipline the rest of the script follows).
-  4. Confirm `.claude\` is gitignored in this project and in the templates - this file is EPHEMERAL RUNTIME
-     STATE and must NOT be committed. It is a pointer to a machine-local transcript, valid only on the
-     machine that wrote it; committing it would put a dead absolute path into every clone. Add a
-     `.gitignore` entry only if one is missing; do not move the file into `grades/`.
-- **Acceptance:** running `dad-guard.ps1` in real hook mode against a fixture, with a stdin payload carrying
-  `session_id` and `transcript_path`, creates `<fixture>\.claude\.dad-session.json` whose content parses as
-  JSON with exactly those three keys, in C4b's worked shape:
-  `{"session_id":"abc123","transcript_path":"C:\\Users\\me\\.claude\\projects\\D--projects-DrDad\\abc123.jsonl","first_seen_utc":"2026-09-29T13:38:07.412Z"}`.
-  A SECOND Stop in the same session leaves `first_seen_utc` unchanged. The file is NOT tracked by git.
-- **Depends on:** none
-- **Refs:** `docs/DESIGN.md` C4b (the decision, the three fields, the worked example, and why scanning
-  `~/.claude/projects/` for the newest JSONL was REJECTED - it guesses the session by mtime and picks the
-  wrong one whenever two sessions share a project); C4c (which consumes `first_seen_utc` as the labelled
-  fallback window); R22 (the Stop hook this extends).
-- **Context:** READ `docs/DESIGN.md` C4b directly. Its load-bearing sentence: the Stop hook is the ONLY
-  place in the kit that ever sees `transcript_path`. Note the deliberate SPLIT from C3a: the gate log is
-  EVIDENCE and is committed to `grades/`; this file is STATE and lives in gitignored `.claude\`. Getting
-  that backwards is the mistake this Context exists to prevent.
+- archived: docs/archive/TASKS-S10.md (commit 5a44227)
 
 ### [x] T10.1 - Ship dad-run-summary.ps1 implementing contract C4 (wall-clock/files-touched/findings/gate-interventions/tokens)   [research]   (Story S10)
-- **Goal:** Ship one script, `dad-run-summary.ps1`, that computes S10's figures from the sources PINNED in
-  `docs/DESIGN.md` C4 - every printed figure NAMING ITS PROVENANCE - so T10.2/T10.3 each make one call
-  instead of improvising their own sourcing.
-- **Touches:** `dad-run-summary.ps1` (new), `dad-run-summary.cmd` (new), `dad.cmd`
-- **Do:**
-  1. **Parameters (per C4b/C4c):**
-     `[CmdletBinding()] param([string]$ProjectDir=".", [string]$SinceCommit, [datetime]$StartTime, [string]$TranscriptPath)`.
-     `-SinceCommit`, `-StartTime` and `-TranscriptPath` are OPTIONAL OVERRIDES that always win - they are
-     explicitly NOT `[Parameter(Mandatory)]`, because a mandatory parameter makes C4c's fallback
-     unreachable. `$ErrorActionPreference = "Stop"`. Resolve `-ProjectDir` and exit 2 loudly if it does not
-     exist (the convention every other kit script follows).
-  2. **Scope boundary (per C4c):** `-StartTime`/`-SinceCommit` supplied -> use them, and every figure's
-     provenance reads `caller-supplied`. Either absent -> fall back to `.claude\.dad-session.json`'s
-     `first_seen_utc` (T10.5 writes it), and to the git HEAD as of that time for the commit range;
-     provenance reads `session start`. A forgotten `-StartTime` therefore yields a LABELLED DEFAULT window,
-     not a silently wrong one.
-  3. **C4 INVARIANT - EVERY PRINTED FIGURE NAMES ITS PROVENANCE.** One of `source: caller-supplied`,
-     `source: session start`, `source: git range`, `source: gate log`, `source: transcript`,
-     `source: doc-stats -Findings`. A number without a source is a DEFECT, not a formatting preference:
-     this is R23's provenance thesis applied to run cost, and it is what makes C4c's prose scope boundary
-     acceptable at all.
-  4. **files touched (per C4d):** the union, DEDUPLICATED BY PATH, of `git diff --name-only <since>..HEAD`
-     (committed), `git diff --name-only <since>` (tracked but uncommitted) and
-     `git ls-files --others --exclude-standard` (untracked) - printed SPLIT, e.g.
-     `files touched: 14 (11 committed, 3 uncommitted)`. NO extension filter and NO directory filter: the
-     summary is descriptive, not a gate. A committed-range-only count reports the WRONG number for exactly
-     the run this kit exists to catch - R22's motivating failure (106 file edits, zero shell calls, never
-     committed, 47 dirty files) would print `files touched: 0`.
-  5. **findings count:** run `doc-stats.ps1 -ProjectDir <target> -Findings` and count output lines that
-     start with a `[tag]` marker (the same generated-finding lines `[design]`/`[scribe]`/`[taskmap]`/
-     `[ratchet]`/etc. already use) - reuse that existing output, do not add a second findings mechanism.
-     Provenance: `source: doc-stats -Findings`.
-  6. **gate interventions (per C3b + C4c):** call `dad-gates-log.ps1 -ProjectDir <target> -Query` (T9.1's
-     helper) and window on `ts` inside `[<window start>, now]`. Report BLOCKS AND ARMED LINES SEPARATELY,
-     e.g. `gate interventions: 1 block, 2 armed`. A bare count of returned lines OVER-COUNTS, because C3b
-     puts `allow` heartbeats in the same file. Provenance: `source: gate log, grades/gates-log.jsonl`.
-  7. **tokens (per C4a):** the figure is MEASURED-OR-NAMED, stamped per harness and per version. Until
-     T10.6's measurement returns, print the FALLBACK LINE NAMING ITS REASON - never a bare "not available",
-     and never a fabricated number. C4a's three worked forms:
-     ```
-     [run-summary] tokens: 412,300 in / 38,914 out / 1,204,880 cache read
-                   (source: transcript abc123.jsonl, 214 assistant entries, Claude Code <measured version>)
-     [run-summary] tokens: not available (harness=copilot-cli: no session transcript is exposed to project tooling)
-     [run-summary] tokens: not available (transcript path recorded but file missing: .claude\.dad-session.json -> C:\...\abc123.jsonl)
-     ```
-     Do NOT print the old T10.1 line `tokens used: not available (Claude Code does not expose this to
-     project tooling)` - C4a supersedes it and refutes its evidence by name.
-  8. **Output shape (C4c's worked example, both boundary paths):**
-     ```
-     [run-summary] wall-clock: 42m 11s                              (source: caller-supplied -StartTime 2026-09-29T14:02:00Z)
-     [run-summary] files touched: 14 (11 committed, 3 uncommitted)  (source: git range 77bf021..HEAD + working tree)
-     [run-summary] findings: 2                                      (source: doc-stats -Findings)
-     [run-summary] gate interventions: 1 block, 2 armed             (source: gate log, grades/gates-log.jsonl)
-     [run-summary] tokens: not available (harness=copilot-cli: no session transcript is exposed to project tooling)
-     ```
-     With the baseline forgotten, exactly two things change - the window and the label, never the silence:
-     ```
-     [run-summary] wall-clock: 1h 06m 04s                           (source: session start, .claude\.dad-session.json first_seen_utc 2026-09-29T13:38:07Z)
-     [run-summary] files touched: 19 (16 committed, 3 uncommitted)  (source: git range 4a1c9f2..HEAD + working tree, HEAD at session start)
-     ```
-  9. The script is READ-ONLY (C4 invariant iii): it computes and prints, writes no project state, takes no
-     action, and NEVER blocks anything (invariant iv).
-  10. Create `dad-run-summary.cmd` as a one-line wrapper mirroring every other kit script's `.cmd` (see
-      `dad-gates-log.cmd`): `powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0dad-run-summary.ps1" %*`.
-  11. Add a `dad run-summary` line to `dad.cmd`'s `:usage` block (4-space-indented, same style as the
-      existing entries) - `dad.cmd`'s `:resolve` logic already auto-aliases `run-summary` to
-      `run-summary.cmd` or `dad-run-summary.cmd`, so no other `dad.cmd` change is needed.
-- **Acceptance:** against a fresh git-initialized sandbox fixture with a baseline commit, further commits
-  touching 11 distinct files after that baseline, 3 further files left UNCOMMITTED (a mix of
-  tracked-modified and untracked), a `grades\gates-log.jsonl` seeded via `dad-gates-log.ps1`'s append mode
-  with 1 `block` line and 2 `allow` lines timestamped inside the window, and a `doc-stats.ps1 -Findings`
-  run printing 2 finding lines: running
-  `dad-run-summary.ps1 -ProjectDir <fixture> -SinceCommit <baseline> -StartTime <baseline timestamp>`
-  prints `files touched: 14 (11 committed, 3 uncommitted)`, `findings: 2`,
-  `gate interventions: 1 block, 2 armed`, a tokens line that NAMES ITS REASON, and a
-  `(source: ...)` label on EVERY figure. Re-running with `-SinceCommit`/`-StartTime` OMITTED does not error:
-  it windows from `.claude\.dad-session.json`'s `first_seen_utc` and relabels those figures
-  `source: session start`.
-- **Depends on:** T9.1, T10.5
-- **Refs:** `docs/DESIGN.md` C4a (tokens - conditional pin, fallback names its reason), C4b (session
-  discovery via `.claude\.dad-session.json`), C4c (scope boundary, optional overrides, and the
-  every-figure-names-its-provenance INVARIANT plus both worked output blocks), C4d (files touched:
-  committed + uncommitted, reported split); C3b (why gate interventions must separate `block` from
-  `allow`); C3e (the `-Query` contract this calls); S10 (AC1: tokens/wall-clock/files-touched/findings
-  computed, not narrated; AC2: gate-interventions figure pulled from S9's log).
-- **Context:** READ `docs/DESIGN.md` `### C4` DIRECTLY (C4a-C4d) before writing this script and do NOT
-  re-derive any of it. An earlier draft of this task pinned its own sourcing in its own body - a mandatory
-  `-SinceCommit`/`-StartTime`, a committed-range-only files-touched definition, a bare count of gate-log
-  lines, and a verbatim "Claude Code does not expose this to project tooling" tokens line - and C4
-  SUPERSEDES all three of those pins by name. In particular, that tokens line justified itself by grepping
-  this kit's own `.ps1` files, which proves THE KIT does not read token data, a different claim from THE
-  DATA IS ABSENT; `dad-guard.ps1:63` documents that the Stop payload carries `transcript_path` and
-  `dad-guard.ps1:76-77` already OPENS it. `publish-run.ps1` remains the mechanism for a committed run
-  receipt; this script is console output only (C4's Out of scope).
+- archived: docs/archive/TASKS-S10.md (commit f47ce58)
 
 ### [x] T10.2 - Wire dad-run-summary.ps1 into /build's end-of-scope   [research]   (Story S10)
-- **Goal:** `global\commands\build.md`'s "## End of scope" step actually captures a scope-start baseline
-  and calls T10.1's `dad-run-summary.ps1`, relaying its output, instead of a `/build` run ending with no
-  computed summary at all.
-- **Touches:** `global\commands\build.md`
-- **Do:**
-  1. Near `build.md`'s existing "Gate 3 - PROVE THE SHELL WORKS" step (where the orchestrator first
-     confirms the shell works via `dad doc-stats`), add a short instruction for the orchestrator to record
-     this scope's baseline BEFORE any unit work starts: the current git ref (`git rev-parse HEAD` inside
-     the target project) and the current time, held for the rest of the scope as `$sinceCommit`/
-     `$startTime`. This is prose instruction text (the orchestrator IS the one running shell commands in
-     this loop), not a script change.
-  2. In the existing "## End of scope" section, AFTER "Run CLAUDE.md's build command once more and report
-     the result" and BEFORE "spawn librarian-agent (AUDIT)", add a step instructing the orchestrator to run
-     `dad run-summary -ProjectDir <project> -SinceCommit <the baseline captured in step 1> -StartTime <the
-     baseline time captured in step 1>` and relay its 5-line output verbatim as part of the end-of-scope
-     report.
-  3. Small, targeted insertion into the existing step text, not a rewrite of `build.md`.
-- **Acceptance:** `global\commands\build.md` instructs capturing a git-ref + timestamp baseline at scope
-  start, and its "## End of scope" section instructs running `dad run-summary` with that baseline and
-  relaying its output, positioned between the build re-run and the librarian-agent spawn (S10 AC1, AC3 -
-  the summary is generated without a human having to watch and tally anything by hand).
-- **Depends on:** T10.1
-- **Refs:** `docs/DESIGN.md` C4c - which reviewed this exact prose path and APPROVED it unchanged: "The
-  orchestrator prose of T10.2 (`/build` captures a git ref + timestamp baseline at Gate 3) and T10.3
-  (`/audit` captures one at audit start) stands as drafted." What makes the prose path safe is its
-  composition with C4b: if the orchestrator forgets the baseline, T10.1 falls back to
-  `.claude\.dad-session.json`'s `first_seen_utc` and LABELS the window `source: session start`, so a
-  forgotten baseline is a labelled default, not a silently wrong number. S10 (AC1: "at the end of a
-  `/build` scope ... a summary is generated"); S9 (indirectly, via T10.1's use of the gate log).
-- **Context:** `build.md`'s current "## End of scope" text (read directly) is: "Run CLAUDE.md's build
-  command once more and report the result, then spawn **librarian-agent** (AUDIT) and route approved fixes
-  to their owners." - this task inserts the `dad run-summary` step into that existing sequence, it does not
-  restructure the rest of `/build`'s loop.
+- archived: docs/archive/TASKS-S10.md (commit f4c2118)
 
 ### [x] T10.3 - Wire dad-run-summary.ps1 into /audit's full-audit run   [research]   (Story S10)
-- **Goal:** `global\commands\audit.md`'s full-audit path actually captures a baseline and calls T10.1's
-  `dad-run-summary.ps1`, relaying its output, so a full `/audit` also produces the computed summary S10
-  requires, not just a `/build` scope.
-- **Touches:** `global\commands\audit.md`
-- **Do:**
-  1. Near `audit.md`'s existing first step ("FIRST, before spawning anything ... `dad doc-stats
-     -Findings`"), add an instruction for the orchestrator to capture this audit's own baseline: the
-     current git ref (`git rev-parse HEAD` inside the target project) and current time, held as
-     `$sinceCommit`/`$startTime` for the rest of the run. Note explicitly that unlike `/build`'s single
-     scope, a full `/audit` has no natural "start of work" commit range, so the baseline here is simply
-     "now" at audit-start - the resulting files-touched/gate-interventions figures reflect only whatever
-     happens DURING this audit run (routing fixes to owner agents), not prior history, and the summary
-     should say so.
-  2. AFTER the existing "THEN update the dashboard: `dad doc-stats -UpdateStatus`" step, add a step
-     instructing the orchestrator to run `dad run-summary -ProjectDir <project> -SinceCommit <the baseline
-     captured in step 1> -StartTime <the baseline time captured in step 1>` and relay its 5-line output
-     verbatim as part of the audit's findings report.
-  3. Small, targeted insertion into the existing step text, not a rewrite of `audit.md`.
-- **Acceptance:** `global\commands\audit.md` instructs capturing a git-ref + timestamp baseline at
-  audit-start, and instructs running `dad run-summary` with that baseline (right after the
-  `doc-stats -UpdateStatus` step) and relaying its output (S10 AC1, AC3).
-- **Depends on:** T10.1
-- **Refs:** `docs/DESIGN.md` C4c - which reviewed this exact prose path and APPROVED it unchanged ("NO
-  marker file and NO `-Start` mode ... `/audit` captures one at audit start - stands as drafted"), made
-  safe by composition with C4b's `.claude\.dad-session.json` fallback and C4c's provenance labelling.
-  S10 (AC1: "... or a full `/audit`, a summary is generated"); S9 (indirectly, via T10.1's use of the gate
-  log).
-- **Context:** `audit.md`'s current early steps (read directly) run `dad doc-stats -Findings` first, then
-  later `dad doc-stats -UpdateStatus` to refresh `docs/STATUS.md`'s Snapshot block - this task's baseline
-  capture goes at the very start (before either), and the `dad run-summary` call goes right after the
-  `-UpdateStatus` step, before the librarian-agent spawn.
+- archived: docs/archive/TASKS-S10.md (commit f97086a)
 
 ### [x] T10.4 - test-kit.ps1 Test-Case: dad-run-summary.ps1 computes correctly + build.md/audit.md reference it   (Story S10)
-- **Goal:** The full validation gate mechanically proves T10.1's script computes its four real figures
-  correctly against a fixture, and that both `build.md` and `audit.md` actually reference it (not merely
-  that the file exists), covering S10's AC1-AC3 end to end.
-- **Touches:** `test-kit.ps1`
-- **Do:**
-  1. Build a small git-initialized sandbox fixture (never a real project, per the R35 sandboxing
-     convention already followed by this file's other fixture tests): a baseline commit, then further
-     commits touching a known number of distinct files, PLUS a known number of files left UNCOMMITTED (a
-     mix of tracked-modified and untracked - C4d counts all three sets); a `grades\gates-log.jsonl` seeded
-     via `dad-gates-log.ps1`'s own append mode with a known number of `block` lines AND a known number of
-     `allow` lines timestamped inside the test's `-StartTime`..now window; and a
-     `docs/STORIES.md`/`docs/TASKS.md` pair that produces a known, non-zero `doc-stats.ps1 -Findings` line
-     count.
-  2. Run `dad-run-summary.ps1 -ProjectDir <fixture> -SinceCommit <baseline> -StartTime <baseline
-     timestamp>` and assert: `files touched` equals the DEDUPLICATED UNION of the committed and uncommitted
-     sets and is printed SPLIT as `N (C committed, U uncommitted)` (C4d); `gate interventions` reports the
-     block and allow counts SEPARATELY (C3b puts `allow` heartbeats in the same file, so a single total
-     over-counts); `findings` equals the known findings count; the tokens line NAMES ITS REASON rather than
-     being a bare "not available" (C4a); and EVERY printed figure carries a `(source: ...)` label drawn
-     from C4c's fixed set (`caller-supplied` / `session start` / `git range` / `gate log` / `transcript` /
-     `doc-stats -Findings`) - C4's invariant (i).
-  3. Add a second run of the same fixture with `-SinceCommit`/`-StartTime` OMITTED and a seeded
-     `.claude\.dad-session.json` (T10.5's format), asserting the script does NOT error, windows from
-     `first_seen_utc`, and relabels those figures `source: session start` (C4b/C4c). This is the case that
-     would fail outright if either parameter were still `[Parameter(Mandatory)]`.
-  4. Add C4d's regression case explicitly: a fixture with files changed but NOTHING committed since the
-     baseline must print `files touched: N (0 committed, N uncommitted)`, never `files touched: 0`. This is
-     R22's motivating failure - 106 edits, zero commits, 47 dirty files - and a committed-range-only
-     definition reports the worst possible answer for it.
-  5. Add a static presence check (grep, not behavioral) that `global\commands\build.md` contains
-     `run-summary` in its "## End of scope" section and `global\commands\audit.md` contains `run-summary`
-     near its dashboard-update step - confirming T10.2/T10.3's wiring text actually landed, the same
-     presence-check pattern T7.3 already uses for prompt-text insertions.
-- **Acceptance:** `test-kit.ps1` contains this new `Test-Case`; running the full validation gate
-  (`test-kit.ps1`) prints `0 failed`, with this case's fixture assertions (including the split
-  files-touched figure, the split block/allow gate figure, the provenance label on every line, and the
-  no-baseline fallback run) and both grep checks passing.
-- **Depends on:** T10.1, T10.2, T10.3
-- **Refs:** `docs/DESIGN.md` C4d (files touched: committed + uncommitted, reported split, and the R22
-  worked example this task's step 4 turns into a regression case), C4c (the provenance invariant and the
-  labelled session-start fallback), C4a (the tokens line must name its reason), C3b (why the gate figure
-  splits block from allow); S10 (AC1, AC2, AC3).
-- **Context:** READ `docs/DESIGN.md` C4c and C4d directly for the exact output shapes asserted here. An
-  earlier draft of this task asserted `files touched` "equals the known distinct-file count" against a
-  committed-range-only definition, seeded `.claude\dad-gates-log.jsonl`, and required T10.1's superseded
-  verbatim tokens line - all three drifted with C4 and are corrected above. `test-kit.ps1`'s existing
-  `[integrity]`/`[scribe]`/`[ratchet]` fixture `Test-Case`s and T9.4's own gate-log coverage are the
-  structural pattern to mirror (sandbox fixture -> run the script -> assert on output) - reuse that shape
-  rather than inventing a new fixture style.
+- archived: docs/archive/TASKS-S10.md (commit 251a239)
 
 ### [x] T10.6 - MEASURE token usage in the session transcript, both backends, and stamp the version (C4a)   [research]   (Story S10)
-- **Goal:** Resolve C4a's CONDITIONAL pin by MEASUREMENT: determine whether a Claude Code session
-  transcript actually carries usable input / output / cache token counts, on BOTH backends, and either wire
-  the measured figure into `dad-run-summary.ps1` with its source and version stamp, or record the named
-  reason the fallback line is permanent.
-- **Touches:** `dad-run-summary.ps1`, `test-kit.ps1`
-- **Do:**
-  1. Measure against BOTH backends and do not generalise one from the other (C4a fact ii): **R1 (local
-     Ollama)** and **R34(b) (cloud)**. Whether an Ollama-proxied response populates a usage field at all is
-     itself unmeasured.
-  2. Record, for each backend: the EXACT transcript path measured (the one
-     `.claude\.dad-session.json`'s `transcript_path` points at - T10.5 writes it, and `dad-guard.ps1:63`
-     documents that the Stop payload carries it), the FIELD NAMES actually found in the JSONL entries, and
-     a `claude --version` stamp. Record it in C2b's measured-table style.
-  3. If tokens ARE present: implement the measured branch in `dad-run-summary.ps1` - stream the transcript,
-     sum input / output / cache tokens over entries at or after the window start, and print the number WITH
-     its source and the version it was measured against, per C4a's first worked form:
-     `[run-summary] tokens: 412,300 in / 38,914 out / 1,204,880 cache read (source: transcript abc123.jsonl, 214 assistant entries, Claude Code <measured version>)`.
-     Hold the measured version in ONE named constant in the script.
-  4. If tokens are NOT present, or the transcript is missing, or the harness is not Claude Code: keep the
-     fallback line and make it NAME THE REASON (C4a's second and third worked forms). Copilot CLI (R37) has
-     no Claude Code session transcript at all, so on that harness the fallback is the CORRECT and PERMANENT
-     answer, not a gap.
-  5. Add a `test-kit.ps1` assertion tying the script's stamped version constant to the version recorded in
-     `docs/DESIGN.md` C4a - the same doc-and-code-cannot-drift device C2f already pinned for the harness
-     version. If the measurement changes the contract text, that is a `/design` edit, not a silent code
-     change.
-- **Acceptance:** a measured table exists covering both backends (R1 local, R34b cloud) with the exact
-  transcript path, the field names found, and a `claude --version` stamp; `dad-run-summary.ps1` prints
-  either a measured tokens figure naming its source and version, or a fallback line naming its reason -
-  never a bare "not available" and never a fabricated number; and `test-kit.ps1` contains a case that FAILS
-  if the script's stamped version constant and the version recorded in C4a diverge. The full validation
-  gate prints `0 failed`.
-- **Depends on:** T10.1, T10.5
-- **Refs:** `docs/DESIGN.md` C4a (the conditional pin, both worked branches, the two facts the pin carries
-  regardless of outcome, and "The measurement task carries: both backends, the exact transcript path
-  measured, the field names found, and a `test-kit.ps1` assertion tying the stamped version constant in the
-  script to the version recorded in this contract" - this task IS that sentence); C4b (where the transcript
-  path comes from); C2f (the doc-and-code-cannot-drift device being reused); R1 / R34(b) (the two
-  backends); R37 (why Copilot CLI's fallback is permanent).
-- **Context:** READ `docs/DESIGN.md` C4a directly. Its central point, which this task must not undo: an
-  earlier draft pinned "not available (Claude Code does not expose this to project tooling)" on the
-  strength of grepping this kit's own `.ps1` files - evidence that THE KIT does not read token data, which
-  is a different claim from THE DATA IS ABSENT. Direct evidence points the other way: `dad-guard.ps1:63`
-  documents `transcript_path` on the Stop payload and `dad-guard.ps1:76-77` already OPENS that file. R24
-  forbids accepting an assertion a script can settle - so settle it.
+- archived: docs/archive/TASKS-S10.md (commit 7b2e0b1)
 
 ### [x] T11.1 - Check S11's draft recommendation against R32 and the Kapitan/Auditor source; cite every claim   [research]   (Story S11)
-- **Goal:** S11's written recommendation (Options A/B/C in its Dev notes) cites R32 and
-  claude-code-audit-gate's Kapitan/Auditor architecture, and every factual claim in it traces to one of those
-  sources or is marked unverified (S11 AC1).
-- **Touches:** `docs/STORIES.md` (Story S11's "Recommendation (draft - pending human decision ...)"
-  subsection and its AC1 checkbox only)
-- **Do:**
-  1. Read Story S11 in `docs/STORIES.md` and R32 in `docs/DESIGN.md` directly. The draft recommendation
-     ALREADY EXISTS under S11's Dev notes - this task checks and tightens it; it does not rewrite it from
-     scratch or change which options it lists.
-  2. For each claim the draft attributes to R32, confirm R32's own text says it: "three consecutive runs
-     died inside a subagent"; "eleven graded runs in the main loop produced zero loops"; R32(a) the
-     `PreToolUse` hook does not fire for a subagent's tool calls; R32(b) `tools:` frontmatter does not
-     restrain it; R32(c) the transcript cannot reliably be exported; "nothing can interrupt a spawn", so the
-     remaining win is DETECTION (`dad watch`, R33). Correct any claim that overstates R32; name the R-id
-     next to each one.
-  3. Confirm the Option B text names claude-code-audit-gate (fotografvecerek-ai), its two separate Claude
-     Code processes ("Kapitan" building / "Auditor" reviewing), and the HANDOFF -> EVIDENCE -> VERDICT bus,
-     as S11's Context states them.
-  4. Where the draft asserts something neither R32 nor S11's Context supports (for example, whether a
-     second Claude Code process's OWN hooks would govern its tool calls, which R32(a) leaves open for a
-     separate process), mark it `(unverified - would need measurement)` rather than stating it as fact.
-     R37(c) is the precedent: vendor behavior is a hypothesis until measured.
-  5. Confirm the draft weighs the structural gain (closes R32's gap by construction) against the cost of
-     coordinating two live sessions, as S11's Behavior requires. Tick S11 AC1.
-  6. Write NO code, script, hook, agent or command. Edit nothing outside S11's Recommendation subsection
-     and its AC1 checkbox.
-- **Acceptance:** S11's Recommendation subsection names R32 and claude-code-audit-gate's Kapitan/Auditor
-  (HANDOFF -> EVIDENCE -> VERDICT) architecture; every claim attributed to R32 matches R32's text in
-  `docs/DESIGN.md` or is marked unverified; the gain-vs-two-session-cost tradeoff is stated; S11 AC1 is
-  ticked; and the full validation gate (`test-kit.ps1`, which includes the ASCII-only check) prints
-  `0 failed`.
-- **Depends on:** none
-- **Refs:** Story S11 (Goal, Context, Behavior, AC1, and the existing draft Recommendation); `docs/DESIGN.md`
-  R32 (the baseline being evaluated), R33 (`dad watch` as detection), R37(c) (measured-not-assumed
-  precedent).
-- **Context:** This is a SPIKE: the deliverable is text, not a feature. S11 says "Do NOT implement anything
-  for this story" twice. The draft already contains Option A (status quo, same-session Task-tool subagent),
-  Option B (fully separate OS process, Kapitan/Auditor pattern) and Option C (hybrid - separate-process only
-  for the single highest-stakes verification point). Do not add an Option D and do not pick one.
+- archived: docs/archive/TASKS-S11.md (commit 8dfdad4)
 
 ### [x] T11.2 - Confirm S11 defers the A/B/C choice to a human and commits to building nothing   [research]   (Story S11)
-- **UPDATE 2026-09-30:** the human DECIDED (Option A + computed checks - see S11's "Decision" paragraph and
-  Story S18), so this task closes on: the pending-decision statement is preserved as history, the Decision
-  paragraph records A and that B/C are NOT built, and no task or story builds toward B or C (grep verified).
-  The "no option labelled chosen" wording below applies to the write-up BEFORE the Decision paragraph.
-- **Goal:** S11's recommendation explicitly states it is a **[human]** decision pending approval and does not
-  commit to building any option (S11 AC2), so the spike can close with the decision still open.
-- **Touches:** `docs/STORIES.md` (Story S11's Recommendation subsection and its AC2 checkbox only)
-- **Do:**
-  1. Confirm the Recommendation contains an explicit line marking the choice as **[human]** and pending,
-     listing (A) same-session for all agents, (B) separate-process for all high-stakes agents, (C) hybrid,
-     and saying no build work follows from S11 until a human answers. The draft already has such a line -
-     keep it; fix it only if T11.1's edits weakened it.
-  2. Check the wording picks NO option: a "recommended" or "leaning" label on A, B or C is a commitment and
-     must be reworded as a tradeoff statement. The draft's "argues ... toward a hybrid" framing is allowed
-     ONLY if the same paragraph still defers the pick to the human.
-  3. Grep `docs/TASKS.md` and `docs/STORIES.md` for any task or story that builds toward a separate-process
-     auditor, a HANDOFF/EVIDENCE/VERDICT bus, or a second Claude Code session. There must be none; if one
-     exists, report it rather than deleting it.
-  4. Tick S11 AC2. Do not change S11's `<!-- Status: ... -->` marker by hand - closing the story is
-     close-unit's job.
-  5. Write NO code, script, hook, agent or command.
-- **Acceptance:** S11's Recommendation contains an explicit **[human]** pending-decision statement naming
-  options A, B and C and stating that no build work follows until a human picks; no option is labelled as
-  chosen or recommended; a grep of `docs/TASKS.md` and `docs/STORIES.md` finds no task building toward any
-  option; S11 AC2 is ticked; and the full validation gate prints `0 failed`.
-- **Depends on:** T11.1
-- **Refs:** Story S11 (Context: "Explicitly mark this as a [human]-flagged decision - do not build toward
-  either answer until a human picks one"; Behavior; AC2; Dev notes: "nobody has picked option A, B or C
-  yet").
-- **Context:** S11 compares this to architect-agent forcing a human-approved pin on an underspecified
-  contract rather than guessing: the spike's job is to make the decision EASY for a human, not to make it.
-  Closing S11 closes the write-up only; the A/B/C decision itself stays open, and any later work toward it
-  needs its own story after the human decides.
+- archived: docs/archive/TASKS-S11.md (commit 887cf44)
 
 ### [x] T13.1 - gates-smoke's FOURTH assertion: the block line actually LANDED in the fixture's log   (Story S13)
-- **Goal:** After provoking each gate in its own throwaway fixture, `dad-gates-smoke.ps1` reads that
-  fixture's `grades/gates-log.jsonl` and REQUIRES a matching `"decision":"block"` line for that gate -
-  reporting `SILENT-FAIL "<gate>-log"` and exiting non-zero otherwise (S13 AC1, AC2, AC3).
-- **Touches:** `dad-gates-smoke.ps1`
-- **Do:**
-  1. For each of the three gates `gates-smoke` already provokes (`loop-guard`, `ratchet-close-refusal`,
-     `dad-guard-stop` - T8.2/T8.3/T8.4), after the existing INTERCEPTED determination, read the fixture's
-     `grades\gates-log.jsonl` and look for a line whose `gate` matches THAT gate's id AND whose `decision`
-     is `block`. Parse with `ConvertFrom-Json` per line; do not substring-match the whole file.
-  2. The match must be on BOTH the gate name AND `"decision":"block"` (S13 AC3): an `allow` heartbeat line,
-     or a `block` line belonging to a DIFFERENT gate, does NOT satisfy the assertion.
-  3. A gate that INTERCEPTED but did NOT log reports `SILENT-FAIL "<gate>-log"` (naming the gate, with the
-     `-log` suffix so it is distinguishable from the gate itself failing) and makes the run exit non-zero -
-     exactly the same shape as the three existing gate assertions.
-  4. A gate already reported as `SKIP` stays a `SKIP` and is never upgraded to a pass by this new check.
-  5. Change NO gate script's verdict or exit code, and make no runtime writer block, warn or self-check.
-     C3f's split is the point: runtime stays silent and fail-open; the PROOF lives here, at smoke time.
-  6. Note that the fixture path is `grades\gates-log.jsonl` INSIDE each throwaway fixture - each gate's
-     fixture owns its own log, and gates-smoke must never read the real project's log.
-- **Acceptance:** running `dad-gates-smoke.ps1` against working, wired gates reports each gate as
-  intercepted-and-logged and exits 0 (S13 AC1). With a writer deliberately disabled so a gate fires but its
-  line never lands, the run prints `SILENT-FAIL "<gate>-log"` naming that gate and exits non-zero (S13
-  AC2), reproducing C3f's worked trace:
-  `dad-guard-stop INTERCEPTED (NOT LOGGED) -> SILENT-FAIL "dad-guard-stop-log"`, `exit 1`.
-- **Depends on:** T9.1, T9.2, T9.3
-- **Refs:** Story S13 (AC1, AC2, AC3 - the fourth assertion, the `SILENT-FAIL "<gate>-log"` shape, and the
-  gate-name-AND-decision match rule); `docs/DESIGN.md` C3f (which pins this assertion and its reasoning:
-  "without this, the one thing that can still fail silently is the WRITER WIRING itself"), and its
-  invariant that logging NEVER changes a gate's own verdict; C3b (the `decision` field being matched on);
-  C3a (the `grades/gates-log.jsonl` path).
-- **Context:** READ `docs/DESIGN.md` C3f and Story S13 directly. S13 exists as its OWN unit precisely
-  because C3f is new scope against a story that is already DONE/closed: S8 is a PREDECESSOR, not a
-  dependency to reopen - this task extends the `dad-gates-smoke.ps1` command T8.1-T8.4 shipped, and T8.x's
-  cards stay closed and their acceptance criteria are not edited after the fact. Under R38, a gate that
-  cannot be SHOWN to have fired is not a gate, so the proof has to be an ACTIVE assertion, not the absence
-  of an error.
+- archived: docs/archive/TASKS-S13.md (commit fb9dc3a)
 
 ### [x] T13.2 - dad-doctor reports the gate log's size, line count and newest-entry age (C3d/C3f)   (Story S13)
-- **Goal:** `dad-doctor` reports a project's `grades/gates-log.jsonl` size, line count and newest-entry
-  AGE, WARNing past 5 MB and naming the manual roll as the fix - and handles a project with no log at all
-  without erroring (S13 AC4).
-- **Touches:** `dad-doctor.ps1`
-- **Do:**
-  1. Add a report line for the project's `grades\gates-log.jsonl` giving its SIZE, its LINE COUNT, and the
-     AGE OF ITS NEWEST ENTRY (derived from the last line's `ts`, which C3b pins as
-     `yyyy-MM-ddTHH:mm:ss.fffZ`).
-  2. WARN past 5 MB, and in that WARN NAME THE MANUAL ROLL as the fix: a human renames the file to
-     `grades/gates-log-<yyyy-MM-dd>.jsonl`, after which the next append creates a fresh log with a genesis
-     record (T9.6). Do NOT implement any automatic roll, trim or truncation - C3d forbids it outright,
-     because for a COMMITTED file a size-triggered roll bounds the working tree but not the repository.
-  3. A project with NO log at all reports that plainly and does not error (S13 AC4's second half), matching
-     `dad-doctor`'s existing reporting style for absent optional artifacts.
-  4. This is a REPORT only - `dad-doctor` must not modify, create or rename the log.
-- **Acceptance:** `dad-doctor` run against a project whose `grades\gates-log.jsonl` exists prints its size,
-  line count and newest-entry age on one report line; run against a project with NO log it says so and
-  exits without error; and given a log over 5 MB it emits a WARN whose text names the manual roll
-  (`grades/gates-log-<yyyy-MM-dd>.jsonl`) as the fix.
-- **Depends on:** T9.1
-- **Refs:** Story S13 (AC4); `docs/DESIGN.md` C3d ("`dad-doctor` REPORTS the log's size, line count and
-  newest-entry age, and WARNs past 5 MB, naming the manual roll as the fix" - plus the reasoning for why no
-  automatic roll may ever be added); C3f ("`dad-doctor` additionally reports the newest-line age of a
-  project's log, alongside C3d's size/count"); C3b (the `ts` format the age is computed from).
-- **Context:** READ `docs/DESIGN.md` C3d directly. The 5 MB threshold and the manual-roll convention are
-  pinned there; do not invent a different threshold or a different filename convention. Declare the
-  threshold as a named constant rather than an inline magic number, matching the convention other thresholds
-  in this kit already follow.
+- archived: docs/archive/TASKS-S13.md (commit 8002256)
 
 ### [x] T13.3 - test-kit.ps1 Test-Cases for the fired-but-unlogged gate and the dad-doctor log report   (Story S13)
-- **Goal:** The full validation gate mechanically proves T13.1's fourth assertion actually catches a
-  fired-but-unlogged gate and actually rejects a near-miss line, and that T13.2's `dad-doctor` report
-  behaves on both a present and an absent log (S13 AC5).
-- **Touches:** `test-kit.ps1`
-- **Do:**
-  1. **AC2 case - a fired-but-unlogged gate must be MANUFACTURABLE in the test, not simulated by editing
-     the assertion** (S13 AC5 says this in as many words). Build a sandbox in which a gate genuinely fires
-     but its line never lands - for example by pointing the gate at a fixture whose log path is not
-     writable, or by running the gate with its writer's project resolution deliberately unavailable - then
-     assert `dad-gates-smoke.ps1` prints `SILENT-FAIL "<gate>-log"` NAMING that gate and exits non-zero.
-  2. **AC3 case - the near-misses.** Seed a fixture's `grades\gates-log.jsonl` with (a) an `allow` line for
-     the right gate and (b) a `block` line for a DIFFERENT gate, and assert NEITHER satisfies the assertion:
-     the run still reports `SILENT-FAIL "<gate>-log"`. Then add the matching gate+`block` line and assert
-     the run passes. This is the case that proves the match is on gate name AND decision, not on either
-     alone.
-  3. **AC4 case.** Run `dad-doctor` against a fixture WITH a `grades\gates-log.jsonl` and assert the size,
-     line count and newest-entry age are all reported; run it against a fixture with NO log and assert it
-     reports that plainly and exits without error.
-  4. Use sandbox fixtures throughout, never a real project, per the R35 sandboxing convention this file's
-     other fixture tests already follow.
-- **Acceptance:** `test-kit.ps1` contains these `Test-Case`s; running the full validation gate
-  (`test-kit.ps1`) prints `0 failed`, with the fired-but-unlogged case, both near-miss cases, and both
-  `dad-doctor` cases passing.
-- **Depends on:** T13.1, T13.2
-- **Refs:** Story S13 (AC5, and AC2/AC3/AC4 which these cases cover); `docs/DESIGN.md` C3f (the assertion
-  under test and its worked trace); C3b (the `decision` values the near-miss cases exercise).
-- **Context:** READ Story S13's AC5 directly - it forbids simulating the failure by editing the assertion,
-  which is the shortcut that would make this whole case worthless. The existing gates-smoke `Test-Case`
-  from T8.1/T8.4 and T9.4's gate-log coverage are the structural patterns to mirror (sandbox fixture -> run
-  the script -> assert on output and exit code).
+- archived: docs/archive/TASKS-S13.md (commit b32505c)
 
 ### [x] T14.1 - MEASURE Copilot CLI's MCP, agent/skill and hook-payload surfaces (feeds contract C5, BLOCKS all other R39 stories)   [research]   (Story S14)
-- **Goal:** Produce a version-stamped MEASURED-FACTS RECORD answering R39(a)'s three unknowns against the
-  installed Copilot CLI binary, so `/design` can later pin contract C5 from facts, not vendor docs (R37c).
-- **Touches:** NO kit code changes. The record is returned in the completion report / grade card for this
-  task. `docs/DESIGN.md` is NOT edited - C5 stays UNPINNED and is pinned only by a later human-approved
-  `/design` step. Scratch files live under `_tmp/` (gitignored) only.
-- **Do:**
-  1. **Stamp (AC1):** run `copilot --version` and record the exact string plus the OS. Say whether it
-     differs from 1.0.89 (the version C2 was measured against).
-  2. **MCP (Q1, AC2):** find out why this repo's `.mcp.json` does not surface `local-tools` in
-     `copilot mcp list` (schema/key names, trust or approval step, a `type` field, `env` handling). Then find
-     a config that makes `local-tools` appear in `copilot mcp list` AND answer one tool call. Use the
-     least-invasive route first: `--additional-mcp-config` and a scratch project dir under `_tmp/`; try a
-     workspace-level file (`.mcp.json` / `.github/mcp.json`) in that scratch dir before anything user-level.
-     Record whether a per-project docs path can be supplied without a machine path in a committed file
-     (R39c). If no route exists, say so plainly.
-  3. **Agents and skills (Q2, AC3):** determine where Copilot loads custom agents from and in what file
-     format; test whether `global\agents\*.md` (frontmatter `name`/`description`/`tools`) load as-is, need a
-     transform, or cannot load; test whether `global\commands\*.md` can be served as skills (discovery paths
-     `.claude/skills/`, `.agents/skills/`, `.github/skills/`, `~/.copilot/skills/` - use the scratch project's
-     project-level paths) and whether a skill can orchestrate subagents the way `/build` does. Give a
-     per-artifact verdict (loads as-is / needs transform / cannot load) for agents and for commands, and
-     name anything with NO Copilot equivalent.
-  4. **Hook payloads (Q3, AC4):** register a TEMPORARY payload-capturing hook (in the scratch project) that
-     dumps raw stdin verbatim to a file under `_tmp/`, for both `PreToolUse` and Stop. Trigger each with an
-     ordinary session. Record `cwd` and `session_id` (present/absent, value shape) and their behaviour after
-     an in-session `cd` and after launching from a subdirectory. Include one VERBATIM captured payload with
-     secrets redacted - never a hand-written fixture. Note the dependence of the loop-guard and dad-guard
-     gate-log writers (C3f, which skip logging on empty `cwd`) on the result. REMOVE the hook afterwards.
-  5. **Present each question as a measured table** in C2/T9.5 style (one row per fact: item, observed,
-     evidence/command), and end with a final line naming which verdicts feed C5 (AC5).
-  6. **Revert and confirm (AC5):** remove the temporary hook and scratch config; confirm nothing under
-     `%USERPROFILE%\.copilot\` was changed (or, if a human-approved change was made, that it is reverted to
-     stock, R35).
-  7. **CONSENT GUARD:** do NOT write to `%USERPROFILE%\.copilot\` (R35b) - not `mcp-config.json`, not
-     `skills\`, not `agents\`, not settings. If a measurement cannot be taken without a user-level write,
-     STOP that measurement and report EXACTLY which file/write is needed and why, rather than performing it.
-     Use no GitHub credentials beyond what is already logged in, do not log in or out, and put no secret
-     (token, header, auth value) in the record - redact env values and payload content.
-- **Acceptance:** a record exists (in the completion report/grade card) that (AC1) states the exact
-  `copilot --version` and OS; (AC2) ends Q1 in a reproducible command/config that makes `local-tools` appear
-  in `copilot mcp list` and answer one tool call, OR states no such route exists; (AC3) gives per-artifact
-  verdicts for agents and commands and names anything with no equivalent; (AC4) shows a verbatim redacted
-  captured payload and states whether `cwd` and `session_id` are present; (AC5) confirms all measurement
-  changes reverted and `%USERPROFILE%\.copilot\` untouched/stock, and names which verdicts feed C5. Any
-  measurement blocked by the consent guard is listed with the exact write it needs.
-- **Depends on:** none
-- **Refs:** Story S14 (AC1-AC5); `docs/DESIGN.md` R39 (a)-(e) and R37(c) (vendor docs are a hypothesis);
-  contract C2 (the measured-table style and the 1.0.89 baseline); C3f and T9.5 (the Claude-side `cwd`
-  measurement this repeats for Copilot, and why an empty `cwd` makes the gate log silently dead);
-  `docs/RECIPES.md` (the T9.5 capture recipe: forward-slash paths in hook commands, `< /dev/null` on the
-  command under test, and a FAILED hook is SILENT - so verify the capture file exists and is non-empty
-  before believing a "field absent" result).
-- **Context:** READ Story S14 and `docs/DESIGN.md` R39 directly. This is a spike: no kit code, no DESIGN
-  edit, no parity story is written until a human pins C5 via `/design` (R39a). Known starting facts to test,
-  not trust: `copilot mcp list` shows only the built-in GitHub server though `copilot mcp --help` documents a
-  workspace `.mcp.json` / `.github/mcp.json` source; the kit's commands and agents install to
-  `%USERPROFILE%\.claude\` only. Placeholder rule: no machine path in any committed file (R39c).
+- archived: docs/archive/TASKS-S14.md (commit e313aa0)
 
 ### [x] T15.1 - Get-ProjectJunk must not report the kit's own dad-*.ps1 / dad-*.cmd scripts as stray   (Story S15)
-- **Goal:** `doc-stats -Findings`' `[hygiene]` ad-hoc-file check and `dad tidy -Fix` stop treating
-  `dad-run-summary.ps1` / `dad-run-summary.cmd` (and any future `dad-*` kit script) as stray summary files.
-- **Touches:** `doc-stats.ps1` (function `Get-ProjectJunk`, the `$stray` computation, about lines 31-35).
-- **Do:** 1. In `Get-ProjectJunk`, after the existing `$stray` filters (the `$strayRx` match and the user
-  run-export filter), add one more `Where-Object` that drops any name matching `(?i)^dad-.+\.(ps1|cmd)$`.
-  2. Put a comment above it stating the rule: "the kit's own scripts (dad-*.ps1 / dad-*.cmd) ARE the kit,
-  never stray; only script extensions are exempt, so dad-notes.md or dad-summary.txt is still junk". 3. Do
-  NOT touch `$strayRx`, the mangled-dir, binlog or solution logic, `tidy.ps1`, or the `[hygiene]` message
-  text at about line 434. 4. Run `dad doc-stats -Junk` on this repo: `StrayFiles` must be empty.
-- **Acceptance:** `powershell -NoProfile -File doc-stats.ps1 -ProjectDir . -Junk` prints `StrayFiles` empty
-  on this repo (S15 AC3, first half), and `-Findings` no longer prints `[hygiene] ... ad-hoc status/summary`.
-  A root with `IMPLEMENTATION_SUMMARY.md` still lists it (AC2).
-- **Depends on:** none
-- **Refs:** Story S15 (Behavior, AC1-AC3, Dev notes); R24 (computed checks must be right); Story S11
-  Decision item 2 (the false positive that motivated this).
-- **Context:** `tidy.ps1` line 38 obtains its list from `doc-stats.ps1 -Junk`, so fixing the shared helper
-  fixes both surfaces with no tidy change. The exemption is a name-prefix-plus-extension rule chosen to
-  survive new kit scripts (S15 Dev notes) instead of an allow-list of names. Kit text must be ASCII.
+- archived: docs/archive/TASKS-S15.md (commit cccaa27)
 
 ### [x] T15.2 - test-kit.ps1 Test-Case: kit scripts not flagged, real junk classes still flagged   (Story S15)
-- **Goal:** lock the S15 fix with a regression case covering AC1, AC2 and AC3.
-- **Touches:** `test-kit.ps1` (extend the existing junk-class Test-Case near line 3108-3134, the one that
-  plants `IMPLEMENTATION_SUMMARY.md`, `STORY_S2_COMPLETE.md`, `completed_tasks.txt`, `msbuild.binlog`,
-  `App.sln`/`App.slnx` and the mangled dir; or add a new `Test-Case` beside it using the same
-  `New-Sandbox` / `Remove-Sandbox` pattern).
-- **Do:** 1. AC1: in a fresh sandbox project with a `docs\DESIGN.md`, create ONLY `dad-run-summary.ps1` and
-  `dad-run-summary.cmd` at the root; run `doc-stats.ps1 -ProjectDir $p -Findings` and assert the output does
-  NOT match `ad-hoc status/summary file`; run `tidy.ps1 -ProjectDir $p` (dry run) and assert the output does
-  NOT match `dad-run-summary` and the two files still exist. 2. AC2: in the existing junk-class case (which
-  already asserts `ad-hoc status/summary file` is flagged), also plant `dad-run-summary.ps1` and add an
-  assertion that the finding line does not name it while still naming `IMPLEMENTATION_SUMMARY.md`; plus
-  plant `dad-notes.md` and assert it IS named (the exemption is script-extensions only). 3. AC3: assert
-  `doc-stats.ps1 -ProjectDir $kit -Findings` (the kit repo itself) does not match `ad-hoc status/summary`.
-  4. Run the full `.\test-kit.ps1`.
-- **Acceptance:** `test-kit.ps1` prints `0 failed` with the new assertions present; temporarily reverting
-  T15.1's filter makes the AC1 assertion fail (proving the test bites).
-- **Depends on:** T15.1
-- **Refs:** Story S15 (AC1, AC2, AC3); CLAUDE.md "Add a Test-Case for any bug you fix here".
-- **Context:** existing pattern: `$out = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds
-  -ProjectDir $p -Findings 2>&1 | Out-String` then `Assert (<bool>) "message"`; `$kit` is the kit root
-  variable and `$ds`/`$tidy` are the script paths, as used at about lines 3011 and 3115. Keep all text
-  ASCII. AC3's "this repo" check is only valid once no other real stray file sits at the kit root.
+- archived: docs/archive/TASKS-S15.md (commit 21da04c)
 
 ### [x] T16.1 - MEASURE whether current Claude Code still runs the kit's local `-cc` models (feeds /design and Story S17's smoke check)   [research]   (Story S16)
-- **Goal:** Produce a version-stamped MEASURED-FACTS RECORD of what the installed Claude Code does with the
-  kit's local Ollama models (R1), why 2.1.285 rejected `--model qwen3-14b-cc`, and end with a recommendation
-  for `/design`.
-- **Touches:** NO kit code changes. The record is returned in the completion report / grade card and
-  appended to Story S16's Dev notes in `docs/STORIES.md` only if the human asks. `docs/DESIGN.md` is NOT
-  edited. Scratch files live under `_tmp/` (gitignored) only.
-- **Do:**
-  1. **Stamp (AC1):** run `claude --version`; record the exact string and the OS. Say whether it differs
-     from 2.1.285 (T10.6's failing run) and 2.1.191 (older transcripts where `-cc` models worked; C4a's
-     MEASURED-LOCAL note in `docs/DESIGN.md`).
-  2. **Read the kit setup (no changes):** `models.json` maps aliases to `-cc` names (dev=devstral-cc,
-     coder=qwen3-coder-30b-cc, oss=gpt-oss-20b-cc, gemma=gemma4-cc, quality=qwen3-coder-next-cc,
-     fast=qwen3-14b-cc); `sync-models.ps1` generates each Modelfile (`FROM <base>` + `PARAMETER num_ctx`);
-     `use-model.ps1` only edits `env.ANTHROPIC_MODEL` in `%USERPROFILE%\.claude\settings.json`, and local
-     mode = an Ollama `env.ANTHROPIC_BASE_URL` there. READ the user's settings.json and `ollama list` to
-     record (names only, no values that look like secrets) which `-cc` models exist and whether the base URL
-     is set. Do NOT run `use-model`, `install`, or `sync-models` (they write user-level state).
-  3. **Headless matrix (per-process env vars only):** from a scratch dir under `_tmp/`, run with forward-slash
-     paths and `< /dev/null` (RECIPES.md capture recipe), one row per attempt, using a model that exists in
-     `ollama list` (prefer `qwen3-14b-cc`): (a) `ANTHROPIC_BASE_URL=<the Ollama URL from step 2>
-     ANTHROPIC_MODEL=qwen3-14b-cc claude -p "Reply with the single word: pong" --max-turns 1 < /dev/null`;
-     (b) same env plus `--model qwen3-14b-cc`; (c) same with the tag used by the Modelfile's base. Record per
-     row: the exact command (env values redacted), exit code, the verbatim error or reply, and which model
-     the transcript/output says answered. Also test whether `ANTHROPIC_MODEL` is overridden (the 2.1.285
-     symptom).
-  4. **Configuration attempt (smallest first):** the error text names `modelOverrides` / `modelPicker`. Read
-     `claude --help` and the error text; try a PROJECT-level `.claude/settings.json` in the scratch dir
-     (and `--settings <scratch file>` or `--setting-sources` if the CLI offers them) before anything
-     user-level. Record the smallest config that makes a local model load and answer one prompt, where it
-     lives (user vs project settings), and whether the kit's installer could write it. If no route works,
-     say plainly that no route exists on this version.
-  5. **Version bisect (only if broken and cheap):** state the newest version known to work without config
-     (2.1.191 is known from transcripts; do not install other versions globally - if bisecting needs
-     `npm install -g`, STOP and report the exact command). Otherwise write "unknown".
-  6. **Interactive:** an interactive session (`use-model` then `claude`, and `/model qwen3-14b-cc` inside it)
-     cannot be scripted. Say exactly which of the headless results transfer, and mark every interactive
-     row "NEEDS HUMAN" with the exact keystrokes/commands for the human to run and what to report.
-  7. **Present a measured table** (C2/T9.5 style: item, observed, evidence/command) covering: version, `-cc`
-     models present, the route via `use-model.cmd` (its own name), env var, `--model`, `/model` (NEEDS HUMAN), config route, newest known
-     good version. End with a **Recommendation for /design** (contract amendment vs new story vs "not
-     broken"; what "local model resolves" should mean for R40's smoke check) and a final line naming which
-     rows feed S17.
-  8. **Revert and confirm (AC3):** delete the scratch dir contents; confirm `%USERPROFILE%\.claude\
-     settings.json` and the machine PATH are byte-identical / unchanged (compare a hash taken before step 2
-     with one after), and no global model config changed.
-  9. **CONSENT GUARD (R35):** scratch runs under `_tmp/` with per-process env vars only. Do NOT change global
-     model configuration, `%USERPROFILE%\.claude` settings, or the machine PATH. If a configuration attempt
-     needs a user-level write, STOP that attempt and report the EXACT file and write needed and why. No
-     secret (token, auth header) goes into the record.
-- **Acceptance:** a record exists (in the completion report/grade card) that (AC1) states the exact
-  `claude --version` and OS; (AC2) states plainly whether a local `-cc` model can answer a prompt headless
-  and (marked NEEDS HUMAN if untested) interactively, by what exact command or config, OR that no route
-  exists on this version; (AC3) confirms `%USERPROFILE%\.claude\settings.json` hash and PATH unchanged and
-  scratch removed; and ends with a recommendation for `/design`. Any attempt blocked by the consent guard
-  lists the exact write it needs.
-- **Depends on:** none
-- **Refs:** Story S16 (Behavior, AC1-AC3); `docs/DESIGN.md` R1, R34, R35, R40 and C4a's MEASURED-LOCAL note
-  (T10.6 finding: 2.1.285 rejected `--model qwen3-14b-cc`, "isn't described by this version's model
-  catalog", and overrode `ANTHROPIC_MODEL`); `docs/RECIPES.md` (the `claude -p` capture recipe: forward-slash
-  paths, `< /dev/null`); `models.json`, `use-model.ps1`, `sync-models.ps1`; T9.5 and T14.1 (same measurement
-  shape).
-- **Context:** READ Story S16 directly. Spike: no kit code, no DESIGN edit; if local is broken the outcome
-  is a proposal for `/design`, not a fix here. Do this before Story S17's smoke check is finalized. Kit
-  text stays ASCII.
+- archived: docs/archive/TASKS-S16.md (commit b03dc0b)
 
 ### [x] T17.1 - Harness-version helper: installed vs latest vs measured, printed as [harness] lines   (Story S17)
-- **Goal:** One helper script that, for a named harness, reads installed version, latest registry version and the measured-against stamp, compares them, and prints the R40 `[harness]` lines - with no install side effects.
-- **Touches:** `harness-versions.ps1` (new, kit root); `install.ps1` (ONLY add the constant `$ClaudeCodeMeasuredVersion = "2.1.285"` next to `$CopilotMeasuredVersion` at ~line 32).
-- **Do:**
-  1. In `install.ps1` line ~32 add `$ClaudeCodeMeasuredVersion = "2.1.285"` (ONE constant; must equal C4a's `MEASURED <date> against Claude Code 2.1.285` stamp and `$MeasuredClaudeCodeVersion` in `dad-run-summary.ps1`). Do not hard-code it anywhere else.
-  2. `harness-versions.ps1` exports functions (dot-sourceable, no work at load): `Get-HarnessVersion -Cli <name>` (runs `<name> --version`, first line, extracts `\d+(\.\d+)+` with a regex like install.ps1 ~line 273; returns `""` if the CLI is absent or errors); `Get-LatestVersion -Package <npm pkg>` (runs `npm view <pkg> version` with a timeout of about 10 s via `Start-Job`/`Wait-Job -Timeout`, returns `""` on timeout, non-zero exit, npm absent or empty output - never throws); `Compare-HarnessVersion $a $b` (numeric per-segment compare, returns -1/0/1; NEVER a string compare or substring match - "2.1.9" < "2.1.285", and "1.0.890" is not "1.0.89", see install.ps1 ~lines 269-274); `Write-HarnessReport -Name -Installed -Latest -Measured` printing the lines below.
-  3. Line format (exact, from R40's worked example): `[harness] <name>   installed <v>   latest <v|unknown (registry unreachable)>   measured against <v>` plus a trailing `   (current)` when installed == latest. If installed < latest also print `[harness]   update available - update now? [y/N]` ONLY when the caller passes `-AskLine` (the prompt itself is T17.2's job; this helper only prints the line text, it does not read input). If installed is not empty and > measured print `[harness] <name> now <installed> (newer than measured <measured>) - re-check: hooks/payload (C2, T9.5), usage fields (C4a), local model catalog` (warn colour, never throws, never sets a failing exit code). If installed is empty print `[harness] <name>   not installed   latest <v>`.
-  4. Names and packages: `claude-code` / cli `claude` / pkg `@anthropic-ai/claude-code`; `copilot-cli` / cli `copilot` / pkg `@github/copilot`. Keep them in one small hashtable at the top (not a manifest: C2f defers `harnesses.json` until a second non-Claude harness).
-  5. Testability: the functions must call `claude`, `copilot` and `npm` by bare name so a stub on PATH is used; take NO dependency on the real machine. Keep ASCII.
-- **Acceptance:** in a sandbox with stub `claude`/`npm`/`copilot` (e.g. .cmd files printing `2.1.285`, `2.1.301`, `1.0.89`), dot-sourcing the helper and calling `Write-HarnessReport` prints `[harness] claude-code   installed 2.1.285   latest 2.1.301   measured against 2.1.285` (R40's worked line); with `npm` absent or exiting 1 it prints `latest unknown (registry unreachable)` and returns normally; `Compare-HarnessVersion "1.0.890" "1.0.89"` is 1 and `"2.1.9" "2.1.285"` is -1.
-- **Depends on:** none
-- **Refs:** Story S17 (Behavior, AC1, AC3, AC4); `docs/DESIGN.md` R40(a),(c), worked example; R37, C2f, C4a MEASURED stamps.
-- **Context:** Existing: `$CopilotMeasuredVersion = "1.0.89"` in install.ps1 line 32, `Have()` at line 34; Copilot version extract + equality compare at lines 267-283 (the warning wording there stays for `-CopilotCli`; this helper is the new general report). This task must not run npm install or touch the machine - it only READS versions. Any test of it uses sandbox stubs (R35b).
+- archived: docs/archive/TASKS-S17.md (commit 3fd5c09)
 
 ### [x] T17.2 - install.ps1: replace the unconditional Claude Code npm install with report + ask-before-update   (Story S17)
-- **Goal:** Step 3 of install.ps1 reports harness versions and installs/updates Claude Code only with consent; Copilot CLI is reported only when present (or `-CopilotCli`) and never installed by default.
-- **Touches:** `install.ps1` (param block line 20; step 3 at line 88; Copilot block lines 256-320).
-- **Do:**
-  1. Param block: add `[switch]$Yes` -> `param([switch]$Cloud, [switch]$Hybrid, [switch]$CopilotCli, [switch]$Yes)`. Dot-source `harness-versions.ps1` (from `$root`) near the top after `Have`.
-  2. Replace line 88 `if ($haveNode) { npm install -g @anthropic-ai/claude-code } else {...}` with: if `$haveNode` is false keep the existing `[warn] node missing` line. Else get installed (`Get-HarnessVersion claude`), latest (`Get-LatestVersion`), print via `Write-HarnessReport` with `$ClaudeCodeMeasuredVersion`.
-     - Not installed: offer the first-time install (`install Claude Code now? [Y/n]`, or straight yes with `-Yes`); on yes run `npm install -g @anthropic-ai/claude-code` ONCE. This is the only case not preceded by an update question.
-     - Installed and installed < latest (latest known): print the update line and ask `update now? [y/N]`; on `y`/`-Yes` run `npm install -g @anthropic-ai/claude-code` exactly once; on `N`, empty or no input (`Read-Host` returns empty or throws non-interactive -> treat as N) run NOTHING and continue.
-     - Installed == latest or latest unknown: run NOTHING (no npm install); print the report only.
-     - After a real update, print `[harness] claude-code now <v>` via the helper's newer-than-measured line (T17.1) and leave a clearly marked hook call `Invoke-PostUpdateSmoke` to be added by T17.4 (do NOT implement the smoke here).
-  3. Copilot: keep `-CopilotCli` block (step 9) as is for hooks. Add a report before/inside it: when `Have copilot` OR `$CopilotCli`, print the copilot report line with `$CopilotMeasuredVersion`; when `Have copilot` and copilot < latest, ask the same `update now? [y/N]` (update command `npm install -g @github/copilot`) - never install it when absent (existing text at line 262 already tells the user the command). When `copilot` absent and no `-CopilotCli`: print exactly one line `[harness] copilot-cli   skipped (not installed; use -CopilotCli to opt in)` and do nothing else.
-  4. The string `npm install -g @anthropic-ai/claude-code` may still appear, but ONLY inside the consent branches above - never at top level of step 3.
-- **Acceptance:** with stub `npm`/`claude`/`copilot` on a sandbox PATH and a sandboxed `$env:USERPROFILE`/HOME, an install run with stdin `N` leaves the stub npm's call log empty for the update; with `-Yes` the log shows exactly one `install -g @anthropic-ai/claude-code`; absent `copilot` without `-CopilotCli` prints the single skipped line and the log has no `@github/copilot` call. (T17.5 asserts these; do NOT run the real install.ps1 here - R35b.)
-- **Depends on:** T17.1
-- **Refs:** Story S17 (Behavior, AC2, AC3, AC5); `docs/DESIGN.md` R40(a),(b), R37 (`-CopilotCli` stays opt-in).
-- **Context:** Current step 3 (line 87-89) also runs `code --install-extension anthropic.claude-code`; leave that line untouched. `install.cmd` mutates real machine state (npm global, PATH): NEVER run it or `install.ps1` for real to check this; verify only with stubs in a sandbox (or by reading the diff). Keep ASCII; keep the dev-path placeholder untouched.
+- archived: docs/archive/TASKS-S17.md (commit 2561d0a)
 
 ### [x] T17.3 - dad-doctor prints the same harness drift report   (Story S17)
-- **Goal:** `dad-doctor` shows the R40 `[harness]` lines (installed / latest / measured, and the newer-than-measured warning) for Claude Code and for Copilot CLI when present.
-- **Touches:** `dad-doctor.ps1` (near the existing Copilot section, lines ~464-515; also `Say` helper usage).
-- **Do:**
-  1. Dot-source `harness-versions.ps1` from the kit dir (`$kit`). Read `$ClaudeCodeMeasuredVersion` from `install.ps1` by regex exactly as lines ~471-478 read `$CopilotMeasuredVersion` (never hard-code the number - `test-kit.ps1` line ~1580 forbids it for Copilot and T17.5 extends that to Claude Code).
-  2. Add a `-- harness versions (R40) --` section before the Copilot section: call `Write-HarnessReport` for claude-code, and for copilot-cli only when `copilot` is on PATH. Newer-than-measured is a `Say "WARN"` (never FAIL) naming hooks/payload (C2, T9.5), usage fields (C4a), local model catalog. Registry unreachable -> `latest: unknown (registry unreachable)`, no error. Nothing here installs or updates anything (doctor is read-only).
-  3. Leave the existing Copilot version check (lines 498-511) unchanged.
-- **Acceptance:** `dad-doctor.ps1` on a sandbox PATH with stub `claude` printing `2.1.301` (stub `npm` printing `2.1.301`) prints a line matching `[harness] claude-code   installed 2.1.301   latest 2.1.301   measured against 2.1.285` and a WARN naming `local model catalog`; with no `claude` it prints `not installed` and does not throw; exit behaviour is unchanged.
-- **Depends on:** T17.1
-- **Refs:** Story S17 (Behavior "dad-doctor prints the same", AC4); `docs/DESIGN.md` R40(c), C2f.
-- **Context:** doctor may take up to the helper's ~10 s npm timeout when the registry is slow; that is accepted. Use only read-only commands; no writes to the machine.
+- archived: docs/archive/TASKS-S17.md (commit 0dfb2d5)
 
 ### [x] T17.4 - Post-update smoke check and the way back   (Story S17)   [needs T16.1]
-- **Goal:** After install.ps1 updates a harness, run a cheap smoke check and, if it fails, print the previous version and the exact command to return to it - without rolling back or lowering any security setting.
-- **Touches:** `harness-versions.ps1` (add `Invoke-PostUpdateSmoke` and `Test-LocalModelResolves`); `install.ps1` (call it at the T17.2 hook point, passing the previous version).
-- **Do:**
-  1. `Invoke-PostUpdateSmoke -Name -Previous -Package`: run the kit's guard smoke `dad gates-smoke` (via the `dad` shim or `powershell -File` of the script it maps to in `dad.ps1`; find its exact entry with `Grep gates-smoke dad.ps1` - if there is no such command, STOP and report it as an open question; do not invent one). For claude-code also call `Test-LocalModelResolves`.
-  2. `Test-LocalModelResolves`: a SMALL function that returns `$true`/`$false` and a reason string. **Its exact rule is filled in from T16.1's MEASURED record** (what "a `-cc` model resolves" means on current Claude Code: the command or config used, and what output counts as success). Until T16.1 is `[x]` do NOT write the rule; the dev copies it verbatim from T16.1's record into a comment plus code. If T16.1 concludes no route exists, the function returns `$false` with a reason naming that, so the failure is reported, not hidden. It must use per-process env vars only and never change `settings.json`, `use-model` state, or any security/permission setting.
-  3. On any failure print: `[harness] <name> smoke check FAILED (<reason>). Previous version was <Previous>. To return to it: npm install -g <Package>@<Previous>` (exact form; only the printed text, never executed). Exit code of install.ps1 stays 0 (drift is loud, never blocking - R40c). Never call npm from the failure path; never touch settings.
-  4. On pass print `[harness] <name> smoke check passed`. Skip the smoke entirely when no update ran (no new npm install in this run).
-- **Acceptance:** with stubs (stub `npm` recording calls, stub `claude` printing versions, smoke forced to fail via a stub/hook the function honours), the output contains `Previous version was 2.1.285` and `npm install -g @anthropic-ai/claude-code@2.1.285`; the npm stub's call log shows NO further `install` call after the failure; settings files in the sandbox are byte-identical before and after. (Real install.ps1 is never run - R35b.)
-- **Depends on:** T17.2, T16.1
-- **Refs:** Story S17 (Behavior "After an update", AC6); `docs/DESIGN.md` R40(d), R35, R1; Story S16 / T16.1 (the local-model rule).
-- **Context:** Do not start until T16.1 is ticked. If T16.1's recommendation is a `/design` amendment, take only the smoke rule it states. The previous version is the installed version captured BEFORE `npm install`. The rollback text names the pinned-version command; running it is the human's decision.
+- archived: docs/archive/TASKS-S17.md (commit 1c27bb1)
 
 ### [x] T17.5 - test-kit cases for R40 (AC1-AC7), all stubbed and sandboxed   (Story S17)
-- **Goal:** `test-kit.ps1` proves the harness-version report, ask-before-update, offline safety, drift warning, Copilot opt-in, smoke-failure message, and the stamp<->C4a lock.
-- **Touches:** `test-kit.ps1` (new `Test-Case` blocks after `"dad-doctor's Copilot harness section renders without erroring"`, ~line 1589-1610).
-- **Do:** Add cases, each using a temp sandbox dir with stub `.cmd` files (`claude`, `npm` logging its args to a file, `copilot`) put FIRST on a child process PATH, and a sandbox `USERPROFILE`/`HOME` (see how the existing `"uninstall removes the Copilot CLI hook file (sandboxed)"` case at ~line 1540 sandboxes). NEVER run the real `install.ps1`, `install.cmd` or real `npm` against the machine (R35b). Prefer testing `harness-versions.ps1` functions directly (child `powershell -File` with the stub PATH); for `install.ps1` behaviour, run only a stubbed/sandboxed child and assert the npm stub log.
-  1. AC1: three columns printed for each present CLI (worked line from R40).
-  2. AC2: installed 2.1.285 < latest 2.1.301 with stdin `N` -> npm stub log has no `install`; with `-Yes` (or stdin `y`) exactly one `install -g @anthropic-ai/claude-code`.
-  3. AC3: `npm` stub exits 1 -> output has `latest: unknown` and exit code 0.
-  4. AC4: installed newer than measured -> warning text names `hooks/payload (C2, T9.5)`, `usage fields (C4a)`, `local model catalog`; exit 0.
-  5. AC5: no `copilot` on PATH and no `-CopilotCli` -> exactly one `skipped` line and no `@github/copilot` in the npm log.
-  6. AC6: forced smoke failure -> output contains the previous version and the `npm install -g ...@<previous>` text; no rollback call in the npm log; sandbox settings unchanged.
-  7. AC7 drift: assert `install.ps1`'s `$ClaudeCodeMeasuredVersion` equals the first `MEASURED <date> against Claude Code <v>` stamp in `docs/DESIGN.md` C4a (regex `MEASURED\s+\d{4}-\d{2}-\d{2}\s+against\s+Claude\s+Code\s+([0-9][0-9.]*)`, first match - NOT `MEASURED-LOCAL`) and equals `$MeasuredClaudeCodeVersion` in `dad-run-summary.ps1`; `dad-doctor.ps1` must not hard-code that number (same shape as the C2f case at ~line 1559). Also assert `install.ps1` has no top-level unconditional `npm install -g @anthropic-ai/claude-code` (the string may appear only inside an `if`/consent branch: e.g. assert the text of step 3 contains `Yes` and `[y/N]`, and that no line matching `^\s*npm install -g @anthropic-ai/claude-code` exists).
-  8. Then run the full suite `.\test-kit.ps1` and confirm `0 failed`.
-- **Acceptance:** `.\test-kit.ps1` prints `0 failed` and the new cases appear in its output; deliberately changing `$ClaudeCodeMeasuredVersion` to another number makes the drift case fail (verify, then restore).
-- **Depends on:** T17.1, T17.2, T17.3, T17.4
-- **Refs:** Story S17 (AC1-AC7); `docs/DESIGN.md` R40(e), C2f, C4a MEASURED stamp (line ~1115: `MEASURED 2026-09-30 against Claude Code 2.1.285`); R35b.
-- **Context:** existing pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root (see the C2f case at ~line 1559). Keep ASCII, restore any temporary edit. The suite must not depend on the machine having claude/copilot installed - stubs only.
+- archived: docs/archive/TASKS-S17.md (commit 2970cc1)
 
 ### [x] T18.1 - close-unit -RequireGrade: computed citation check on the grade card   (Story S18)
-- **Goal:** a grade card that cites nothing checkable FAILS `close-unit -RequireGrade`; a card citing a real test name or `test-kit.ps1` line range, with every `file:line` resolvable, passes.
-- **Touches:** `close-unit.ps1` (function `Test-GradeCard`, ~line 197-204; caller at ~line 502-508 needs no change); `test-kit.ps1` (fixture cards at ~line 4463 in "close-unit refuses a STORY close when tests run zero tests" and ~line 4534 in "close-unit -RequireGrade refuses a story with no real grade card").
-- **Do:** In `Test-GradeCard`, after the existing size and `## Grade history` checks (keep them unchanged), read the card text and add two computed checks, returning a one-line problem string like the existing ones:
-  1. CITES SOMETHING: the card must contain at least one of (a) a `test-kit.ps1:<n>` or `test-kit.ps1:<n>-<m>` reference, or (b) a backtick- or double-quote-quoted name that exactly equals the name of a `Test-Case "<name>"` in the project's `test-kit.ps1`, or (c) a `file:line` citation that passes check 2 (any file). If none: `grade card cites no test name, test-kit.ps1 line range or resolvable file:line`.
-  2. EVERY `file:line` RESOLVES: match `([\w./\\-]+\.(ps1|cmd|md|cs|json|py|ts|js|yml|yaml|csproj|sln)):(\d+)(?:-(\d+))?`. Resolve the path relative to `$proj` (forward or back slashes); if not found there, accept a UNIQUE file of that name found under `$proj` excluding `.git`, `_tmp`, `bin`, `obj`, `node_modules`; else FAIL `grade card cites missing file <path>`. Line count = number of lines in the file; the largest cited number (n, or m of a range) must be <= line count, else FAIL `grade card cites <path>:<n> but the file has <count> lines`. Report the first failure only.
-  3. Deterministic, cheap, no quality judgement, no network. If the project has no `test-kit.ps1`, skip (a) and (b) only.
-  4. GRANDFATHER DECISION (state it in a comment above the function): the check runs only inside `close-unit -RequireGrade` at the moment a story is closed. It never rescans `grades\`, so the existing cards `S1_GRADE.md` to `S12_GRADE.md` are grandfathered and need NO backfill; `doc-stats` is unchanged (it only checks a card exists). A re-grade of an old story does go through the new check.
-  5. The two existing test fixtures use a card whose body is `'detail. ' * 120` and would now FAIL: add one resolvable citation to each, e.g. append `` `close-unit.ps1:1` `` to the Assessment text (kit file, line 1 exists). Do not weaken the check.
-- **Acceptance:** with a sandbox project, a >=800 byte card with the three headings but no citation exits non-zero from `close-unit -Id S1 -RequireGrade` with the message above; the same card plus `close-unit.ps1:1` (file present in sandbox) exits 0; the two edited fixtures still pass. Informational: running the check function over `grades\S1..S12` is not required to pass.
-- **Depends on:** none
-- **Refs:** Story S18 (Behavior 1, AC1, AC2, AC4, Dev notes); Story S11 Decision (2026-09-30); `docs/DESIGN.md` R24, R32.
-- **Context:** current `Test-GradeCard` only checks existence, `>=800` bytes and `## Grade history`. `$proj` is the project dir variable in close-unit.ps1. `-RequireGrade` turns the returned string into a blocking `$problems` entry; without it it is only a warning. `build.md` step 5's gate names `## Assessment` and `## Suggestions` too, but close-unit does not check them today - leave that as is. ASCII only.
+- archived: docs/archive/TASKS-S18.md (commit e849a71)
 
 ### [x] T18.2 - build.md: post-hygiene doc-stats re-check + neutral grading prompts   (Story S18)
-- **Goal:** `/build` re-runs `dad doc-stats -Findings` after hygiene-agent and treats a clean claim contradicted by a `[hygiene]`/`[integrity]` finding as CONTRADICTED and blocking; grading prompts are neutral; step 5 tells graders the card is computed-checked.
-- **Touches:** `global\commands\build.md` (per-STORY steps 5-7, ~lines 148-162; small insertions only).
-- **Do:**
-  1. Step 5: append a sentence: the gate now also requires the card to cite at least one test name or `test-kit.ps1` line range and every `file:line` to resolve (close-unit `-RequireGrade` enforces it); a card that cites nothing checkable is sent back.
-  2. Step 5 (new "Neutral prompt" sentence, also stated as a convention): give grade-agent ONLY the story id and evidence pointers (STORIES.md section, TASKS.md, `grades/` card path, the test command). Do NOT pass your own list of suspected defects or known issues - it biases the grade.
-  3. Step 6: after hygiene-agent returns, run `dad doc-stats -Findings` and the project's test command yourself and compare. If hygiene reported the project clean but a `[hygiene]` or `[integrity]` finding is present (or the suite fails), relay the disagreement as `CONTRADICTED` with the finding text; a CONTRADICTED report BLOCKS the story close (step 7) until resolved (fix, or a human-approved explanation).
-  4. Keep the file ASCII and keep all other steps unchanged.
-  5. Do NOT run `install.cmd`. In your completion report tell the human: installed global commands are copies, so `install.cmd` must be re-run for the change to take effect.
-- **Acceptance:** `Select-String global\commands\build.md` finds `doc-stats -Findings` inside steps 5-7 text, the word `CONTRADICTED` next to `blocks`/`BLOCKS`, and `Neutral prompt` (or `neutral`); the file has no non-ASCII bytes.
-- **Depends on:** T15.1 (the `Get-ProjectJunk` false positive must be fixed before a `[hygiene]` finding may block a close)
-- **Refs:** Story S18 (Behavior 2 and 3, AC3); Story S11 Decision (failures 2 and 3: S10 hygiene reported clean while `doc-stats` flagged two files; graders biased by known-issue lists); `docs/DESIGN.md` R24, R32.
-- **Context:** current step 5 text: "grade-agent -> grade the completed STORY. It writes `grades/<story id>_GRADE.md` ... Gate ... at least 800 bytes ... `## Grade history`, `## Assessment`, `## Suggestions`". Step 6: "hygiene-agent (give it the story id) -> applies the card's `[mechanical]` items ... then rebuilds." Step 7 runs `dad close-unit -Id <story id> -Title "<story> polish" -RequireGrade`. `doc-stats -Findings` emits tagged findings; there are 9 `[hygiene]`/`[integrity]` mentions in `doc-stats.ps1`. Do not edit grade-agent.md or hygiene-agent.md.
+- archived: docs/archive/TASKS-S18.md (commit 38fa525)
 
 ### [x] T18.3 - test-kit cases for S18 (AC1-AC4)   (Story S18)
-- **Goal:** `test-kit.ps1` proves the citation gate and that the build.md text landed.
-- **Touches:** `test-kit.ps1` (new `Test-Case` blocks immediately after `"close-unit -RequireGrade refuses a story with no real grade card"`, ~line 4540).
-- **Do:** Copy that test's sandbox shape (`New-Sandbox`, git init, `Remove-Sandbox`, `if (-not $haveGit) { return }`, `-SkipVerify -NoReindex -RequireGrade`). Cases:
-  1. AC1: stub-with-headings card (>=800 bytes, `## Grade history`/`## Assessment`/`## Suggestions`, no citation) -> exit non-zero and story not DONE; then a card citing `` `close-unit.ps1:1` `` after copying a small `close-unit.ps1` stub into the sandbox project root -> exit 0 and DONE. Add a variant citing an exact existing `Test-Case "<name>"` in a sandbox `test-kit.ps1` -> exit 0.
-  2. AC2: card citing `close-unit.ps1:99999` -> non-zero; card citing `nosuchfile.ps1:3` -> non-zero.
-  3. AC3: read `global\commands\build.md` raw and assert it contains `doc-stats -Findings`, `CONTRADICTED`, and the neutral-prompt sentence (assert on the literal phrases T18.2 wrote).
-  4. AC4: run the full suite `.\test-kit.ps1` and confirm `0 failed`.
-- **Acceptance:** `.\test-kit.ps1` prints `0 failed` and the new case names appear in its output; reverting T18.1's check makes the AC1/AC2 cases fail (verify, then restore).
-- **Depends on:** T18.1, T18.2
-- **Refs:** Story S18 (AC1-AC4); CLAUDE.md "Add a Test-Case for any bug".
-- **Context:** existing pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root, `$cu = Join-Path $kit "close-unit.ps1"`. Suite must run without network and without touching the real `%USERPROFILE%\.claude`. ASCII only.
+- archived: docs/archive/TASKS-S18.md (commit bb492e4)
 
 ### [x] T19.1 - Shared Resolve-DocsDir helper; wire doc-stats, docs-find, close-unit, dad-doctor   (Story S19)
-- **Goal:** a `LOCALTOOLS_DOCS_DIR` override from `.mcp.json` is honoured only if that dir holds `DESIGN.md`, `TEDD.md` or `STORIES.md`; otherwise the four scripts use `<project>\docs` and print one WARN line.
-- **Touches:** `docs-dir.ps1` (new, kit root); `doc-stats.ps1` (~lines 98-104); `docs-find.ps1` (~lines 34-50); `close-unit.ps1` (~lines 214-222); `dad-doctor.ps1` (~lines 402-405). NOT `corpus.ps1`, NOT `.mcp.json`, NOT any C# file.
-- **Do:**
-  1. Create `docs-dir.ps1` defining `function Resolve-DocsDir([string]$Proj, [switch]$Quiet)` returning the docs path string. Logic: default `$docs = Join-Path $Proj "docs"`; if `<Proj>\.mcp.json` exists, in try/catch read `.mcpServers.'local-tools'.env.LOCALTOOLS_DOCS_DIR` into `$d`; if `$d` and `Test-Path -LiteralPath $d -PathType Container` and any of `DESIGN.md`/`TEDD.md`/`STORIES.md` exists in it -> return `(Resolve-Path -LiteralPath $d).Path` with no output. Else if `$d` is set (override present but failing the rule) and not `-Quiet` -> `Write-Host "WARN: ignoring LOCALTOOLS_DOCS_DIR $d (no DESIGN/TEDD/STORIES there); using $Proj\docs"` (exactly ONE line, yellow) and return the default. No override -> return default silently. The helper must NEVER create a directory.
-  2. `doc-stats.ps1`, `close-unit.ps1`, `docs-find.ps1`: delete the inline `.mcp.json` block and replace with `. (Join-Path $PSScriptRoot "docs-dir.ps1")` then `$docs = Resolve-DocsDir $proj`. (doc-stats does not define `$kit`; use `$PSScriptRoot` directly. Keep docs-find's existing no-create comment as a one-line note; its old guard only checked existence, the helper now subsumes it.)
-  3. `dad-doctor.ps1` (line ~402-405): keep the `.mcp.json` parsing for the exe check, but compute the docs dir via `Resolve-DocsDir $p -Quiet`; compare to the configured `$dd`: if they differ, `Say "WARN" "docs dir" "'$dd' has no DESIGN/TEDD/STORIES - scripts use $p\docs instead"`; otherwise OK as today. Use the resolved dir for the `.index\chunks.json` RAG check and the reindex hint. Dot-source the helper near the top using `$kit` (line 19).
-  4. `corpus.ps1` (lines 92-94) only SETS `$env:LOCALTOOLS_DOCS_DIR` to a research corpus for one `--search` call and never reads `.mcp.json`; the rule does not fit (a research corpus has no DESIGN/STORIES). Leave it unchanged; add nothing to it.
-  5. Keep all text ASCII; do not change the `.mcp.json` placeholder.
-- **Acceptance:** for a project whose `.mcp.json` override points at an existing EMPTY dir, `.\doc-stats.ps1 -ProjectDir <p>` prints the WARN line naming that path and reports the project's own `<p>\docs` counts; with the override pointing at a dir containing `STORIES.md`, no WARN is printed and that dir is used; `docs-find.ps1` and `close-unit.ps1` parse and behave the same way (they no longer contain their own `LOCALTOOLS_DOCS_DIR` read). `corpus.ps1` is byte-identical to before.
-- **Depends on:** none
-- **Refs:** Story S19 (Behavior, Data/interfaces); `docs/DESIGN.md` R24 (computed state must be computed from the right place).
-- **Context:** verified flaw in all four: doc-stats.ps1:102 and close-unit.ps1:220 use `if ($d -and (Test-Path $d))`; docs-find.ps1:48 the same (`$docs = $d`); dad-doctor.ps1:403 reports `OK` for any existing dir. Only "exists" was tested. Observed case: the dev-path placeholder folder `C:\Projects\Claude\MCP\DAD-kit\docs` got created empty by the MCP server, and doc-stats then reported 0/0 stories for a locked project. Do NOT create or touch that folder. doc-stats parameter name for the project dir is whatever the script already uses (`$proj` is set before the block). PowerShell 5.1 compatible.
+- archived: docs/archive/TASKS-S19.md (commit 82b9048)
 
 ### [x] T19.2 - test-kit Test-Cases for S19 (AC1-AC4)   (Story S19)
-- **Goal:** `test-kit.ps1` proves an empty/no-docs override is ignored with a WARN and a real-docs override is honoured, for doc-stats and docs-find.
-- **Touches:** `test-kit.ps1` (new `Test-Case` blocks directly after `"docs-find NEVER creates a real directory at an unrewritten .mcp.json placeholder"`, ~line 1943; the existing case stays untouched).
-- **Do:** Copy the existing case's sandbox shape (`New-Sandbox`, `$p\docs\DESIGN.md` fixture, `.mcp.json` via ConvertTo-Json, `Remove-Sandbox` in `finally`). Add:
-  1. AC1 (doc-stats): project has `docs\DESIGN.md` plus a `docs\STORIES.md` with one story and `docs\TASKS.md` with one task; `.mcp.json` override = an existing EMPTY dir in the sandbox. Run `powershell -NoProfile -ExecutionPolicy Bypass -File doc-stats.ps1 -ProjectDir $p` (use the parameter name doc-stats actually declares) and assert output contains `WARN: ignoring LOCALTOOLS_DOCS_DIR`, contains the empty dir path, and reports the project's own counts (not 0/0 stories/tasks).
-  2. AC2 (doc-stats): override = a second sandbox dir holding a `STORIES.md` with a DIFFERENT story count than the project's own; assert NO `WARN: ignoring` line and the counts come from the override.
-  3. AC3 (docs-find, empty override): guard with the same `local-tools.exe` exists check as the existing case; override = existing empty dir; search for the marker in the project's `DESIGN.md`; assert output matches the marker/contract-9 text and contains the WARN line, and the empty dir is still empty (`Get-ChildItem` count 0, nothing created).
-  4. dad-doctor/close-unit share the helper, so no separate case is required; instead add one text assertion that `doc-stats.ps1`, `docs-find.ps1`, `close-unit.ps1`, `dad-doctor.ps1` each reference `Resolve-DocsDir` and that `corpus.ps1` does not (keeps the exemption honest).
-  5. AC4: run `.\test-kit.ps1` and confirm `0 failed`.
-- **Acceptance:** `.\test-kit.ps1` prints `0 failed` and the new case names appear in its output; reverting T19.1's helper use in doc-stats.ps1 makes the AC1 case fail (verify, then restore).
-- **Depends on:** T19.1
-- **Refs:** Story S19 (AC1-AC4, Dev notes); `docs/DESIGN.md` R24; CLAUDE.md "Add a Test-Case for any bug".
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root, sandbox helpers `New-Sandbox`/`Remove-Sandbox`. The suite must not touch the real `C:\Projects\Claude\MCP\DAD-kit\docs` nor the real `%USERPROFILE%\.claude`. ASCII only.
+- archived: docs/archive/TASKS-S19.md (commit f327dd5)
 
 ### [x] T20.1 - local-tools server: docs-dir rule for an env-var primary root (Rag.cs + Program.cs)   (Story S20)
-- **Goal:** when the PRIMARY root comes from the `LOCALTOOLS_DOCS_DIR` env var and holds none of `DESIGN.md`/`TEDD.md`/`STORIES.md`/`CORPUS.md`, the server uses `<cwd>\docs` instead (if that passes), warns once on STDERR, and never creates `.index`/`web` under the rejected dir; explicit CLI path args bypass the rule.
-- **Touches:** `local-tools/Rag.cs` (`DocsRoots`/`DocsDir`/`IndexDir`/`WebDir` fields ~lines 44-47, `BuildRoots()` ~lines 49-65; `IndexAsync` `CreateDirectory` calls ~371-372 and `IngestUrlAsync` ~487 need no edit once the paths are right); `local-tools/Program.cs` (`--reindex` ~line 11, `--ingest` ~line 27, `--corpus` ~line 55). NOT `docs-dir.ps1`, NOT `.mcp.json`, NOT `corpus.ps1`.
-- **Do:**
-  1. In `Rag.cs`, add a SEPARATE tiny type (outside class `Rag`, same namespace `LocalTools`), e.g. `public static class DocsRootSource { public static bool Explicit; }`. It must NOT be a static member of `Rag`: `Rag`'s static field initializers (lines 44-47) run on first access to ANY `Rag` static, so a flag stored on `Rag` would be read before Program could set it.
-  2. In `Program.cs`, at each of the three places that turn an explicit path arg into the env var (`--reindex` line ~11 `args[1]`, `--ingest` line ~27 `args[2]`, `--corpus` line ~55 `args[1]`), also set `DocsRootSource.Explicit = true;` inside the same `if`, BEFORE any `Rag.` call. `--search` and the MCP server path set nothing (they are env-var-sourced).
-  3. In `BuildRoots()`: after building `seen` exactly as today (multi-root split, nested-root skip, keep-primary-if-absent), if the env var was set AND `!DocsRootSource.Explicit`, apply the rule to `seen[0]` only: `static bool HasProjectDocs(string d) => Directory.Exists(d) && new[]{"DESIGN.md","TEDD.md","STORIES.md","CORPUS.md"}.Any(n => File.Exists(Path.Combine(d, n)));`. If `!HasProjectDocs(seen[0])` and `cwdDocs = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "docs"))` passes `HasProjectDocs` (and differs from `seen[0]`), replace `seen[0]` with `cwdDocs` (remove any later duplicate of `cwdDocs` from `seen`) and write exactly ONE line via `Console.Error.WriteLine($"WARN: ignoring LOCALTOOLS_DOCS_DIR {seen0} (no DESIGN/TEDD/STORIES/CORPUS there); using {cwdDocs}")` where `{seen0}` is the rejected primary path. If both fail -> keep `seen[0]`, no warning. If the primary passes -> unchanged, no warning. Secondary `;` roots stay as they are. Env var unset/blank -> the existing `datasheets` fallback (line 52) unchanged, rule not applied.
-  4. Make the WARN print once: `BuildRoots()` is currently called three times (lines 44, 46, 47). Change `IndexDir` and `WebDir` to `Path.Combine(DocsRoots[0], ".index")` / `Path.Combine(DocsRoots[0], "web")` (DocsRoots is declared first, so textual initializer order guarantees it is set). This also guarantees `.index`/`web` follow the substituted primary, so nothing is created under a rejected override.
-  5. NEVER write the WARN to stdout (`Console.WriteLine`) - stdout is the MCP protocol channel. Never create any directory inside `BuildRoots()`. Update the comment block at lines 36-43 with one line describing the rule. ASCII only.
-  6. Build: `dotnet build local-tools\local-tools.csproj -c Release`. Do NOT run `install.cmd` (the human re-runs it).
-- **Acceptance:** with the sandbox env var `LOCALTOOLS_DOCS_DIR=<empty dir>` and working directory `<p>` holding `<p>\docs\DESIGN.md`, `local-tools.exe --corpus` (no path arg) lists `<p>\docs` as the first root, its `index:` line ends in `<p>\docs\.index\chunks.json`, stderr has exactly one `WARN: ignoring LOCALTOOLS_DOCS_DIR` line and stdout has none; `local-tools.exe --corpus <empty dir>` from the same cwd lists `<empty dir>` with no WARN. The build succeeds with no new warnings-as-errors.
-- **Depends on:** T19.1
-- **Refs:** Story S20 (Behavior, Data/interfaces, Dev notes DECIDED 2026-09-30); Story S19 (the rule mirrored); `docs/DESIGN.md` R24.
-- **Context:** observed: the kit repo's `.mcp.json` must keep the placeholder `C:\Projects\Claude\MCP\DAD-kit\docs` (test-kit asserts it, CLAUDE.md convention), so `index_datasheets` indexed an empty folder there. `BuildRoots()` today returns `GetFullPath` of each `;` part. `DescribeCorpus()` (~line 277) only reads (`CorpusFiles` skips missing roots) and prints `index: {IndexFile}` last, so `--corpus` is the no-Ollama way to observe the chosen primary. The existing test "the corpus spans MULTIPLE roots" (test-kit ~2810) passes roots as an explicit `--corpus` arg, so it is bypassed by the rule and must still pass unchanged. Do NOT create or touch the real placeholder folder.
+- archived: docs/archive/TASKS-S20.md (commit 02289ff)
 
 ### [x] T20.2 - test-kit Test-Cases for S20 (AC1-AC5, AC7, AC8)   (Story S20)
-- **Goal:** `test-kit.ps1` proves the server's env-var docs-dir rule, its CORPUS.md marker, multi-root behaviour, and the explicit-arg bypass, using `local-tools.exe --corpus` (needs no Ollama).
-- **Touches:** `test-kit.ps1` (new `Test-Case` block(s) directly after `"the corpus spans MULTIPLE roots (and does not double-count)"`, ~line 2810-2839; that case stays untouched).
-- **Do:** Copy that case's guards (`if ($SkipBuild) { return }`; `$exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"`; `if (-not (Test-Path $exe)) { return }`) and sandbox shape (`$sb = New-Sandbox`; `try { ... } finally { Remove-Sandbox $sb }`). Write a small local helper in the case that runs the exe with a given env value, cwd and args and returns stdout, stderr and exit code SEPARATELY: save the old `$env:LOCALTOOLS_DOCS_DIR`, set the new value, `Start-Process -FilePath $exe -ArgumentList ... -WorkingDirectory $cwd -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e`, read both files, restore the env var in `finally` (Remove-Item `env:LOCALTOOLS_DOCS_DIR` if it was unset). Fixtures: `$proj\docs\DESIGN.md` (valid cwd), `$empty` (existing empty dir = the placeholder stand-in), `$good\DESIGN.md`, `$corp\CORPUS.md`, `$shared\finding.md`, `$bare` (a cwd with no `docs`). Match paths by tail (e.g. `proj\\docs\\\.index`) because `$env:TEMP` may be an 8.3 short name.
-  1. AC1: env=`$empty`, cwd=`$proj`, `--corpus` -> stdout's first root line is `...proj\docs`, `index:` line is under `proj\docs\.index`; stderr matches `WARN: ignoring LOCALTOOLS_DOCS_DIR` and names the empty dir; stdout does NOT contain `WARN`.
-  2. AC2: env=`$good`, cwd=`$proj` -> `$good` is the primary, stderr has no `WARN`.
-  3. AC3: env=`$empty`, cwd=`$bare` -> exit code 0, `$empty` stays the primary, no `WARN`.
-  4. AC4: after AC1 (and AC3), `Get-ChildItem -Force $empty` count is 0 (no `.index` or `web` created under the rejected override).
-  5. AC5: env=`"$empty;$shared"`, cwd=`$proj` -> stdout lists `proj\docs` first AND still lists the `shared` root with `finding.md`.
-  6. AC7: env=`$corp` (only `CORPUS.md`), cwd=`$proj` -> `$corp` is the primary, no `WARN`.
-  7. AC8: env unset or anything, cwd=`$proj`, `--corpus $empty` (explicit arg) -> `$empty` is the primary, no `WARN`, even though `$proj\docs` is valid.
-  8. AC6: run `dotnet build local-tools\local-tools.csproj -c Release` then `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` and confirm `0 failed`.
-- **Acceptance:** `.\test-kit.ps1` (full, not `-SkipBuild`) prints `0 failed` and the new case name(s) appear in its output; temporarily disabling T20.1's substitution in `BuildRoots()` makes the AC1 assertion fail (verify, then restore and rebuild).
-- **Depends on:** T20.1
-- **Refs:** Story S20 (AC1-AC8); CLAUDE.md "Add a Test-Case for any bug".
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root. `--corpus` output shape: `N root(s), M indexable file(s):`, then per root `  <root>[  [MISSING - skipped]]  -> K file(s)`, then `index: <primary>\.index\chunks.json`. The WARN goes to stderr only: `WARN: ignoring LOCALTOOLS_DOCS_DIR <path> (no DESIGN/TEDD/STORIES/CORPUS there); using <cwd>\docs`. The suite must leave the process env var as it found it, must not touch the real `C:\Projects\Claude\MCP\DAD-kit\docs` nor `%USERPROFILE%\.claude`, and needs no network/Ollama. ASCII only.
+- archived: docs/archive/TASKS-S20.md (commit 1bdb033)
 
 ### [x] T21.1 - test-kit.ps1: one Skip-Case helper; a SKIP is counted separately; summary prints K skipped   (Story S21)
-- **Goal:** a `Test-Case` body can declare "I ran nothing" with a REQUIRED reason; it prints `SKIP  <name> - <reason>`, is counted in a new skip counter (never as a pass), and the summary line becomes `== N passed, M failed, K skipped ==`.
-- **Touches:** `test-kit.ps1` only - header comment (lines 6-9), counters (lines 20-22), `Test-Case` (lines 24-39), a new `Skip-Case` function next to `Assert` (line 42), the summary line (line 7074). No case bodies change in this task (T21.2 does that).
-- **Do:**
-  1. Add `$script:skip = 0` after `$script:fail = 0` (line 21).
-  2. Add ONE helper (S21 Dev notes: one helper, not per-case variants; the reason is required): `function Skip-Case([string]$Reason, [switch]$NeedsBuild)`. If `$Reason` is null or whitespace -> `throw "Skip-Case needs a reason"` (an ordinary failure). Else if `-NeedsBuild` and NOT `$SkipBuild` -> `throw "built artifact missing on a FULL run (the build step just ran): $Reason"` (an ordinary failure - S21 Behavior 3). Else `throw ("__DAD_SKIP__:" + $Reason)`.
-  3. In `Test-Case`'s `catch`: if `$_.Exception.Message` starts with `__DAD_SKIP__:` -> `$script:skip++` and `Write-Host ("  SKIP  " + $name + " - " + <the text after the prefix>) -ForegroundColor Yellow`; do NOT touch `$script:pass`, `$script:fail` or `$script:failures`. Any other exception -> the existing FAIL path, unchanged. The PASS path (after `& $body`) is unchanged.
-  4. Line 7074 becomes `Write-Host "== $script:pass passed, $script:fail failed, $script:skip skipped ==" -ForegroundColor $(if ($script:fail) { "Red" } else { "Green" })`. Exit code logic unchanged: a skip never fails the run.
-  5. Header comment: add one line - a case that runs nothing calls `Skip-Case "<reason>"` (never a bare `return`, which counts as PASS); `-NeedsBuild` turns that skip into a FAIL on a full run.
-  6. ASCII only, PowerShell 5.1 compatible.
-- **Acceptance:** `.\test-kit.ps1 -SkipBuild` ends with `== <n> passed, 0 failed, 0 skipped ==` and exits 0 (no case calls the helper yet, so 0 skipped is the correct value at this point).
-- **Depends on:** none
-- **Refs:** Story S21 (Behavior 1-3, Dev notes); `docs/DESIGN.md` R24; test-kit.ps1:17 (`param([switch]$SkipBuild)`), :20-42, :7074; close-unit.ps1:186-194 (`Get-TestCount`).
-- **Context:** today `Test-Case` does `& $body; $script:pass++`, so a body that hits an early `return` PASSes having asserted nothing (observed in S20's QA/grade, `grades/S20_GRADE.md`). The skip signal is an exception because `Test-Case` already sorts outcomes by try/catch. A case must call `Skip-Case` BEFORE entering a `try { } catch { }` of its own (a body-level catch would swallow the signal); the existing cases use `try { } finally { }`, which is fine. `$SkipBuild` is the script parameter and is visible inside the function by dynamic scope. close-unit's parser (`(?i)(\d+)\s+passed`, close-unit.ps1:188) still finds the pass count in the new summary line.
+- archived: docs/archive/TASKS-S21.md (commit c21eb35)
 
 ### [x] T21.2 - Convert every $SkipBuild / missing-exe early return in test-kit.ps1 to Skip-Case   (Story S21)
-- **Goal:** no build-dependent case can PASS having run nothing: under `-SkipBuild` it prints SKIP with a reason; on a full run a missing `local-tools.exe` FAILS the case.
-- **Touches:** `test-kit.ps1` - exactly these early returns (line numbers as of this map; anchor by case name, T21.1 shifts them by a few lines):
-  - `"api-surface resolves a type deriving from an ASP.NET framework base (ApplicationUser : IdentityUser)"` - line 652 (exe missing).
-  - `"docs-find NEVER creates a real directory at an unrewritten .mcp.json placeholder"` - line 2068 (exe missing).
-  - `"S19 AC3: docs-find ignores an EMPTY LOCALTOOLS_DOCS_DIR with a WARN and still finds project docs"` - line 2134 (exe missing; it prints its own `SKIP (exe not built)` text and then `return`s, which is still counted as a PASS).
-  - `"the corpus spans MULTIPLE roots (and does not double-count)"` - lines 2813 (`$SkipBuild`) and 2815 (exe missing).
-  - `"T20.2 / S20 AC1-AC5, AC7, AC8: the server's env-var docs-dir rule (--corpus, no Ollama)"` - lines 2846 (`$SkipBuild`) and 2848 (exe missing).
-  - `"the API surface generator produces real signatures"` - lines 4487 (`$SkipBuild`) and 4489 (exe missing).
-  - `"CLI --ingest targets the GIVEN root, not the open project (corpus scope)"` - line 5860 (exe missing; inside the `if (-not $SkipBuild)` server block, so it only ever runs on a full run).
-- **Do:**
-  1. Every `if ($SkipBuild) { return }` -> `if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }`.
-  2. Every exe-missing `{ return }` (both shapes: `if (-not (Test-Path $exe)) { return }` and `if (-not (Test-Path (Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"))) { return }`) -> the same condition with `{ Skip-Case "local-tools.exe not built" -NeedsBuild }`.
-  3. Line 2134: replace the whole `{ Write-Host "  SKIP (exe not built): ..." ...; return }` with `{ Skip-Case "local-tools.exe not built (docs-find AC3 case did not run)" -NeedsBuild }`.
-  4. Do NOT convert (outside S21 Behavior 4 / AC4, see Open questions): the `$haveGit` guards, python (565, 570), ollama (1221), the Copilot-harness guard (1599), the dotnet / ASP.NET-framework guards in the api-surface case (653, 667); the `if (Test-Path (...local-tools.exe)) { ... }` sub-check at line 2042 (it gates one optional sub-assertion, not the case); the `if (-not $SkipBuild) { ... }` server block at line 5785 (its cases are not registered under `-SkipBuild`, so they inflate nothing).
-  5. Change nothing else in those cases. ASCII only.
-- **Acceptance:** `.\test-kit.ps1 -SkipBuild` prints `SKIP` lines (with reasons) for the three `$SkipBuild` cases (corpus multi-root, T20.2/S20, API surface generator), the summary shows `K skipped` with K >= 3, and those three names appear on no `PASS` line; a full `.\test-kit.ps1` (after `dotnet build local-tools\local-tools.csproj -c Release`) ends `0 failed, 0 skipped`.
-- **Depends on:** T21.1
-- **Refs:** Story S21 (Behavior 3-4, AC1, AC2, AC4); test-kit.ps1:652, :2068, :2134, :2813-2815, :2846-2848, :4487-4489, :5785, :5860.
-- **Context:** under `-SkipBuild` the exe may still exist from an earlier build; the exe-missing cases then RUN, which is honest - only the `$SkipBuild` guards skip unconditionally. On a full run the build case "local-tools builds (Release)" has just run, so a missing exe is a real defect and `-NeedsBuild` makes it FAIL (S21 Behavior 3).
+- archived: docs/archive/TASKS-S21.md (commit 11f210d)
 
 ### [x] T21.3 - test-kit Test-Cases for S21 (AC1, AC3-AC5) + full suite   (Story S21)
-- **Goal:** `test-kit.ps1` proves a skip is counted as SKIP (never PASS), a missing exe on a full run FAILS, no early-return skip is left, and close-unit still reads the new summary.
-- **Touches:** `test-kit.ps1` (three new `Test-Case` blocks directly after `"close-unit refuses a STORY close when tests run zero tests"`, ~lines 4990-5028; that case stays untouched). `close-unit.ps1` (`Get-TestCount`, lines 186-194) ONLY if case 3 below fails - expected not to be needed.
-- **Do:**
-  1. `"S21 AC1/AC3: Skip-Case counts SKIP not PASS; -NeedsBuild on a FULL run FAILS; a blank reason FAILS"` - tests the REAL helper text, in a child process so its FAIL lines never touch this suite's counters: parse `Join-Path $kit "test-kit.ps1"` with `[System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)`; `FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and @('Test-Case','Skip-Case','Assert') -contains $n.Name }, $false)`; assert 3 found. In a `New-Sandbox` dir write `probe.ps1` (ASCII): `param([switch]$SkipBuild)`, the four counters (`$script:pass/fail/skip = 0`, `$script:failures = New-Object System.Collections.Generic.List[string]`), the three functions' `.Extent.Text`, then `Test-Case "probe-build" { Skip-Case "exe missing" -NeedsBuild }`, `Test-Case "probe-tool" { Skip-Case "no tool" }`, `Test-Case "probe-blank" { Skip-Case "" }`, `Test-Case "probe-pass" { Assert $true "x" }`, `Write-Host "COUNTS $script:pass $script:fail $script:skip"`. Run it with `& powershell -NoProfile -ExecutionPolicy Bypass -File $probe 2>&1 | Out-String`: assert `FAIL  probe-build`, `SKIP  probe-tool - no tool`, `FAIL  probe-blank`, `PASS  probe-pass`, `COUNTS 1 2 1`, and NO `PASS  probe-build` / `PASS  probe-tool`. Run again with `-SkipBuild`: assert `SKIP  probe-build - exe missing` and `COUNTS 1 1 2`. `Remove-Sandbox` in `finally`.
-  2. `"S21 AC4: no $SkipBuild / missing-exe early return is left in test-kit.ps1"` - read `test-kit.ps1` lines; a violation is a line matching `\breturn\s*\}` AND matching `\$SkipBuild|Test-Path \$exe|local-tools\.exe`; assert none, listing offending line numbers in the message. Keep the patterns in single-quoted strings (their source text then does not match `\breturn\s*\}`), confirm the case passes on its own source, then verify by hand that re-adding one `if ($SkipBuild) { return }` makes it FAIL, and restore.
-  3. `"S21 AC5: close-unit reads the passed count from the skipped-aware summary; 0 passed refuses"` - copy the zero-tests case's sandbox shape exactly (STORIES.md fixture, the `grades\S1_GRADE.md` card with its `docs/STORIES.md:1` citation, git init + base commit, `-NoReindex -RequireGrade`), but guard with `if (-not $haveGit) { Skip-Case "git not available" }`. CLAUDE.md `- Test:  ``echo == 0 passed, 0 failed, 3 skipped ==``` -> exit non-zero and story NOT DONE; `- Test:  ``echo == 12 passed, 0 failed, 3 skipped ==``` -> exit 0 and `Story S1.*Status: DONE`. If either assertion fails, fix `Get-TestCount` only (none of its first three patterns should match this summary; the 4th, `(?i)(\d+)\s+passed`, should) and say so in the completion report.
-  4. AC1/AC2/AC6: run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` -> must end `0 failed, 0 skipped` on this machine; then `.\test-kit.ps1 -SkipBuild` -> SKIP lines for the build-dependent cases and a nonzero skipped count. Put both summary lines in the completion report.
-- **Acceptance:** the full `.\test-kit.ps1` prints `== <n> passed, 0 failed, 0 skipped ==` and the three new case names appear on PASS lines; reverting T21.1's catch branch (so a skip counts as a pass) makes case 1 fail (verify, then restore).
-- **Depends on:** T21.1, T21.2
-- **Refs:** Story S21 (AC1-AC6, Dev notes); close-unit.ps1:186-194, :377-399 (story-close test gate: non-zero exit refuses, count 0 refuses); test-kit.ps1:4990-5028 (the zero-tests case to copy); CLAUDE.md "Add a Test-Case for any bug" and the Test bullet (close-unit refuses a run reporting zero tests).
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root, `New-Sandbox`/`Remove-Sandbox`, `$haveGit` is set near the top of the suite. Child-process output: `Write-Host` in a child `powershell.exe` arrives on its stdout. The suite must not touch the real `%USERPROFILE%\.claude` and needs no network. ASCII only.
+- archived: docs/archive/TASKS-S21.md (commit 6c9f5eb)
 
 ### [x] T22.1 - doc-stats -Findings: [design] finding for contract ids REFERENCED but never PINNED   (Story S22)
-- **Goal:** `doc-stats.ps1 -Findings` compares the contract ids the design doc, STORIES.md and TASKS.md reference with the ids the design doc pins, and WARNs (tag `[design]`) on every reference that resolves to no contract heading.
-- **Touches:** `doc-stats.ps1` only, inside the `-Findings` design block `if ($designPath -and (Test-Path -LiteralPath $designPath)) {` (lines 226-298): hoist the heading regex used at line 238; insert the new check directly after the empty-Contracts check (after line 242, before the `[domain]` comment at line 243). NOT the `-Contract <id>` lookup (lines 88-108, its own pattern at line 92), NOT the empty-Contracts finding's behaviour, NOT `docs/DESIGN.md`.
-- **Do:**
-  1. Just above line 237 define `$contractHeadingRx = '(?m)^#{2,4}\s*(C[0-9]+[A-Za-z0-9-]*)\s*:'` and change line 238 to `[regex]::Matches($designRaw, $contractHeadingRx)`. This is the EXISTING regex (S22 Behavior 1: reuse it, do not write a second one).
-  2. After line 242 add a block gated ONLY on `$designRaw -match '(?m)^##\s*Contracts\b'` (same section gate as the empty-Contracts finding, but NO `$designStatus` test - it fires in DRAFT and LOCKED alike):
-     - pinned = the `Groups[1]` values of `[regex]::Matches($designRaw, $contractHeadingRx)`, in a `HashSet[string]` with `[StringComparer]::Ordinal`.
-     - scan, in this order, each file that exists: the design doc (`$designPath`, label `$designName`), `$storiesFile` (label `STORIES.md`), `$tasksFile` (label `TASKS.md`). Never `grades\` (S22 Behavior 2: grade cards are history).
-     - per file read lines with `Get-Content -LiteralPath`; for line i (1-based) take `[regex]::Matches($line, '\bC[0-9]+[a-z]?(?:-[a-z0-9]+)?\b')`. It MUST be `[regex]` (case-sensitive): PowerShell `-match` and `Select-String` are case-INsensitive by default and would also match lowercase `c1`.
-     - a reference resolves if `$pinned.Contains($id)` or `$pinned.Contains($parent)`, `$parent = [regex]::Match($id, '^C[0-9]+').Value` (S22 Behavior 3).
-     - collect unresolved ids in an ordered dictionary id -> list of `<label>:<line>`, keeping only the FIRST line per file per id; id order = first seen.
-     - if N (count of unresolved ids) > 0: `$f.Add("[design] $N contract id(s) are REFERENCED but never PINNED in ${designName}: " + <entries> + " - pin them via /design (unlock -> architect-agent -> relock), or fix the reference.")`. Each entry is `<id> (<loc>, <loc>, ...)`; entries joined by `, `; list at most the first 8 entries and append ` ...` when N > 8 (N itself counts all).
-     - silent when every reference resolves (S22 Behavior 6).
-  3. WARN only; it goes into `$f` like the other `[design]` findings, so dad-run-summary counts it (S22 Dev notes). It blocks nothing new. ASCII, PowerShell 5.1.
-- **Acceptance:** worked example: a sandbox `docs\DESIGN.md` with a `## Contracts` section holding only `### C1: x` and the token `C5` on line 8, plus a `docs\STORIES.md` with `C5` on line 4 -> `doc-stats.ps1 -ProjectDir <p> -Findings` prints `[design] 1 contract id(s) are REFERENCED but never PINNED in DESIGN.md: C5 (DESIGN.md:8, STORIES.md:4) - pin them via /design (unlock -> architect-agent -> relock), or fix the reference.`; after adding `### C5: y` under `## Contracts` the line is gone.
-- **Depends on:** none
-- **Refs:** Story S22 (Behavior, Data/interfaces, Dev notes); `docs/DESIGN.md` R24; doc-stats.ps1:111-112 (`$storiesFile`, `$tasksFile`), :219 (`$f`), :225-227 (`$designPath`, `$designRaw`), :233-242 (Contracts gate + heading regex), :88-108 (`-Contract`, unchanged).
-- **Context:** observed 2026-10-01 in `/audit`: R39(a) promised contract C5 from the S14 spike, S14 closed, and C5 was never written into `## Contracts`; only the librarian's prose read noticed. "Does the heading exist" is a grep (R24). The reference regex does not match `C2PA` (no word boundary between the digit and `P`), `C#` or `C++`. `$designName` is the FILE NAME (`DESIGN.md` or `TEDD.md`), not a path. A pinned heading line is itself a reference and resolves to itself.
+- archived: docs/archive/TASKS-S22.md (commit da3cecf)
 
 ### [x] T22.2 - test-kit Test-Case for S22 (AC1-AC4), kit-repo check (AC5), full suite   (Story S22)
-- **Goal:** `test-kit.ps1` proves the referenced-but-not-pinned finding fires with exact locations, resolves sub-contracts via their parent, ignores `C2PA`/`C#`/`C++`, and stays silent with no `## Contracts` section.
-- **Touches:** `test-kit.ps1` (one new `Test-Case` directly after `"a one-word edit cannot satisfy the LOCK or the SECURITY gate"`, ~lines 4137-4184, which already exercises the empty-Contracts finding; that case stays untouched).
-- **Do:**
-  1. Name: `"S22: doc-stats flags contract ids REFERENCED but never PINNED (AC1-AC4)"`. Shape as in that case and in `"an UNREADABLE task ledger is an error, not a count of zero"` (~line 4092): `New-Sandbox`, `$p\docs`, a local `Findings` function running `powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>&1 | Out-String`, `Remove-Sandbox` in `finally`. Write fixtures as line ARRAYS (`Set-Content -Encoding UTF8 @(...)`) so line numbers are exact. Header lines: `# Design`, ``, `Status: DRAFT`, `Security review: NOT-REQUIRED (test fixture, offline)`, `` (no auth keywords anywhere in the fixtures).
-  2. AC1: DESIGN line 6 `## Contracts`, line 7 `### C1: x`, line 8 `- **Decision:** see C5.`, line 9 `C5 again.`; STORIES.md line 3 `### Story S1: one   <!-- Status: TODO -->`, line 4 `- **Goal:** implement C5.`; TASKS.md line 5 `### [ ] T1.1 - do C5   (Story S1)` (lines 1-4: `# Tasks`, ``, `## Tasks`, ``). Assert the output contains `[design] 1 contract id(s) are REFERENCED but never PINNED in DESIGN.md: C5 (DESIGN.md:8, STORIES.md:4, TASKS.md:5)` (first location per file only - line 9 is not listed). Re-run with `Status: LOCKED` -> same finding (fires in both). Add `### C5: y` under `## Contracts` -> no `REFERENCED but never PINNED`.
-  3. AC2: pinned `### C3: a` and `### C4: b`, no sub-headings; prose references `C4a` and `C3-b` -> no `REFERENCED but never PINNED`.
-  4. AC3: pinned `### C1: x`; prose `signed with C2PA, written in C# and C++.` -> no `REFERENCED but never PINNED`.
-  5. AC4: a design with NO `## Contracts` section that references an unpinned id in DESIGN and STORIES -> no `REFERENCED but never PINNED` (build the unpinned ids in the fixture as `"C" + <number>`, so this task text carries no dangling id of its own).
-  6. Cap: a design with `## Contracts` + `### C1: x` and ten distinct unpinned ids generated in the fixture (e.g. `11..20 | ForEach-Object { "C" + $_ }`) -> the finding starts `[design] 10 contract id(s)`, lists exactly 8 entries (count `C\d+ \(` occurrences) and contains ` ...`.
-  7. AC5 (kit repo, manual - NOT a Test-Case): run `.\doc-stats.ps1 -Findings` on the kit repo and put its `REFERENCED but never PINNED` line (or its absence) in the completion report. C5 is pinned (2026-10-01) and the other-project contract ids in DESIGN.md prose and in T19.2 were reworded the same day, so the expected result is NO such line - any hit is a real finding to report. Do NOT edit `docs/DESIGN.md` or `docs/TASKS.md` to silence it.
-  8. AC6: run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` -> `0 failed`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and the new case name appears on a PASS line; temporarily making T22.1's parent rule a no-op makes the AC2 assertion fail (verify, then restore).
-- **Depends on:** T22.1, T21.3 (sequenced: both edit `test-kit.ps1`)
-- **Refs:** Story S22 (AC1-AC6); test-kit.ps1:4092-4135, :4137-4184 (fixture style); doc-stats.ps1:233-242 (Contracts gate); CLAUDE.md "Add a Test-Case for any bug".
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root. In assertions on the finding text use `-match` with escaped regex or `.Contains()` for the literal line (parentheses and dots are regex metacharacters). The suite needs no network and must not touch the real `%USERPROFILE%\.claude`. ASCII only.
+- archived: docs/archive/TASKS-S22.md (commit 23e1015)
 
 ### [x] T22.3 - doc-stats: contract-id heading and reference patterns agree on suffix case   (Story S22)
-- **Goal:** a contract reference with an uppercase hyphen suffix (an id shaped `C<n>-API`) parses as the same id its heading pins, so a heading such as `### C<n>-API:` + a reference `C<n>-API` no longer yields a false "REFERENCED but never PINNED" finding. (Example ids in this task are written `C<n>...` on purpose so this text carries no parsable unpinned id; the fixture uses n = 7, see Do step 3.)
-- **Touches:** `doc-stats.ps1` (the reference regex inside T22.1's referenced-but-not-pinned block in `-Findings`, ~line 262); `test-kit.ps1` (the existing S22 Test-Case, ~lines 4204-4270, AC2 block ~4239-4244). Locate both by content; line numbers are approximate. NOT the heading regex `$contractHeadingRx`, NOT the `-Contract <id>` lookup, NOT `docs/DESIGN.md`.
-- **Do:**
-  1. In `doc-stats.ps1` change the reference pattern `'\bC[0-9]+[a-z]?(?:-[a-z0-9]+)?\b'` to `'\bC[0-9]+[a-z]?(?:-[A-Za-z0-9]+)?\b'`: the hyphen suffix accepts the same alphabet as the heading regex. Keep the leading `C` case-sensitive (keep using `[regex]::Matches`, which is case-sensitive; lowercase `c<n>` must still NOT count) and keep the single-letter sub-id `[a-z]?` (C4a) as is.
-  2. Do NOT change the resolve rule: a reference resolves if its id or its parent (`^C[0-9]+`) is pinned; a pinned `C<n>-API` heading does NOT pin bare `C<n>`.
-  3. In the S22 Test-Case add, next to the AC2 block, with the fixture id built in the sandbox as `$id = 'C' + '7-API'` (n = 7; build it by concatenation so neither test-kit.ps1 nor this doc needs the literal): (a) a design with `## Contracts`, a heading `"### ${id}: x"`, and prose referencing `$id` -> output has no `REFERENCED but never PINNED`; (b) a design with `## Contracts` + `### C1: x` only (no heading for `$id` and none for its bare parent `'C' + '7'`) and prose referencing `$id` -> the finding is present and names it (assert with `.Contains($id + ' (')`).
-  4. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** both new assertions pass; all existing S22 assertions (incl. lowercase `c<n>` not counted and the C4a parent rule) are unchanged and pass; the full `.\test-kit.ps1` prints `0 failed`. Reverting step 1 makes assertion (a) fail (verify, then restore).
-- **Depends on:** T22.2 (sequenced after T25.2: shares `doc-stats.ps1` and `test-kit.ps1`)
-- **Refs:** Story S22 (docs/STORIES.md:904); grades/S22_GRADE.md suggestion 1 [dev] (human-approved as a cleanup task 2026-10-01); T22.1 (heading regex `$contractHeadingRx = '(?m)^#{2,4}\s*(C[0-9]+[A-Za-z0-9-]*)\s*:'`, reference regex); T22.2 (the S22 Test-Case).
-- **Context:** defect: the heading regex accepts uppercase suffixes but the reference regex only lowercase, so a heading `### C<n>-API:` pins `C<n>-API` while the reference `C<n>-API` parses as bare `C<n>`, whose parent has no heading -> false finding. PowerShell `-match`/`Select-String` are case-INsensitive; do not switch to them. Test pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `New-Sandbox`/`Remove-Sandbox`, fixtures as line arrays. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S22.md (commit 07617ee)
 
 ### [x] T23.1 - doc-stats: an acknowledged security waiver silences the auth-keyword WARN until the count grows   (Story S23)
 - archived: docs/archive/TASKS-S23.md (commit 23c12aa)
@@ -2250,888 +575,148 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - archived: docs/archive/TASKS-S23.md (commit 71e926a)
 
 ### [x] T24.1 - Test-LocalModelResolves: capture stderr, print the unrecognized_model WARN, env-only Ollama reachability seam   (Story S24)
-- **Goal:** the post-update local-model probe stops discarding the `claude` call's stderr; when it contains `unrecognized_model` it prints one WARN line and the outcome is unchanged (a PASS stays PASS); tests can force Ollama reachability through an env var.
-- **Touches:** `harness-versions.ps1` only - `Test-LocalModelResolves` (lines 90-131) and its comment block (lines 80-89). NOT `Invoke-PostUpdateSmoke` (T24.2), NOT `install.ps1`, NOT `models.json`, NOT `docs/DESIGN.md`.
-- **Do:**
-  1. Reachability seam (S24 Dev notes: env-only, like the existing hooks). Replace the live check at lines 105-110 with: `$o = "$env:DAD_SMOKE_OLLAMA"`; `up` -> `$reachable = $true` (no request); `down` -> `$reachable = $false` (no request); anything else (unset) -> the existing `Invoke-WebRequest http://localhost:11434/api/tags` try/catch, unchanged. The SKIP return at line 110 and its reason text `skipped (Ollama not reachable at localhost:11434)` stay byte-identical. The `DAD_SMOKE_LOCALMODEL` hook (lines 93-96) stays first and unchanged.
-  2. Capture stderr. At the top of the `try` (line 112) add a function-scoped `$ErrorActionPreference = 'Continue'` (install.ps1:21 sets `Stop`, and Windows PowerShell 5.1 can turn redirected native stderr into a terminating NativeCommandError - the probe must not fail because the warning exists) and `$errFile = [IO.Path]::GetTempFileName()`. Line 115 becomes the same `claude` call with `2> $errFile` instead of `2>$null` (stdout still piped to `Out-String` into `$raw`); `$code = $LASTEXITCODE` right after, as now. Then `$errText = ""; if (Test-Path $errFile) { $errText = "$(Get-Content $errFile -Raw)" }`. In the existing `finally` (line 128) also `Remove-Item $errFile -Force -ErrorAction SilentlyContinue` (guard for `$errFile` being set).
-  3. WARN line, directly after reading `$errText` and BEFORE the existing exit-code / JSON / `modelUsage` checks: `if ($errText -match 'unrecognized_model') { Write-Host "[harness] local model ${model}: WARN unrecognized_model (Claude Code assumes a 200000 context window; Ollama serves unknown)" -ForegroundColor Yellow }`. Write `${model}:` with braces - `"$model:"` parses as a scope-qualified variable and prints nothing. `<ctx>` is the literal `unknown` (pinned in C4a OPEN-4(b) until a `/design` decision; do NOT read `numCtx` from models.json).
-  4. The outcome logic (lines 116-125) is unchanged: the WARN never makes a FAIL, and any other stderr content changes nothing.
-  5. Comment block: replace "The `unrecognized_model` line is a WARN, not a FAIL." with one sentence saying stderr is captured and an `unrecognized_model` warning is PRINTED as a WARN (never a FAIL), and add `DAD_SMOKE_OLLAMA = up | down` to the test-hook line at 89. ASCII only, PowerShell 5.1.
-- **Acceptance:** C4a worked example (OPEN-4(b)): with a sandbox stub `claude.cmd` first on PATH that writes `[claude-code:unrecognized_model]` to stderr and `{"result":"pong","modelUsage":{"qwen3-14b-cc":{}}}` to stdout, `DAD_SMOKE_OLLAMA=up`, `DAD_SMOKE_LOCALMODEL` unset, `$ErrorActionPreference = 'Stop'` in the caller, and `-ModelsJson` pointing at a fixture whose `fast` alias is `qwen3-14b-cc`, `Test-LocalModelResolves` prints `[harness] local model qwen3-14b-cc: WARN unrecognized_model (Claude Code assumes a 200000 context window; Ollama serves unknown)` and returns `Result` = `PASS`; the same stub with empty stderr returns PASS and prints no WARN line. (T24.3 automates this.)
-- **Depends on:** none (sequenced after T23.2 in the Build order only)
-- **Refs:** Story S24 (Behavior 1-2, 4; Dev notes); `docs/DESIGN.md` C4a S16 amendment item 3 and "Where S17 differed ... (OPEN-4)" (b) with its worked example, R40(d); harness-versions.ps1:80-131.
-- **Context:** today line 115 runs `claude -p "Reply with the single word: pong" --max-turns 1 --model $model --output-format json --setting-sources project,local 2>$null`, so Claude Code 2.1.285's `[claude-code:unrecognized_model]` warning (measured in S16, `grades/S16_GRADE.md`) is dropped. That warning is the only visible trace of the hazard: Claude Code assumes a 200000-token window while Ollama serves the `-cc` model at 40960. The model is the `fast` alias from models.json (line 101; R40(d) as amended) - keep that. Per-process env only (`ANTHROPIC_BASE_URL`/`ANTHROPIC_AUTH_TOKEN` saved and restored as now); never touch settings.json, use-model state or any security setting.
+- archived: docs/archive/TASKS-S24.md (commit f7fd312)
 
 ### [x] T24.2 - Invoke-PostUpdateSmoke: a skipped local-model check is named in the final smoke line   (Story S24)
-- **Goal:** when the local-model check was SKIPPED, the final line is `[harness] <name> smoke check passed (local-model check SKIPPED: <reason>)`, never a bare "smoke check passed".
-- **Touches:** `harness-versions.ps1` only - `Invoke-PostUpdateSmoke` (lines 136-166). NOT `Test-LocalModelResolves` (T24.1).
-- **Do:**
-  1. Before the `try` (after line 138) add `$skipNote = ""`.
-  2. In the SKIP branch (line 153) keep the existing `Write-Host "[harness] $Name local-model check $($lm.Reason)"` and also set `$skipNote = ($lm.Reason -replace '^skipped \((.*)\)$', '$1')` (so `skipped (Ollama not reachable at localhost:11434)` becomes `Ollama not reachable at localhost:11434`; a reason of any other shape is used as is).
-  3. Line 164 becomes: if `$skipNote` -> `Write-Host "[harness] $Name smoke check passed (local-model check SKIPPED: $skipNote)" -ForegroundColor Yellow`; else the existing `Write-Host "[harness] $Name smoke check passed"` unchanged. `return $true` unchanged in both (a skip is not a failure).
-  4. Unchanged: the FAIL paths and their rollback hint (lines 156-163), the `DAD_SMOKE_GATES` hook, the claude-code-only local-model call (line 150) - so a PASS or a non-claude-code harness keeps the bare line. ASCII only.
-- **Acceptance:** with `DAD_SMOKE_GATES=pass` and `DAD_SMOKE_OLLAMA=down` (T24.1), `Invoke-PostUpdateSmoke -Name claude-code -Previous 2.1.285 -Package @anthropic-ai/claude-code` prints `[harness] claude-code smoke check passed (local-model check SKIPPED: Ollama not reachable at localhost:11434)` and no line that ends in bare `smoke check passed`; with `DAD_SMOKE_LOCALMODEL=pass` it prints the bare `[harness] claude-code smoke check passed`; `-Name copilot-cli` prints the bare line.
-- **Depends on:** T24.1 (same file; its `DAD_SMOKE_OLLAMA` seam is used by the acceptance)
-- **Refs:** Story S24 (Behavior 3-4, AC3); harness-versions.ps1:133-166; install.ps1:116 (the only caller, unchanged).
-- **Context:** today line 153 prints "local-model check skipped (...)" and line 164 then prints an unqualified "smoke check passed" over a check that did not run - the same principle as S21 (a skip is never reported as a pass). The existing install-stub cases (test-kit `Invoke-HvInstallStub`) set `DAD_SMOKE_LOCALMODEL=skip`, so after this task their output carries `smoke check passed (local-model check SKIPPED: forced by test hook)`; no existing case asserts the bare text, so none should break.
+- archived: docs/archive/TASKS-S24.md (commit b3a6f1a)
 
 ### [x] T24.3 - test-kit Test-Cases for S24 (AC1-AC3) + full suite   (Story S24)
-- **Goal:** `test-kit.ps1` proves the probe prints the `unrecognized_model` WARN and stays PASS, prints nothing extra without the warning, and that an unreachable Ollama yields SKIP with the skip named in the final smoke line.
-- **Touches:** `test-kit.ps1` (new `Test-Case` blocks directly after `"R40 AC7: measured-version stamp is locked across install.ps1, DESIGN C4a and dad-run-summary; doctor does not hard-code it"`, ~lines 1738-1753 before T21.x-T23.x shift them; anchor by name. That case and `Invoke-HvInstallStub` stay untouched).
-- **Do:** Use the S17 cases' stub style (`Invoke-HvInstallStub`, ~lines 1621-1678): `New-Sandbox`, a `bin` dir put FIRST on a child process PATH (`"$bin;$env:SystemRoot\System32;$env:SystemRoot\System32\WindowsPowerShell\v1.0"`), the child = `Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"`, env vars saved before and restored in `finally` (`PATH`, `DAD_SMOKE_OLLAMA`, `DAD_SMOKE_LOCALMODEL`, `DAD_SMOKE_GATES`), `Remove-Sandbox` in `finally`. Write a small local helper in the case(s) that, given (stderr text or `$null`, Ollama `up`/`down`, a driver body), writes:
-  - `bin\out.json` = `{"result":"pong","modelUsage":{"qwen3-14b-cc":{}}}` (ASCII) and `bin\claude.cmd` = `@echo off`, [when stderr text given: `echo [claude-code:unrecognized_model] qwen3-14b-cc is not in this version's model catalog 1>&2`], `type "%~dp0out.json"`, `exit /b 0`.
-  - `models.json` fixture = `{"models":[{"alias":"fast","name":"qwen3-14b-cc"}]}`.
-  - `driver.ps1` = `$ErrorActionPreference = "Stop"` (as install.ps1:21), dot-source `(Join-Path $kit "harness-versions.ps1")`, then the body; run it `& $ps -NoProfile -ExecutionPolicy Bypass -File $driver 2>&1 | Out-String`. Clear `DAD_SMOKE_LOCALMODEL` (set it to `$null`) for AC1/AC2 so the probe really calls the stub.
-  1. `"S24 AC1/AC2: the local-model probe PRINTS the unrecognized_model WARN and stays PASS"` - body `$r = Test-LocalModelResolves -ModelsJson '<fixture>'; Write-Host "RESULT $($r.Result)"`, `DAD_SMOKE_OLLAMA=up`. With the stderr line: output contains `[harness] local model qwen3-14b-cc: WARN unrecognized_model (Claude Code assumes a 200000 context window; Ollama serves unknown)` (use `.Contains()` - parentheses are regex metacharacters) and `RESULT PASS`. Without it: `RESULT PASS` and NO `WARN unrecognized_model`.
-  2. `"S24 AC3: Ollama unreachable -> local-model SKIP, and the final smoke line names the skip and its reason"` - `DAD_SMOKE_OLLAMA=down`, `DAD_SMOKE_GATES=pass`: body A `$r = Test-LocalModelResolves -ModelsJson '<fixture>'; Write-Host "RESULT $($r.Result)"` -> `RESULT SKIP`; body B `$null = Invoke-PostUpdateSmoke -Name claude-code -Previous 2.1.285 -Package '@anthropic-ai/claude-code'` -> output contains `smoke check passed (local-model check SKIPPED: Ollama not reachable at localhost:11434)` and has no line matching `smoke check passed\s*$`. Same body B with `-Name copilot-cli` -> a line matching `copilot-cli smoke check passed\s*$` (S24 Behavior 3: non-claude-code keeps the existing line).
-  3. AC4: run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` -> `0 failed`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and both new case names appear on PASS lines; temporarily restoring `2>$null` on T24.1's `claude` call makes the AC1 WARN assertion fail (verify, then restore).
-- **Depends on:** T24.1, T24.2, T23.2 (sequenced: T21.x-T23.x also add cases to `test-kit.ps1`)
-- **Refs:** Story S24 (AC1-AC4, Dev notes); `docs/DESIGN.md` C4a OPEN-4(b) worked example; test-kit.ps1:1614-1678 (S17 stub style), :1738-1753 (anchor case); harness-versions.ps1:90-166.
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root. `Write-Host` in a child `powershell.exe` arrives on its stdout. The cases must make NO real network call (`DAD_SMOKE_OLLAMA` is always set to `up` or `down` here) and must never run the real `claude`, `npm`, `install.ps1` or touch the real `%USERPROFILE%\.claude` (R35b). If T21.1's `Skip-Case` exists, these cases need none (they depend on nothing optional). ASCII only.
+- archived: docs/archive/TASKS-S24.md (commit 2a2fbe5)
 
 ### [x] T24.4 - S24 cleanup: test ordinary stderr and the PASS bare smoke line; errFile initialised before the probe's try   (Story S24)
-- **Goal:** (1) S24 Behavior bullet 2 is tested (ordinary stderr -> PASS, no WARN); (2) T24.2's untested acceptance is automated (`DAD_SMOKE_LOCALMODEL=pass` -> bare `[harness] claude-code smoke check passed`); (3) `Test-LocalModelResolves`'s `finally` can never delete a caller-scope `$errFile`.
-- **Touches:** `harness-versions.ps1` (`Test-LocalModelResolves` only - the `try { ... } finally { ... }` that runs `claude`; locate by content: the line `$errFile = [IO.Path]::GetTempFileName()` and `if ($errFile) { Remove-Item $errFile ...}`); `test-kit.ps1` (`function Invoke-S24Probe` and new `Test-Case` blocks directly AFTER the case `"S24 AC3: Ollama unreachable -> local-model SKIP, and the final smoke line names the skip and its reason"`; anchor by name). NOT `Invoke-PostUpdateSmoke`, NOT the existing `"S24 AC1/AC2: ..."` / `"S24 AC3: ..."` cases (unchanged), NOT `install.ps1`, NOT `docs/`.
-- **Do:**
-  1. (3) In `harness-versions.ps1`, `Test-LocalModelResolves`: add ONE line `$errFile = $null` directly BEFORE the `try {` that contains `$errFile = [IO.Path]::GetTempFileName()` (i.e. next to `$saveUrl = $env:ANTHROPIC_BASE_URL; $saveTok = ...`). Nothing else changes: keep the `GetTempFileName()` line, the `2> $errFile` redirect, the `if ($errFile) { Remove-Item ... }` guard in `finally`, and all outcome logic byte-identical.
-  2. (2) In `test-kit.ps1`, give `Invoke-S24Probe` an optional 4th parameter `[string]$LocalModel = ""` and change its line `$env:DAD_SMOKE_LOCALMODEL = $null` to `$env:DAD_SMOKE_LOCALMODEL = $(if ($LocalModel) { $LocalModel } else { $null })`. Existing 3-argument calls therefore still clear it (behaviour unchanged for the AC1/AC2 and AC3 cases). Update the helper's comment line to mention `$LocalModel` (empty = cleared).
-  3. (1) New case `"S24 Behavior 2: ordinary stderr from claude is not a WARN and the probe stays PASS"`: `$o = Invoke-S24Probe "some other notice" "up" '$r = Test-LocalModelResolves -ModelsJson $fixture; Write-Host "RESULT $($r.Result)"'`; Assert `$o.Contains("RESULT PASS")`; Assert `-not $o.Contains("WARN unrecognized_model")`.
-  4. (2) New case `"S24 Behavior 3: a PASSing local-model check keeps the bare claude-code smoke line"`: `$o = Invoke-S24Probe $null "up" '$null = Invoke-PostUpdateSmoke -Name claude-code -Previous 2.1.285 -Package ''@anthropic-ai/claude-code''' "pass"`; Assert `$o -match '(?m)claude-code smoke check passed\s*$'`; Assert `-not $o.Contains("SKIPPED")`.
-  5. (3) New case `"S24 cleanup: the probe's finally never deletes a caller-scope errFile"` (no `$` in the name - it is a double-quoted string): body (single-quoted) `$errFile = Join-Path (Split-Path $fixture) 'keep.txt'; Set-Content $errFile 'x'; $bad = Join-Path (Split-Path $fixture) 'no-such-dir'; $env:TMP = $bad; $env:TEMP = $bad; $r = Test-LocalModelResolves -ModelsJson $fixture; Write-Host "RESULT $($r.Result)"; Write-Host "KEPT $(Test-Path $errFile)"`, Ollama `up` (inside the single-quoted body string in test-kit.ps1 the inner quotes become `''keep.txt''` / `''no-such-dir''`, as the AC3 case does for `''@anthropic-ai/claude-code''`). With TMP/TEMP pointing at a missing directory `GetTempFileName()` throws inside the `try` BEFORE the function's own `$errFile` is assigned, so the `finally` would (without step 1) resolve `$errFile` from the driver's scope. Assert `$o.Contains("RESULT FAIL")` (the setup reached the intended path) and `$o.Contains("KEPT True")`. If on this machine `RESULT FAIL` is not produced (GetTempFileName did not throw), drop this case and record "(3) mutation: code-review-only" in the commit message rather than inventing another trigger.
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed`; the three new case names and both existing `S24 AC1/AC2` / `S24 AC3` names appear on PASS lines. Mutation checks (each: apply temporarily, see the named assertion FAIL, then restore): (1) change the WARN condition `if ($errText -match 'unrecognized_model')` to `if ($errText)` -> the Behavior 2 no-WARN assertion fails; (2) in `Invoke-PostUpdateSmoke` make the bare-line branch also print the `(local-model check SKIPPED: ...)` suffix (or force `$skipNote` non-empty) -> the Behavior 3 assertions fail; (3) remove the new `$errFile = $null` line -> the cleanup case's `KEPT True` assertion fails (only if step 5's case was kept).
-- **Depends on:** T24.3 (sequenced last in the Build order, after T23.5: shares `test-kit.ps1`)
-- **Refs:** Story S24 (Behavior 2-3); grades/S24_GRADE.md suggestions 1-3 [dev] (human-approved as one cleanup task 2026-10-02); T24.2 Acceptance (the `DAD_SMOKE_LOCALMODEL=pass` half); harness-versions.ps1 `Test-LocalModelResolves` (`$errFile` lines, ~117-141); test-kit.ps1 `Invoke-S24Probe` (~1777) and the S24 cases (~1809-1828).
-- **Context:** PowerShell uses dynamic scoping: if anything in the `try` throws before `$errFile = [IO.Path]::GetTempFileName()` assigns the function-local variable, `if ($errFile)` in `finally` reads a caller's `$errFile` and `Remove-Item`s it. `$errFile = $null` before the `try` makes the name local first. `Invoke-S24Probe` runs a child `powershell.exe` with a stub `bin\claude.cmd` first on PATH (stderr line via `echo <text> 1>&2`, stdout `{"result":"pong","modelUsage":{"qwen3-14b-cc":{}}}`), `models.json` fixture alias `fast` = `qwen3-14b-cc`, `DAD_SMOKE_GATES=pass`, env restored in `finally`; the driver variable `$fixture` is available to the body. `DAD_SMOKE_LOCALMODEL = pass | fail | skip` short-circuits `Test-LocalModelResolves` (no `claude` call). Setting `$env:X` to `""`/`$null` removes it. No real network, `claude`, `npm` or `%USERPROFILE%\.claude` (R35b). This task does NOT reopen Story S24 (see the Build order note). Test pattern: `Test-Case "name" { ... Assert <bool> "message" }`. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S24.md (commit 2deb838)
 
 ### [x] T24.5 - harness-versions.ps1: the unrecognized_model WARN prints the context Ollama serves (from /api/show), 'unknown' on any failure   (Story S24)
-- **Goal:** the WARN line that `Test-LocalModelResolves` prints for `unrecognized_model` names the context the local Ollama really serves for the `-cc` model - the LOWER of `num_ctx` and `<arch>.context_length` from Ollama's `/api/show` - instead of the hard-coded `unknown`, and prints `unknown` only when that lookup fails. A new env seam, `DAD_SMOKE_OLLAMA_SHOW`, lets tests supply the `/api/show` reply with no network call. The WARN stays a WARN and every outcome (PASS / FAIL / SKIP) is unchanged.
-- **Touches:** `harness-versions.ps1` only, in three places: (1) the test-hook comment lines directly above `function Test-LocalModelResolves` (the block that ends `# Test hook: env DAD_SMOKE_OLLAMA = up | down forces Ollama reachability (no request is made).`); (2) ONE new function `Get-OllamaServedContext`, defined directly after the closing `}` of `Test-LocalModelResolves` and before the comment line that begins `# Runs` and introduces `Invoke-PostUpdateSmoke`; (3) inside `Test-LocalModelResolves`, ONLY the line that starts `if ($errText -match 'unrecognized_model')`. Do NOT touch: the `DAD_SMOKE_LOCALMODEL` hook, the `DAD_SMOKE_OLLAMA` reachability block and its SKIP return text, the `$errFile` lines, the `claude` call, the FAIL / PASS returns, `Invoke-PostUpdateSmoke`, `test-kit.ps1` (T24.6), `models.json`, `install.ps1`, `docs/`.
-- **Do:**
-  1. Add the function (PowerShell 5.1, ASCII) with two comment lines above it:
-     ```powershell
-     # C4a OPEN-4(b), decided 2026-10-03: the context Ollama serves = min(num_ctx in /api/show parameters,
-     # model_info <general.architecture>.context_length). Returns digits, or 'unknown' on ANY failure; prints nothing.
-     function Get-OllamaServedContext {
-       param([string]$Model)
-       $ErrorActionPreference = 'Stop'
-       try {
-         if ("$env:DAD_SMOKE_OLLAMA" -eq "down") { return "unknown" }
-         $seam = "$env:DAD_SMOKE_OLLAMA_SHOW"
-         if ($seam -eq "down") { return "unknown" }
-         if ($seam) { $j = Get-Content -LiteralPath $seam -Raw | ConvertFrom-Json }
-         else { $j = Invoke-RestMethod -Uri "http://localhost:11434/api/show" -Method Post -Body (@{ model = $Model } | ConvertTo-Json -Compress) -ContentType "application/json" -TimeoutSec 3 }
-         if (-not $j -or $j -is [string] -or -not $j.model_info) { return "unknown" }
-         $n = [regex]::Match("$($j.parameters)", '(?m)^[ \t]*num_ctx[ \t]+(\d+)[ \t]*\r?$')
-         if (-not $n.Success) { return "unknown" }
-         $arch = "$($j.model_info.'general.architecture')"
-         if (-not $arch) { return "unknown" }
-         $p = $j.model_info.PSObject.Properties[$arch + ".context_length"]
-         if (-not $p -or ("$($p.Value)" -notmatch '^\d+$')) { return "unknown" }
-         $a = [long]$n.Groups[1].Value; $b = [long]"$($p.Value)"
-         if ($a -le 0 -or $b -le 0) { return "unknown" }
-         return "$([Math]::Min($a, $b))"
-       } catch { return "unknown" }
-     }
-     ```
-     - Call `Invoke-RestMethod` by that bare name (not module-qualified): T24.6's test driver shadows it with a guard function to prove no test makes a request.
-     - `$ErrorActionPreference = 'Stop'` is local to the function (the caller's `Continue` is untouched). It turns every error - a missing seam file, non-JSON for `ConvertFrom-Json`, a refused or timed-out request, a `[long]` overflow - into a jump to `catch`, i.e. `unknown`.
-     - Order matters: `DAD_SMOKE_OLLAMA=down` is checked first and wins even when `DAD_SMOKE_OLLAMA_SHOW` names a valid file (DESIGN: `unknown` "including the `DAD_SMOKE_OLLAMA=down` test seam").
-     - Never fall back to the other value when one is missing or bad, never read `models.json` `numCtx`, never print the reply.
-  2. Wire it in. Replace ONLY the WARN line in `Test-LocalModelResolves` with:
-     `if ($errText -match 'unrecognized_model') { $ctx = Get-OllamaServedContext $model; Write-Host "[harness] local model ${model}: WARN unrecognized_model (Claude Code assumes a 200000 context window; Ollama serves $ctx)" -ForegroundColor Yellow }`
-     The lookup runs ONLY inside this branch (no warning -> no lookup, no request). The printed text is byte-identical to today's apart from `unknown` -> `$ctx`; keep `${model}:` in braces. Nothing else in the function changes: the WARN never makes a FAIL, and the result logic and the SKIP / FAIL paths stay as they are.
-  3. Document the seam where the other `DAD_SMOKE_*` seams are documented - the comment block above `Test-LocalModelResolves` - directly after the `DAD_SMOKE_OLLAMA = up | down` line:
-     `# Test hook: env DAD_SMOKE_OLLAMA_SHOW = down | <path to a JSON file> stands in for /api/show in the WARN's`
-     `# context lookup (Get-OllamaServedContext): down = unreachable, a path = that file is the reply (no request).`
-     `# Unset = the real call. DAD_SMOKE_OLLAMA = down also makes the lookup 'unknown'.`
-     Optionally extend the sentence "... an `unrecognized_model` warning is PRINTED as a WARN (never a FAIL)" with "naming the context Ollama serves ('unknown' when it cannot be read)".
-  4. Self-check with a scratch driver (NOT a test-kit case; T24.6 adds those). Write `_tmp\t245\driver.ps1` (`_tmp` is the gitignored scratch area):
-     ```powershell
-     $ErrorActionPreference = "Stop"
-     . (Join-Path (Split-Path (Split-Path $PSScriptRoot)) "harness-versions.ps1")
-     function Invoke-RestMethod { Write-Host "NETWORK-CALL"; throw "no network in this check" }
-     $f = Join-Path $PSScriptRoot "show.json"
-     Set-Content -Path $f -Encoding ASCII -Value '{"parameters":"num_ctx                        65536\ntemperature                    0.6","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}'
-     $env:DAD_SMOKE_OLLAMA = $null
-     $env:DAD_SMOKE_OLLAMA_SHOW = $f
-     Write-Host "A=$(Get-OllamaServedContext 'qwen3-14b-cc')"
-     $env:DAD_SMOKE_OLLAMA_SHOW = "down"
-     Write-Host "B=$(Get-OllamaServedContext 'qwen3-14b-cc')"
-     $env:DAD_SMOKE_OLLAMA = "down"; $env:DAD_SMOKE_OLLAMA_SHOW = $f
-     Write-Host "C=$(Get-OllamaServedContext 'qwen3-14b-cc')"
-     ```
-     From the repo root run `powershell -NoProfile -ExecutionPolicy Bypass -File _tmp\t245\driver.ps1`. The env changes live only in that child process.
-  5. Optional, read-only manual probe of the REAL Ollama (never inside test-kit): from the repo root, with no `DAD_SMOKE_*` variable set, `powershell -NoProfile -Command '. .\harness-versions.ps1; Get-OllamaServedContext qwen3-14b-cc'` -> `40960` when Ollama is up with `qwen3-14b-cc` (the DESIGN worked example, measured 2026-10-03 on Ollama 0.35.0), otherwise `unknown`. It only reads; never pull, create or change a model.
-  6. Suite. Until T24.6 lands, the `"S24 AC1/AC2: ..."` case still expects the literal `Ollama serves unknown`, and its probe runs with `DAD_SMOKE_OLLAMA=up` without the new seam, so the lookup would make a REAL `/api/show` call (and, with Ollama up, print 40960 and fail that case). So run `dotnet build local-tools\local-tools.csproj -c Release`, then the full suite with the seam inherited from the caller: `powershell -NoProfile -ExecutionPolicy Bypass -Command '$env:DAD_SMOKE_OLLAMA_SHOW = "down"; & .\test-kit.ps1; exit $LASTEXITCODE'` (keep the outer single quotes: under bash, `$env` inside double quotes is expanded by bash itself). Do not run the plain suite between T24.5 and T24.6.
-  7. Mutation check. First stage the finished edit with `git add -- harness-versions.ps1`, so the index holds the intended version. In `Get-OllamaServedContext` change `[Math]::Min` to `[Math]::Max` and re-run the driver: it must print `A=65536`. Restore with `git checkout -- harness-versions.ps1` (from the index), confirm `git diff --quiet -- harness-versions.ps1` exits 0, and re-run the driver: `A=40960` again.
-- **Acceptance:** the scratch driver prints `A=40960` (C4a worked example: `num_ctx 65536`, `general.architecture` = `qwen3`, `qwen3.context_length` = 40960 -> min(65536, 40960) = 40960), `B=unknown` and `C=unknown`, and no `NETWORK-CALL`. `harness-versions.ps1` no longer contains the text `Ollama serves unknown` and contains `Ollama serves $ctx)` exactly once. The full suite run with `DAD_SMOKE_OLLAMA_SHOW=down` inherited (step 6) prints `0 failed`, with `"S24 AC1/AC2: the local-model probe PRINTS the unrecognized_model WARN and stays PASS"`, `"S24 AC3: Ollama unreachable -> local-model SKIP, and the final smoke line names the skip and its reason"`, `"S24 Behavior 2: ordinary stderr from claude is not a WARN and the probe stays PASS"`, `"S24 Behavior 3: a PASSing local-model check keeps the bare claude-code smoke line"` and `"S24 cleanup: the probe's finally never deletes a caller-scope errFile"` on PASS lines - AC1/AC2 still matching its full WARN line with `unknown` proves the line is byte-identical apart from the number. Mutation: Min -> Max makes the driver print `A=65536`; verify, then restore (`git diff -- harness-versions.ps1` against the staged edit is empty).
-- **Depends on:** T24.4 (same function in the same file; sequenced last in the Build order)
-- **Refs:** `docs/DESIGN.md` C4a, "Where S17 differed from this text - DECIDED 2026-10-01 (OPEN-4)" item (b): the paragraph "The SOURCE of `<ctx>` - DECIDED 2026-10-03, chosen by the human (OPEN-4(b), `<ctx>`)" and its worked example (row 1: `Ollama serves 40960`, PASS; row 2: the lookup finds Ollama down -> `Ollama serves unknown`, still PASS); Story S24 Behavior bullet 1 (`Ollama serves <ctx if known, else 'unknown'>`) and Dev notes ("ANSWERED 2026-10-03 ... follow-up tasks T24.5 (code) and T24.6 (tests)"); both tasks human-approved 2026-10-03; `docs/RECIPES.md` the `/api/show` entry (verified 2026-10-03, Ollama 0.35.0); T24.1 Do step 3 (it pinned the literal `unknown` until a `/design` decision - this is that decision). Code: harness-versions.ps1 `function Test-LocalModelResolves` (the `if ($errText -match 'unrecognized_model')` line; the `DAD_SMOKE_OLLAMA` block and its `-TimeoutSec 3` `/api/tags` check; the test-hook comment lines).
-- **Context:**
-  - The rule (DESIGN C4a OPEN-4(b), DECIDED 2026-10-03): `<ctx>` = the LOWER of (i) the integer on the `num_ctx` line of the reply's `parameters` text and (ii) the integer at `model_info` key `<arch>.context_length`, where `<arch>` is `model_info` `general.architecture`; printed as a plain integer. It is `unknown` - never a guess, never `models.json` `numCtx` (65536 configured while S16 measured 40960 served) - when Ollama is unreachable (including `DAD_SMOKE_OLLAMA=down`), the call fails or times out (3 seconds, the same bound as the reachability check), the reply is not JSON, or either value is missing or not a positive integer. The lookup never changes the outcome: the WARN stays a WARN and the check stays PASS. This supersedes S24 AC1's literal `unknown`; S24 stays `DONE` (see the Build order note).
-  - The reply (Ollama 0.35.0) is ONE large JSON object (it carries the whole licence text - parse it, never print it). `parameters` is a single text with one `key<spaces>value` per line, e.g. `num_ctx                        65536`; `model_info` holds `"general.architecture":"qwen3"` and `"qwen3.context_length":40960`. Request: POST to `http://localhost:11434/api/show` with the JSON body `{"model":"<-cc name>"}`.
-  - PowerShell 5.1: a dotted property name needs quotes or the Properties indexer (`$j.model_info.'general.architecture'`, `$j.model_info.PSObject.Properties[$arch + ".context_length"]`); `Invoke-RestMethod` returns a parsed object for a JSON reply and a plain string otherwise; `"$model:"` parses as a scope-qualified variable, so keep `${model}:`; in a .NET `(?m)` regex `$` does not match before a CR, hence `\r?$`. A value whose text is not all digits (a float such as `40960.0`, a negative, a word) is `unknown`.
-  - Where the WARN line runs, `DAD_SMOKE_OLLAMA` is `up` or unset: `down` makes the probe SKIP before `claude` runs, so there is no WARN at all. The helper still checks `down` itself, so a direct call honours it (DESIGN's `unknown` row).
-  - The installed copy under D:\Tools only picks this change up on the next `install.cmd`, which the human runs - the executor must NOT run it.
-  - QA: no test may reach a real Ollama (only step 5's read-only manual probe may); never the real `claude`, `npm`, `install.ps1` or `%USERPROFILE%\.claude` (R35b). ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S24.md (commit 5980965)
 
 ### [x] T24.6 - test-kit: S24 WARN cases use an /api/show fixture (40960); min() both orders, seams down and bad replies -> unknown, no network   (Story S24)
-- **Goal:** `test-kit.ps1` proves the decided `<ctx>` rule end to end through the probe, using a stand-in `/api/show` reply: the C4a worked example prints `Ollama serves 40960`; the lower value wins in either order; the WARN says `unknown` and the probe stays PASS when the lookup seam is down, when `DAD_SMOKE_OLLAMA=down`, or when the reply is malformed or lacks a positive integer; and no S24 probe makes a network call.
-- **Touches:** `test-kit.ps1` only: `function Invoke-S24Probe` and the comment lines above it (they start `# ---- S24 (T24.3): local-model probe WARN / SKIP.`); NEW, directly after `Invoke-S24Probe` and before the AC1/AC2 case, `$script:S24Stderr`, `$script:S24Body`, `$script:S24Worked` and `function Get-S24Warn`; the case `"S24 AC1/AC2: the local-model probe PRINTS the unrecognized_model WARN and stays PASS"` (its `$warn` line, its FIRST `Invoke-S24Probe` call and one new Assert - name unchanged, AC2 half unchanged); three NEW `Test-Case` blocks directly after `"S24 cleanup: the probe's finally never deletes a caller-scope errFile"` and before `"C2f's drift check compares versions by EQUALITY, not substring (graded S12 defect)"` (anchor by name). Do NOT touch: the `"S24 AC3: ..."`, `"S24 Behavior 2: ..."`, `"S24 Behavior 3: ..."` and `"S24 cleanup: ..."` cases (their calls keep 3 or 4 arguments); the R40 / `Invoke-HvInstallStub` cases; `harness-versions.ps1` (edited TEMPORARILY for the mutation checks only, then restored exactly); `docs/`.
-- **Do:**
-  1. `Invoke-S24Probe`:
-     - Signature: add a 5th optional parameter, `[string]$Show = "down"`.
-     - Add `"DAD_SMOKE_OLLAMA_SHOW"` to `$names`, so it is saved first and restored in `finally` like the others.
-     - After `$env:DAD_SMOKE_GATES = "pass"` add: `if ($Show -and $Show -ne "down") { $showFile = Join-Path $sb "show.json"; Set-Content -Path $showFile -Value $Show -Encoding ASCII; $env:DAD_SMOKE_OLLAMA_SHOW = $showFile } else { $env:DAD_SMOKE_OLLAMA_SHOW = "down" }`. `down` (the default, also used for an empty value) means the lookup sees Ollama as unreachable; any other value is the JSON TEXT of the stand-in reply. Because the seam is never left unset, no S24 probe can fall through to a real `/api/show` call.
-     - Network guard: in the driver's `-Value @(...)` array, directly BEFORE the item `'. (Join-Path $kit "harness-versions.ps1")'`, add two items:
-       `'function Invoke-RestMethod { Write-Host "NETWORK-CALL Invoke-RestMethod"; throw "test-kit: no network in S24 probes" }',`
-       `'function Invoke-WebRequest { Write-Host "NETWORK-CALL Invoke-WebRequest"; throw "test-kit: no network in S24 probes" }',`
-       A function shadows the cmdlet of the same name for everything the driver calls, so any request the code under test attempts is stopped and named in the output.
-     - Comments: in the header, "(DAD_SMOKE_OLLAMA is always forced)" becomes "(DAD_SMOKE_OLLAMA and DAD_SMOKE_OLLAMA_SHOW are always forced, and the driver shadows Invoke-RestMethod / Invoke-WebRequest with guards that print NETWORK-CALL)"; after the `$LocalModel` line add `# $Show = DAD_SMOKE_OLLAMA_SHOW for the child: down (default) or the JSON text of a stand-in /api/show reply.`
-     - Existing calls stay as they are. They now run with the seam `down` and the guard; none of them reaches the lookup or a request (AC3 SKIPs before `claude`; AC2, Behavior 2 and cleanup print no WARN; Behavior 3 short-circuits).
-  2. Shared values, directly after `Invoke-S24Probe` (the same script-scope pattern as `$script:S27Lines`):
-     - `$script:S24Stderr = "[claude-code:unrecognized_model] qwen3-14b-cc is not in this version's model catalog"` (the AC1 stderr text);
-     - `$script:S24Body = '$r = Test-LocalModelResolves -ModelsJson $fixture; Write-Host "RESULT $($r.Result)"'`;
-     - `$script:S24Worked = '{"parameters":"num_ctx                        65536\ntemperature                    0.6","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}'` (DESIGN C4a worked example in Ollama's `key<spaces>value` format; in a single-quoted PowerShell string `\n` stays two characters and the JSON parser turns it into a newline);
-     - `function Get-S24Warn([string]$Ctx) { return "[harness] local model qwen3-14b-cc: WARN unrecognized_model (Claude Code assumes a 200000 context window; Ollama serves $Ctx)" }`.
-  3. Update `"S24 AC1/AC2: ..."` (DESIGN C4a OPEN-4(b) supersedes AC1's literal `unknown` with the derived number):
-     - `$warn = Get-S24Warn "40960"`;
-     - the first call becomes `$w = Invoke-S24Probe "[claude-code:unrecognized_model] qwen3-14b-cc is not in this version's model catalog" "up" $body "" $script:S24Worked`;
-     - directly after that call, BEFORE the WARN assertion, add `Assert (-not $w.Contains("NETWORK-CALL")) "AC1: the context lookup attempted a network call ..."` (it must come first so mutation (v) fails with this message);
-     - keep the two AC1 Asserts (the WARN one now expects 40960; say "C4a worked example: min(65536, 40960) = 40960" in its message) and leave the AC2 half (`$c = Invoke-S24Probe $null "up" $body` and its two Asserts) unchanged.
-  4. NEW case `"S24 ctx: the WARN names the LOWER of num_ctx and the architecture's context_length, in either order"`. For each sub-case run `$o = Invoke-S24Probe $script:S24Stderr "up" $script:S24Body "" <json>`, then Assert, in this order: no `NETWORK-CALL`; `$o.Contains((Get-S24Warn "<n>"))`; `$o.Contains("RESULT PASS")`. Start each message with the sub-case label.
-     - (a1) `$script:S24Worked` (num_ctx 65536 above context_length 40960) -> `40960`;
-     - (a2) `'{"parameters":"num_ctx                        8192","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}'` (num_ctx is the lower) -> `8192`;
-     - (a3) the architecture key decides: `'{"parameters":"num_ctx                        65536","model_info":{"general.architecture":"qwen3","llama.context_length":1024,"qwen3.context_length":40960}}'` -> `40960` (not 1024).
-  5. NEW case `"S24 ctx: with the lookup seam down or DAD_SMOKE_OLLAMA=down Ollama serves unknown, and the probe stays PASS"`:
-     - (b1) DESIGN's second worked-example row: `Invoke-S24Probe $script:S24Stderr "up" $script:S24Body "" "down"` -> no `NETWORK-CALL`, contains `Get-S24Warn "unknown"`, contains `RESULT PASS`.
-     - (b2) `DAD_SMOKE_OLLAMA=down` wins over a valid reply. Under `down` the probe SKIPs before any WARN, so call the helper directly with the body `$cb = 'Write-Host "CTX=$(Get-OllamaServedContext ''qwen3-14b-cc'')"'`. Control first: `Invoke-S24Probe $null "up" $cb "" $script:S24Worked` contains `CTX=40960` (the direct call works, so the next result is not vacuous). Then `Invoke-S24Probe $null "down" $cb "" $script:S24Worked` contains `CTX=unknown`. Both: no `NETWORK-CALL`.
-  6. NEW case `"S24 ctx: a malformed reply or a missing, zero or non-numeric value gives unknown, never a guess (still PASS)"`. One ordered table and one loop:
-     - `$fx = [ordered]@{ ... }` with
-       `"(c1) not JSON"` = `'{"parameters":"num_ctx 65536","model_info":{"general.architecture":"qwen3"'` (truncated);
-       `"(c2) no num_ctx line"` = `'{"parameters":"temperature 0.6","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}'` (must not print 40960);
-       `"(c3) no qwen3.context_length"` = `'{"parameters":"num_ctx 65536","model_info":{"general.architecture":"qwen3"}}'` (must not print 65536);
-       `"(c4) non-numeric num_ctx"` = `'{"parameters":"num_ctx abc","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}'`;
-       `"(c5) zero context_length"` = `'{"parameters":"num_ctx 65536","model_info":{"general.architecture":"qwen3","qwen3.context_length":0}}'`.
-     - `foreach ($k in @($fx.Keys)) { $o = Invoke-S24Probe $script:S24Stderr "up" $script:S24Body "" $fx[$k]; ... }` asserting, in order: no `NETWORK-CALL`; `$o.Contains((Get-S24Warn "unknown"))`; `$o.Contains("RESULT PASS")`. Start each message with `${k}` - the braces matter before a colon (`"$k:"` is a scope-qualified variable).
-  7. Mutation checks. `harness-versions.ps1` was committed when T24.5 closed, so `git diff --quiet -- harness-versions.ps1` must exit 0 first (if it does not, stage the current version with `git add -- harness-versions.ps1` so the checkout restores from the index). For each mutation: apply it in `Get-OllamaServedContext`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild`, confirm the named case FAILS at the named sub-case, restore with `git checkout -- harness-versions.ps1`, and confirm `git diff --quiet -- harness-versions.ps1` exits 0. Other cases may fail too; what is required is the named FAIL.
-     - (i) make the first statement inside the function's `try` `return "unknown"` -> `"S24 AC1/AC2: ..."` FAILS (no `Ollama serves 40960`);
-     - (ii) `[Math]::Min` -> `[Math]::Max` -> the "LOWER of num_ctx ..." case FAILS at (a1) (it prints 65536);
-     - (iii) delete the `if ("$env:DAD_SMOKE_OLLAMA" -eq "down") { return "unknown" }` line -> the "lookup seam down ..." case FAILS at (b2) (`CTX=40960`);
-     - (iv) delete the `if ($a -le 0 -or $b -le 0) { return "unknown" }` line -> the "malformed reply ..." case FAILS at (c5) (`Ollama serves 0`);
-     - (v) change `if ($seam) {` to `if ($false) {` (the file seam is ignored, the live call runs) -> `"S24 AC1/AC2: ..."` FAILS with the NETWORK-CALL message.
-  8. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` with NO `DAD_SMOKE_OLLAMA_SHOW` in the calling environment (T24.5's interim workaround is no longer needed: every S24 probe now sets the seam itself).
-- **Acceptance:** the full `.\test-kit.ps1`, run with no `DAD_SMOKE_OLLAMA_SHOW` set by the caller, prints `0 failed`. On PASS lines: the updated `"S24 AC1/AC2: the local-model probe PRINTS the unrecognized_model WARN and stays PASS"` (now asserting `Ollama serves 40960)`, the C4a worked example); the three new cases `"S24 ctx: the WARN names the LOWER of num_ctx and the architecture's context_length, in either order"`, `"S24 ctx: with the lookup seam down or DAD_SMOKE_OLLAMA=down Ollama serves unknown, and the probe stays PASS"` and `"S24 ctx: a malformed reply or a missing, zero or non-numeric value gives unknown, never a guess (still PASS)"`; and the unchanged `"S24 AC3: ..."`, `"S24 Behavior 2: ..."`, `"S24 Behavior 3: ..."` and `"S24 cleanup: ..."` cases. Mutations (i)-(v) each make the named case FAIL - verify each, then restore; at the end `git diff HEAD -- harness-versions.ps1` is empty (T24.6 changes `test-kit.ps1` only).
-- **Depends on:** T24.5 (the helper, the seam and the WARN wiring under test; run directly after T24.5, last in the Build order)
-- **Refs:** `docs/DESIGN.md` C4a OPEN-4(b), "The SOURCE of `<ctx>` - DECIDED 2026-10-03", and its worked example (row 1: `Ollama serves 40960`, PASS; row 2: the lookup finds Ollama down -> `Ollama serves unknown`, still PASS; empty stderr -> PASS and no WARN); Story S24 Behavior bullet 1, AC1 and Dev notes "ANSWERED 2026-10-03"; both tasks human-approved 2026-10-03; T24.5 (`Get-OllamaServedContext`, `DAD_SMOKE_OLLAMA_SHOW`); T24.3 Do step 1 (the literal `unknown` assertion this task replaces) and T24.4 (`Invoke-S24Probe`'s 4th parameter). Code: test-kit.ps1 `function Invoke-S24Probe`, the five S24 cases, `$script:S27Lines` (the script-scope pattern); harness-versions.ps1 `function Get-OllamaServedContext`.
-- **Context:**
-  - Seams the S24 cases use: `DAD_SMOKE_OLLAMA = up | down` (reachability; `down` -> SKIP before `claude`, and the lookup says `unknown`); `DAD_SMOKE_OLLAMA_SHOW = down | <path to a JSON file>` (the lookup's `/api/show` reply; unset = the real call, which no test may make); `DAD_SMOKE_LOCALMODEL = pass | fail | skip` (short-circuits the probe); `DAD_SMOKE_GATES = pass` (always set by `Invoke-S24Probe`). Setting `$env:X` to `""` / `$null` removes it.
-  - `Invoke-S24Probe` runs a child `powershell.exe` with a stub `bin\claude.cmd` first on PATH (stderr line via `echo <text> 1>&2`, stdout `{"result":"pong","modelUsage":{"qwen3-14b-cc":{}}}`, exit 0), a `models.json` fixture whose `fast` alias is `qwen3-14b-cc`, and a `driver.ps1` that sets `$ErrorActionPreference = "Stop"`, defines `$kit` and `$fixture`, dot-sources harness-versions.ps1 and runs the body; it returns the merged output and restores env in `finally`. `Write-Host` in the child arrives on its stdout. Each call starts a child process (about a second); this task adds about 11 calls.
-  - Rule under test (DESIGN C4a OPEN-4(b)): `<ctx>` = min(`num_ctx` from the `parameters` text, `model_info` `<general.architecture>.context_length`), printed as a plain integer; `unknown` when Ollama is unreachable (including `DAD_SMOKE_OLLAMA=down`), the call fails, the reply is not JSON, or a value is missing or not a positive integer - never a guess. The WARN stays a WARN and the result stays PASS.
-  - Match the WARN line with `.Contains()`, not `-match` (parentheses are regex metacharacters).
-  - S24 stays `DONE` and its AC1-AC4 text is not reworded or unticked; this task's AC1 test change implements DESIGN C4a OPEN-4(b), which supersedes AC1's literal `unknown` (see the Build order note).
-  - QA never reaches a real Ollama: every probe forces both seams, and the guard catches any attempt. Never the real `claude`, `npm`, `install.ps1` or `%USERPROFILE%\.claude` (R35b).
-  - Test pattern: `Test-Case "name" { ... Assert <bool> "message" }`; `Test-Case` sets `$ErrorActionPreference = "Continue"`; `Assert` throws at the first failure. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S24.md (commit 1a90092)
 
 ### [x] T25.1 - test-kit: Copilot stamp check over EVERY stamp, factored into a function; the real-repo C2f case uses it   (Story S25)
-- **Goal:** the C2f drift case compares EVERY `MEASURED <date> against GitHub Copilot CLI <v>` stamp in `docs/DESIGN.md` with install.ps1's `$CopilotMeasuredVersion`, through one small function that fixture cases (T25.2) can call.
-- **Touches:** `test-kit.ps1` only - the case `"the measured Copilot version cannot drift between DESIGN's C2 and install.ps1 (C2f)"` (lines 1562-1590 as of this map; anchor by name) and one new function defined directly ABOVE it. NOT `docs/DESIGN.md`, NOT `install.ps1`, NOT `dad-doctor.ps1`.
-- **Do:**
-  1. Above the case add `function Get-CopilotStampProblems([string]$Text, [string]$Constant, [string]$Label = "DESIGN.md")` returning a string array of problems (empty = all good):
-     - `$ms = [regex]::Matches($Text, 'MEASURED\s+\d{4}-\d{2}-\d{2}\s+against\s+GitHub\s+Copilot\s+CLI\s+([0-9][0-9.]*)')` - the EXISTING regex from line 1574, byte-identical, but `Matches` not `Match` (it already ignores the `against Claude Code` stamp in C4a).
-     - zero matches -> return one problem `"$Label carries no 'MEASURED <date> against GitHub Copilot CLI <version>' stamp"` (never pass vacuously).
-     - for each match: `$v = $m.Groups[1].Value.TrimEnd('.')` (a stamp ending a sentence would otherwise capture the period); `$line = ([regex]::Matches($Text.Substring(0, $m.Index), "`n")).Count + 1`; if `$v -ne $Constant` add `"${Label}:$line stamped $v != $Constant"`.
-  2. In the case keep lines 1568-1571 (reading the constant) unchanged; replace lines 1573-1578 (single `Match`, its Assert, the equality Assert) with: read `docs\DESIGN.md` `-Raw`; `$probs = @(Get-CopilotStampProblems $design $constant)`; `Assert ($probs.Count -eq 0) ("Copilot MEASURED stamp(s) disagree with install.ps1's `$CopilotMeasuredVersion (C2f/C5f: ONE constant for C2 and C5) - re-measure, then update the constant AND every stamp: " + ($probs -join '; '))`.
-  3. Unchanged: the dad-doctor read-not-copy assertions (lines 1580-1583) and the guards loop (1585-1589); the case name; the comment (append one line: C5f extends the check to every stamp).
-  4. ASCII only, PowerShell 5.1.
-- **Acceptance:** `.\test-kit.ps1 -SkipBuild` shows the case on a PASS line against the real `docs/DESIGN.md` (two stamps today, C2 ~line 682 and C5 ~line 1310, both 1.0.89 = the constant at install.ps1:32); C5f worked example: temporarily changing the C5 stamp in a COPY of the text to `1.0.95` (do NOT edit `docs/DESIGN.md` - T25.2 does this as a fixture) yields exactly one problem, `DESIGN.md:<line of the C5 stamp, ~1310 today> stamped 1.0.95 != 1.0.89` (the line is computed, so it follows any DESIGN edit).
-- **Depends on:** T24.3 (sequenced: both edit `test-kit.ps1`)
-- **Refs:** Story S25 (Behavior, Dev notes, AC4); `docs/DESIGN.md` C2f, C5f (DECIDED 2026-10-01, OPEN-3 = A) and its worked example; install.ps1:32; test-kit.ps1:1562-1590.
-- **Context:** `$CopilotMeasuredVersion = "1.0.89"` (install.ps1:32) covers C2 AND C5 (C5f): the constant may not move until every Copilot stamp moves with it. Today the case uses `[regex]::Match`, so it checks only the FIRST stamp (C2's) and a stale C5 stamp passes silently. The prose lines in C5f that quote `MEASURED <date> against GitHub Copilot CLI <v>` do not match the regex (`<date>` is not digits), so they are not stamps.
+- archived: docs/archive/TASKS-S25.md (commit 1f88717)
 
 ### [x] T25.2 - test-kit fixture cases for S25 (AC1-AC3) + full suite   (Story S25)
-- **Goal:** `test-kit.ps1` proves the every-stamp check passes with two matching stamps, fails naming the SECOND stamp's line when it mismatches, and fails on zero stamps.
-- **Touches:** `test-kit.ps1` (one new `Test-Case` directly after the C2f case `"the measured Copilot version cannot drift between DESIGN's C2 and install.ps1 (C2f)"`; that case stays as T25.1 left it).
-- **Do:**
-  1. Name: `"S25: the Copilot stamp check covers EVERY MEASURED stamp, not just the first (AC1-AC3)"`. No sandbox needed: fixtures are in-memory strings built from line arrays joined with "`n", so line numbers are exact. Call T25.1's `Get-CopilotStampProblems` with constant `1.0.95`.
-  2. AC1: line 1 `# Design`, line 2 `### C2: x`, line 3 `- **Status: MEASURED 2026-09-29 against GitHub Copilot CLI 1.0.95 on Windows.**`, line 4 ``, line 5 `### C5: y`, line 6 `  MEASURED 2026-09-30 against GitHub Copilot CLI 1.0.95` -> 0 problems.
-  3. AC2 (C5f worked example): the same with line 6 at `1.0.89` -> exactly 1 problem, equal to `DESIGN.md:6 stamped 1.0.89 != 1.0.95` (the first stamp, line 3, is not named).
-  4. AC3: the same text with both stamp lines replaced by prose without `MEASURED <digits-date>` -> exactly 1 problem containing `carries no`.
-  5. Also: a text holding only `MEASURED 2026-09-30 against Claude Code 2.1.285` -> the zero-stamps problem (the Claude Code stamp is not a Copilot stamp).
-  6. AC5: run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` -> `0 failed`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and the new case name appears on a PASS line; temporarily changing T25.1's `Matches` loop back to a single `[regex]::Match` makes the AC2 assertion fail (verify, then restore).
-- **Depends on:** T25.1
-- **Refs:** Story S25 (AC1-AC5); `docs/DESIGN.md` C5f worked example (C2 bumped to 1.0.95, C5 left at 1.0.89 -> FAIL naming C5's stamp); test-kit.ps1 C2f case (~1562).
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root. Assert on the exact problem string with `-eq` (no regex metacharacter trouble). The function counts lines by "`n", so fixtures joined with "`n" or "`r`n" give the same numbers. ASCII only; needs no network, no files outside memory.
+- archived: docs/archive/TASKS-S25.md (commit 9162d82)
 
 ### [x] T25.3 - S25 cleanup: assert a sentence-ending Copilot stamp (version then a period) gives 0 problems   (Story S25)
-- **Goal:** the S25 Test-Case proves the `TrimEnd('.')` in `Get-CopilotStampProblems`: a stamp whose version ends a sentence (`... against GitHub Copilot CLI 1.0.95.`) with constant `1.0.95` yields 0 problems.
-- **Touches:** `test-kit.ps1` only - the existing Test-Case `"S25: the Copilot stamp check covers EVERY MEASURED stamp, not just the first (AC1-AC3)"` (anchor by name; locate by content, not line number), one new assertion added at the end of its body (after the Claude Code stamp assertion, before the closing `}`). NOT `Get-CopilotStampProblems` itself, NOT the C2f case, NOT the existing AC1/AC2/AC3/Claude-Code assertions, NOT `docs/`.
-- **Do:**
-  1. At the end of the S25 case body add a comment (a stamp ending a sentence captures the trailing period; `TrimEnd('.')` must drop it) and: `$p5 = @(Get-CopilotStampProblems 'Verified: MEASURED 2026-09-30 against GitHub Copilot CLI 1.0.95.' $c)`; `Assert ($p5.Count -eq 0) ("a stamp ending a sentence ('... CLI 1.0.95.') must match constant 1.0.95, got: [" + ($p5 -join '; ') + "]")`. `$c` is the case's existing `"1.0.95"`. Single-quoted fixture string, so `$`-free text needs no escaping.
-  2. Mutation check: temporarily change `$v = $m.Groups[1].Value.TrimEnd('.')` in `Get-CopilotStampProblems` to `$v = $m.Groups[1].Value`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild`, confirm the S25 case FAILS on the new assertion (problem `DESIGN.md:1 stamped 1.0.95. != 1.0.95`), then RESTORE the `TrimEnd('.')` exactly.
-  3. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and the existing case `"S25: the Copilot stamp check covers EVERY MEASURED stamp, not just the first (AC1-AC3)"` is still on a PASS line (its AC1/AC2/AC3/Claude-Code assertions unchanged); mutation: removing `TrimEnd('.')` makes the new assertion fail - verify, then restore.
-- **Depends on:** T25.2 (sequenced last in the Build order, after T24.4: shares `test-kit.ps1`)
-- **Refs:** Story S25 (Behavior, Dev notes); grades/S25_GRADE.md suggestion 3 [dev] (human-approved as a cleanup task 2026-10-03); T25.1 Do step 1 (the `TrimEnd('.')` rationale); `docs/DESIGN.md` C5f; test-kit.ps1 `function Get-CopilotStampProblems` and the S25 Test-Case named above.
-- **Context:** the stamp regex `MEASURED\s+\d{4}-\d{2}-\d{2}\s+against\s+GitHub\s+Copilot\s+CLI\s+([0-9][0-9.]*)` captures `1.0.95.` when the version ends a sentence; `Get-CopilotStampProblems` trims it with `$m.Groups[1].Value.TrimEnd('.')` before comparing to the constant, but no fixture exercised that (every existing fixture's version is followed by a space or end of string). Problem strings have the shape `"${Label}:$line stamped $v != $Constant"` (Label defaults to `DESIGN.md`). This task does NOT reopen Story S25 (see the Build order note): S25 stays DONE. Test pattern: `Test-Case "name" { ... Assert <bool> "message" }`. ASCII only, PowerShell 5.1; no network, no files.
+- archived: docs/archive/TASKS-S25.md (commit 147f80b)
 
 ### [x] T26.1 - upgrade-project.ps1: refuse a kit checkout (three markers) before any write, exit 2   (Story S26)
-- **Goal:** `upgrade-project.ps1` detects that the resolved `-ProjectDir` is a DrDad kit checkout and exits 2 with one message line, having written nothing.
-- **Touches:** `upgrade-project.ps1` only - one guard block inserted directly after `$proj = (Resolve-Path -LiteralPath $ProjectDir).Path` (line 23) and BEFORE the `CLAUDE.md` existence check (line 25), i.e. before the stamp/legacy-marker migration (lines 29-42), `docs\` creation (46), the COMMANDS.md migration (1a), the `.mcp.json` repoint (0b, lines 59-79), the CLAUDE.md section refresh and every git step. Also one line in the header comment (lines 1-11). NOT `install.ps1`, NOT `docs/DESIGN.md`, NOT `upgrade-project.cmd`.
-- **Do:**
-  1. After line 23 add a comment (S26: the kit repo is not a project; retrofitting it repointed its `.mcp.json` at the repo build, restamped `.dad-kit-version` and rewrote CLAUDE.md - observed 2026-10-01) and the guard: `$isKit = (Test-Path -LiteralPath (Join-Path $proj "install.ps1") -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $proj "VERSION") -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $proj "global\commands") -PathType Container)`.
-  2. `if ($isKit) { Write-Host "$proj is a DrDad kit checkout, not a project - upgrade-project does not retrofit the kit; use install.cmd to deploy it" -ForegroundColor Yellow; exit 2 }` - exactly ONE output line, nothing else printed or written.
-  3. Key on `$proj` (the TARGET), never on `$kit`/`$PSScriptRoot`, so it works both from the kit folder and from an installed copy elsewhere (e.g. `D:\Tools\DrDad` against `D:\projects\DrDad`). All three markers are required (one alone is too weak a signal for a user project).
-  4. Header comment: add one line - `Refuses (exit 2, writes nothing) when the target is a DrDad kit checkout (install.ps1 + VERSION + global\commands\).`
-  5. ASCII only, PowerShell 5.1. Do NOT run it against the real kit repo to test it.
-- **Acceptance:** manual, on `%TEMP%` sandboxes (never the real kit repo): S26 AC1 shape - a folder holding `install.ps1`, `VERSION`, `global\commands\x.md`, `CLAUDE.md` and a `.mcp.json` whose `local-tools` command is a stale path -> `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>\upgrade-project.ps1 -ProjectDir <sandbox>` prints exactly `<sandbox> is a DrDad kit checkout, not a project - upgrade-project does not retrofit the kit; use install.cmd to deploy it`, `$LASTEXITCODE` is 2, and no file or folder was added or changed (no `.dad-kit-version`, `docs\`, `.git`, `.gitignore`; `.mcp.json` and `CLAUDE.md` byte-identical); S26 AC2 shape - the same result when run with the current directory somewhere else; a folder with only `CLAUDE.md` still upgrades (exit 0).
-- **Depends on:** none
-- **Refs:** Story S26 (Behavior, Data / interfaces, Dev notes; docs/STORIES.md:1064); `docs/DESIGN.md` R15; upgrade-project.ps1:19-79.
-- **Context:** observed 2026-10-01: upgrade-project run against the kit repo itself repointed its `.mcp.json` `command` at `$kit`'s repo-build `local-tools.exe` (undoing the deliberate CLAUDE.md exception that the kit repo runs the INSTALLED copy), which file-locked `bin\` and made the suite's build case fail with MSB3026; it also restamped `.dad-kit-version` and rewrote CLAUDE.md with CRLF. The CRLF rewrite for normal projects is a separate defect and OUT of scope (S26 Dev notes QUESTION). The script has `[CmdletBinding()] param([string]$ProjectDir = ".")`, `$ErrorActionPreference = "Stop"`, and exits 1 when there is no CLAUDE.md - exit 2 is the new, distinct "refused, kit checkout" code.
+- archived: docs/archive/TASKS-S26.md (commit 565eb49)
 
 ### [x] T26.2 - test-kit Test-Cases for S26 (AC1-AC3) + full suite   (Story S26)
-- **Goal:** `test-kit.ps1` proves upgrade-project refuses a kit-checkout sandbox with exit 2 and the message, changes nothing (hashed), does the same from a different working directory, and still upgrades a normal project.
-- **Touches:** `test-kit.ps1` only - new `Test-Case` blocks directly after `"upgrade-project repoints a project's .mcp.json at THIS kit"` (~lines 4748-4772 as of this map; anchor by name). The existing upgrade-project cases (`"upgrade-project repoints ..."`, `"upgrade-project migrates a pre-rename project's markers"`, `"upgrade-project refreshes kit sections, preserves user sections, idempotent"`, `"upgrade-project migrates docs\COMMANDS.md -> RECIPES.md preserving entries"`) stay untouched and must still pass.
-- **Do:** Use the neighbouring cases' style: `$sb = New-Sandbox`, `$p = Join-Path $sb "proj"`, `try { ... } finally { Remove-Sandbox $sb }`; `$up = Join-Path $kit "upgrade-project.ps1"`; run `$o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p 2>&1 | Out-String); $code = $LASTEXITCODE`. `$msg = "is a DrDad kit checkout, not a project - upgrade-project does not retrofit the kit; use install.cmd to deploy it"` (assert with `.Contains()` - the sandbox path may print in another form).
-  1. Kit-sandbox writer: in `$p` create `install.ps1` (`# stub`), `VERSION` (`0.0.0`), `global\commands\x.md` (`# x`), `CLAUDE.md` (`# Project: t` + `## Stack` + `- x`), and `.mcp.json` with `local-tools` command = a stale path (`'D:\gone\OLD-kit\local-tools\bin\Release\net8.0\local-tools.exe'`, written UTF-8 no BOM as in the repoint case) - so a missing guard WOULD rewrite it.
-  2. Snapshot helper: `@(Get-ChildItem -LiteralPath $p -Recurse -Force | Sort-Object FullName | ForEach-Object { if ($_.PSIsContainer) { "D " + $_.FullName } else { "F " + $_.FullName + " " + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } }) -join "`n"` - covers new files, new folders (`docs\`, `.git`) and changed bytes.
-  3. `"S26 AC1: upgrade-project refuses a kit checkout - exit 2, one message line, every file byte-identical"`: write the kit sandbox, snapshot, run -> `$code -eq 2`, `$o.Contains($msg)`, exactly one non-blank output line, snapshot after `-eq` snapshot before; also assert `.dad-kit-version` and `.git` do not exist.
-  4. `"S26 AC2: the refusal keys on the TARGET - same result run from another working directory"`: same kit sandbox; `New-Item -ItemType Directory "$sb\elsewhere"`; `Push-Location "$sb\elsewhere"` (in a `try`/`finally { Pop-Location }`), run `$up` from `$kit` with `-ProjectDir $p` (script root = `$kit`, cwd = elsewhere, target = `$p`: the installed-copy case) -> exit 2, message, snapshot unchanged. Also: a sandbox with only `install.ps1` + `VERSION` + `CLAUDE.md` (no `global\commands\`) is NOT refused (`$code -ne 2`, no `$msg`) - all three markers are required.
-  5. `"S26 AC3: a normal project (no kit markers) still upgrades"`: sandbox with `CLAUDE.md` only -> `$code -eq 0`, no `$msg`, `.dad-kit-version` now exists (the stamp was written). The existing upgrade-project cases provide the rest of AC3.
-  6. AC4: grep the file you edited - no new case passes `$kit` (the real kit repo) as `-ProjectDir`; fixtures only.
-  7. AC5: run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` -> `0 failed`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and the three new case names appear on PASS lines; mutation: temporarily removing T26.1's guard block makes the AC1 case fail (exit code / snapshot assertions) - verify, then restore.
-- **Depends on:** T26.1 (sequenced after T23.2 and before T24.3 in the Build order: both add cases to `test-kit.ps1`)
-- **Refs:** Story S26 (AC1-AC5); test-kit.ps1:4748-4772 (repoint case: sandbox + `.mcp.json` writer style), :4818, :5083, :5330 (other upgrade-project cases); upgrade-project.ps1:19-28 (param, `$proj`, exit 1 on no CLAUDE.md).
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root, `New-Sandbox`/`Remove-Sandbox` = temp folders. A normal upgrade-project run does `git init` + a baseline commit in the sandbox, as the existing cases already do. The suite needs no network and must not touch the real `%USERPROFILE%\.claude` or the real kit repo. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S26.md (commit 8cd72b2)
 
 ### [x] T27.1 - upgrade-project.ps1: refreshed files keep the project's line endings (CLAUDE.md, .mcp.json, .dad-kit-version)   (Story S27)
-- **Goal:** each file upgrade-project rewrites keeps its existing line ending (LF or CRLF, uniformly); a freshly created one follows the project's `.gitattributes` `eol` if declared for it, else LF; content is otherwise unchanged.
-- **Touches:** `upgrade-project.ps1` only - two small helpers defined after the S26 kit-checkout guard and before step 0b; the step 0b `.mcp.json` write (~line 89); the step 3 CLAUDE.md join + write (~lines 209-242); the `.dad-kit-version` write (~line 244). Locate by content. NOT the S26 guard (stays first), NOT the `.gitignore` writes (~116-128) or the COMMANDS.md -> RECIPES.md migration (~70), NOT `new-project.ps1`, templates or `docs/DESIGN.md`.
-- **Do:**
-  1. Add `function Get-ProjectEol([string]$Path)` returning "`r`n" or "`n": if `Test-Path -LiteralPath $Path -PathType Leaf` and `$raw = [System.IO.File]::ReadAllText($Path)` contains "`n" -> "`r`n" when `$raw.Contains("`r`n")`, else "`n" (raw bytes; never `Get-Content`, which strips endings). Otherwise (missing file, or a file with no newline at all) the fresh-file rule: read `Join-Path $proj ".gitattributes"` if present; for each line that is not blank and not `#`-prefixed, split on whitespace, token 0 = pattern; the line applies when the pattern is `*`, equals the file's name (`Split-Path -Leaf`), or is `*` + the file's extension (`[IO.Path]::GetExtension`, e.g. `*.md`, `*.json`); an applying line carrying `eol=lf` -> "`n", `eol=crlf` -> "`r`n"; later applying lines override earlier ones (git's last-match-wins); no applying `eol` -> "`n". Other gitattributes forms (directory patterns, `!` negation, macros) are ignored.
-  2. Add `function ConvertTo-Eol([string]$Text, [string]$Eol)`: `$t = $Text -replace "`r?`n", "`n"`; return `$t` when `$Eol` is "`n", else `$t -replace "`n", "`r`n"` - one uniform ending, never mixed.
-  3. Step 0b: immediately before the `.mcp.json` `WriteAllText`, `$mEol = Get-ProjectEol $mcpPath`; write `ConvertTo-Eol ($j | ConvertTo-Json -Depth 10) $mEol` (same JSON, same UTF-8 no-BOM encoding, same trailing-newline behaviour as today).
-  4. Step 3: right after `$cmPath = Join-Path $proj "CLAUDE.md"` (before anything writes it), `$cmEol = Get-ProjectEol $cmPath`; line ~241 becomes `$text = ((($out -join $cmEol) -replace '__DESIGN_DOC__', "``docs/$docName``")).TrimEnd() + $cmEol` - the same sections, only the join/terminator change.
-  5. Stamp: directly before line ~244, `$stEol = Get-ProjectEol $stampFile`; write `"$kitVer$stEol"` (same value, same encoding).
-  6. Update the header comment with one line: rewritten files keep their existing line ending; fresh files follow `.gitattributes` `eol`, else LF (S27).
-  7. ASCII only, PowerShell 5.1. Manual verification ONLY in sandboxes under `%TEMP%`; NEVER run upgrade-project against the kit repo (`D:\projects\DrDad`) or `D:\Tools`.
-- **Acceptance:** manual, `%TEMP%` sandboxes only: a project with an LF `CLAUDE.md` and an LF `.mcp.json` whose `local-tools` command is a stale path -> after `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>\upgrade-project.ps1 -ProjectDir <sandbox>`, `CLAUDE.md`, `.mcp.json` and the fresh `.dad-kit-version` contain no CR byte (`[IO.File]::ReadAllBytes(...) -notcontains 13`), the kit-owned CLAUDE.md sections are refreshed and `.mcp.json` points at this kit's `local-tools.exe`; the same with CRLF files -> every line ends CRLF and `($raw -match "(?<!`r)`n")` is false.
-- **Depends on:** none (S26 / T26.1 already landed; sequenced after T25.2 in the Build order)
-- **Refs:** Story S27 (Behavior, Data / interfaces, Dev notes; docs/STORIES.md:1101); `docs/DESIGN.md` R15; upgrade-project.ps1:80-93 (0b), :181-244 (step 3 + stamp); same bug class as close-unit.ps1 (~244) and doc-stats.ps1 (~813) LF fixes.
-- **Context:** today step 3 joins CLAUDE.md with "`r`n", the stamp hardcodes "`r`n", and `ConvertTo-Json` emits CRLF on Windows PowerShell 5.1 - so in an `eol=lf` project every upgrade is a whole-file CRLF diff with unchanged content. In practice the fresh-file rule is reached only by `.dad-kit-version`: upgrade-project exits 1 without a `CLAUDE.md`, and it only rewrites an EXISTING `.mcp.json`. `templates\_common` ships no `.gitattributes`, so most projects get LF. The script runs with `$ErrorActionPreference = "Stop"`; `$proj` is the resolved target; the S26 guard (three markers, exit 2) must remain the first step.
+- archived: docs/archive/TASKS-S27.md (commit fde54b1)
 
 ### [x] T27.2 - test-kit Test-Cases for S27 (AC1-AC4) + full suite   (Story S27)
-- **Goal:** `test-kit.ps1` proves upgrade-project keeps an LF project LF and a CRLF project CRLF (byte-level), applies the same rule to `.mcp.json` and `.dad-kit-version` (including the fresh-file `.gitattributes`/LF rule), and the existing upgrade-project cases still pass.
-- **Touches:** `test-kit.ps1` only - new `Test-Case` blocks directly after `"S26 AC3: a normal project (no kit markers) still upgrades"` (~line 4866 as of this map; anchor by name). The existing upgrade-project and S26 cases stay untouched and must still pass.
-- **Do:** Use the neighbouring cases' style: `$sb = New-Sandbox`, `$p = Join-Path $sb "proj"`, `try { ... } finally { Remove-Sandbox $sb }`; `$up = Join-Path $kit "upgrade-project.ps1"`; run `$o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p 2>&1 | Out-String); $code = $LASTEXITCODE` (assert `$code -eq 0`). Write fixtures with `[System.IO.File]::WriteAllText(<path>, <text>, (New-Object System.Text.UTF8Encoding($false)))` so the endings are exactly what the test chose. Byte checks: `$b = [System.IO.File]::ReadAllBytes($f)`; LF = `$b -notcontains 13`; CRLF = `$raw = [System.IO.File]::ReadAllText($f)`, `$raw.Contains("`r`n")` and `-not ($raw -match "(?<!`r)`n")` (no bare LF).
-  1. `"S27 AC1: upgrade-project keeps an LF CLAUDE.md LF and still refreshes kit sections"`: `CLAUDE.md` = `# Project: t`, `## Stack`, `- x`, `## Modes`, `- old modes text` joined with "`n" -> after: no CR byte; the old `## Modes` body text is gone (refreshed from the template); `## Stack` / `- x` preserved.
-  2. `"S27 AC2: upgrade-project keeps a CRLF CLAUDE.md CRLF throughout"`: same lines joined with "`r`n" -> every line ends CRLF, no bare LF.
-  3. `"S27 AC3: .mcp.json repoint and .dad-kit-version follow the same rule"`: (a) LF `.mcp.json` with a stale `local-tools` command (`'D:\gone\OLD-kit\local-tools\bin\Release\net8.0\local-tools.exe'`, as in the repoint case) -> repointed (command = this kit's exe) and no CR byte; (b) the same with a CRLF `.mcp.json` -> CRLF, no bare LF; (c) no `.dad-kit-version` and no `.gitattributes` -> the fresh stamp has no CR byte; (d) no stamp + `.gitattributes` = `* text=auto eol=crlf` -> the fresh stamp ends "`r`n"; (e) an existing CRLF stamp (`0.0.0` + "`r`n") -> rewritten stamp ends "`r`n" and holds the current kit version.
-  4. AC4: the existing upgrade-project cases (`"upgrade-project repoints ..."`, the three S26 cases, `"upgrade-project migrates a pre-rename project's markers"`, `"upgrade-project refreshes kit sections, preserves user sections, idempotent"`, `"upgrade-project migrates docs\COMMANDS.md -> RECIPES.md preserving entries"`) pass unchanged. Grep your new cases: none passes `$kit` (the real kit repo) as `-ProjectDir`; fixtures only.
-  5. AC5: run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1` -> `0 failed`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and the three new case names appear on PASS lines; mutation: temporarily forcing T27.1's CLAUDE.md join back to "`r`n" makes the AC1 case fail (CR bytes found) - verify, then restore.
-- **Depends on:** T27.1 (sequenced after T25.2: both edit `test-kit.ps1`)
-- **Refs:** Story S27 (AC1-AC5, Dev notes); test-kit.ps1:4748 (repoint case: `.mcp.json` writer style), :4801-4890 (S26 cases), :5051 and :5895 (existing byte-level LF checks to copy); upgrade-project.ps1 step 0b, step 3, stamp write.
-- **Context:** pattern: `Test-Case "name" { ... Assert <bool> "message" }`, `$kit` = kit root, `New-Sandbox`/`Remove-Sandbox` = temp folders under `%TEMP%`. A normal upgrade-project run does `git init` + a baseline commit in the sandbox, as the existing cases already do. `Get-Content` strips line endings - never use it for the ending checks. The suite needs no network and must not touch the real `%USERPROFILE%\.claude`, the real kit repo or `D:\Tools`. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S27.md (commit 2bbc8c6)
 
 ### [x] T27.3 - S27 cleanup: test that an existing file's line ending beats a conflicting .gitattributes eol   (Story S27)
-- **Goal:** `test-kit.ps1` proves S27's existing-file rule wins over `.gitattributes`. An LF `CLAUDE.md` and an LF `.mcp.json` stay LF under `* text=auto eol=crlf`, and a CRLF `CLAUDE.md` stays CRLF under `* text=auto eol=lf`. A regression that consulted `.gitattributes` first would then FAIL instead of passing silently.
-- **Touches:** `test-kit.ps1` only. Add one new `Test-Case` directly AFTER the case `"S27 AC3: .mcp.json repoint and .dad-kit-version follow the same rule"` and before `"dad-doctor's fix hints name commands that actually fix the thing"` (anchor by name; locate by content, not line number). Reuse `$script:S27Lines`, `Write-S27File` and `Test-S27Crlf` unchanged. Out of scope: the existing S27 AC1/AC2/AC3 cases and `docs/`. `upgrade-project.ps1` is edited TEMPORARILY for the mutation check only and must be restored exactly.
-- **Do:**
-  1. Name the case `"S27 AC3 follow-up: an existing file's line ending beats a conflicting .gitattributes eol"`. Follow the style of the neighbouring S27 cases: `$sb = New-Sandbox`; `try { ... } finally { Remove-Sandbox $sb }`; `$up = Join-Path $kit "upgrade-project.ps1"`; `$exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"`; `$stale = 'D:\gone\OLD-kit\local-tools\bin\Release\net8.0\local-tools.exe'`. Run each sandbox as `$o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir <sandbox> 2>&1 | Out-String); $code = $LASTEXITCODE`, then `Assert ($code -eq 0) "(x) upgrade-project failed: exit $code. Output: $o"`. Write fixtures with `Write-S27File` only, so the endings are exactly the ones the test chose. `-ProjectDir` is always a folder under `$sb`, never `$kit`.
-  2. Sub-case (a), LF files under eol=crlf. `$pa = Join-Path $sb "lf-vs-crlf"`, created with a `docs` subfolder. `.gitattributes` = "* text=auto eol=crlf" + "`n". `CLAUDE.md` = `$script:S27Lines` joined with "`n", plus a final "`n". `.mcp.json` = the same fixture as AC3 (a): stale `local-tools` command, `LOCALTOOLS_DOCS_DIR` = "$pa\docs", `ConvertTo-Json -Depth 10`, normalised with -replace "`r?`n", "`n" plus a final "`n". Keep the guard that the fixture `.mcp.json` has no CR byte (message "fixture error: ..."). Run, then assert:
-     - the `.mcp.json` `local-tools` command `-eq $exe` (the file really was rewritten);
-     - `[System.IO.File]::ReadAllBytes("$pa\.mcp.json") -notcontains 13`;
-     - `[System.IO.File]::ReadAllBytes("$pa\CLAUDE.md") -notcontains 13`;
-     - `CLAUDE.md` no longer contains `- old modes text` (it really was rewritten);
-     - control, proving the attribute file IS read: the FRESH `$pa\.dad-kit-version` ends with "`r`n".
-  3. Sub-case (b), CRLF file under eol=lf. `$pb = Join-Path $sb "crlf-vs-lf"`. `.gitattributes` = "* text=auto eol=lf" + "`n". `CLAUDE.md` = `$script:S27Lines` joined with "`r`n", plus a final "`r`n". Run, then assert:
-     - `Test-S27Crlf "$pb\CLAUDE.md"` (CRLF present, no bare LF);
-     - `- old modes text` is gone;
-     - control: the fresh `$pb\.dad-kit-version` has no CR byte.
-  4. Mutation check (it edits the kit repo's `upgrade-project.ps1` TEMPORARILY; test-kit still runs upgrade-project only against `%TEMP%` sandboxes):
-     - Temporarily edit `function Get-ProjectEol` in `upgrade-project.ps1` so the `.gitattributes` walk runs BEFORE the existing-file branch and an applying `eol=` token wins. For example: walk `.gitattributes` first and note whether an applying `eol=` was seen; if so, `return` it; otherwise fall through to the existing `ReadAllText` check, then LF.
-     - Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild` and confirm the NEW case FAILS: (a) finds CR bytes, or (b) finds a bare LF. The existing S27 AC1/AC2/AC3 cases are expected to still PASS under this mutation; that blind spot is what this task closes.
-     - Restore with `git checkout -- upgrade-project.ps1` and confirm `git diff -- upgrade-project.ps1` prints nothing (`git diff --quiet -- upgrade-project.ps1` exits 0).
-  5. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed`; the new case `"S27 AC3 follow-up: an existing file's line ending beats a conflicting .gitattributes eol"` and the existing `"S27 AC1: ..."`, `"S27 AC2: ..."` and `"S27 AC3: ..."` cases appear on PASS lines; mutation: making `Get-ProjectEol` consult `.gitattributes` before the existing file's ending makes the new case FAIL - verify, then restore, and `git diff -- upgrade-project.ps1` is empty.
-- **Depends on:** T27.2 (sequenced after T25.3 in the Build order: shares `test-kit.ps1`)
-- **Refs:** Story S27 (Behavior bullet 1 - an EXISTING file keeps its ending; AC3; Dev notes); grades/S27_GRADE.md suggestion 1 [dev] (human-approved as a cleanup task 2026-10-03); T27.1 Do step 1 (existing-file branch first, fresh-file `.gitattributes` rule second); upgrade-project.ps1 `function Get-ProjectEol` (right after the S26 guard); test-kit.ps1 `$script:S27Lines`, `function Write-S27File`, `function Test-S27Crlf` and the case `"S27 AC3: .mcp.json repoint and .dad-kit-version follow the same rule"` (its (b) sub-case puts a CRLF `.mcp.json` under `eol=crlf`, so it cannot tell which rule produced the result).
-- **Context:** `Get-ProjectEol` checks the EXISTING file first, as raw text: if it holds any "`n", it returns "`r`n" when the text contains "`r`n", else "`n". Only a missing file, or one with no newline, falls to the `.gitattributes` subset (`*`, exact file name, `*.<ext>`; `eol=lf|crlf`; last applying line wins; default LF). `.mcp.json` is rewritten only when its `local-tools` command differs from this kit's exe, hence the stale command. `.dad-kit-version` does not exist in these sandboxes, so it is a FRESH file and correctly follows the attribute: that is the control, not a failure. upgrade-project's git step runs `git add -A` in the sandbox, and under `eol=crlf` git may print LF->CRLF notices on stderr. They land in `$o`, and the git calls sit in a try/catch, so the exit code stays 0: assert exit 0 and never assert that git printed nothing. `Get-Content` strips line endings - never use it for the ending checks. This task does NOT reopen Story S27 (see the Build order note): S27 stays DONE. Test pattern: `Test-Case "name" { ... Assert <bool> "message" }` (`Test-Case` itself sets `$ErrorActionPreference = "Continue"`). ASCII only, PowerShell 5.1, no network. Fixtures go only under `%TEMP%` via `New-Sandbox`; never run upgrade-project against the kit repo (D:\projects\DrDad) or D:\Tools.
+- archived: docs/archive/TASKS-S27.md (commit cbc33df)
 
 ### [x] T27.4 - upgrade-project.ps1: the .gitignore writes follow S27's line-ending rule (existing ending kept; fresh -> .gitattributes eol, else LF)   (Story S27)
-- **Goal:** upgrade-project never forces CRLF lines into a `.gitignore`. An existing `.gitignore` keeps its ending, and each appended block uses that ending uniformly. A fresh `.gitignore` follows the project's `.gitattributes` `eol`, else LF. Everything else stays the same: the entries, their order, the conditions and the console lines.
-- **Touches:** `upgrade-project.ps1` - ONLY the three `.gitignore` writes inside step 2 "Git safety net" (the `if (Get-Command git ...)` block, ~lines 154-169 as of this map; locate by content): the fresh-file `$ignore = (... -join "`r`n") + "`r`n"` and its `WriteAllText`; `Add-Content $gi (($missing -join "`r`n"))`; `Add-Content $gi "bin/`r`nobj/`r`ndocs/.index/"`. `test-kit.ps1` - one new `Test-Case` directly AFTER T27.3's case `"S27 AC3 follow-up: an existing file's line ending beats a conflicting .gitattributes eol"` (anchor by name). Do NOT touch: the S26 guard (stays first); `Get-ProjectEol` / `ConvertTo-Eol` (reuse unchanged); the `$secretIgnores`, `$noiseIgnores2` and `$noiseIgnores` arrays (the line `$noiseIgnores  = @(".claude/")` is pinned by a source regex in the T10.5 case); the `$cur`/`$missing` computation; the git-untrack and git-init steps; `new-project.ps1`, templates, `docs/`.
-- **Do:**
-  1. In step 2, directly after `$gi = Join-Path $proj ".gitignore"`, add `$gEol = Get-ProjectEol $gi`. It must run before anything writes `$gi`. For an existing file it returns that file's own ending; for a missing one, the `.gitattributes` rule, else LF.
-  2. Fresh file: build the same array expression joined with "`n" plus a final "`n", and pass it through `ConvertTo-Eol <text> $gEol` instead of joining with "`r`n". Keep the same `WriteAllText` with UTF-8 no BOM and the same "added .gitignore" line.
-  3. Appends. Replace `Add-Content $gi (($missing -join "`r`n"))` with `[System.IO.File]::AppendAllText($gi, (ConvertTo-Eol (($missing -join "`n") + "`n") $gEol), (New-Object System.Text.UTF8Encoding($false)))`. Replace `Add-Content $gi "bin/`r`nobj/`r`ndocs/.index/"` with the same call on "bin/`nobj/`ndocs/.index/`n". Keep the entries, their order, the final terminator `Add-Content` used to write, both conditions and both console lines. Add no leading separator; the `Add-Content` calls being replaced add none either. The user's existing lines are never rewritten.
-  4. Add one comment line in the block: the `.gitignore` writes follow the S27 rule (existing ending kept; fresh -> `.gitattributes` eol, else LF). The header comment's S27 line already states the rule; leave it alone.
-  5. Test-Case `"S27 follow-up: .gitignore keeps its line ending"`.
-     - Before the case's own `try`, skip if git is missing: `if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Skip-Case "git not on PATH - upgrade-project only writes .gitignore when git is present" }`. Note that `$haveGit` is defined later in the file, so do not use it.
-     - Use the neighbouring S27 style: `$sb = New-Sandbox`, `Write-S27File`, `Test-S27Crlf`, `$o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir <sandbox> 2>&1 | Out-String)`, `Assert ($LASTEXITCODE -eq 0)`, and `Remove-Sandbox` in `finally`.
-     - Every sandbox gets an LF `CLAUDE.md` (`$script:S27Lines` joined with "`n", plus a final "`n"). Without one, upgrade-project exits 1.
-     - (a) Existing LF file. `.gitignore` = "node_modules/`ncustom/`n". It has no `.env` and no `bin/`, so BOTH appends fire. After the run, assert:
-       - `ReadAllBytes -notcontains 13`;
-       - the raw text starts with "node_modules/`ncustom/`n";
-       - it matches `(?m)^\.env$`, `(?m)^\.claude/$`, `(?m)^bin/$` and `(?m)^docs/\.index/$`;
-       - it ends with "`n".
-     - (b) Existing CRLF file. The same two lines joined with "`r`n", plus a final "`r`n". After the run, assert:
-       - `Test-S27Crlf "$pb\.gitignore"` (CRLF throughout, no bare LF);
-       - it starts with "node_modules/`r`ncustom/`r`n";
-       - it contains "`r`n.env`r`n" and "`r`nbin/`r`n".
-     - (c) Fresh file, no `.gitattributes`: no `.gitignore` in the sandbox. After the run, assert:
-       - `.gitignore` exists;
-       - `ReadAllBytes -notcontains 13`;
-       - it matches `(?m)^bin/$`, `(?m)^\.env$` and `(?m)^\.claude/$`.
-     - (d) Fresh file under eol=crlf: no `.gitignore`, and `.gitattributes` = "* text=auto eol=crlf" + "`n". After the run, assert `Test-S27Crlf "$pd\.gitignore"`.
-  6. Mutation checks:
-     - First, stage the finished T27.4 edit with `git add -- upgrade-project.ps1`, so the index holds the intended version.
-     - (i) Temporarily put "`r`n" back in place of `$gEol` in the two append calls, run `.\test-kit.ps1 -SkipBuild`, and confirm sub-case (a) FAILS (CR bytes in an LF `.gitignore`).
-     - (ii) Temporarily put "`r`n" back in the fresh-file write and confirm sub-case (c) FAILS.
-     - After each check, restore with `git checkout -- upgrade-project.ps1` (from the index) and confirm `git diff -- upgrade-project.ps1` prints nothing (working tree vs index). Finally, `git diff --cached -- upgrade-project.ps1` must show hunks ONLY in the step-2 `.gitignore` block.
-  7. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed`; `"S27 follow-up: .gitignore keeps its line ending"` appears on a PASS line (not SKIP); these also stay on PASS lines: `"T10.5 (C4b): non-DAD dir gets no .claude; .claude occupied by a FILE -> exit code unchanged; .claude/ is gitignored by new-project and upgrade-project"`, `"scaffold and upgrade ignore .claude/ (agent worktrees are not source)"`, the three S26 cases (S26 AC1 asserts a kit sandbox gets no `.gitignore`), the three S27 AC cases and T27.3's case; mutations (i) and (ii) each make their sub-case FAIL - verify, then restore, and `git diff -- upgrade-project.ps1` (working tree vs the staged T27.4 edit) is empty.
-- **Depends on:** T27.3 (both edit `test-kit.ps1`, and T27.4's case is anchored on T27.3's; sequenced last in the Build order)
-- **Refs:** Story S27 (Goal - "each file it rewrites keeps the line endings the project already uses"; Behavior bullets 1-2; Dev notes - raw bytes, fixtures only under %TEMP%); grades/S27_GRADE.md suggestion 3 [human] (human-approved as a cleanup task 2026-10-03); T27.1 Touches (the `.gitignore` writes were excluded there on purpose) and Do steps 1-2 (`Get-ProjectEol`, `ConvertTo-Eol`); upgrade-project.ps1 step 2 "Git safety net" (`$gi`, `$secretIgnores`, `$noiseIgnores2`, `$noiseIgnores`, `$cur`, `$missing`); test-kit.ps1 the T10.5 and "scaffold and upgrade ignore .claude/" cases (source-regex pins on `.claude/`), the S26 AC1 case, and T27.3's case.
-- **Context:** defect: today the fresh `.gitignore` is joined with "`r`n", and `Add-Content` appends with "`r`n" between entries plus a CRLF terminator, so an upgrade of an LF project leaves mixed endings in `.gitignore`. The step only runs when `git` is on PATH. Scope note: STORIES.md S27 never names `.gitignore`. Its Behavior limits the rule to CLAUDE.md, `.mcp.json` and `.dad-kit-version` and says "No other step changes"; the by-name exclusion lives in T27.1's Touches. This task extends the same rule to `.gitignore` under S27's Goal, on the human's 2026-10-03 approval of grade suggestion 3, and does not edit STORIES.md or DESIGN.md. Known edge, out of scope: a `.gitignore` with no final newline gets the first appended entry glued to its last line, before and after this change - do not fix it here. An existing mixed-ending file resolves to CRLF (any CRLF wins, per `Get-ProjectEol`); only the appended block is uniform, and the user's existing lines are not rewritten. This task does NOT reopen Story S27 (see the Build order note): when it is ticked, close-unit finds S27 already DONE and changes nothing in STORIES.md. This task edits `upgrade-project.ps1`, so QA runs upgrade-project ONLY on sandboxes under %TEMP% - never against the kit repo (D:\projects\DrDad) or D:\Tools. `test-kit.ps1` tests the repo copy through `$kit`; the installed copy only picks the change up on the next `install.cmd`, which is not part of this task. Test pattern: `Test-Case "name" { ... Assert <bool> "message" }`. ASCII only, PowerShell 5.1, no network.
+- archived: docs/archive/TASKS-S27.md (commit e8a1e84)
 
 ### [x] T27.5 - upgrade-project.ps1: an appended .gitignore entry is never glued onto an unterminated last line   (Story S27)
-- **Goal:** when upgrade-project appends entries to an EXISTING `.gitignore` whose last line has no final newline, the first appended entry starts on its own line: last line `custom/` + appended `.env` stays two lines, never `custom/.env`. An empty file, or one that already ends in a newline, gets no extra separator. The user's existing bytes are never rewritten. The entries, their order, the conditions and the console lines stay the same.
-- **Touches:** `upgrade-project.ps1` - ONLY step 2 "Git safety net" (the `if (Get-Command git ...)` block, ~lines 145-172 as of this map; locate by content): the two `[System.IO.File]::AppendAllText($gi, ...)` calls in its `else` branch (the `$missing` append and the "bin/`nobj/`ndocs/.index/`n" append), plus one small helper defined inside that block. `test-kit.ps1` - one new `Test-Case` directly AFTER T27.4's case `"S27 follow-up: .gitignore keeps its line ending"` and before `"dad-doctor's fix hints name commands that actually fix the thing"` (anchor by name). Do NOT touch: the S26 guard (stays first); `Get-ProjectEol` / `ConvertTo-Eol` (reuse unchanged); the `$gEol = Get-ProjectEol $gi` line; the fresh-file `WriteAllText`; the `$secretIgnores`, `$noiseIgnores2` and `$noiseIgnores` arrays (the line `$noiseIgnores  = @(".claude/")` is pinned by a source regex in the T10.5 case); the `$cur`/`$missing` computation; both `if` conditions; both `Write-Host` lines; the git-untrack and git-init steps; the existing S26/S27 cases (T27.4's included); `new-project.ps1`, templates, `docs/`.
-- **Do:**
-  1. Helper. Define it inside the step-2 block directly after `$gEol = Get-ProjectEol $gi`. The script runs top-down, so it must be defined before the `else` branch calls it:
-     `function Get-GitignoreLead([string]$Path, [string]$Eol) { $raw = [System.IO.File]::ReadAllText($Path); if ($raw.Length -gt 0 -and $raw[$raw.Length - 1] -ne [char]10) { return $Eol }; return "" }`
-     It returns one line break in the file's own ending when the file is non-empty and its last character is not "`n", and "" otherwise. Compare the last [char] as shown. Do not use `$raw.EndsWith("`n")`: it is culture-sensitive, and under .NET 5+ ICU "`r`n".EndsWith("`n") is false.
-  2. At EACH of the two appends, compute the lead right before the call, from the file as it is at that moment, and prepend it to the appended text:
-     - `$lead = Get-GitignoreLead $gi $gEol`, then `[System.IO.File]::AppendAllText($gi, ($lead + (ConvertTo-Eol (($missing -join "`n") + "`n") $gEol)), (New-Object System.Text.UTF8Encoding($false)))`;
-     - `$lead = Get-GitignoreLead $gi $gEol`, then `[System.IO.File]::AppendAllText($gi, ($lead + (ConvertTo-Eol "bin/`nobj/`ndocs/.index/`n" $gEol)), (New-Object System.Text.UTF8Encoding($false)))`.
-     Never compute the lead once and reuse it. After the first append the file ends in a newline, so the second append must get NO separator (a reused lead inserts a blank line before `bin/`). When `$missing` is empty, only the second append runs, and it needs its own check.
-  3. Keep everything else as it is: the entries, their order, the final terminator, both conditions, both console lines, UTF-8 no BOM, and `$gEol` as the ending. Append only; never rewrite the user's file. Optionally add one comment line under the existing `# The .gitignore writes follow the S27 rule ...` comment: an append onto an unterminated last line starts with one `$gEol` (T27.5).
-  4. Test-Case `"S27 follow-up: an appended .gitignore entry is never glued onto an unterminated last line"`, directly after T27.4's case.
-     - Before the case's own `try`: `if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Skip-Case "git not on PATH - upgrade-project only writes .gitignore when git is present" }` (the same line as T27.4's case; `$haveGit` is defined later in the file, so do not use it).
-     - Neighbouring S27 style: `$sb = New-Sandbox`; `try { ... } finally { Remove-Sandbox $sb }`; `$up = Join-Path $kit "upgrade-project.ps1"`; `$claudeLf = ($script:S27Lines -join "`n") + "`n"`. Each sandbox is a subfolder of `$sb` made with `New-Item -ItemType Directory -Force`. It gets `Write-S27File "<dir>\CLAUDE.md" $claudeLf` (without a CLAUDE.md, upgrade-project exits 1), and its `.gitignore` is written with `Write-S27File` (exact bytes). Run each as `$o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir <dir> 2>&1 | Out-String); $code = $LASTEXITCODE`, then `Assert ($code -eq 0) "(x) upgrade-project failed: exit $code. Output: $o"`. Read the result with `[System.IO.File]::ReadAllText` (never `Get-Content`). `-ProjectDir` is always a folder under `$sb`, never `$kit`.
-     - Fixtures. None has `.env` or `bin/`, so both appends fire, and none has a `.gitattributes`:
-       - (a) `$pa = Join-Path $sb "lf-unterminated"`, `.gitignore` = "node_modules/`ncustom/" (no final newline; it holds "`n", so its ending is LF);
-       - (b) `$pb = Join-Path $sb "crlf-unterminated"`, `.gitignore` = "node_modules/`r`ncustom/" (no final newline; its ending is CRLF);
-       - (c) `$pc = Join-Path $sb "lf-terminated"`, `.gitignore` = `$origC = "node_modules/`ncustom/`n"` (already ends in a newline).
-     - Run all three first, reading `$rawA`, `$rawB` and `$rawC`. THEN assert, with the glue check first. Assert throws at the first failure, so this order lets one message name BOTH sub-cases:
-       `$glued = @(); if ($rawA.Contains("custom/.env")) { $glued += "(a) LF" }; if ($rawB.Contains("custom/.env")) { $glued += "(b) CRLF" }`
-       `Assert ($glued.Count -eq 0) "appended entry glued onto an unterminated last line ('custom/.env') in: $($glued -join ', ')"`
-     - (a): `[System.IO.File]::ReadAllBytes("$pa\.gitignore") -notcontains 13`; `$rawA -match '(?m)^custom/$'` and `$rawA -match '(?m)^\.env$'`; `$rawA.StartsWith("node_modules/`ncustom/`n.env`n")` (`.env` is the first `$secretIgnores` entry, so it is the first one appended); `-not $rawA.Contains("`n`n")` (no blank line anywhere, which catches a lead reused for the `bin/` append); `$rawA -match '(?m)^bin/$'`.
-     - (b): `Test-S27Crlf "$pb\.gitignore"` (CRLF throughout, no bare LF); `$rawB.StartsWith("node_modules/`r`ncustom/`r`n.env`r`n")`; `-not $rawB.Contains("`r`n`r`n")`.
-     - (c): `$rawC.StartsWith($origC)`; `$rawC.Substring($origC.Length).StartsWith(".env")` (the byte right after the original content is the first entry's first char: no separator, no blank line); `-not $rawC.Contains("`n`n")`.
-  5. Mutation check. It edits the kit repo's `upgrade-project.ps1` TEMPORARILY; test-kit still runs upgrade-project only against `%TEMP%` sandboxes:
-     - First, stage the finished T27.5 edit with `git add -- upgrade-project.ps1`, so the index holds the intended version.
-     - Remove the leading separator (e.g. make `Get-GitignoreLead` always `return ""`). Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild` and confirm the new case FAILS with the glue message naming BOTH "(a) LF" and "(b) CRLF".
-     - Restore with `git checkout -- upgrade-project.ps1` (from the index) and confirm `git diff -- upgrade-project.ps1` prints nothing (`git diff --quiet -- upgrade-project.ps1` exits 0). Finally, `git diff --cached -- upgrade-project.ps1` must show hunks ONLY in the step-2 `.gitignore` block.
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed`; `"S27 follow-up: an appended .gitignore entry is never glued onto an unterminated last line"` appears on a PASS line (not SKIP); these also stay on PASS lines: `"T10.5 (C4b): non-DAD dir gets no .claude; .claude occupied by a FILE -> exit code unchanged; .claude/ is gitignored by new-project and upgrade-project"`, `"scaffold and upgrade ignore .claude/ (agent worktrees are not source)"`, the three S26 cases, the three S27 AC cases, T27.3's case and T27.4's case `"S27 follow-up: .gitignore keeps its line ending"`; mutation: removing the leading separator makes the new case FAIL with the glue message naming both (a) and (b) - verify, then restore, and `git diff -- upgrade-project.ps1` (working tree vs the staged T27.5 edit) is empty.
-- **Depends on:** T27.4 (both edit step 2 of `upgrade-project.ps1` and `test-kit.ps1`, and T27.5's case is anchored on T27.4's; sequenced last in the Build order)
-- **Refs:** Story S27 (Goal - "an upgrade changes only the content it means to change"; `docs/DESIGN.md` R15); defect confirmed by dev-agent in a %TEMP% sandbox both before and after T27.4, human-approved as a cleanup task 2026-10-03; T27.4 Context ("Known edge, out of scope: a `.gitignore` with no final newline gets the first appended entry glued to its last line") - this task is that fix; T27.4 Do step 3 (the two `AppendAllText` calls); CLAUDE.md "Secrets" (real values live in a gitignored `.env`); upgrade-project.ps1 step 2 "Git safety net" (`$gi`, `$gEol`, `$secretIgnores`, `$missing`, the two `AppendAllText` calls), `function Get-ProjectEol`, `function ConvertTo-Eol`; test-kit.ps1 `$script:S27Lines`, `function Write-S27File`, `function Test-S27Crlf`, `function Skip-Case`, T27.4's case `"S27 follow-up: .gitignore keeps its line ending"`, the T10.5 case (source regex on `$noiseIgnores = @(".claude/")`) and `"scaffold and upgrade ignore .claude/ (agent worktrees are not source)"` (source regex on `.claude/`).
-- **Context:** defect: `AppendAllText` writes the block right after the file's last byte. When the last line has no final newline, the first appended entry is glued onto it (`custom/` + `.env` -> `custom/.env`). That breaks the user's rule, and `.env` is NOT ignored; the kit's secrets rules depend on it being ignored. Confirmed in a %TEMP% sandbox both before and after T27.4. `$gEol` (from `Get-ProjectEol`, computed before anything writes `$gi`) is the existing file's own ending when it holds any "`n" (CRLF if it holds any "`r`n", else LF). A file with no "`n" at all (e.g. a single unterminated line) falls to the `.gitattributes` rule, else LF, so it gets that ending as its separator. An empty file gets no lead, and the appends start at byte 0. A missing file takes the fresh-file branch and never reaches the appends. The step only runs when `git` is on PATH. This task does NOT reopen Story S27 (see the Build order note): S27 stays `DONE`, and when T27.5 is ticked close-unit finds S27 already DONE and changes nothing in STORIES.md. This task edits `upgrade-project.ps1`, so QA runs upgrade-project ONLY on sandboxes under %TEMP% - never against the kit repo (D:\projects\DrDad) or D:\Tools. `test-kit.ps1` tests the repo copy through `$kit`; the installed copy only picks the change up on the next `install.cmd`, which is not part of this task. Test pattern: `Test-Case "name" { ... Assert <bool> "message" }` (`Test-Case` itself sets `$ErrorActionPreference = "Continue"`; `Assert` throws at the first failure). `Get-Content` strips line endings - never use it for the ending checks. ASCII only, PowerShell 5.1, no network.
+- archived: docs/archive/TASKS-S27.md (commit 5e3b47d)
 
 ### [x] T27.6 - S27 cleanup: test that mixed endings, a no-newline CLAUDE.md and an empty .gitignore follow the stated rules (test-only)   (Story S27)
-- **Goal:** `test-kit.ps1` pins the three S27 Behavior rules that have no test yet. (a) An existing CLAUDE.md that MIXES endings is rewritten uniformly CRLF (any CRLF wins). (b) An existing CLAUDE.md with no newline at all follows the fresh-file rule: `.gitattributes` `eol`, else LF. (c) An EMPTY existing `.gitignore` gets no separator before the first appended entry. A regression in any of the three then FAILS instead of passing silently. Test-only: no behaviour change.
-- **Touches:** `test-kit.ps1` only - one new `Test-Case` directly AFTER T27.5's case `"S27 follow-up: an appended .gitignore entry is never glued onto an unterminated last line"` and before `"dad-doctor's fix hints name commands that actually fix the thing"` (anchor by name; locate by content, not line number). Reuse `$script:S27Lines`, `Write-S27File`, `Test-S27Crlf` and `Skip-Case` unchanged. Do NOT touch: the existing S26/S27 cases (T27.3's, T27.4's and T27.5's included) or the S27 helpers; `upgrade-project.ps1` (edited TEMPORARILY for the mutation checks only, and restored exactly); `new-project.ps1`, templates, `docs/` (STORIES.md, DESIGN.md).
-- **Do:**
-  1. Case `"S27 follow-up: mixed endings, a no-newline file and an empty .gitignore follow the rule"`. Optionally put one comment line above it (`# T27.6: ...`), like the neighbours.
-     - First line of the body, BEFORE the case's own `try`: `if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Skip-Case "git not on PATH - upgrade-project only writes .gitignore when git is present" }`. This is the same line as T27.4's and T27.5's cases. `$haveGit` is defined later in the file, so do not use it.
-     - Then use the neighbouring S27 style: `$sb = New-Sandbox`; `try { ... } finally { Remove-Sandbox $sb }`; `$up = Join-Path $kit "upgrade-project.ps1"`; `$claudeLf = ($script:S27Lines -join "`n") + "`n"`.
-     - Each sandbox is a subfolder of `$sb`, made with `New-Item -ItemType Directory -Force <dir> | Out-Null`. Write every fixture with `Write-S27File`, so the bytes are exactly the ones the test chose.
-     - Run each sandbox as `$o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir <dir> 2>&1 | Out-String); $code = $LASTEXITCODE`, then `Assert ($code -eq 0) "(x) upgrade-project failed: exit $code. Output: $o"`.
-     - Read results with `[System.IO.File]::ReadAllText` / `[System.IO.File]::ReadAllBytes`, never `Get-Content`. `-ProjectDir` is always a folder under `$sb`, never `$kit`.
-     - Run and assert the sub-cases in the order (a), (b1), (b2), (c). Start every Assert message with its label, so a mutation's FAIL line names the sub-case.
-  2. (a) Mixed CLAUDE.md -> uniformly CRLF. `$pa = Join-Path $sb "mixed"`, no `.gitattributes`.
-     - `CLAUDE.md` = `$script:S27Lines[0] + "`r`n" + (($script:S27Lines[1..4]) -join "`n") + "`n"`, i.e. "# Project: t`r`n## Stack`n- x`n## Modes`n- old modes text`n": exactly one CRLF line, the rest bare LF.
-     - Fixture guard: `$fx = [System.IO.File]::ReadAllText("$pa\CLAUDE.md")`; `Assert (([regex]::Matches($fx, "`r`n").Count -eq 1) -and ($fx -match "(?<!`r)`n")) "fixture error: the mixed CLAUDE.md must hold exactly one CRLF and some bare LF"`.
-     - Run, then assert: `Test-S27Crlf "$pa\CLAUDE.md"` (every line ends CRLF, no bare LF; message e.g. "(a) a mixed CLAUDE.md (one CRLF line, the rest LF) is not CRLF throughout after upgrade - any CRLF must win"); the raw text no longer contains `- old modes text` (it really was rewritten); the raw text contains "## Stack`r`n- x`r`n" (the user's section is kept, now CRLF).
-  3. (b) CLAUDE.md with no newline at all -> the fresh-file rule. There are two sandboxes, and in both `CLAUDE.md` = "# Project: t" (one line: no "`n", no "`r").
-     - Fixture guard in each: `$fb = [System.IO.File]::ReadAllBytes(<its CLAUDE.md>)`; `Assert (($fb -notcontains 10) -and ($fb -notcontains 13)) "fixture error: the no-newline CLAUDE.md holds a line break"`.
-     - This single line is the file under test AND the CLAUDE.md upgrade-project needs (it exits 1 without one). It has no kit-owned section, so the refresh still runs and APPENDS every kit-owned section from the template (`## Modes / flow ...`, `## Secrets ...`, ...). The result is multi-line, and that is what makes the ending check meaningful.
-     - (b1) `$pb1 = Join-Path $sb "nonl-lf"`, no `.gitattributes`. Run, then assert: `[System.IO.File]::ReadAllBytes("$pb1\CLAUDE.md") -notcontains 13` (message e.g. "(b1) a no-newline CLAUDE.md with no .gitattributes has CR bytes after upgrade - the fresh-file rule is LF"); the raw text `.StartsWith("# Project: t`n")`; the raw text matches `'(?m)^## Modes'` (the kit sections were added).
-     - (b2) `$pb2 = Join-Path $sb "nonl-crlf"`, `.gitattributes` = "* text eol=crlf`n". Run, then assert: `Test-S27Crlf "$pb2\CLAUDE.md"` (message e.g. "(b2) a no-newline CLAUDE.md under eol=crlf is not CRLF throughout - the fresh-file rule was not used"); the raw text `.StartsWith("# Project: t`r`n")`; the raw text matches `'(?m)^## Modes'`.
-  4. (c) Empty `.gitignore` -> no separator. `$pc = Join-Path $sb "empty-gitignore"`, no `.gitattributes`.
-     - `Write-S27File "$pc\CLAUDE.md" $claudeLf`; `Write-S27File "$pc\.gitignore" ""`.
-     - Fixture guard: `Assert ([System.IO.File]::ReadAllBytes("$pc\.gitignore").Length -eq 0) "fixture error: .gitignore is not 0 bytes"`.
-     - Run, then `$bC = [System.IO.File]::ReadAllBytes("$pc\.gitignore")` and `$rawC = [System.IO.File]::ReadAllText("$pc\.gitignore")`, and assert:
-       - `$bC.Length -gt 0 -and $bC[0] -eq 46`: byte 0 is the '.' of `.env`, so there is no separator, no blank line and no BOM before the first entry (message e.g. "(c) an empty .gitignore got a leading separator: byte 0 is not the '.' of .env");
-       - `$rawC.StartsWith(".env`n")` (`.env` is the first `$secretIgnores` entry, so it is the first one appended);
-       - `-not $rawC.Contains("`n`n")` (no blank line anywhere);
-       - `$bC -notcontains 13` (an empty file has no newline, so the fresh-file rule applies: LF without `.gitattributes`);
-       - `$rawC -match '(?m)^bin/$'` (the second append ran too).
-  5. Mutation checks. They edit the kit repo's `upgrade-project.ps1` TEMPORARILY; test-kit still runs upgrade-project only against `%TEMP%` sandboxes.
-     - Before the first one, `git diff --quiet -- upgrade-project.ps1` must exit 0. `upgrade-project.ps1` is committed (T27.5), so a plain `git checkout -- upgrade-project.ps1` restores it. If it does not exit 0, first stage the current version with `git add -- upgrade-project.ps1` (the T27.4/T27.5 procedure), so the checkout restores from the index.
-     - (i) "Any bare LF wins". In `function Get-ProjectEol`, replace `if ($raw.Contains("`r`n")) { return "`r`n" } else { return "`n" }` with `if ($raw -match "(?<!`r)`n") { return "`n" } else { return "`r`n" }`. Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild`. The new case must FAIL with an "(a) ..." message.
-     - (ii) Drop the no-newline check. In `function Get-ProjectEol`, replace `if ($raw.Contains("`n")) {` with `if ($true) {`. An existing no-newline file is then judged by its own content (no "`r`n" -> LF) instead of the fresh-file rule. Run the same command. The new case must FAIL with a "(b2) ..." message; (b1) still passes, because it gets LF either way.
-     - (iii) Lead for an empty file. In `function Get-GitignoreLead`, replace `$raw.Length -gt 0 -and $raw[$raw.Length - 1] -ne [char]10` with `$raw.Length -eq 0 -or $raw[$raw.Length - 1] -ne [char]10`. Run the same command. The new case must FAIL with a "(c) ..." message.
-     - After EACH mutation, restore with `git checkout -- upgrade-project.ps1` and confirm `git diff -- upgrade-project.ps1` prints nothing (`git diff --quiet -- upgrade-project.ps1` exits 0). Other cases may also fail under a mutation; what is required is the new case's FAIL with the named sub-case.
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed`. `"S27 follow-up: mixed endings, a no-newline file and an empty .gitignore follow the rule"` appears on a PASS line (not SKIP). All existing S26/S27 cases stay on PASS lines: the three S26 cases, the three S27 AC cases (`"S27 AC1: ..."`, `"S27 AC2: ..."`, `"S27 AC3: ..."`), T27.3's `"S27 AC3 follow-up: an existing file's line ending beats a conflicting .gitattributes eol"`, T27.4's `"S27 follow-up: .gitignore keeps its line ending"` and T27.5's `"S27 follow-up: an appended .gitignore entry is never glued onto an unterminated last line"`. Mutations (i), (ii) and (iii) make the new case FAIL with an "(a)", "(b2)" and "(c)" message respectively - verify each, then restore. `git diff -- upgrade-project.ps1` is empty after each; when the file started clean, `git diff HEAD -- upgrade-project.ps1` is empty at the end (T27.6 changes `test-kit.ps1` only).
-- **Depends on:** T27.5 (its case is the anchor; both edit `test-kit.ps1`; mutation (iii) targets T27.5's `Get-GitignoreLead`; sequenced last in the Build order)
-- **Refs:** Story S27 Behavior (amended 2026-10-03) in docs/STORIES.md - the bullets "A file that already mixes LF and CRLF is treated as CRLF when it contains any CRLF (human decision 2026-10-03, rule kept). A rewritten file comes out uniformly CRLF", "An existing file with no newline at all is handled by the fresh-file rule (`.gitattributes` `eol`, else LF)" and "A file that already ends with a newline, or an empty one, gets no separator"; grades/S27_GRADE.md iteration 2, suggestion 4 ("It is still untested; see 5") and suggestion 5 [dev] (human-approved as this cleanup task 2026-10-03). The approved scope is its mixed CLAUDE.md, the no-newline rule (shown here on CLAUDE.md) and its empty `.gitignore`; its mixed-`.gitignore` sub-case and its stamp / single-line `.gitignore` variants are NOT part of this task. Code: upgrade-project.ps1 `function Get-ProjectEol` (right after the S26 guard); `function Get-GitignoreLead` (inside step 2 "Git safety net", directly after `$gEol = Get-ProjectEol $gi`); the step 3 CLAUDE.md refresh (`$cmEol = Get-ProjectEol $cmPath` and the `$out -join $cmEol` write). Tests: test-kit.ps1 `$script:S27Lines`, `function Write-S27File`, `function Test-S27Crlf`, `function Skip-Case`, and T27.4's and T27.5's cases (style to copy).
-- **Context:**
-  - `Get-ProjectEol` reads an EXISTING file as raw text. If the text holds any "`n", it returns "`r`n" when the text contains "`r`n" (so a mixed file is CRLF), else "`n". A missing file, or one with no "`n" at all (an empty file included), falls to the fresh-file rule. That rule is the `.gitattributes` subset: patterns `*`, the exact file name, `*.<ext>`; `eol=lf|crlf`; last applying line wins; default LF. `* text eol=crlf` applies to CLAUDE.md through the `*` pattern.
-  - Step 3 reads CLAUDE.md with `Get-Content`, which splits on both CRLF and LF, so a mixed file's lines come out clean. It splits the lines into sections at `## ` headers, replaces kit-owned sections (`## Modes`, `## Secrets`, ...) from templates\generic\CLAUDE.md and appends the kit sections the project lacks. It writes `($out -join $cmEol)` trimmed plus `$cmEol`: one uniform ending. A single-line "# Project: t" therefore comes out as "# Project: t", an empty line, then "## Modes / flow ..." and the other kit sections.
-  - Step 2 runs only when git is on PATH. An existing `.gitignore` takes the append branch. For an empty file, `Get-Content` yields nothing, so every entry is "missing"; `$gEol` is LF (fresh-file rule, no `.gitattributes`); and `Get-GitignoreLead` returns "" because the file has length 0. The `$missing` append therefore starts at byte 0 with `.env`. The `bin/` append re-computes its lead, which is "" because the file now ends in "`n". The writes are UTF-8 without BOM.
-  - Without git, the whole case SKIPs, (a)/(b) included. `Skip-Case` must be called before the case's own `try` (S21 rule), and it aborts the case, exactly as in T27.4's and T27.5's cases. On this machine git is present, and the Acceptance requires PASS, not SKIP.
-  - upgrade-project exits 1 without a CLAUDE.md, so every sandbox has one.
-  - Its git step runs `git init`, `core.autocrlf false`, `git add -A` and a baseline commit in the sandbox. Under `eol=crlf`, git may print LF/CRLF notices on stderr. They land in `$o` and the exit code stays 0, so assert exit 0 and never assert that git printed nothing.
-  - In .NET regex `(?m)`, `$` does not match before "`r". So for CRLF text, check line content with `StartsWith` / `Contains` and explicit "`r`n", and use `'(?m)^## Modes'` (no `$`) for the header check.
-  - `Get-Content` strips line endings - never use it for the ending checks.
-  - This task does NOT reopen Story S27 (see the Build order note): S27 stays `DONE`, and when T27.6 is ticked close-unit finds S27 already DONE and changes nothing in STORIES.md. QA runs upgrade-project ONLY on sandboxes under %TEMP% - never against the kit repo (D:\projects\DrDad) or D:\Tools.
-  - Test pattern: `Test-Case "name" { ... Assert <bool> "message" }`. `Test-Case` itself sets `$ErrorActionPreference = "Continue"`; `Assert` throws at the first failure. ASCII only, PowerShell 5.1, no network.
+- archived: docs/archive/TASKS-S27.md (commit 8a86244)
 
 ### [x] T29.1 - install-mode.ps1: Resolve-InstallMode, the pure C6 mode resolver   (Story S29)
-- **Goal:** a new dot-sourceable `install-mode.ps1` holds `Resolve-InstallMode`, which turns the three flags plus the existing `settings.json` into one mode, one reason and an optional conflict or warning. It writes nothing and prints nothing.
-- **Touches:** `install-mode.ps1` (new, repo root). Nothing else.
-- **Do:**
-  1. Create `install-mode.ps1` (ASCII, PS 5.1, header comment citing C6). It defines only `function Resolve-InstallMode { param([bool]$LocalFlag, [bool]$CloudFlag, [bool]$HybridFlag, [string]$SettingsPath) ... }` - no top-level code.
-  2. Return a `[pscustomobject]` with: `Mode` (`'Cloud'|'Local'|'Hybrid'`, or `$null` on conflict), `Reason` (`'default'|'kept'|'explicit'`), `ReasonText`, `Conflict` (string or `$null`), `Warn` (string or `$null`).
-  3. Conflict first: `$LocalFlag` with `$CloudFlag` or `$HybridFlag` -> `Conflict` = a sentence naming BOTH switches, e.g. `-Local conflicts with -Hybrid` (when both others are set, name `-Cloud` and `-Hybrid`); `Mode` = `$null`; return.
-  4. Explicit flag next: `$HybridFlag` -> Hybrid (also when `$CloudFlag` is set: Hybrid wins), else `$CloudFlag` -> Cloud, else `$LocalFlag` -> Local; `Reason` = `explicit`. Do NOT read the file in this case.
-  5. No flag: read `$SettingsPath` if `Test-Path`. `ConvertFrom-Json` in `try`; a parse failure sets `Warn` = a sentence naming `$SettingsPath` and counts as nothing to keep -> Cloud, `default`. Parsed: `env.ANTHROPIC_BASE_URL` present and non-empty -> Local, `kept`; else `env.LOCALTOOLS_HYBRID` equal to `1` (string compare, `"$v" -eq '1'`) -> Hybrid, `kept`; anything else (no file, no `env`, empty `env`, Cloud install) -> Cloud, `default`. Guard a missing `env` property (strict-mode-safe: use `.PSObject.Properties.Name -contains`).
-  6. `ReasonText` per C6: `default` -> `default (no flag, nothing installed to keep)`; `kept` -> `kept from the existing install (pass -Cloud to switch)`; `explicit` -> `explicit flag`.
-- **Acceptance:** with `. .\install-mode.ps1`: `(Resolve-InstallMode $false $false $false "<missing path>").Mode` is `Cloud` with `Reason` `default`; for a file `{ "env": { "ANTHROPIC_BASE_URL": "http://localhost:11434" } }` it is `Local`/`kept`; for `{ "env": { "LOCALTOOLS_HYBRID": "1" } }` it is `Hybrid`/`kept`; `-LocalFlag $true -HybridFlag $true` gives `Conflict` matching both `-Local` and `-Hybrid`. Calls write no file and print nothing.
-- **Depends on:** T24.6 (queue position only: the Build order sequences T29 after the last open `test-kit.ps1` edit); no code dependency
-- **Refs:** Story S29 Behavior + AC1/AC2; `docs/DESIGN.md` C6 "Switches", "Resolution, in this order" (steps 1-3), "The banner says why", worked examples rows 1-7, invariants (i)-(iv); R34. Style to copy: `harness-versions.ps1` (a dot-sourced functions-only file).
-- **Context:** C6 pins this (rows: 1 no file -> Cloud/default; 2 base-URL -> Local/kept; 3 no base-URL + `LOCALTOOLS_HYBRID=1` -> Hybrid/kept; 4 Local state + `-Cloud` -> Cloud (explicit); 5 no file + `-Local` -> Local/explicit; 6 `-Local -Hybrid` -> conflict; 7 Cloud state (no base-URL, no hybrid flag) -> Cloud/default). The tells are the SAME ones R34 already uses (base-URL presence, `LOCALTOOLS_HYBRID`); no marker file. `-Cloud` with `-Hybrid` behaves as today (Hybrid wins the label). Counter-example that must not ship: row 1 giving Local, or row 2 giving Cloud. Pure function so tests can call it with a sandbox `$SettingsPath` and never touch the real `%USERPROFILE%\.claude` (R35b). No edit to `install.ps1` here (T29.2).
+- archived: docs/archive/TASKS-S29.md (commit 8115bbc)
 
 ### [x] T29.2 - install.ps1: -Local switch, conflict exit before any write, resolved mode drives the install   (Story S29)
-- **Goal:** `install.ps1` accepts `-Local`, exits non-zero on a conflict before writing anything, and runs the rest of the install in the RESOLVED mode (no flag -> Cloud; an installed Local/Hybrid is kept).
-- **Touches:** `install.ps1` only: the `param(...)` line, the `$cloudLoop` line and the lines right after `$claude = ...`.
-- **Do:**
-  1. `param([switch]$Cloud, [switch]$Hybrid, [switch]$Local, [switch]$CopilotCli, [switch]$Yes)`.
-  2. After `$claude = Join-Path $env:USERPROFILE ".claude"` and BEFORE the `== Prerequisites ==` banner (and before any `Write-`/copy of files): `. (Join-Path $root "install-mode.ps1")`; `$resolved = Resolve-InstallMode ([bool]$Local) ([bool]$Cloud) ([bool]$Hybrid) (Join-Path $claude "settings.json")`.
-  3. `if ($resolved.Conflict) { Write-Host "ERROR: $($resolved.Conflict)" -ForegroundColor Red; exit 1 }` - nothing was written yet. `if ($resolved.Warn) { Write-Host "  [warn] $($resolved.Warn)" -ForegroundColor Yellow }`. Set `$mode = $resolved.Mode`, `$modeReason = $resolved.ReasonText`.
-  4. Rebind so every existing downstream test of `$Cloud`/`$Hybrid` follows the resolved mode: `$Hybrid = [switch]($mode -eq 'Hybrid')`, `$Cloud = [switch]($mode -ne 'Local')`. Then keep the statement `$cloudLoop = $Cloud -or $Hybrid` verbatim, AFTER the rebind (delete it from its old line 24 position; an existing test regex-matches that exact text).
-  5. Do not touch banners, step 7 labels, step 8, or any other line (T29.3). Do not run `install.ps1` to check (a full install writes the real USER PATH and `DAD_HOME`); run `powershell -NoProfile -Command "[void][System.Management.Automation.Language.Parser]::ParseFile('install.ps1',[ref]$null,[ref]$e)"`-style parse check, or the repo's PowerShell parse gate in `test-kit.ps1 -SkipBuild`.
-- **Acceptance:** `test-kit.ps1 -SkipBuild` still prints `0 failed` (the existing `-Cloud`/`-Hybrid` source cases still pass, incl. the `$cloudLoop = $Cloud -or $Hybrid` regex). Manual conflict check in a SANDBOX profile only: `$env:USERPROFILE='<tmp sandbox>'; powershell -File .\install.ps1 -Local -Hybrid` exits non-zero, names `-Local` and `-Hybrid`, and the sandbox profile stays empty (no `.claude`).
-- **Depends on:** T29.1 (`Resolve-InstallMode`)
-- **Refs:** Story S29 Behavior bullets 1-2 and 5-6, AC1/AC2/AC3; `docs/DESIGN.md` C6 "Switches", "Resolution", invariants (i)-(iii); R34. Code: install.ps1 lines `param`, `$cloudLoop`, `$claude`, the `== Prerequisites ==` block; test-kit.ps1 cases `"cloud mode: -Cloud drops the Ollama redirect, ..."` and the hybrid case asserting `\$cloudLoop\s*=\s*\$Cloud\s*-or\s*\$Hybrid`.
-- **Context:** the conflict check must run before ANY write; today's first writes start at step 4/5/6, but keep the check above even the Prerequisites output so nothing is half-done. `-CopilotCli` is untouched and combines with any mode. `$cloudLoop` drives step 1 (models), step 7 env edit; `$Hybrid` drives `LOCALTOOLS_HYBRID`; after the rebind a no-flag run on a machine with an Ollama base-URL stays Local (row 2) and a no-flag run on a clean machine is Cloud (rows 1, 7). The settings.json is read here, before step 7 backs it up or rewrites it (C6 "BEFORE step 1 changes anything"). ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S29.md (commit f7e3b96)
 
 ### [x] T29.3 - install.ps1: banners with the reason, step-8 tuning and prerequisite hints follow the resolved mode   (Story S29)
-- **Goal:** step 7's `MODE` line and the end-of-install banner say the resolved mode AND why; Ollama tuning (step 8) runs for Local and Hybrid only; the header comment and hints name `-Local`/`-Cloud`/`-Hybrid` correctly (Cloud, Local, Hybrid order).
-- **Touches:** `install.ps1` only.
-- **Do:**
-  1. Step 7 label: replace the `$mode7` line with one keyed on `$mode` (`Hybrid` -> `HYBRID: Anthropic API + local 5080 tools`, `Cloud` -> `CLOUD: Anthropic API`, `Local` -> `LOCAL: Ollama redirect + offline flags`) and print `  MODE: $mode - $modeReason` on the line after the `== 7) ...` header.
-  2. Step 8: change `if (-not $Cloud) {` to `if ($mode -ne 'Cloud') {` so Hybrid AND Local run the tuning, Cloud skips it (C6: "step-8 GPU tuning required for Local and Hybrid").
-  3. DONE banners: branch on `$mode`, in the order Hybrid, Cloud, then Local (the existing `else`); first line of each stays `MODE = ...`; append the reason, e.g. `MODE = CLOUD (Anthropic API) [$modeReason]`. Local's text unchanged except the reason, and add one line `Switch to the cloud with: install.cmd -Cloud`; Cloud gets `Local resilience mode: install.cmd -Local`.
-  4. The step-1 hint `add -Hybrid to also run local_generate` stays; in the Cloud/Hybrid no-Ollama warnings keep `install.cmd -Hybrid`. In the `else` (Local) step-1 branch where Ollama is missing, print a loud `[warn]` that `-Local` needs Ollama (`winget install Ollama.Ollama`) instead of only `skipped (need ollama)`; do NOT make Cloud require Ollama (stays optional with the embed/vision verification).
-  5. Rewrite the header comment (lines 5-14 area) to list modes in the order Cloud (default, no flag), `-Local`, `-Hybrid`, and say that a no-flag re-run keeps an installed Local or Hybrid mode (C6).
-  6. Step 8 banner (decided 2026-10-07: Hybrid always tunes Ollama): at the top of the step-8 block (inside the `if ($mode -ne 'Cloud')`), print exactly one line stating that this step sets user-scope `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE` and `OLLAMA_KEEP_ALIVE` and restarts Ollama. It prints for both Hybrid and Local, never for Cloud.
-- **Acceptance:** `test-kit.ps1 -SkipBuild` prints `0 failed`; `install.ps1` text contains `-Local`, `if ($mode -ne 'Cloud')`, a `MODE:` line using `$modeReason`, and one line naming `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_KEEP_ALIVE` and the Ollama restart inside the step-8 block; it no longer contains `if (-not $Cloud) {`. No real install is run.
-- **Depends on:** T29.2 (`$mode`, `$modeReason`)
-- **Refs:** Story S29 Behavior bullets 3, 5, 6 (banners, no-flag re-run, Local-only prerequisites); `docs/DESIGN.md` C6 "The banner says why", "Prerequisites follow the RESOLVED mode", worked examples rows 1-5; R34. Code: install.ps1 `$mode7`, step 1 branches, step 8 `if (-not $Cloud)`, the `== DONE ==` banners.
-- **Context:** C6 banner reasons are exactly `default (no flag, nothing installed to keep)`, `kept from the existing install (pass -Cloud to switch)`, `explicit flag` (they come from `$resolved.ReasonText`); exact banner wording beyond that is free. Behavior note (human decision 2026-10-07, KEEP): today `-Cloud -Hybrid` skipped step 8 because `$Cloud` was set; under C6 Hybrid wins and always tunes Ollama, so the banner line in step 6 tells the user what the step changes. The `-CopilotCli` section is unchanged. QA parses and runs the sandboxed suite only - never a real install (writes the real USER PATH/`DAD_HOME`). ASCII only.
+- archived: docs/archive/TASKS-S29.md (commit 9ec8ab6)
 
 ### [x] T29.4 - dad-doctor and use-model name the right install switch   (Story S29)
-- **Goal:** every `dad-doctor` fix hint that says "re-run install.cmd (or install.cmd -Cloud)" names the intended switch, and the `use-model.ps1` comment describes the new default. The mode read-back stays on the base-URL / `LOCALTOOLS_HYBRID` tells.
-- **Touches:** `dad-doctor.ps1`, `use-model.ps1` (comment only).
-- **Do:**
-  1. `dad-doctor.ps1` ~line 234 (`ANTHROPIC_BASE_URL` not pointing at Ollama): hint -> `re-run install.cmd -Local (to switch to the Local mode) or install.cmd (Cloud) if Cloud is what you want`; keep the FAIL/WARN level unchanged.
-  2. ~line 211 (`local_generate is exposed but mode is not hybrid`): hint -> `re-run install.cmd -Cloud (or -Local) to clear LOCALTOOLS_HYBRID`.
-  3. ~line 99 (`HYBRID mode needs Ollama`): already names `-Hybrid`; leave it. Plain `re-run install.cmd` hints for hook/permission/exe problems keep working because a no-flag run keeps Local/Hybrid (C6) - leave them.
-  4. Update the comment near line 44 (`a cloud install (install.ps1 -Cloud) drops ...`) to say Cloud is the no-flag default and Local is `-Local`.
-  5. `use-model.ps1` ~line 10 comment: replace `install.ps1 vs install.ps1 -Cloud` with `install.ps1 (Cloud, the default) vs install.ps1 -Local`. No logic change.
-- **Acceptance:** `dad-doctor.ps1` contains no `install.cmd -Cloud)` hint that is offered as a way to leave Hybrid/Local without naming `-Local`, and no `(or install.cmd -Cloud)` string remains; `use-model.ps1` has no `install.ps1 -Cloud` comment; `test-kit.ps1 -SkipBuild` prints `0 failed`.
-- **Depends on:** T29.3 (sequential; the wording refers to the new switches)
-- **Refs:** Story S29 Behavior bullet 3 and Data/interfaces (`dad-doctor.ps1`); `docs/DESIGN.md` C6 invariants (iv) and (vi); R34. Code: dad-doctor.ps1 mode read (~44-56), hints (~99, ~211, ~234); use-model.ps1 header comment; test-kit case `"dad-doctor's fix hints name commands that actually fix the thing"` (must keep passing).
-- **Context:** C6 invariant (vi): hints that say "re-run install.cmd (or install.cmd -Cloud)" name the intended switch (`-Local`, `-Cloud` or `-Hybrid`). Do not add a new reader of the mode - `dad-doctor` and `use-model` already use the base-URL presence / `LOCALTOOLS_HYBRID` tells. `uninstall.ps1` does not name the modes (no change). Keep ASCII.
+- archived: docs/archive/TASKS-S29.md (commit 083f81b)
 
 ### [x] T29.5 - test-kit: pin the C6 resolver (7 rows), the default and the conflict-writes-nothing case   (Story S29)
-- **Goal:** `test-kit.ps1` pins C6's worked examples against `Resolve-InstallMode`, pins the no-flag Cloud default so it cannot drift (AC4), and proves a `-Local -Hybrid` install exits non-zero without writing, all in a SANDBOX profile.
-- **Touches:** `test-kit.ps1` only - one new `Test-Case` directly AFTER the case `"cloud mode: -Cloud drops the Ollama redirect, and use-model resolves an alias to its cloud id"` (anchor by name). Do not edit existing cases.
-- **Do:**
-  1. Case `"S29 AC1-AC4: install mode resolution follows C6 (Cloud default, -Local explicit, a no-flag re-run keeps Local/Hybrid)"`. Use `$sb = New-Sandbox` / `try { ... } finally { Remove-Sandbox $sb }`; dot-source `. (Join-Path $kit "install-mode.ps1")` inside the case.
-  2. Helper inside the case: write `settings.json` fixtures under `$sb` with `[System.IO.File]::WriteAllText(path, json, (New-Object System.Text.UTF8Encoding($false)))`. Assert via `(Resolve-InstallMode <local> <cloud> <hybrid> <path>)` the `Mode` and `Reason` for each C6 row: (1) missing file, no flags -> Cloud/default; (2) `{ "env": { "ANTHROPIC_BASE_URL": "http://localhost:11434" } }` no flags -> Local/kept; (3) `{ "env": { "LOCALTOOLS_HYBRID": "1" } }` -> Hybrid/kept; (4) the row-2 file with `-Cloud` -> Cloud/explicit; (5) missing file with `-Local` -> Local/explicit; (6) `-Local -Hybrid` (and `-Local -Cloud`) -> `Mode` is `$null` and `Conflict` matches `-Local` and the other switch; (7) `{ "env": { "ANTHROPIC_MODEL": "claude-sonnet-5" } }` no flags -> Cloud/default. Also: a non-JSON file `{ not json` -> Cloud/default with `Warn` naming the file; `-Cloud -Hybrid` -> Hybrid. Start each Assert message with its row label (`row 1: ...`).
-  3. Wiring (source checks on `install.ps1`): contains `[switch]$Local`; dot-sources `install-mode.ps1`; calls `Resolve-InstallMode`; no longer contains `if (-not $Cloud) {`; and the text offset of the conflict `exit 1` is smaller than the offset of `== Prerequisites ==` (conflict is checked before anything runs).
-  4. Conflict end-to-end, only if the Step-3 offset assertion passed (the Assert throws first, so a broken order never reaches the run): `$h = Join-Path $sb "home"`; `New-Item -ItemType Directory -Force $h | Out-Null`; save `$orig = $env:USERPROFILE` and `$origHome = $env:HOME`; in `try`, set BOTH `$env:USERPROFILE = $h` and `$env:HOME = $h`, run `$o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "install.ps1") -Local -Hybrid -Yes 2>&1 | Out-String); $code = $LASTEXITCODE`; `finally` restore both. Assert `$code -ne 0`, `$o` matches `-Local` and `-Hybrid`, and `@(Get-ChildItem $h -Force -Recurse).Count -eq 0` (nothing written in the sandbox profile).
-  5. Mutation checks (edit `install-mode.ps1` / `install.ps1` TEMPORARILY, restore with `git checkout -- <file>` and confirm `git diff --quiet -- <file>`): (i) in `Resolve-InstallMode` make the no-flag fallthrough return `Local` instead of `Cloud`: the case must FAIL on `row 1` and `row 7`; (ii) drop the `LOCALTOOLS_HYBRID` branch: FAIL on `row 3`; (iii) move the conflict `exit 1` below the `== Prerequisites ==` banner in `install.ps1`: FAIL on the wiring offset assertion (and the end-to-end run is never reached - so a broken order cannot touch a real profile).
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and the new case is on a PASS line. Each mutation (i)-(iii) makes it FAIL with the named row/label; files restored (`git diff --quiet` exits 0).
-- **Depends on:** T29.1, T29.2, T29.3 (resolver, switch and conflict order under test); sequenced after T29.4 in the Build order
-- **Refs:** Story S29 AC1, AC2, AC3, AC4 and Dev notes (sandbox profile, R35b); `docs/DESIGN.md` C6 worked-example table rows 1-7 and invariants (i)-(iii), (v); R34. Test style: `Test-Case "name" { ... Assert <bool> "message" }`, `New-Sandbox`/`Remove-Sandbox`, and the USERPROFILE-override pattern of the case `"cloud mode: -Cloud drops the Ollama redirect, ..."`.
-- **Context:** `Test-Case` sets `$ErrorActionPreference = "Continue"`; `Assert` throws at the first failure. Never run `install.ps1` in a path that gets past the conflict check: a full install writes the real USER PATH, `DAD_HOME` and `~/.bashrc` (`$env:HOME`). That is why, in this task, rows 1-5 and 7 test the pure resolver and only row 6 runs the script; the end-to-end install run for those rows comes later through the `DAD_INSTALL_SANDBOX` seam (T29.8, T29.9). Row 4's "base-URL dropped; old file saved as .bak" is unchanged existing step-7 behavior, not re-tested here. ASCII only, PowerShell 5.1, no network.
+- archived: docs/archive/TASKS-S29.md (commit a676893)
 
 ### [x] T29.6 - test-kit: dad-doctor reads Cloud/Local back in a sandbox profile and its hints name the switch (AC1, AC2)   (Story S29)
-- **Goal:** `test-kit.ps1` proves `dad doctor` reports Cloud for a no-base-URL settings.json and Local for the Ollama one (the read-back for AC1/AC2), and that its fix hints name the intended switch.
-- **Touches:** `test-kit.ps1` only - one new `Test-Case` directly after T29.5's case (anchor by name).
-- **Do:**
-  1. Case `"S29 AC1/AC2: dad-doctor reads Cloud and Local back from settings.json, and its hints name the switch"`.
-  2. `$sb = New-Sandbox`; `$h = Join-Path $sb "home"`; `New-Item -ItemType Directory -Force "$h\.claude" | Out-Null`; save/restore `$env:USERPROFILE` in `try/finally` like the existing cloud-mode test that exercises use-model.
-  3. For each of two settings.json fixtures (Cloud `{ "env": { "ANTHROPIC_MODEL": "claude-sonnet-5" } }`, Local `{ "env": { "ANTHROPIC_BASE_URL": "http://localhost:11434", "ANTHROPIC_MODEL": "devstral-cc" } }`) write it to `$h\.claude\settings.json` (UTF-8 no BOM), run `& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String` from `$sb` (so no project is auto-detected), and assert the output matches `mode: CLOUD` for the first and does NOT match `mode: CLOUD|mode: HYBRID` for the second. Do not assert the doctor's overall exit code or other lines (the sandbox has no hooks/commands and will FAIL/WARN elsewhere).
-  4. Source checks on `dad-doctor.ps1`: no `(or install.cmd -Cloud)` string; contains `install.cmd -Local`.
-  5. Mutation checks (temporary, restore with `git checkout -- <file>`): (i) make `dad-doctor.ps1` compute `$cloudMode = $true` regardless: the Local half must FAIL; (ii) reinstate `(or install.cmd -Cloud)` in the ~234 hint: the source check must FAIL.
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed`; the new case is on a PASS line; mutations (i) and (ii) each make it FAIL; files restored.
-- **Depends on:** T29.4 (doctor hints), T29.5 (anchor; both edit `test-kit.ps1`); run directly after T29.5
-- **Refs:** Story S29 AC1, AC2, AC3 and Dev notes (R35b); `docs/DESIGN.md` C6 invariants (iv), (v), (vi); R34. Code: dad-doctor.ps1 mode read (~44-58); test-kit.ps1 case `"cloud mode: -Cloud drops the Ollama redirect, ..."` (USERPROFILE override style).
-- **Context:** the doctor prints `mode: CLOUD (Anthropic API) - ...` for cloud, `mode: HYBRID ...` when `LOCALTOOLS_HYBRID` is also set, and no `mode:` CLOUD/HYBRID line for Local. It reads `%USERPROFILE%\.claude\settings.json` through `$env:USERPROFILE`, so a sandbox profile isolates it; it never needs the real profile. The doctor may print many FAIL lines in the sandbox - tolerate that. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S29.md (commit 999194c)
 
 ### [x] T29.8 - install.ps1: DAD_INSTALL_SANDBOX test seam, every machine-wide write redirected or skipped   (Story S29)
-- **Goal:** `install.ps1` gains an env-var-only hook `DAD_INSTALL_SANDBOX=<dir>` so a full run in a test touches only that directory; with the variable unset the script behaves byte-identically to today.
-- **Touches:** `install.ps1` only (edits strictly after T29.2 and T29.3).
-- **Do:**
-  1. Near the top, after the T29.2 mode resolution block, read `$sandbox = $env:DAD_INSTALL_SANDBOX`. It is inert unless set to a non-empty string; it is NOT a parameter and no switch may be added. When set, print one line `  [sandbox] DAD_INSTALL_SANDBOX=<dir> - machine-wide writes redirected or skipped`.
-  2. Find every machine-wide write in `install.ps1` by reading it (do not guess): the USER `Path` edit, the `DAD_HOME` user-variable set, the `$env:HOME\.bashrc` edit, the step-8 `OLLAMA_FLASH_ATTENTION` / `OLLAMA_KV_CACHE_TYPE` / `OLLAMA_KEEP_ALIVE` user-scope sets and the Ollama restart, every `npm`, `winget` and `ollama pull` call, and every harness install. Wrap each in `if ($sandbox) { ... } else { <the original, unchanged code> }`.
-  3. In the `$sandbox` branch: `.bashrc` is written under `$sandbox` (a file named `.bashrc` in that dir) instead of `$env:HOME`; USER `Path` and `DAD_HOME` are recorded into a plain file `$sandbox\machine-env.txt` (one `NAME=value` line each) instead of `[Environment]::SetEnvironmentVariable`; every other item prints `  SKIP (sandbox): <what>` and does nothing.
-  4. Reads stay as-is (reading the real environment is harmless). The `.claude` writes already follow `$env:USERPROFILE`; do not change them.
-  5. The unset path: the original statement must sit unmodified in the `else` branch, so with `DAD_INSTALL_SANDBOX` unset the run does exactly what it did before.
-- **Acceptance:** (a) source check: each machine-wide write named in step 2 appears only inside an `else` of an `if ($sandbox)` (or has a `SKIP (sandbox)` branch), and `git diff -w` on `install.ps1` shows no change to the original statements other than being nested in `else`; (b) behavior check in a sandbox only: `$env:USERPROFILE=<tmp>\home; $env:HOME=<tmp>\home; $env:DAD_INSTALL_SANDBOX=<tmp>\sb; powershell -File .\install.ps1 -Yes` leaves the real USER `Path`, `DAD_HOME` and the real `$env:HOME\.bashrc` unchanged and writes `<tmp>\sb\machine-env.txt`; (c) `test-kit.ps1 -SkipBuild` prints `0 failed`.
-- **Depends on:** T29.2, T29.3
-- **Refs:** Story S29 AC1/AC2 and Dev notes (R35b); `docs/DESIGN.md` C6 invariant (v); the `DAD_SMOKE_*` env-var test-hook style (e.g. `DAD_SMOKE_OLLAMA_SHOW`, T24.5). Code: install.ps1 step 7b and the lines after it, step 8, step 1 pulls, the harness-install blocks.
-- **Context:** why: a real run writes the machine-wide USER PATH, `DAD_HOME` and `.bashrc` with no seam (R35b), so AC1/AC2 could only be tested through the pure resolver. The hook must be inert unless explicitly set, so a normal `install.cmd` is unaffected (the unset path is the acceptance). Do not touch the mode-resolution logic or banners. ASCII only, PowerShell 5.1. QA must run the behavior check only with all three env vars pointing under %TEMP%, never without `DAD_INSTALL_SANDBOX`.
+- archived: docs/archive/TASKS-S29.md (commit 6d37a7f)
 
 ### [x] T29.9 - test-kit: end-to-end install in a sandbox profile covers C6 rows 1-5 and 7, real machine untouched   (Story S29)
-- **Goal:** `test-kit.ps1` runs a real `install.ps1` against the `DAD_INSTALL_SANDBOX` seam and asserts the resulting `settings.json` for C6 rows 1-5 and 7, plus that the real profile, USER PATH and Ollama env vars are untouched.
-- **Touches:** `test-kit.ps1` only - one new `Test-Case` directly after T29.6's case (anchor by name). Do not edit existing cases.
-- **Do:**
-  1. Case `"S29 AC1/AC2: a real install.ps1 run in a sandbox profile honors C6 (Cloud default, -Local, a no-flag re-run keeps Local, -Hybrid)"`. `$sb = New-Sandbox`; `$h = Join-Path $sb "home"`; `$m = Join-Path $sb "machine"`; create both. Before the runs, snapshot the real state: `[Environment]::GetEnvironmentVariable('Path','User')`, `...('DAD_HOME','User')`, `...('OLLAMA_FLASH_ATTENTION','User')`, `...('OLLAMA_KV_CACHE_TYPE','User')`, `...('OLLAMA_KEEP_ALIVE','User')`, and the real `$env:USERPROFILE\.claude\settings.json` hash (or absence) and the real `$env:HOME\.bashrc` hash (or absence).
-  2. Helper `Run-Install($flags)`: save `$env:USERPROFILE`, `$env:HOME`, `$env:DAD_INSTALL_SANDBOX`; set the first two to `$h` and the third to `$m`; `& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "install.ps1") @flags -Yes 2>&1 | Out-String`; restore all three in `finally`. Read `$h\.claude\settings.json` with `ConvertFrom-Json` and check `env` with `.PSObject.Properties.Name -contains`.
-  3. Rows (each Assert message starts with its row label): (1) empty `$h`, no flag -> `settings.json` has NO `env.ANTHROPIC_BASE_URL`, output contains `default (no flag, nothing installed to keep)`; (5) fresh empty `$h`, `-Local` -> has `ANTHROPIC_BASE_URL`, output contains `explicit flag`; (2) re-run with NO flag over that Local profile -> still has `ANTHROPIC_BASE_URL`, output contains `kept from the existing install`; (4) `-Cloud` over the Local profile -> no `ANTHROPIC_BASE_URL`, and a `settings.json.bak` exists; (7) re-run no flag over the Cloud profile -> still no `ANTHROPIC_BASE_URL`, `default`; (3) fresh profile with `-Hybrid` -> `env.LOCALTOOLS_HYBRID` equals `1`, and a no-flag re-run then reports `kept` and keeps `LOCALTOOLS_HYBRID` 1. (Row 6 is T29.5.)
-  4. After all runs, assert the snapshot from step 1 is unchanged (PATH, `DAD_HOME`, the three Ollama vars, real settings.json, real `.bashrc`), and that `$m\machine-env.txt` exists (the seam ran).
-  5. Mutation checks (temporary edits, restore with `git checkout -- <file>` and confirm `git diff --quiet -- <file>`): (i) in `install.ps1` make the no-flag fallthrough drop to Local (or in `install-mode.ps1` return `Local`): FAIL on `row 1`; (ii) in `install-mode.ps1` drop the base-URL keep branch: FAIL on `row 2`; (iii) in `install.ps1` make the sandbox branch skip recording the USER `Path` / `DAD_HOME` values to `<sandbox>\machine-env.txt`: FAIL on the assertion that the record exists and holds both. NEVER mutate a branch so that it calls the real `SetEnvironmentVariable` (human decision 2026-10-07): a failed run would alter the machine's real USER PATH, and a test plan must not require that risk. The "real profile / PATH / Ollama vars unchanged" assertion is proven by the before/after snapshots of the passing run, not by a mutation.
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `.\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` and the new case is on a PASS line; mutations (i) and (ii) each FAIL with the named row, mutation (iii) FAILs the untouched-snapshot assertion; files restored (`git diff --quiet` exits 0); real profile, USER PATH and Ollama env vars equal their before-values.
-- **Depends on:** T29.8, T29.5, T29.6
-- **Refs:** Story S29 AC1, AC2, AC3 and Dev notes (R35b); `docs/DESIGN.md` C6 worked examples rows 1-5 and 7, invariants (i), (ii), (v); R34. Test style: `Test-Case`, `New-Sandbox`/`Remove-Sandbox`, the USERPROFILE-override pattern of the case `"cloud mode: -Cloud drops the Ollama redirect, ..."`.
-- **Context:** the C6 worked examples are the expected results (rows 1, 7 Cloud/default; 2 Local/kept; 3 Hybrid/kept; 4 Cloud with `.bak`; 5 Local/explicit). `$env:HOME` and `$env:USERPROFILE` must both be set to the sandbox home, and `DAD_INSTALL_SANDBOX` must be set, or the run would reach the real machine - assert it is set inside `Run-Install` before launching. The run skips network/winget/npm/Ollama work through the seam, so it needs no network and no Ollama. `Test-Case` sets `$ErrorActionPreference = "Continue"`. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S29.md (commit 030ce3d)
 
 ### [x] T29.7 - docs: README and both overview pages drop the "no flag is still Local" notes; CHANGELOG entry   (Story S29)
-- **Goal:** README, `overview/field-manual.html` and `overview/video-series.html` state that the no-flag install is Cloud and that Local is `-Local`; CHANGELOG records the change (AC5).
-- **Touches:** `README.md`, `overview/field-manual.html`, `overview/video-series.html`, `CHANGELOG.md`.
-- **Do:**
-  1. `README.md` Quickstart (~line 141-155): the no-flag command is the Cloud install; remove the sentence that "no flag still installs Local mode, so pass `-Cloud`" and the "planned change" wording; show `-Local` and `-Hybrid` as the explicit options (order Cloud, Local, Hybrid); mention that a no-flag re-run keeps an installed Local or Hybrid mode (C6). `## How it reaches the model` (~195-214): Cloud line becomes `install.ps1` (no flag; `-Cloud` also works), Local line becomes `install.ps1 -Local`; drop "will follow, see S29" / "planned, see S29".
-  2. `overview/field-manual.html` (~240-259): replace the `install.cmd (no flag, today)` Local command block with `install.cmd -Local`, make the Cloud block `install.cmd`, and delete the note that the no-flag install still gives Local / "until S29".
-  3. `overview/video-series.html` (~201): replace `install.cmd -Cloud (note: the no-flag install is still Local until story S29 lands)` with `install.cmd` (Cloud by default; `-Local` for the resilience mode).
-  4. `CHANGELOG.md`: add one entry at the top in the file's existing style (version header consistent with the neighbours; if unsure which, use the next patch above the current VERSION and do NOT edit the `VERSION` file) under Changed: no-flag install is Cloud; `-Local` is the explicit Local switch; `-Local` with `-Cloud`/`-Hybrid` is a conflict that writes nothing; a no-flag re-run keeps an installed Local or Hybrid mode; the MODE banner names the reason; `dad doctor` hints name the switch. Reference C6 and S29.
-  5. Markdown/CHANGELOG stay ASCII (`->`, `-`, straight quotes); HTML pages may keep their existing entities.
-- **Acceptance:** `Grep` finds none of `still Local`, `no flag still`, `until story S29`, `until S29`, `see S29`, `no flag, today` in `README.md`, `overview/field-manual.html`, `overview/video-series.html`; `README.md` and `CHANGELOG.md` contain `-Local`; the full `.\test-kit.ps1` prints `0 failed` (the ASCII-only and doc consistency cases included).
-- **Depends on:** T29.3, T29.8, T29.9 (the behavior the docs describe, and the install-test seam; docs-only otherwise; runs last)
-- **Refs:** Story S29 AC5 and Data/interfaces (`README.md`, `overview/*.html`); `docs/DESIGN.md` C6 (Switches, worked examples) and R34; CHANGELOG 0.58.0 and the entry above it (the notes saying the no-flag install is Local until S29).
-- **Context:** current text to remove: README line ~151 ("no flag still installs Local mode, so pass `-Cloud` explicitly. The planned change - Cloud as the no-flag ..."), ~195 ("the installer's no-flag behaviour will follow, see S29"), ~203 ("no flag today; an explicit option is planned, see S29"); field-manual ~248 and ~259; video-series ~201. `-CopilotCli` combines with any mode (unchanged). Mode order everywhere: Cloud, Local, Hybrid. Do not edit `docs/DESIGN.md` or `docs/STORIES.md`.
+- archived: docs/archive/TASKS-S29.md (commit 781463c)
 
 ### [x] T30.1 - ratchet.ps1: derive the test-marker set from FactAttribute/TheoryAttribute subclasses (transitive, fail-open) and use it in Find-ShrunkFiles   (Story S30)
-- **Goal:** `[RealIpfsFact]`-style attributes declared anywhere in the project count as tests, in the total and in the per-file shrink report, and a discovery error falls back to the base markers with a note.
-- **Touches:** `ratchet.ps1` only.
-- **Do:**
-  1. Keep `$testMarkers` (line ~69) as the BASE pattern. Directly after the `$srcFiles` scan (~line 76) add discovery over the `.cs`, `.fs`, `.vb` files in `$srcFiles` only, inside `try { ... } catch { $discoveryNote = "..."; $testMarkers = $baseMarkers }` (save `$baseMarkers = $testMarkers` first). Read each file with `Get-Content -Raw`.
-  2. Discovery loop: `$derived = New-Object System.Collections.Generic.HashSet[string]`. Seed bases `FactAttribute`, `TheoryAttribute`. Repeat until a pass adds nothing: for each file, regex `\bclass\s+(\w+)\s*(?:<[^>]*>)?\s*:\s*([^{]+?)\s*(?:where\b|\{|$)` (multiline) gives class name + base list; split the base list on `,`; strip any namespace qualifier (text up to the last `.`); a base counts when it is in the current base set (seeds plus `$derived`). Add the class name to `$derived`. Because a derived name is also matched with its `Attribute` suffix removed/added, normalise: store the name without a trailing `Attribute`, and compare bases the same way (so `FactAttribute` and `Fact` are the same, `RealIpfsFact` and `RealIpfsFactAttribute` are the same).
-  3. Comments and strings must not create a derived class: before matching, blank out `//` line comments, `/* */` blocks and `"..."` string literals in the text (replace with spaces). A line such as `// class Fake : FactAttribute` or `var s = "class Fake : FactAttribute";` adds nothing.
-  4. Build the extra pattern: for each derived name `X` (excluding the seeds `Fact` and `Theory`, already in the base pattern), an alternative matching the attribute either alone or inside a list: `(?<=\[|,)\s*(?:X|XAttribute)\s*(?:\([^\]]*\))?\s*(?=\]|,)` (escape names with `[regex]::Escape`). Attribute lists such as `[Trait("a","b"), X]` and `[X(Skip="x")]` match; `[X, Trait(...)]` matches. Final `$testMarkers = $baseMarkers + '|' + (alternatives joined by '|')` when there is at least one derived name; unchanged otherwise.
-  5. Counting stays per LINE (`Select-String -Pattern $testMarkers`, as today), so a line with two markers counts once. Do NOT change how the non-C# languages are counted.
-  6. `Find-ShrunkFiles` (~line 131) already reads `$testMarkers` from the script scope for both the baseline content (`git show`) and the working-tree content; make sure it uses the final derived `$testMarkers` for BOTH (no second copy of the pattern). Also count per line there for consistency: `@(($text -split "`r?`n") | Where-Object { $_ -match $testMarkers }).Count` instead of `[regex]::Matches(...)` (a regex-wide Matches count and Select-String's per-line count can differ on a line with two markers).
-  7. Fail-open note: when the discovery `catch` runs, print one line `ratchet: attribute discovery failed (<message>) - counting the base markers only` with Write-Host (not to the Json stream: under `-Json` use `Write-Host` too, and only before the JSON is emitted, as `Write-Host` does not pollute the object pipeline); the exit code and the rest of the run are unaffected. Provide the test seam: if the environment variable `DAD_RATCHET_FAIL_DISCOVERY` is set to `1`, throw inside the `try` so the fallback is testable (`Remove` of the seam is not needed; it is inert unset).
-  8. Do not edit the baseline file format, `-Update`, or the drops logic.
-- **Acceptance:** with a sandbox project holding `class RealIpfsFactAttribute : FactAttribute` and 10 methods marked `[RealIpfsFact]`, `ratchet.ps1 -ProjectDir <p> -Json` reports `current.tests` = 10 (and 10 with `[Fact]` instead; a baseline taken with `[Fact]` followed by the conversion gives no drop); `class Z : RealIpfsFactAttribute`, `class Q : Xunit.TheoryAttribute`, `[RealIpfsFactAttribute]`, `[RealIpfsFact(Skip="x")]` and `[Trait("a","b"), RealIpfsFact]` each count one test; a class that only mentions `FactAttribute` in a comment or string adds none; with `DAD_RATCHET_FAIL_DISCOVERY=1` the base markers are used, the note line is printed and the exit code is unchanged. Existing ratchet cases in `test-kit.ps1` still pass.
-- **Depends on:** T29.7 (queue order only; no code dependency)
-- **Refs:** Story S30 Behavior (bullets 1-4) and AC1-AC5; DESIGN R28 (fail open), R29. Code: `ratchet.ps1` `$testMarkers` (~69), the `$srcFiles` scan (~71-79), `Find-ShrunkFiles` (~131-151).
-- **Context:** field report from `gdn1` (2026-10-09): `RealIpfsFactAttribute : FactAttribute` (and an internal `RealIpfsEnvFactAttribute : FactAttribute` declared in a test file, so discovery must scan every source file, not a shared one) moved the count 228 -> 219. Not in scope and must stay unchanged: `[Fact(Skip="...")]` and `[Fact, Trait(...)]` are NOT counted today (base markers are exact `[Fact]`); do not widen the base pattern. Derived-attribute alternatives however DO match with arguments and inside lists, as the story says. PowerShell 5.1, ASCII only. `$testMarkers` is also used by the non-C# alternatives in the same pattern (`def test_`, `it(`, ...); keep them.
+- archived: docs/archive/TASKS-S30.md (commit 97eea5f)
 
 ### [x] T30.2 - test-kit: pin the derived-attribute ratchet (AC1-AC5) with fixtures and a mutation check each   (Story S30)
-- **Goal:** `test-kit.ps1` proves the conversion no longer shrinks the count, the pattern variants are counted, `Find-ShrunkFiles` reports no shrink, a real removal still trips, and a scan error falls back with a note.
-- **Touches:** `test-kit.ps1` only - new `Test-Case`s placed directly after the case `"a shrink comes with a RUNNABLE recovery, not just a complaint"` (anchor by name). Do not edit existing cases. This is the FIRST of three sequential `test-kit.ps1` edits (T30.2 -> T30.3 -> T30.4).
-- **Do:**
-  1. Fixtures are built in `$sb = New-Sandbox` (try/finally `Remove-Sandbox $sb`), project `$p = Join-Path $sb "proj"`, style as the neighbouring ratchet cases (`Set-Content ... -Encoding UTF8`, `git init -q; git config core.autocrlf false; git add -A; git -c user.name=t -c user.email=t@t commit -q -m base` between `Push-Location`/`Pop-Location` with `$ErrorActionPreference = "Continue"`, guarded by `if (-not $haveGit) { return }`). NEVER point any case at `D:\projects\GalacticDataNetwork\gdn1`.
-  2. Case A `"S30 AC1/AC3/AC4: converting [Fact] to a derived attribute keeps the ratchet count, Find-ShrunkFiles stays silent, a real removal still trips"`: `tests\Attr.cs` with `public class RealIpfsFactAttribute : FactAttribute { }`; `tests\ApiTests.cs` with 10 `[Fact]` methods; commit; `ratchet.ps1 -Update`; rewrite ApiTests.cs with the same 10 methods marked `[RealIpfsFact]`; run `ratchet.ps1 -ProjectDir $p`: assert exit 0, output has no `WHAT WAS REMOVED`, and `-Json` `current.tests` is 10. Then remove 3 methods (7 left, still `[RealIpfsFact]`): assert exit 1, output matches `tests: 10 -> 7` and names `ApiTests.cs` with `(10 -> 7 test`.
-  3. Case B `"S30 AC2: derived attribute variants are counted, comment/string mentions are not"`: one file with `class A : FactAttribute`, `class B : A`, `class C : Xunit.TheoryAttribute`, `class D : B` (transitive), and test methods marked `[A(Skip="x")]`, `[BAttribute]`, `[Trait("a","b"), C]`, `[D]`, plus `[Fact]` once; a second file with `// class Fake : FactAttribute`, `var s = "class Fake2 : FactAttribute";` and methods marked `[Fake]`, `[Fake2]` (must NOT count); one line `[A] [B] public void Two() { }` counts ONCE. Assert `-Json` `current.tests` equals the exact expected number (compute it from the fixture: 4 variant lines + 1 `[Fact]` + 1 two-marker line = 6, plus the derived-class `[Fact]`-free declarations contribute 0).
-  4. Case C `"S30 AC5: a discovery error falls back to the base markers with a note and the same exit code"`: reuse Case A's fixture shape with 5 `[RealIpfsFact]` methods and 1 `[Fact]`; set `$env:DAD_RATCHET_FAIL_DISCOVERY = "1"` around the run (restore in `finally`, also `Remove-Item Env:`); assert output matches `attribute discovery failed`, `-Json` `current.tests` is 1 (base markers only) and the exit code equals the run without the variable on an unchanged baseline taken with the same variable (0).
-  5. Mutation checks (temporary edits to `ratchet.ps1`, restore with `git checkout -- ratchet.ps1` and confirm `git diff --quiet -- ratchet.ps1`): (i) make `Find-ShrunkFiles` use `$baseMarkers`: the Case A removal assertion naming `(10 -> 7 test` FAILs; (ii) remove the repeat-until-no-change loop (one pass only): Case B FAILs on the derived-of-derived count; (iii) delete the `catch` fallback line: Case C FAILs; (iv) delete the comment/string blanking: Case B FAILs on the Fake count. Report each as FAIL-then-restored.
-  6. Run the full `.\test-kit.ps1 -SkipBuild`, then `.\test-kit.ps1`.
-- **Acceptance:** the full `.\test-kit.ps1` prints `0 failed` with the three new cases on PASS lines; mutations (i)-(iv) each FAIL the named assertion; `ratchet.ps1` is restored (`git diff --quiet` exits 0).
-- **Depends on:** T30.1
-- **Refs:** Story S30 AC1-AC5 and Dev notes (one case per behavior, mutation each); style of `"the ratchet refuses a SHRINKING verification surface"` and `"a shrink comes with a RUNNABLE recovery, ..."`.
-- **Context:** the counts in the assertions are computed from the fixture, not guessed - write the fixture first and count lines carrying a counted marker. Test-Case sets `$ErrorActionPreference = "Continue"`. `Assert` takes a condition and a message. All case names and text ASCII, PowerShell 5.1. `New-Sandbox` places the sandbox under the kit's `_tmp`.
+- archived: docs/archive/TASKS-S30.md (commit 87df5ac)
 
 ### [x] T30.3 - close-unit: -Reason with -AcceptShrink stamps a Shrink-accepted trailer; warning without a reason; note when nothing shrank   (Story S30)
-- **Goal:** a deliberate `-AcceptShrink -Reason "<text>"` records why in the commit and the gate-log line; `-AcceptShrink` alone still works with a warning; `-Reason` with nothing to accept is ignored with a note. A `test-kit.ps1` case pins it.
-- **Touches:** `close-unit.ps1` (param block ~14-40, ratchet block ~478-490, trailers ~599-607 and the notes after the commit ~617), then `test-kit.ps1` (one new `Test-Case` directly after T30.2's last case - anchor by name; strictly after T30.2, second of the three sequential `test-kit.ps1` edits).
-- **Do:**
-  1. Add `[string]$Reason = ""` to the `param()` block after `$AcceptShrink` (line ~22). Add `$script:shrinkAccepted = $false` before the ratchet block.
-  2. Ratchet block: replace the line `if ($rCode -ne 0 -and $AcceptShrink) { $warns.Add(...) }` (~488) with: when `$rCode -ne 0 -and $AcceptShrink` set `$script:shrinkAccepted = $true` and keep the existing warning text; if `$Reason` is empty ALSO `$warns.Add("shrink accepted with no -Reason - nothing recorded about WHY; re-run with -Reason `"<text>`" next time")`. When `$rCode -eq 0` and `$Reason` is non-empty, `$notes.Add("-Reason ignored: nothing shrank, so there was no shrink to accept")`. Also when the ratchet is skipped or could not run (`$rCode` forced to 0) the same note applies. The `-Reason` text is flattened (collapse whitespace to one space, trim) once into `$reasonText`.
-  3. Trailer: next to the `UX-reviewed` / `Playtested` trailers (~599) add `if ($script:shrinkAccepted -and $reasonText) { $trailers += @('-m', "Shrink-accepted: $reasonText (human)") }` and, when it is added, `$notes.Add("shrink acceptance recorded in the commit (Shrink-accepted:)")` next to the other trailer notes (~617). Each trailer stays its own `-m`; never a here-string.
-  4. Gate log: the clean-close allow line (~569, `Write-GateLog "allow" "clean close: $Id"`) becomes `"clean close: $Id"` plus, when shrink was accepted, ` - shrink accepted: <reasonText or 'no reason given'>` (`Write-GateLog` already flattens and caps at 300 chars). The second allow call (~688) must use the same composed text.
-  5. Existing `-AcceptShrink` calls without `-Reason` behave as before: exit code, baseline lowering and ticking unchanged; only the extra warning is new.
-  6. test-kit case `"S30 AC6: close-unit -AcceptShrink -Reason puts a Shrink-accepted trailer in the commit; -AcceptShrink alone warns; -Reason without a shrink is ignored with a note"`: copy the fixture of `"close-unit REFUSES to close over a shrink, ..."` (git project, TASKS.md with T1.1/T1.2/T1.3, 10 `[Fact]` tests, clean close of T1.1 to record the baseline). Delete half the tests, close T1.2 with `-AcceptShrink -Reason "obsolete suite removed by decision"`: assert exit 0 and `git log -1 --format=%B` matches `Shrink-accepted: obsolete suite removed by decision \(human\)` and `grades\gates-log.jsonl` last line mentions `shrink accepted`. Delete more tests, close T1.3 with `-AcceptShrink` only: exit 0, output matches `no -Reason`, the commit body has NO `Shrink-accepted:`. Then with nothing shrunk, add a TASKS line T1.4 and close it with `-Reason "x"`: exit 0, output matches `-Reason ignored`, no trailer.
-  7. Mutation checks (restore with `git checkout -- <file>`, confirm `git diff --quiet -- <file>`): (i) drop the trailer line in `close-unit.ps1`: the case FAILs on the `Shrink-accepted:` assertion; (ii) drop the no-reason warning: FAILs on `no -Reason`; (iii) drop the ignored-note: FAILs on `-Reason ignored`.
-  8. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `.\test-kit.ps1`.
-- **Acceptance:** full `.\test-kit.ps1` prints `0 failed` with the new case on a PASS line; mutations (i)-(iii) each FAIL the named assertion and the files are restored; the existing case `"close-unit REFUSES to close over a shrink, ..."` still passes unchanged (`-AcceptShrink` without `-Reason` exits 0 and lowers the baseline).
-- **Depends on:** T30.2 (anchor and sequential `test-kit.ps1` edit), T30.1
-- **Refs:** Story S30 Behavior (bullet 5) and AC6; DESIGN R28/R29; style of the trailers `UX-reviewed:` / `Playtested:` in `close-unit.ps1`.
-- **Context:** trailer format is exact: `Shrink-accepted: <reason> (human)`. `-m` arguments are separate array elements appended after `-m $msg` (PS 5.1 mangles `-m @'...'@`). `$warns` and `$notes` are the existing lists printed at the end of the run. `Write-GateLog` in close-unit runs before `git add -A`, so the line lands in the unit's own commit. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S30.md (commit 9fd25b4)
 
 ### [x] T30.4 - test-kit: a converted attribute with every method name kept reports nothing lost in recover-lost (AC7)   (Story S30)
-- **Goal:** a regression test pins that `recover-lost.ps1` (unchanged) reports nothing lost when only the test attribute changes.
-- **Touches:** `test-kit.ps1` only - one new `Test-Case` directly after T30.3's case (anchor by name). Strictly after T30.3 (third sequential `test-kit.ps1` edit). Do not edit `recover-lost.ps1`.
-- **Do:**
-  1. Case `"S30 AC7: recover-lost reports nothing lost when an attribute is converted but every method name stays"`: `if (-not [bool](Get-Command git -ErrorAction SilentlyContinue)) { Skip-Case "git is not installed" }` (NOT `$haveGit`: it is assigned at test-kit.ps1 ~line 6013, so before that line it is `$null` and a `-not $haveGit` guard returns at once, passing the case without running it - found 2026-10-09 in T30.2); sandbox project as in `"recover-lost finds what vanished, and knows MOVED from LOST"` (git init, commit `base`, `$sha`). `tests\A.cs` has 6 `[Fact]` methods `Case1..Case6`; commit; rewrite the file with the same 6 method names marked `[RealIpfsFact]` and add `public class RealIpfsFactAttribute : FactAttribute { }` in a new `tests\Attr.cs`.
-  2. Run `recover-lost.ps1 -ProjectDir $p -Since $sha`: assert exit 0, output matches `nothing named has vanished`, and none of `Case1`..`Case6` appears in a GONE block.
-  3. Mutation check: delete one method (`Case6`) from the rewritten file; the same assertions must FAIL (exit 1, `Case6` reported). This proves the case can fail. Restore the fixture inside the case (it is a sandbox, nothing to `git checkout`).
-  4. Run the full `.\test-kit.ps1`.
-- **Acceptance:** full `.\test-kit.ps1` prints `0 failed` with the new case on a PASS line; the in-case mutation (one method removed) makes `recover-lost` exit 1 and name `Case6`.
-- **Depends on:** T30.3 (anchor; sequential `test-kit.ps1` edit)
-- **Refs:** Story S30 Behavior (last bullet) and AC7; `recover-lost.ps1` `Get-Units` (matches NAMES, attribute prefix ignored).
-- **Context:** `recover-lost.ps1` params used by neighbours: `-ProjectDir`, `-Since <sha>`, `-Restore`; the clean message is `nothing named has vanished`. No behavior change to `recover-lost.ps1` is allowed in this story. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S30.md (commit 27b725f)
 
 ### [x] T30.5 - verify on the real gdn1 repo (read-only ratchet, AC8) and CHANGELOG entry   (Story S30)
-- **Goal:** prove the fix on the field-report repo without changing it, and record the change in `CHANGELOG.md`.
-- **Touches:** `CHANGELOG.md` (edit). Reads, never edits, `D:\projects\GalacticDataNetwork\gdn1`.
-- **Do:**
-  1. Snapshot gdn1 before: `git -C D:\projects\GalacticDataNetwork\gdn1 status --porcelain` and `git -C D:\projects\GalacticDataNetwork\gdn1 rev-parse HEAD`, plus the SHA/hash of `D:\projects\GalacticDataNetwork\gdn1\.claude\.dad-ratchet.json` (its baseline stays 219) and the line count of `grades\gates-log.jsonl`.
-  2. Run `powershell -NoProfile -ExecutionPolicy Bypass -File D:\projects\DrDad\ratchet.ps1 -ProjectDir D:\projects\GalacticDataNetwork\gdn1 -Json` WITHOUT `-Update`. Expect `current.tests` to equal the repo's baseline plus the derived-attribute tests it contains (2026-10-09 observed: baseline 227, +12 = 11 `[RealIpfsFact]` + 1 `[RealIpfsEnvFact]`, current 239; the original field report's 228/219 described an earlier snapshot of gdn1).
-  3. Snapshot after: the `git status --porcelain` output may differ ONLY by the modified `grades/gates-log.jsonl` (the ratchet appends exactly one line via `Write-GateLog`); `HEAD` and the baseline file hash are unchanged and the gates-log gained exactly one line. Report this explicitly. Do not commit, restore or edit anything in gdn1; if anything else differs, STOP and report.
-  4. `CHANGELOG.md`: add an entry at the top in the file's existing style, header `## 0.59.1 - 2026-10-09` (the next patch above the current `VERSION` 0.59.0; do NOT edit the `VERSION` file - the orchestrator releases), under Fixed/Changed: the ratchet counts tests marked by attributes derived from `FactAttribute`/`TheoryAttribute` (transitive, namespace-qualified, `Attribute` suffix, in attribute lists), fails open with a note, `Find-ShrunkFiles` uses the same set, `close-unit -Reason` records a `Shrink-accepted:` trailer with `-AcceptShrink`; mention S30 and the gdn1 228 vs 219 field report. Mention the non-change: `[Fact(Skip=...)]` is still not counted.
-  5. Run the full `.\test-kit.ps1` (ASCII and doc cases included).
-- **Acceptance:** the read-only run reports `tests` = baseline + the number of derived-attribute test lines in gdn1 (observed 227 + 12 = 239); gdn1's `git status --porcelain` differs from before only in `grades/gates-log.jsonl` (one appended line), gdn1's HEAD and baseline file hash are unchanged; `CHANGELOG.md` contains `Shrink-accepted` and `0.59.1`; the full `.\test-kit.ps1` prints `0 failed`.
-- **Depends on:** T30.1, T30.2, T30.3, T30.4
-- **Refs:** Story S30 AC8, AC9 and Dev notes (the gates-log line must be mentioned in the report); CHANGELOG 0.59.0 for style.
-- **Context:** gdn1's own baseline stays 219 until its owner re-runs `ratchet.ps1 -Update` or does a clean `close-unit` there; that is expected and not a failure. Running ratchet.ps1 without `-Update` and without a baseline mismatch exits 0 or 1 by comparison with 219 (228 > 219 is fine, exit 0). This is a build task, not a test-kit case: the suite must never touch gdn1. ASCII only.
+- archived: docs/archive/TASKS-S30.md (commit 76f29b8)
 
 ### [x] T31.1 - test-kit: hoist `$haveGit`, convert the 17 vacuous guards to Skip-Case, add the static guard test, park the 7 failing cases behind visible temporary skips   (Story S31)
-- **Goal:** `$haveGit` exists before any case runs, a missing git is counted SKIP (not PASS), a static test forbids reading a variable in a Test-Case guard above its first assignment, and the suite is green while the 7 formerly hidden failures wait for triage.
-- **Touches:** `test-kit.ps1` only.
-- **Do:**
-  1. FIRST, before editing anything, get the real failure list: from a child shell run `powershell -NoProfile -Command '$haveGit = $true; & D:\projects\DrDad\test-kit.ps1' > "$env:TEMP\s31-before.txt" 2>&1` (output under %TEMP%, NEVER under the repo; takes ~8 min). Record in this task's Context (a short "Observed" line, edit TASKS.md in place) the FAIL lines and the pass/fail/skip totals. Expected: the 7 cases named below fail, 266 passed.
-  2. Move the line `$haveGit = [bool](Get-Command git -ErrorAction SilentlyContinue)` (currently ~6111, under `Write-Host "-- scripts --"`) to the top of the file, right after `$kit = $PSScriptRoot` / the `$script:` counters (before `function Test-Case`), with a one-line comment: assigned here because 17 cases above the old position read it and saw `$null`. Delete the old assignment line.
-  3. The 17 early guards are the lines `  if (-not $haveGit) { return }` that sat ABOVE the old assignment (~225, 2162, 2197, 2545, 2602, 2660, 2972, 3571, 3641, 3703, 3804, 3846, 4033, 4093, 5202, 5341, 5913; line numbers drift - find them by the text and by being above the old position). Replace each with `  if (-not $haveGit) { Skip-Case "git is not installed" }`. Do not change anything else in those cases. The ~2706 case already has an inline Get-Command check: leave it. Guards below the old position that already say `Skip-Case "git not available"` stay; the other `return` guards below it (~6236, 6425 ... 7820) are NOT part of this task (they worked) - but converting those too is allowed only if it is the identical one-line change; if unsure leave them.
-  4. Temporary parking: as the FIRST statement in each of the 7 failing cases (names in Context), add `Skip-Case "S31 triage pending: <T-id>"` with the owning task id: recover-lost -> T31.2; dad-guard -> T31.3; close-unit shrink -> T31.4; ux-agent -> T31.5; playtest -> T31.6; doc-stats hand-ticked -> T31.7; bank new work -> T31.8. Add a comment `# S31 TEMPORARY - remove with <T-id>` on the same line.
-  5. New static case `"no Test-Case guard reads a variable before it is first assigned (S31)"` placed with the other static cases (after `"all .ps1 parse"`'s neighbours, before `-- scripts --`): parse `test-kit.ps1` with `[System.Management.Automation.Language.Parser]::ParseFile`; collect every top-level `AssignmentStatementAst` to a plain `$name` (script scope, not inside a Test-Case scriptblock) with its `StartLineNumber`; for every `IfStatementAst` that is a direct statement of a Test-Case body whose condition is `-not $name` (or `!$name`) and whose body is a bare `return`, FAIL when `$name` has no top-level assignment on a line `<=` the guard's line (or none at all), naming the case, variable and lines. The check must also be runnable on a text so the mutation can be tested: put the logic in a function `Find-EarlyGuardViolations([string]$text)` returning the list, and have the case call it on the real file and assert the list is empty.
-  6. In the SAME case, mutation check on a seeded violation: call `Find-EarlyGuardViolations` on a small inline string `Test-Case "x" { if (-not $zzz) { return } }` followed on a later line by `$zzz = 1`, and Assert it reports exactly one violation; call it on the same text with the assignment first and Assert zero.
-  7. Re-run the full suite (child shell, output to %TEMP%). Expected: `0 failed`, skipped = 7 (the temporary parks), the 17 converted cases show PASS (they now really run) or, if one of them FAILS and is not one of the 7, STOP and record it as a new open question rather than weakening it.
-- **Acceptance:** with git installed the full `.\test-kit.ps1` prints `0 failed` and 7 SKIP lines each reading `S31 triage pending: T31.<n>`; the new static case PASSes on the real file and its seeded-violation check proves it can fail; `Select-String -Path test-kit.ps1 -Pattern '^\$haveGit ='` finds exactly one assignment and it is above `function Test-Case`.
-- **Depends on:** T30.5 (S30 is closed; T30.3/T30.4 add cases in the same file)
-- **Refs:** Story S31 Behavior bullets 1-3 and AC1, AC2 (partly), AC3 (list); S21 (skip-aware summary, `Skip-Case`).
-- **Context:** the 7 failing cases, each with its first failing message (from QA's `$haveGit = $true` run): (1) `"dad-guard BLOCKS unverified code and clears after close-unit"` ~2194 - close-unit failed in the fixture; (2) `"recover-lost finds what vanished, and knows MOVED from LOST"` ~2596 - loss not detected; (3) `"close-unit REFUSES to close over a shrink, and only ratchets on success"` ~2971 - "Could not find any evidence tests ran ... No test count in the output"; (4) `"a visible surface passes through ux-agent -> ui-agent, and close-unit records it (-UxReviewed)"` ~3619 - no WARN on a surface change with no UX pass; (5) `"an experience unit is playtested (playtest-agent -> human), and close-unit records it (-Playtested)"` ~3683 - no WARN on experience code with no playtest; (6) `"doc-stats flags a hand-ticked task committed WITHOUT close-unit (doc-only commit, wrong shape)"` ~4088 - not flagged; (7) `"close-unit REFUSES to bank new work under an already-closed id"` ~5197 - the correct id was refused too. `Skip-Case` throws `__DAD_SKIP__:<reason>`; call it BEFORE any try/catch of the case (see the helper's comment). `Test-Case` counts a bare `return` as PASS - that is the bug. `Assert` takes a condition and a message. Never run the suite with output inside the repo. ASCII only, PowerShell 5.1. Observed (step 1, `$haveGit = $true` run, ~8 min): exactly the 7 cases above FAIL and nothing else - "== 268 passed, 7 failed, 0 skipped ==" (268 = the 266 estimate plus two cases added since). First messages matched the list: close-unit failed in the fixture; loss was not detected; "No test count in the output"; no WARN (ux); no WARN (playtest); wrong-shape tick not flagged; correct id refused too.
+- archived: docs/archive/TASKS-S31.md (commit 756eb0c)
 
 ### [x] T31.2 - recover-lost: a method signature must not span lines past a complete `)`; regression with empty-bodied methods; un-park case (2)   (Story S31)
-- **Goal:** `recover-lost.ps1` reports a deleted method whose body is empty (`public void Case3() { }`), and the case "recover-lost finds what vanished, and knows MOVED from LOST" runs and passes again. Verdict for this case: PRODUCT.
-- **Touches:** `recover-lost.ps1` (the first entry of `$unitPatterns`, the "C#/Java/TS method" pattern, ~line 68), then `test-kit.ps1` (remove the temporary skip in the case at ~2596; add one new `Test-Case` directly after it, anchored by name).
-- **Do:**
-  1. Read first (defect confirmed by reading): the method pattern ends `\s*\([^;]*\)\s*(?:where[^{]*)?\{`. `[^;]` also matches newlines, so in a file of `[Fact] public void CaseN() { }` methods with no `;` between them the first match runs from the `(` of `Case1` to the LAST `)` in the file and only `Case1` is recorded as a unit. Deleting `Case3` printed "nothing named has vanished." and exit 0.
-  2. Change ONLY the parameter-list part of that pattern so the list cannot contain `{`, `}` or `;`: `\([^;{}]*\)`. A signature whose parameters span several lines (no braces or semicolons inside) must still match; a `)` followed by `{` on the same signature still ends it. Keep the leading attribute/modifier/return-type parts and the other 7 patterns untouched. If a default-value parameter with braces (e.g. `new T { }`) would no longer match, accept that and note it as a one-line comment on the pattern.
-  3. Remove the `Skip-Case "S31 triage pending: T31.2"` line from case (2). If the case still fails after the product fix, work out why from its fixture before touching it and record a FIXTURE verdict in the report; do not weaken an assertion.
-  4. New case `"S31 AC4: recover-lost reports a deleted method with an EMPTY body as GONE"`: `if (-not $haveGit) { Skip-Case "git is not installed" }`; sandbox project (git init, user.name/user.email set locally, as the neighbours do); `tests\A.cs` with `public class T {` then six lines `    [Fact] public void Case1() { }` ... `Case6() { }` (NO `;` anywhere in the file) then `}`; commit `base`, record `$sha`; delete the `Case3` line and `git add -A`/commit or leave unstaged exactly as the neighbour case does; run `recover-lost.ps1 -ProjectDir $p -Since $sha`. Assert exit 1 and the output names `Case3` in a GONE block and does not say `nothing named has vanished`.
-  5. Mutation check (inside the case or by hand, report which): temporarily restore the old `[^;]*` in `recover-lost.ps1`, run the new case, confirm it FAILs on the `Case3` assertion, then `git checkout -- recover-lost.ps1`-style restore the fix (the fix is uncommitted at that point, so save a copy of the fixed pattern first or re-apply it) and confirm `git diff` shows only the intended pattern change.
-  6. Run the full `.\test-kit.ps1` (output to %TEMP%): every existing recover-lost case (including the S30 AC7 case) still passes.
-- **Acceptance:** the new case PASSes and FAILs under the old pattern (mutation); the formerly parked case (2) PASSes; full suite `0 failed`, one fewer temporary skip (6 SKIP remain, all `S31 triage pending`).
-- **Depends on:** T31.1
-- **Refs:** Story S31 Context ("CONFIRMED PRODUCT DEFECT"), Behavior bullet 3, AC4; DESIGN R29.
-- **Context:** `Get-Units` in `recover-lost.ps1` applies every `$unitPatterns` regex with `[regex]::Matches` over the whole file text and records group 1 (the name); a name present in the base file and absent everywhere now is reported GONE. Keyword names (`if|for|foreach|while|switch|catch|using|lock|return|new|get|set|do|else|try`) are filtered. The clean message is `nothing named has vanished`. The S30 AC7 fixture uses bodies containing `;` on purpose (it passes under the bug); this task's fixture must not. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit a318199)
 
 ### [x] T31.3 - triage case (1): "dad-guard BLOCKS unverified code and clears after close-unit"   (Story S31)
-- **Goal:** the case runs for real and passes; a verdict (FIXTURE or PRODUCT) is decided and reported.
-- **Touches:** `test-kit.ps1` (the case at ~2194; remove its temporary skip), and ONLY if the verdict is PRODUCT the one script proven wrong (`close-unit.ps1` or `dad-guard.ps1`).
-- **Do:**
-  1. Remove the `Skip-Case "S31 triage pending: T31.3"` line. Run just this case's logic (copy it to a scratch script under `_tmp\` or run the full suite to %TEMP%) and read the exact failing message ("close-unit failed in the fixture"): re-run the fixture's close-unit call by hand in a sandbox and capture its output.
-  2. Decide the verdict. Expected FIXTURE: close-unit now requires the Test command in the project's CLAUDE.md to print a parseable test count; give the fixture a Test command that prints one (for example `echo 5 passed`-style output in the format the runner parser accepts - read how the S30/S28-era neighbours such as `"close-unit REFUSES to close over a shrink, ..."` build theirs) and keep the case's intent and assertions (dad-guard blocks unverified code; clears after close-unit) unchanged. PRODUCT only if close-unit/dad-guard misbehave on a CORRECT fixture; then fix the script, keep the assertion, and add a regression `Test-Case` plus a mutation check.
-  3. Mutation check for the case: revert the fix (or break the guard-clearing path) and confirm the case FAILs, then restore.
-  4. Run the full `.\test-kit.ps1` (output to %TEMP%).
-- **Acceptance:** this case PASSes (not SKIP); full suite `0 failed`; skipped count one lower than after T31.2; the report states `case (1): FIXTURE|PRODUCT - <one line why>`.
-- **Depends on:** T31.1, T31.2
-- **Refs:** Story S31 Behavior bullet 3, AC3, AC4; S31 Context: likely common cause with cases 3, 4, 5, 7 (fixture predates "the Test command must print a parseable test count").
-- **Context:** `close-unit.ps1` refuses to close when the project's CLAUDE.md Test command exists but its output has no parseable test count ("No test count in the output"); a case may be weakened only with a recorded human decision. Fixtures are built under `New-Sandbox` (never touch a real project). ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit 4685431)
 
 ### [x] T31.4 - triage case (3): "close-unit REFUSES to close over a shrink, and only ratchets on success"   (Story S31)
-- **Goal:** the case runs for real and passes; verdict decided and reported.
-- **Touches:** `test-kit.ps1` (the case at ~2971; remove its temporary skip), and ONLY for a PRODUCT verdict the one script proven wrong.
-- **Do:**
-  1. Remove the `Skip-Case "S31 triage pending: T31.4"` line. Reproduce: the observed failure is close-unit saying "Could not find any evidence tests ran ... No test count in the output" - the fixture's Test command prints no count.
-  2. Decide the verdict. Expected FIXTURE: make the fixture's Test command print a count the parser accepts, consistent with the number of `[Fact]` lines in the fixture so the ratchet baseline and shrink logic still operate as the case asserts; keep every assertion (refuses over a shrink; baseline only moves on success; `-AcceptShrink` lowers it). PRODUCT only if a correct fixture still misbehaves: fix the script and add its own regression case + mutation check.
-  3. Mutation check: disable the shrink refusal in `close-unit.ps1` (or break the ratchet update) and confirm the case FAILs, restore with `git checkout -- close-unit.ps1`, confirm `git diff --quiet -- close-unit.ps1`.
-  4. Make sure the S30 AC6 case (copies this case's fixture per its task text) still passes, then the full `.\test-kit.ps1` (output to %TEMP%).
-- **Acceptance:** this case PASSes (not SKIP); full suite `0 failed`; one fewer temporary skip; report line `case (3): FIXTURE|PRODUCT - <why>`.
-- **Depends on:** T31.1, T31.3
-- **Refs:** Story S31 AC3, AC4; S30 AC6 (same fixture family); DESIGN R28.
-- **Context:** the exact first message was "Could not find any evidence tests ran ... No test count in the output". Neighbouring S30 cases show how a passing count is produced. Assertions are never deleted or weakened without a recorded human decision. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit 19528ff)
 
 ### [x] T31.5 - triage case (4): "a visible surface passes through ux-agent -> ui-agent, and close-unit records it (-UxReviewed)"   (Story S31)
-- **Goal:** the case runs for real and passes; verdict decided and reported.
-- **Touches:** `test-kit.ps1` (the case at ~3619; remove its temporary skip), and ONLY for a PRODUCT verdict `close-unit.ps1`.
-- **Do:**
-  1. Remove the `Skip-Case "S31 triage pending: T31.5"` line. Observed failure: no WARN on a surface change with no UX pass. First check whether close-unit aborted earlier (for example on "No test count in the output") before it ever reached the UX check - if so the verdict is FIXTURE (give the fixture a parseable test count, same fix as T31.3/T31.4).
-  2. If close-unit does run to the UX check and still prints no WARN for a changed visible surface (a UI file under the paths close-unit treats as a surface) with no `-UxReviewed`, read the surface-detection code in `close-unit.ps1`, decide PRODUCT or FIXTURE (stale file name / extension in the fixture), fix, keep the assertions (WARN without `-UxReviewed`; `UX-reviewed:` trailer recorded with it).
-  3. Mutation check: drop the surface WARN (or the trailer) in `close-unit.ps1`, confirm the case FAILs, restore with `git checkout --` and `git diff --quiet`.
-  4. Run the full `.\test-kit.ps1` (output to %TEMP%).
-- **Acceptance:** this case PASSes (not SKIP); full suite `0 failed`; one fewer temporary skip; report line `case (4): FIXTURE|PRODUCT - <why>`; a PRODUCT verdict comes with its own regression case.
-- **Depends on:** T31.1, T31.4
-- **Refs:** Story S31 AC3, AC4; style of the `UX-reviewed:` trailer in `close-unit.ps1`.
-- **Context:** the story's likely cause for cases 1, 3, 4, 5, 7 is a fixture that predates close-unit's rule that the Test command must print a parseable test count. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit aa12ccd)
 
 ### [x] T31.6 - triage case (5): "an experience unit is playtested (playtest-agent -> human), and close-unit records it (-Playtested)"   (Story S31)
-- **Goal:** the case runs for real and passes; verdict decided and reported.
-- **Touches:** `test-kit.ps1` (the case at ~3683; remove its temporary skip), and ONLY for a PRODUCT verdict `close-unit.ps1`.
-- **Do:**
-  1. Remove the `Skip-Case "S31 triage pending: T31.6"` line. Observed failure: no WARN on experience code with no playtest. Same procedure as T31.5: first check whether close-unit stopped earlier on the missing test count (FIXTURE, same fixture fix), else read the experience-code detection in `close-unit.ps1` and decide.
-  2. Keep the assertions (WARN when an experience unit closes without `-Playtested`; the `Playtested:` trailer is recorded with it).
-  3. Mutation check: drop the playtest WARN or trailer, confirm the case FAILs, restore with `git checkout --` and `git diff --quiet`.
-  4. Run the full `.\test-kit.ps1` (output to %TEMP%).
-- **Acceptance:** this case PASSes (not SKIP); full suite `0 failed`; one fewer temporary skip; report line `case (5): FIXTURE|PRODUCT - <why>`; a PRODUCT verdict comes with its own regression case.
-- **Depends on:** T31.1, T31.5
-- **Refs:** Story S31 AC3, AC4; the `Playtested:` trailer in `close-unit.ps1`.
-- **Context:** same likely common cause as T31.5. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit 3b4f8c7)
 
 ### [x] T31.7 - triage case (6): "doc-stats flags a hand-ticked task committed WITHOUT close-unit (doc-only commit, wrong shape)"   (Story S31)
-- **Goal:** the case runs for real and passes; verdict decided and reported. This one may be a real defect in `doc-stats.ps1`.
-- **Touches:** `test-kit.ps1` (the case at ~4088; remove its temporary skip), and ONLY for a PRODUCT verdict `doc-stats.ps1`.
-- **Do:**
-  1. Remove the `Skip-Case "S31 triage pending: T31.7"` line. Observed failure: the hand-ticked task is not flagged. Build the fixture by hand in a sandbox (git project, TASKS.md with a task, commit it, hand-tick `[x]`, commit a doc-only change with a message that does not match close-unit's `T<n>.<n>: ...` shape) and run `doc-stats.ps1` on it; find in `doc-stats.ps1` the check that compares a ticked task against its closing commit and see why it stays silent (commit-message shape, id matching, how far back it looks, an ordering of git log).
-  2. Decide: FIXTURE (the case does not create the condition the check looks for - correct the fixture, assertion unchanged) or PRODUCT (the check misses a genuine hand-tick - fix `doc-stats.ps1`, keep the assertion, add a regression case if the existing case cannot serve as one, plus a mutation check).
-  3. Mutation check: disable the hand-tick check in `doc-stats.ps1` (or alter the commit shape in the fixture to a valid close-unit one), confirm the case FAILs, restore with `git checkout --` and `git diff --quiet`.
-  4. Run the full `.\test-kit.ps1` (output to %TEMP%); other doc-stats cases still pass.
-- **Acceptance:** this case PASSes (not SKIP); full suite `0 failed`; one fewer temporary skip; report line `case (6): FIXTURE|PRODUCT - <why>`.
-- **Depends on:** T31.1, T31.6
-- **Refs:** Story S31 Context (cases 2 and 6 "may be real defects"), AC3, AC4.
-- **Context:** the case name states the expected condition: a task ticked by hand, committed in a doc-only commit that did NOT go through close-unit, "wrong shape" -> doc-stats must flag it. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit becb33b)
 
 ### [x] T31.8 - triage case (7): "close-unit REFUSES to bank new work under an already-closed id"   (Story S31)
-- **Goal:** the case runs for real and passes; verdict decided and reported.
-- **Touches:** `test-kit.ps1` (the case at ~5197; remove its temporary skip), and ONLY for a PRODUCT verdict `close-unit.ps1`.
-- **Do:**
-  1. Remove the `Skip-Case "S31 triage pending: T31.8" ` line. Observed failure: the correct id was refused too, i.e. the positive half of the case (a close under a fresh, correct id) did not succeed. Run that half by hand and read close-unit's output: if it is "No test count in the output" the verdict is FIXTURE (same fix as T31.3/T31.4); otherwise read the already-closed-id check in `close-unit.ps1` and decide.
-  2. Keep both assertions: refuse under the already-closed id; accept under the correct id.
-  3. Mutation check: remove the already-closed-id refusal in `close-unit.ps1`, confirm the case FAILs, restore with `git checkout --` and `git diff --quiet`.
-  4. Run the full `.\test-kit.ps1` (output to %TEMP%); the suite should now show NO `S31 triage pending` skip.
-- **Acceptance:** this case PASSes (not SKIP); full suite `0 failed` and `0 skipped` on a machine with git; report line `case (7): FIXTURE|PRODUCT - <why>`.
-- **Depends on:** T31.1, T31.7
-- **Refs:** Story S31 AC3, AC4, AC5.
-- **Context:** likely common cause per the story: the fixture predates the parseable-test-count rule. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit 6459a29)
 
 ### [x] T31.9 - S31 final checks: a PATH without git yields SKIP not PASS (AC2), totals (AC5), CHANGELOG entry, verdict summary   (Story S31)
-- **Goal:** prove the guards now skip honestly, the totals meet AC5, and the change is recorded.
-- **Touches:** `CHANGELOG.md` (edit), `test-kit.ps1` only if the AC2 check becomes a case (see Do 1).
-- **Do:**
-  1. AC2: add (or run once by hand and report) a check that with git absent from PATH the 17 formerly vacuous cases report SKIP. Preferred as a case `"S31 AC2: with no git on PATH the formerly vacuous cases report SKIP, not PASS"`: run `powershell -NoProfile -Command` with `$env:Path` reduced to `$env:SystemRoot\System32;$env:SystemRoot` (verify with `Get-Command git` returning nothing in that child), a SMALL extract is enough - do not run the 8-minute suite recursively: in the child dot-source nothing; instead assert statically that the 17 guard lines now read `Skip-Case "git is not installed"` (count of that text >= 17) and run one converted case's logic in the child to show a `SKIP` line. If a recursive run would exceed a minute, do the full run by hand once with the stripped PATH (output to %TEMP%) and record the SKIP count in the report instead of adding a case.
-  2. AC5: run the full `.\test-kit.ps1` on this machine (output to %TEMP%): `0 failed`, `0 skipped`, passed count >= pre-fix count (the T31.1 Observed line) plus the cases added in T31.1 (1), T31.2 (1) and any added by PRODUCT fixes. Record the numbers.
-  3. `CHANGELOG.md`: add at the top, in the file's style, `## 0.59.2 - 2026-10-09` (the next patch above the current `VERSION` 0.59.1; do NOT edit `VERSION` - the orchestrator releases): Fixed - 17 test-kit cases whose `$haveGit` guard ran before the variable existed (passed without running) now run, a missing git is counted SKIP; a static test prevents a recurrence; `recover-lost` no longer misses deleted methods with empty bodies (method pattern no longer spans lines); the fixture/product verdicts of the 7 formerly hidden failures (one line each, from T31.2..T31.8). Mention S31.
-  4. In the task report list the 7 verdicts exactly as `case (n): FIXTURE|PRODUCT - why` so the orchestrator can paste them into the story's Dev notes (this task does NOT edit STORIES.md).
-- **Acceptance:** `CHANGELOG.md` contains `0.59.2` and `S31`; the full `.\test-kit.ps1` prints `0 failed`, `0 skipped`; the no-git evidence shows SKIP lines (not PASS) for converted cases; the 7 verdicts are listed in the report.
-- **Depends on:** T31.1, T31.2, T31.3, T31.4, T31.5, T31.6, T31.7, T31.8
-- **Refs:** Story S31 AC2, AC3, AC5 and Dev notes.
-- **Context:** `VERSION` is 0.59.1 and `CHANGELOG.md` already has a 0.59.1 section (S30). The skip-aware summary counts `Skip-Case` outcomes as SKIP (S21). Keep the run's output out of the repo. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S31.md (commit 75d0137)
 
 ### [x] T32.1 - test-kit: convert the 15 remaining bare `if (-not $haveGit) { return }` guards to `Skip-Case`, raise the S31 AC2 count   (Story S32)
-- **Goal:** a missing git makes every git-dependent case report SKIP instead of a silent PASS.
-- **Touches:** `test-kit.ps1` only.
-- **Do:**
-  1. Find the guards by text: `Select-String -Path test-kit.ps1 -Pattern 'if \(-not \$haveGit\) \{ return \}'`. Expect exactly 15 hits (near lines 6373, 6562, 6594, 6629, 6651, 6748, 6793, 6833, 6871, 6899, 6970, 7011, 7873, 7908, 7957; numbers drift).
-  2. Replace each, in place and on its own line, with `if (-not $haveGit) { Skip-Case "git is not installed" }`. Keep the indentation and any trailing comment. Change NOTHING else in those cases; remove no case and weaken no assertion.
-  3. In the case `"S31 AC2: with no git on PATH the formerly vacuous cases report SKIP, not PASS"` (near line 159) raise the threshold `Assert ($n -ge 17) "expected >= 17 converted git guards, found $n"` to the real new total and update the message text to match. Before this task the file holds 23 occurrences of `Skip-Case "git is not installed"`, so the new total should be 38 (23 + 15): count again after the edit (`([regex]::Matches($src, [regex]::Escape('Skip-Case "git is not installed"'))).Count`) and use the number you actually find. Leave the stand-in child run (git-free PATH reports SKIP, and the old `return` shape counts PASS) untouched.
-  4. Do NOT touch the guards that already read `Skip-Case "git not available"` (two cases, near lines 6465 and 6499) or the `if ($haveGit) {` blocks inside cases (near lines 6274 and 6716); they are not bare returns.
-- **Acceptance:** `Select-String -Path test-kit.ps1 -Pattern 'if \(-not \$haveGit\) \{ return \}'` finds nothing (S32 AC1); the S31 AC2 case asserts `-ge 38` (or the real recounted total) and PASSes, including its git-free-PATH stand-in (AC3); the full `.\test-kit.ps1` (output to %TEMP%) prints `0 failed`, `0 skipped` on a machine with git, and the passed count equals the pre-change count (no cases added or removed) (AC4). The report lists the 15 converted line numbers and states the new threshold.
-- **Depends on:** T31.9
-- **Refs:** Story S32 AC1, AC3, AC4; `grades/S31_GRADE.md` suggestion 1; S21 Behavior 4.
-- **Context:** `$haveGit` is assigned once at the top of `test-kit.ps1` (line ~28), so these guards read a real value; they were left as `return` by S31 T31.1, which converted only the 17 guards that sat above the assignment. `Skip-Case` is the suite's helper that counts a SKIP (S21). ASCII only, PowerShell 5.1. A case run without git must not return silently.
+- archived: docs/archive/TASKS-S32.md (commit 870d188)
 
 ### [x] T32.2 - test-kit: static check fails a Test-Case whose guard is a bare `return` on a prerequisite flag (`$have*`)   (Story S32)
-- **Goal:** a future case cannot reintroduce a silent-PASS `if (-not $haveX) { return }` guard.
-- **Touches:** `test-kit.ps1` only (extend `Find-EarlyGuardViolations`, near line 97, or add a sibling function `Find-BareFlagReturnViolations([string]$text)` next to it; plus extend the case `"no Test-Case guard reads a variable before it is first assigned (S31)"`, near line 147, or add a case right after it).
-- **Do:**
-  1. The existing function already walks each top-level `Test-Case` script block and recognises a top-level statement `if (-not $v) { return }` (also `!$v`; body one bare `return`). Reuse that recognition. Add a second finding: when the variable name matches `^have[A-Z]` (that is `$haveGit`, and any similar `$have*` flag), report `"<case name> line <n>: bare return on prerequisite flag $<name>; use Skip-Case so a missing prerequisite counts SKIP"`. Report it whether or not the variable is assigned above (a plain `$haveGit` guard is exactly what this finds). Keep the existing "read before assigned" findings unchanged.
-  2. Decision already made from the file: `$haveGit` is the only script-level `$have*` flag assigned in `test-kit.ps1` (line ~28). `$haveCopilot` is assigned INSIDE one case (near line 1946) and its guard is a compound condition (`if (-not ((Test-Path $hookFile) -or $haveCopilot)) { return }`), not a bare `-not $flag`, so the check does not match it; leave that case as is and add a short comment at the new check saying so. The non-flag optional-tool guards (`Get-Command python|dotnet|ollama`, `$LASTEXITCODE`) are likewise out of this story; mention them in the same comment as deliberately not covered. After step 1, if the detector reports ANY real-file hit of the new kind (none is expected after T32.1), convert that guard to `Skip-Case "<reason>"` in this task (do not exempt silently) and list it in the report.
-  3. In the test case (extend the S31 one or add `"no Test-Case uses a bare return on a prerequisite flag (S32)"`): assert the real file has zero findings of the new kind, then run mutation checks on inline strings: (a) `"Test-Case `"x`" { if (-not `$haveGit) { return } }`n"` reports exactly 1 finding, (b) the `!` form `if (!`$haveGit) { return }` reports exactly 1, (c) `"Test-Case `"x`" { if (-not `$haveGit) { Skip-Case `"git is not installed`" } }`n"` reports 0, (d) a non-flag variable such as `if (-not `$zzz) { return }` assigned first (`"`$zzz = 1`nTest-Case ..."`) reports 0 of the new kind. Count only the new kind in these assertions (match on `bare return on prerequisite flag`) so the S31 findings do not interfere.
-  4. Do not remove or weaken the existing S31 assertions, and do not change the S31 AC2 count from T32.1.
-- **Acceptance:** the new/extended case PASSes on the real file (AC2) and its mutations (a) and (b) each report exactly one finding while (c) and (d) report none; temporarily reverting one converted guard in a scratch copy of the text makes the check fail (shown by mutation (a)); the full `.\test-kit.ps1` (output to %TEMP%) prints `0 failed`, `0 skipped`, and the passed count equals the T32.1 count plus 0 or 1 (1 only if a new case was added) (AC4).
-- **Depends on:** T32.1
-- **Refs:** Story S32 AC2, AC4; Behavior bullet 2; S31 T31.1 (`Find-EarlyGuardViolations`).
-- **Context:** per the story, a missing prerequisite must be a SKIP, never a return. The existing detector inspects only guards that are TOP-LEVEL statements of a `Test-Case` body (known limit recorded in S31 verdicts); keep it that way, do not widen to nested guards. The detector takes TEXT so a seeded violation can be tested. Build mutation strings from backtick-escaped pieces so this file does not contain a literal bare guard that the check would read as real (a here-string or double-quoted string is not an AST statement, so it is safe, but verify the real-file assertion is still zero). ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S32.md (commit 3474331)
 
 ### [x] T33.1 - test-kit: wide-snapshot by-hand run of `install.ps1 -Cloud -CopilotCli`, then factor a shared `Run-Install` helper out of the S29 sandbox case   (Story S33)
-- **Goal:** the first run of the new flag combination is proven harmless to the real machine BY HAND, and only then does `test-kit.ps1` get a shared sandbox-install helper that T33.2 and T33.3 reuse.
-- **Touches:** `test-kit.ps1` only (step 2 below). Step 1 writes nothing in the repo; its scratch notes go under `%TEMP%` or `_tmp/`.
-- **Do:**
-  1. BY-HAND protocol (as T29.9 did). Run it once in PowerShell. Record BEFORE: USER `Path`, `DAD_HOME`, `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_KEEP_ALIVE` (all `[Environment]::GetEnvironmentVariable(name,'User')`); SHA1 of `$env:USERPROFILE\.claude\settings.json` and of `~/.bashrc` (or ABSENT); `git config --global --list`; `npm ls -g --depth=0`; a recursive listing of `$env:USERPROFILE\.copilot` (or ABSENT); a listing of `D:\Tools\DrDad`; and `git status --short` in the kit repo. Then create `$base = Join-Path $env:TEMP "dad-s33-<random>"` with `home` and `machine` under it; set `USERPROFILE` and `HOME` to `<base>\home`, `DAD_INSTALL_SANDBOX` to `<base>\machine`, and `PATH` to `$env:SystemRoot\System32;$PSHOME` (so `Have copilot` is false); run ONLY `powershell -NoProfile -ExecutionPolicy Bypass -File D:\projects\DrDad\install.ps1 -Cloud -CopilotCli -Yes` in that environment (restore the env vars after). NEVER run `install.ps1` without all three sandbox variables set under `%TEMP%`; abort if any is unset. Record AFTER the same items and compare. Expect `<base>\home\.copilot\hooks\dad.json` to exist, the output to contain `== 9) Install GitHub Copilot CLI hooks ==` and `[warn] 'copilot' not on PATH`, and `<base>\machine\machine-env.txt` to exist.
-  2. ONLY IF every BEFORE and AFTER item is identical (otherwise STOP and report the difference; change nothing in `test-kit.ps1`): factor the sandbox helper. In `test-kit.ps1`, directly BEFORE the case `"S29 AC1/AC2: a real install.ps1 run in a sandbox profile honors C6 ..."` (anchor by name) add a script-level function `Invoke-SandboxInstall([string]$Home, [string]$Machine, [string[]]$Flags)` and `Get-RealMachineSnapshot()` (rename the first parameter to avoid clobbering the automatic `$HOME`, for example `$SandboxHome`). `Invoke-SandboxInstall` is the existing `$runInstall` body unchanged in behavior: Assert both paths start with `$env:TEMP`, save `USERPROFILE`/`HOME`/`DAD_INSTALL_SANDBOX`/`PATH`, set them (`USERPROFILE`=`HOME`=home, `DAD_INSTALL_SANDBOX`=machine, `PATH`=`$env:SystemRoot\System32;$PSHOME`), Assert they are set, run `& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "install.ps1") @Flags -Yes 2>&1 | Out-String`, restore all four in `finally`, and ALSO set `$script:LastInstallExit = $LASTEXITCODE` before restoring. `Get-RealMachineSnapshot` is the existing `$snap` block extended with: SHA1 of `$env:USERPROFILE\.claude\settings.json`, of `.bashrc`, and a sorted `FullName|Length` listing of the real `$env:USERPROFILE\.copilot` (or `ABSENT`) as one string under key `.copilot`; return the ordered hashtable. Then make the S29 case call these two instead of its local `$runInstall`/`$snap`: replace `$runInstall` with a small scriptblock that forwards to `Invoke-SandboxInstall $h $m $flags` and `$snap` with `{ Get-RealMachineSnapshot }`, leaving EVERY assertion and message of that case unchanged. Keep the S29 case's name.
-  3. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `.\test-kit.ps1` (output to `%TEMP%`).
-- **Acceptance:** the by-hand run's BEFORE and AFTER match on every recorded item, and the report shows the two snapshots side by side; the S29 sandbox case still PASSes with the same assertion messages (`git diff` shows only the helper extraction); the full `.\test-kit.ps1` prints `0 failed` and the passed count equals the pre-change count (no case added or removed).
-- **Depends on:** T32.2
-- **Refs:** Story S33 Behavior bullet 1 and Dev notes; `grades/S29_GRADE.md` suggestion 2; T29.9 (the protocol and the case being refactored); `docs/DESIGN.md` C6 invariants (i), (ii), (v).
-- **Context:** `install.ps1` line ~354 `if ((Have copilot) -or $CopilotCli)` runs the Copilot section and line ~368 `if ($CopilotCli)` writes `<USERPROFILE>\.copilot\hooks\dad.json`; the `npm install -g @github/copilot` update path is skipped when `$sandbox` is set (the `DAD_INSTALL_SANDBOX` seam), and with a narrowed PATH `Have copilot` is false so `-CopilotCli` alone triggers the section. NEVER run `install.ps1` outside the seam with any flag. Never touch `D:\projects\GalacticDataNetwork\gdn1`. Do not mutate any branch so it reaches the real `SetEnvironmentVariable` (human decision 2026-10-07). `Test-Case` sets `$ErrorActionPreference = "Continue"`. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S33.md (commit 14b5bbf)
 
 ### [x] T33.2 - test-kit: three sandbox cases run the real `install.ps1` with `-Cloud`, `-Local`, `-Hybrid` each plus `-CopilotCli`   (Story S33)
-- **Goal:** `-CopilotCli` is proven additive for every backend mode: the Claude Code `settings.json` mode matches the same run without it, and the Copilot hooks file is written with the placeholder rewritten.
-- **Touches:** `test-kit.ps1` only - new `Test-Case`s directly after the S29 sandbox case (anchor by name). Do not edit existing cases.
-- **Do:**
-  1. Add one case per mode, named `"S33 AC1: install.ps1 -Cloud -CopilotCli in a sandbox profile ..."`, `"... -Local -CopilotCli ..."`, `"... -Hybrid -CopilotCli ..."` (finish each name with `leaves the Claude settings mode unchanged and writes .copilot\hooks\dad.json`). Share the body through a function `Test-CopilotWithMode([string]$Mode)` defined just before the first case so the three cases are one line each.
-  2. Body: `$sb = New-Sandbox`; two profile pairs under it: `home0`/`machine0` (baseline, flag only: `-<Mode>`) and `home1`/`machine1` (`-<Mode> -CopilotCli`). `$real = Get-RealMachineSnapshot` before; run both with `Invoke-SandboxInstall` (from T33.1); `$after = Get-RealMachineSnapshot`; for every key `Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed"`. Remove the sandbox in `finally`.
-  3. Mode assertions on `home1\.claude\settings.json` (`ConvertFrom-Json`, `.env.PSObject.Properties.Name`): Cloud has NO `ANTHROPIC_BASE_URL`; Local HAS it; Hybrid has `env.LOCALTOOLS_HYBRID` equal `1`. ALSO assert the `env` property-name set of `home1` equals that of `home0` (the baseline without `-CopilotCli`), and that `home0` has NO `.copilot` directory at all.
-  4. Copilot assertions: `home1\.copilot\hooks\dad.json` exists; the text does NOT contain `Projects\\Claude\\MCP\\DAD-kit` (JSON-escaped form) nor `C:\Projects\Claude\MCP\DAD-kit`; parse it and check at least one command under `.hooks.*` (the `bash` or `powershell` key) contains `$kit` (the real kit path, compared on the parsed value, not the JSON text) and that the commands name `dad-guard-copilot` and `dad-loopguard`. The run output contains `== 9) Install GitHub Copilot CLI hooks ==`; the exit code `$script:LastInstallExit` is 0.
-  5. Mutation checks (temporary edits to `install.ps1`; restore with `git checkout -- install.ps1` and confirm `git diff --quiet -- install.ps1`): (i) skip the `Write-NoBom $cdst ...` line: FAIL on the dad.json-exists assertion; (ii) delete the two `Replace($old, $root)` lines: FAIL on the placeholder assertion; (iii) make the Copilot block also set `ANTHROPIC_BASE_URL` in the sandbox `settings.json` (for example append it after the write of `dad.json`, inside the sandbox profile only): the Cloud case FAILs on the unchanged-mode assertion. NEVER mutate a branch so it calls the real `SetEnvironmentVariable`.
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `.\test-kit.ps1`.
-- **Acceptance:** the three new cases are on PASS lines; mutations (i), (ii), (iii) each FAIL the named assertion; `git diff --quiet` exits 0 after restore; the real-machine snapshot is identical before and after every case (AC3); the full `.\test-kit.ps1` prints `0 failed` and the passed count is the T33.1 count plus 3 (AC4).
-- **Depends on:** T33.1
-- **Refs:** Story S33 AC1, AC3, AC4 and Behavior bullets 1 and 3; `docs/DESIGN.md` C2 (Copilot hook wiring), C5, C6 (Switches: `-CopilotCli` combines with any mode and leaves the Claude Code wiring untouched).
-- **Context:** `copilot-hooks.json` holds the dev-path placeholder `C:\Projects\Claude\MCP\DAD-kit` in its `bash` and `powershell` command strings (stop and Hybrid events: `dad-guard-copilot.ps1`, `dad-loopguard.ps1`); `install.ps1` rewrites it on the PARSED object to `$root` (the kit directory) and writes the file with `Write-NoBom`. GitHub Copilot CLI is a PILOT and unverified (R37b): these cases test only what the installer writes into the sandbox profile, never a real Copilot binary. If a `.bak` of an existing `dad.json` is made it is only on a re-run, which these cases do not do. NEVER run `install.ps1` outside the seam. Never touch `D:\projects\GalacticDataNetwork\gdn1`. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S33.md (commit 2805ee3)
 
 ### [x] T33.3 - test-kit: real-installer `-Local -Cloud` conflict case (non-zero, both switches named, empty profile); CHANGELOG entry   (Story S33)
-- **Goal:** the `-Local -Cloud` conflict is proven through the real `install.ps1`, not only through the resolver, and the change is recorded.
-- **Touches:** `test-kit.ps1` (one new `Test-Case` directly after T33.2's last case), `CHANGELOG.md` (one entry).
-- **Do:**
-  1. Case `"S33 AC2: install.ps1 -Local -Cloud exits non-zero before writing anything and names both switches"`. FIRST (same shape as the `-Local -Hybrid` part of `"S29 AC1-AC4: install mode resolution ..."`): read `install.ps1`, find the conflict `exit 1` with `[regex]::Match($inst, 'Conflict\)[^\r\n]*exit 1')` and the offset of `== Prerequisites ==`, and `Assert` the exit offset is LESS than the banner offset; run the real script ONLY after that assertion passes.
-  2. Then: `$sb = New-Sandbox`; empty `$sb\home` and `$sb\machine`; `$real = Get-RealMachineSnapshot`; `$o = Invoke-SandboxInstall $h $m @('-Local','-Cloud')` (the helper adds `-Yes` and the sandbox env); assert `$script:LastInstallExit -ne 0`; output matches `-Local` and `-Cloud`; the sandbox home holds nothing written by the installer (list `Get-ChildItem $h -Force -Recurse`, excluding `$h\AppData` and `$h\AppData\*` as the existing case does, count 0); `$m\machine-env.txt` does NOT exist; the real snapshot is unchanged before and after (AC3). Clean up in `finally`.
-  3. Mutation checks (temporary, restore with `git checkout -- <file>` and confirm `git diff --quiet`): (i) in `install.ps1` move the conflict `exit 1` after the `== Prerequisites ==` banner (or remove it): FAIL on the ordering or non-zero assertion; (ii) in `install-mode.ps1` make the `-Local -Cloud` pair not a conflict: FAIL on the non-zero assertion. NEVER mutate a branch so it calls the real `SetEnvironmentVariable`.
-  4. `CHANGELOG.md`: add one entry at the top in the file's existing style, header `## 0.59.3 - <today's date>` (the next patch above the current `VERSION` 0.59.2; do NOT edit the `VERSION` file, the orchestrator bumps it), under the file's usual heading for test-only changes: `-CopilotCli` combined with `-Cloud`, `-Local` and `-Hybrid`, and `-Local -Cloud`, are now tested through the real installer in a sandbox profile (S33); shared `Invoke-SandboxInstall` / `Get-RealMachineSnapshot` helpers in `test-kit.ps1`. ASCII only.
-  5. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `.\test-kit.ps1`.
-- **Acceptance:** the new case is on a PASS line; mutations (i) and (ii) each FAIL the named assertion and the files are restored (`git diff --quiet` exits 0); the real-machine snapshot is identical before and after (AC3); the full `.\test-kit.ps1` prints `0 failed` and the passed count is the T33.2 count plus 1 (AC4); `CHANGELOG.md` has the 0.59.3 entry and `VERSION` is unchanged.
-- **Depends on:** T33.1, T33.2
-- **Refs:** Story S33 AC2, AC3, AC4 and Behavior bullet 2; `docs/DESIGN.md` C6 (Switches: `-Local` with `-Cloud` or `-Hybrid` is a conflict that writes nothing, exit before `== Prerequisites ==`); the S29 case `"S29 AC1-AC4: install mode resolution follows C6 ..."` (the `-Local -Hybrid` conflict run and offset assertion).
-- **Context:** the existing real-installer conflict run covers `-Local -Hybrid` only; `-Local -Cloud` is pinned today only through `Resolve-InstallMode` (row 6b). The powershell.exe host itself creates an empty `AppData\Roaming` under a fresh USERPROFILE, which is not an install write. NEVER run `install.ps1` outside the seam. Never touch `D:\projects\GalacticDataNetwork\gdn1`. ASCII only, PowerShell 5.1.
+- archived: docs/archive/TASKS-S33.md (commit 9052e54)
 
 ### [x] T34.1 - STORIES: reword S28's AC2 to the live-claim rule (provenance notes excluded)   (Story S34)
-- **Goal:** S28's AC2 stops asking for a literal grep that the quoted "used to say" provenance notes in `docs/DESIGN.md` defeat, and states the live-claim rule that T34.2's test implements.
-- **Touches:** `docs/STORIES.md` only (Story S28, the AC2 checkbox, lines ~1195-1196). This is a STORIES text edit owned by scribe-agent / the orchestrator, not code. STORIES stays editable while DESIGN is LOCKED. Do not touch any other line, story or checkbox.
-- **Do:** with a small in-place `Edit`, replace exactly these two lines (keep the box `[x]`, it stays ticked):
-  `  - [x] AC2: grep for `Offline is the DEFAULT` and `Offline-first .* is the default and the thesis` over`
-  `    `docs/DESIGN.md` finds no hit.`
-  with:
-  `  - [x] AC2: `docs/DESIGN.md` makes no LIVE claim that offline is the default or the thesis (patterns such as`
-  `    `Offline is the DEFAULT`, `Offline-first .* is the default`, `fully offline`); text inside backticks, inside double quotes, or inside a`
-  `    `*(Reworded ...)*` note is a quoted "used to say" provenance note and is excluded. Enforced by the S34 consistency Test-Case in `test-kit.ps1`.`
-  Then reindex (`index_datasheets`).
-- **Acceptance:** `Grep` for `AC2: grep for` in `docs/STORIES.md` finds nothing under S28; the S28 AC2 line still begins `- [x] AC2:`; `git diff --stat` shows only `docs/STORIES.md` changed, a few lines.
-- **Depends on:** T33.3
-- **Refs:** Story S34 Behavior (1) and AC1; `grades/S28_GRADE.md` suggestion 1.
-- **Context:** the defeating text is `docs/DESIGN.md` Goal lines ~19-20 (`*(Reworded 2026-10-06, Story S28: this section used to say the loop runs "fully offline" and that offline is "the DEFAULT and the thesis".)*`) and `## Out of scope` lines ~1660-1662 (`(This bullet used to say "Cloud models as the DEFAULT" was out of scope - reversed 2026-10-06, Story S28.)`). Keep ASCII (straight quotes, `-`). Do not edit DESIGN.
+- archived: docs/archive/TASKS-S34.md (commit 8eb7f00)
 
 ### [x] T34.2 - test-kit: a doc-consistency Test-Case that FAILS on a LIVE "offline is the default" claim in DESIGN.md and ignores quoted provenance notes   (Story S34)
-- **Goal:** the S28 reconciliation cannot silently regress: a later DESIGN edit that reintroduces a live "offline is the DEFAULT / the thesis" claim turns the suite red.
-- **Touches:** `test-kit.ps1` only - one new function `Get-OfflineDefaultClaims` and one new `Test-Case`, added directly after the S25 case `"S25: the Copilot stamp check covers EVERY MEASURED stamp, not just the first (AC1-AC3)"` (anchor by name), or after T33.3's last case if that is later; do not edit existing cases.
-- **Do:**
-  1. `function Get-OfflineDefaultClaims([string]$Text)` returns finding strings (empty = clean), same shape as `Get-CopilotStampProblems`. Pure text in, strings out, NO git, no filesystem (so no Skip-Case and no hoisted `$haveGit` are needed).
-  2. Blank out quoted text FIRST, preserving every newline so line numbers stay exact: (a) `*(Reworded ...)*` notes: `[regex]::Replace($Text, '\*\(Reworded[\s\S]*?\)\*', { param($m) $m.Value -replace '[^\r\n]', ' ' })` (a note may span lines); (b) backtick spans: `` `[^`\r\n]*` ``; (c) double-quoted spans: `"[^"\r\n]*"`. Apply (a), then (b), then (c), each blanking with spaces via the same MatchEvaluator idea. A "live claim" is a match that survives in the remaining text.
-  3. Flag each match (case-insensitive, per line, `[^\r\n]*` instead of a bare `.*` so a pattern never spans lines) of: `Offline is the DEFAULT`; `Offline-first[^\r\n]* is the default`; `fully offline`; `offline[^\r\n]* is the DEFAULT and the thesis`; `Cloud models as the DEFAULT`. Finding text: `DESIGN.md:<line> live claim '<matched text>'` (`<line>` = 1 + count of `` `n `` before the match).
-  4. `Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the thesis; quoted provenance notes are excluded (AC2)"`:
-     - Real file: `$d = Get-Content (Join-Path $kit "docs\DESIGN.md") -Raw`; `Assert (@(Get-OfflineDefaultClaims $d).Count -eq 0)` with the findings in the message. BEFORE finalizing, run the function on the real file once WITHOUT the exclusion step and confirm it hits only the notes at lines ~19-20 and ~1661 (proves the exclusion, not the patterns, is what makes it pass).
-     - Seeded live claim (inline, build with a here-string or backtick-escaped pieces so this file never carries a stray literal): `"# D`n## Goal`nOffline is the DEFAULT backend.`n"` must give exactly 1 finding naming line 3; likewise one for `The loop runs fully offline.` and one for `Cloud models as the DEFAULT are out of scope.` (3 more seeds, 1 finding each).
-     - Seeded provenance notes (inline) must give 0 findings: `` `n*(Reworded 2026-10-06, Story S28: this used to say the loop runs "fully offline" and that offline is "the DEFAULT and the thesis".)*`n `` , a note whose `*(Reworded` and `)*` are on DIFFERENT lines, `` The old claim was `Offline is the DEFAULT`. ``, and `` (This bullet used to say "Cloud models as the DEFAULT" was out of scope.) ``.
-     - Mixed seed: a provenance note on line 2 and a live claim on line 4 -> exactly 1 finding naming line 4.
-  5. Mutation check (temporary; restore with `git checkout -- test-kit.ps1` and confirm `git diff --quiet -- test-kit.ps1` ONLY if nothing else is uncommitted in it, otherwise undo by hand): (i) delete the double-quote blanking step: the real-file assertion FAILs (finding at ~line 20); (ii) delete the `fully offline` pattern: its seeded-live-claim assertion FAILs. Also, as a one-off by hand on a scratch copy under `%TEMP%` (never in the repo), append `Offline is the DEFAULT.` to a copy of `docs/DESIGN.md` and confirm the function reports it.
-  6. Run `dotnet build local-tools\local-tools.csproj -c Release`, then the full `.\test-kit.ps1` (output to `%TEMP%`).
-- **Acceptance:** the new case is on a PASS line; on the real `docs/DESIGN.md` it reports zero findings; the 3 seeded live claims give 1 finding each, the 4 seeded provenance notes give 0, the mixed seed gives 1 (line 4); mutations (i) and (ii) each FAIL the named assertion; the full `.\test-kit.ps1` prints `0 failed` and the passed count is the pre-change count plus 1 (AC2).
-- **Depends on:** T34.1, T33.3
-- **Refs:** Story S34 Behavior (2) and AC2; `grades/S28_GRADE.md` suggestion 2; the style of `Get-CopilotStampProblems` and its fixture case (S25) and of `Find-EarlyGuardViolations` (text-in, seeded violation).
-- **Context:** this restates T34.1's rule: quoted text (backticks, double quotes, `*(Reworded ...)*`) is provenance, anything else is live. The real DESIGN holds the old phrases ONLY in the two provenance notes (Goal ~19-20 and `## Out of scope` ~1661-1662), both inside double quotes. Read DESIGN with `-Raw` (the Copilot case does the same). Do not edit DESIGN or STORIES. ASCII only, PowerShell 5.1 (no `?.`, no ternary).
+- archived: docs/archive/TASKS-S34.md (commit 055ac1d)
 
 ### [x] T34.3 - DESIGN provenance notes: present KEEP / MOVE / SHORTEN to the human, record the choice, apply via /design unlock   (Story S34)   [HUMAN DECIDED: KEEP]
-- **Goal:** the "Reworded 2026-10-06" provenance notes in LOCKED design prose are either kept deliberately or relocated, by the human's decision, never by the dev's guess.
-- **Touches:** `docs/DESIGN.md` (Goal lines ~19-20 and `## Out of scope` lines ~1661-1662) ONLY if the human chooses MOVE or SHORTEN, and ONLY via `/design`'s unlock flow; `CHANGELOG.md` (record the choice, one entry, in the file's style). KEEP changes no DESIGN text.
-- **DECISION (human, 2026-10-09): KEEP the provenance notes in the locked prose.** No DESIGN edit and no unlock are needed. Reasons recorded: DESIGN already records changes in prose (line ~113 'reversed 2026-08-13', line ~1157 'Corrected ... used to say', the C4a note of 2026-10-08), so the S28 notes follow the existing convention and tell a reader why a passage changed at the point of reading; T34.2's consistency test ignores quoted notes. Do steps 3 and 5 for KEEP only: record the choice in the report and in a CHANGELOG entry, leave `docs/DESIGN.md` byte-identical, then tick. Steps 1 and 2 (asking the human) are already done.
-- **Do:**
-  1. This task NEEDS A HUMAN. The build loop must not pick it as a normal unit: dev/orchestrator reads this task, then PRESENTS the three options to the human and asks which: (KEEP) leave both notes in the locked prose as they are; (MOVE) delete both notes from `docs/DESIGN.md` and rely on `CHANGELOG.md` entries 0.58.0 and 0.58.1, which already record the rewording; (SHORTEN) replace each note with a pointer, `*(Reworded 2026-10-06, see CHANGELOG 0.58.1.)*` for the Goal and `(Reversed 2026-10-06, see CHANGELOG 0.58.1.)` for the Out of scope bullet.
-  2. If the human has NOT chosen: STOP. Change nothing (no DESIGN edit, no CHANGELOG edit, no tick), list the three options in the report, and leave the task unchecked and waiting.
-  3. If the human chose: record the choice in the task report and in a `CHANGELOG.md` entry (header `## <next patch above the current VERSION> - <today's date>`; do NOT edit the `VERSION` file). KEEP: nothing else. MOVE or SHORTEN: apply it ONLY through `/design`'s unlock flow - ask the human for the OK to unlock, flip DESIGN `Status:` LOCKED -> DRAFT, make the small in-place edit (never reprint the file), run `index_datasheets`, then relock to LOCKED on the human's confirmation. Never edit DESIGN prose while LOCKED.
-  4. After a MOVE or SHORTEN, re-run the full `.\test-kit.ps1`: T34.2's case must still report zero findings (a MOVE removes the notes entirely; a SHORTEN pointer contains none of the flagged phrases).
-  5. Tick the box only when the choice is recorded and applied (or KEEP recorded).
-- **Acceptance:** the human's choice is written in the report and in `CHANGELOG.md`; for MOVE the notes are gone from `docs/DESIGN.md`, for SHORTEN each is a one-line pointer to CHANGELOG 0.58.1, for KEEP DESIGN is byte-identical (`git diff --quiet -- docs/DESIGN.md` exits 0); DESIGN `Status:` is LOCKED again; `.\test-kit.ps1` prints `0 failed` (AC3). If no choice was given, the acceptance is "task reported waiting, nothing changed".
-- **Depends on:** T34.2
-- **Refs:** Story S34 Behavior (3) and AC3; `grades/S28_GRADE.md` suggestion 3; `/design` unlock/relock flow; CHANGELOG 0.58.0 and 0.58.1.
-- **Context:** this is a design decision, so it is the human's, not the dev model's (project rule: Never edit DESIGN prose when LOCKED). The notes today read: Goal `*(Reworded 2026-10-06, Story S28: this section used to say the loop runs "fully offline" and that offline is "the DEFAULT and the thesis".)*` and Out of scope `(This bullet used to say "Cloud models as the DEFAULT" was out of scope - reversed 2026-10-06, Story S28.)`. Do not decide on the human's behalf; do not guess a default. ASCII only.
+- archived: docs/archive/TASKS-S34.md (commit 8829d41)
 
 ### [ ] T35.1 - test-kit: convert the six optional-tool and compound bare `return` guards to `Skip-Case` with a reason   (Story S35)
 - **Goal:** a machine without Copilot hooks, python, dotnet or ollama shows SKIP lines for the affected cases instead of a green PASS for work that never ran.
