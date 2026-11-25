@@ -334,7 +334,10 @@ a local model loop when editing it:
    refreshes CLAUDE.md's kit-owned sections (Modes/flow, Design docs, Proven recipes, Web/grounding,
    Working agreement) while PRESERVING your Stack / Build / test / Placeholder / Human-in-loop. Do this
    after every kit update - a stale CLAUDE.md is why local models improvise (root STATUS files, missed
-   conventions).
+   conventions). One line IS added to your Human-in-loop section when the project has none: the upgrade
+   adds `- Human-gate WIP limit: 10`, so `close-unit` refuses to start a new story while more than 10 wait
+   only on a task a human must do - change the number, or write `- Human-gate WIP limit: off` to decline;
+   a line that is already there is never changed (new projects start at 3).
 
 Nothing is lost: `/stories migrate` only relocates stories, and `STORIES.md`/`TASKS.md` are created fresh.
 

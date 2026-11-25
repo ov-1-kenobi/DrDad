@@ -1599,7 +1599,7 @@
      the cloud aliases move to three tiers (Fable 5.2 / Opus 5.5 / Sonnet 5.5, Haiku 5.5 for `fast`) and
      Qwen3.8 27B replaces the model behind `coder`. S50, S51 and S52 carry (1), (6) and (3). -->
 
-### Story S50: upgrade-project adds the human-gate WIP limit when a project has none   (R15, R46)   <!-- Status: TODO -->
+### Story S50: upgrade-project adds the human-gate WIP limit when a project has none   (R15, R46)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** a project brought up to the current kit is protected against piling new stories on top of finished ones that wait on the human, without anyone having to read an OPTIONAL note.
 - **Context:** review of 2026-11-24: "The Human-gate WIP limit is silently off when CLAUDE.md lacks the line; upgrade-project.ps1:435-441 only suggests it." The owner's decision the same day: add it by default, with a limit of 10. Today `upgrade-project.ps1` prints an OPTIONAL note with `- Human-gate WIP limit: 3` and its comment says "Human-in-loop is YOUR section, so the WIP limit is never injected". `close-unit.ps1` and `doc-stats.ps1` read the number with `Human-gate WIP limit\*{0,2}\s*:\s*(\d+)`; no line, or a line without a number, means nothing is enforced. `templates/generic/CLAUDE.md` gives NEW projects `- Human-gate WIP limit: 3`; that stays (a fresh project has no backlog, an upgraded one usually does - which is why the upgrade value is the higher one).
 - **Behavior:**

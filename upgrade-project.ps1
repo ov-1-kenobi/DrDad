@@ -7,6 +7,8 @@
 #     (kit-owned: Modes / flow, Design doc(s), Proven recipes, Web / grounding, Hybrid (local co-processor),
 #      Working agreement; preserved: Project name, Stack, Placeholder convention, Build / test, Human-in-loop,
 #      anything custom)
+#   - CLAUDE.md: '- Human-gate WIP limit: 10' added when the project has no such line (S50); a line that is
+#     already there - a number, or 'off' to decline - is never changed
 #   - rewritten files keep their existing line ending; fresh files follow .gitattributes eol, else LF (S27)
 #
 # Usage:  upgrade-project.ps1 [projectDir]     (default: current folder; safe to re-run)
@@ -400,7 +402,64 @@ foreach ($s in $tmplSecs) {
     Write-Host "  CLAUDE.md: added '$($s[0])'" -ForegroundColor Green
   }
 }
-$text = ((($out -join $cmEol) -replace '__DESIGN_DOC__', "``docs/$docName``")).TrimEnd() + $cmEol
+
+# S50 (the owner's decision of 2026-11-24; R15, R46a): a project with NO 'Human-gate WIP limit' line gets
+# '- Human-gate WIP limit: 10'. Human-in-loop stays YOUR section: a line that is already there - a number,
+# or a non-number such as 'off', the way to decline - is never changed, and nothing else in the section is
+# touched. The line goes after the LAST list item of the human-in-loop section; a project with no such
+# heading gets the template's heading and the line at the end of the file. It works on $out, so the one
+# write below gives the line the file's own ending (S27), and a second run finds the line and adds nothing.
+$wipDefault = 10
+$wipLine = "- Human-gate WIP limit: $wipDefault"
+# The heading by its START, as kit-owned headers are matched by prefix: any level, any case,
+# 'Human-in-loop' / 'Human in the loop', whatever follows on the line.
+$wipHeadRx = '(?i)^#{1,6}\s*Human[\s-]+in[\s-]+(?:the[\s-]+)?loop'
+function Add-HumanGateLimit($lines, [string]$line, [string]$newHeading) {
+  # Returns WHERE the line was put (text for the report), or $null when the project already has a line.
+  # The bullet is optional here on purpose: 'Human-gate WIP limit: off' typed without the dash is still
+  # the human's answer, and adding a second line under it would overrule that answer.
+  foreach ($l in $lines) { if ($l -match '(?i)^\s*(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit\*{0,2}\s*:') { return $null } }
+  # Lines inside a fenced code block or a multi-line HTML comment are neither headings nor list items.
+  $skip = New-Object bool[] $lines.Count
+  $inFence = $false; $inComment = $false
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $l = $lines[$i]
+    if ($inComment) { $skip[$i] = $true; if ($l -match '-->') { $inComment = $false } }
+    elseif ($inFence) { $skip[$i] = $true; if ($l -match '^\s*(```|~~~)') { $inFence = $false } }
+    elseif ($l -match '^\s*(```|~~~)') { $skip[$i] = $true; $inFence = $true }
+    elseif ($l -match '<!--(?!.*-->)') { $skip[$i] = $true; $inComment = $true }
+  }
+  $headAt = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if (-not $skip[$i] -and $lines[$i] -match $wipHeadRx) { $headAt = $i; break } }
+  if ($headAt -lt 0) {
+    $n = $lines.Count
+    while ($n -gt 0 -and $lines[$n-1] -match '^\s*$') { $n-- }
+    if ($n -lt $lines.Count) { $lines.RemoveRange($n, $lines.Count - $n) }
+    if ($n -gt 0) { $lines.Add("") }
+    $lines.Add($newHeading); $lines.Add($line); $lines.Add("")
+    return "at the end, under a new '$newHeading' heading"
+  }
+  $endAt = $lines.Count
+  for ($i = $headAt + 1; $i -lt $lines.Count; $i++) { if (-not $skip[$i] -and $lines[$i] -match '^#{1,6}\s') { $endAt = $i; break } }
+  $lastItem = -1
+  for ($i = $headAt + 1; $i -lt $endAt; $i++) { if (-not $skip[$i] -and $lines[$i] -match '^\s*(?:[-*+]|\d+[.)])\s+\S') { $lastItem = $i } }
+  if ($lastItem -ge 0) {
+    # after the last item and the lines that continue it (a wrapped step), before a comment or a blank line
+    $at = $lastItem + 1
+    while ($at -lt $endAt -and -not $skip[$at] -and $lines[$at] -notmatch '^\s*$' -and $lines[$at] -notmatch '^\s*<!--') { $at++ }
+  } else {
+    # no list in the section: after its last line that is not blank (directly under the heading when empty)
+    $at = $endAt
+    while ($at -gt $headAt + 1 -and $lines[$at-1] -match '^\s*$') { $at-- }
+  }
+  $lines.Insert($at, $line)
+  return "under '$($lines[$headAt].Trim())'"
+}
+$wipNewHeading = @($tmplSecs | ForEach-Object { $_[0] } | Where-Object { $_ -match $wipHeadRx }) | Select-Object -First 1
+if (-not $wipNewHeading) { $wipNewHeading = "## Human-in-loop" }
+$wipAddedWhere = Add-HumanGateLimit $out $wipLine $wipNewHeading
+
+$text =((($out -join $cmEol) -replace '__DESIGN_DOC__', "``docs/$docName``")).TrimEnd() + $cmEol
 [System.IO.File]::WriteAllText($cmPath, $text, (New-Object System.Text.UTF8Encoding($false)))
 
 $stEol = Get-ProjectEol $stampFile
@@ -432,13 +491,16 @@ if ($cmNow -match '(?m)^\s*-\s*\*{0,2}Test\*{0,2}\s*:' -and $cmNow -notmatch '(?
   Write-Host "        story close). If the project has source-scan / static-guard tests, add under 'Build / test':" -ForegroundColor Yellow
   Write-Host "          - Fast test: ``<command that runs only those tests>``" -ForegroundColor Cyan
 }
-# 0.61.0 (issue 7): Human-in-loop is YOUR section, so the WIP limit is never injected either.
-if ($cmNow -notmatch '(?im)^\s*-\s*\*{0,2}Human-gate WIP limit\*{0,2}\s*:') {
+# S50: the human-gate WIP limit is no longer an OPTIONAL note - step 3 ADDED it when the project had no
+# such line (Add-HumanGateLimit). Say what was added, why, and how to change or decline it. A project
+# that already had a line (a number, or 'off') was left alone, and nothing is printed for it.
+if ($wipAddedWhere) {
   Write-Host ""
-  Write-Host "  OPTIONAL: stop new stories starting while finished ones wait on you. Add under 'Human-in-loop':" -ForegroundColor Yellow
-  Write-Host "          - Human-gate WIP limit: 3" -ForegroundColor Cyan
-  Write-Host "        (close-unit then refuses to START a story while more than 3 wait only on a human task;" -ForegroundColor Yellow
-  Write-Host "         'dad doc-stats -HumanGates' lists the open gates. No line = nothing is enforced.)" -ForegroundColor Yellow
+  Write-Host "  ADDED to CLAUDE.md $wipAddedWhere (the project had no human-gate WIP limit):" -ForegroundColor Yellow
+  Write-Host "          $wipLine" -ForegroundColor Cyan
+  Write-Host "        close-unit now refuses the FIRST task of a new story while more than $wipDefault stories wait only on a human" -ForegroundColor Yellow
+  Write-Host "        task; 'dad doc-stats -HumanGates' lists the open gates. The number is yours to change - or write" -ForegroundColor Yellow
+  Write-Host "        '- Human-gate WIP limit: off' to decline. An upgrade never changes a line that is already there." -ForegroundColor Yellow
 }
 if ($needsSecHeader) {
   Write-Host ""

@@ -3618,7 +3618,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 ### [x] T49.3 - `/proto`'s options step asks about CLI conventions (`--help`, exit codes, stdout/stderr, argument style)   (Story S49)
 - archived: docs/archive/TASKS-S49.md (commit 2c1b73f)
 
-### [ ] T50.1 - [e2e] upgrade-project adds `- Human-gate WIP limit: 10` when the project's CLAUDE.md has no such line   (Story S50)
+### [x] T50.1 - [e2e] upgrade-project adds `- Human-gate WIP limit: 10` when the project's CLAUDE.md has no such line   (Story S50)
 - **Goal:** story S50 AC1-AC4 in one task: the line is added by default, an existing line (a number or `off`) is never touched, line endings survive, and the documents say so.
 - **Touches:** `upgrade-project.ps1`, `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `test-kit.ps1`
 - **Do:**

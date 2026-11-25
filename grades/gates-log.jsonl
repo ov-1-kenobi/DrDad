@@ -640,3 +640,6 @@
 {"v":1,"ts":"2026-11-25T04:12:38.266Z","gate":"loop-guard","decision":"block","tool":"Write","reason":"BLOCKED: \u00272\u003enul\u0027 is cmd.exe syntax and this is not cmd.exe. Under Bash it does not silence stderr - it redirects it into a FILE named \u0027nul\u0027 (a reserved device name on Windows), so you get empty output and NO error message, and cannot tell a missing path from an empty one. A real run of this kit loop","session":"7b0752c1-6812-4b1c-b087-711bf5d34750"}
 {"v":1,"ts":"2026-11-25T04:36:22.299Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 520, stories 52, tasks 181)","session":""}
 {"v":1,"ts":"2026-11-25T04:36:25.152Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S49","session":""}
+{"v":1,"ts":"2026-11-25T04:36:32.079Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"7b0752c1-6812-4b1c-b087-711bf5d34750"}
+{"v":1,"ts":"2026-11-25T06:53:54.236Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 524, stories 52, tasks 181)","session":""}
+{"v":1,"ts":"2026-11-25T06:53:56.677Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T50.1","session":""}

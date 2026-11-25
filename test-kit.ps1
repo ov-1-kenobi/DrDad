@@ -11372,9 +11372,10 @@ Test-Case "0.61.0 #7: over the project's human-gate WIP limit, close-unit will n
       "### [x] T2.1 - build it   (Story S2)","### [ ] T2.2 - Human smoke check: playback   (Story S2)",
       "### [x] T3.1 - part one   (Story S3)","### [ ] T3.2 - human-readable sizes   (Story S3)",
       "### [ ] T4.1 - first task   (Story S4)","### [ ] T4.2 - second   (Story S4)",
-      "### [ ] T5.1 - first task   (Story S5)")
+      "### [ ] T5.1 - first task   (Story S5)",
+      "### [ ] T6.1 - first task   (Story S6)")
     [System.IO.File]::WriteAllText("$p\docs\TASKS.md", (($t -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
-    $st = "# Stories`n`n" + ((1..5 | ForEach-Object { "### Story S${_}: s$_   <!-- Status: TODO -->" }) -join "`n") + "`n"
+    $st = "# Stories`n`n" + ((1..6 | ForEach-Object { "### Story S${_}: s$_   <!-- Status: TODO -->" }) -join "`n") + "`n"
     [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $st, (New-Object System.Text.UTF8Encoding($false)))
     "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 1```n`n## Human-in-loop`n- Human-gate WIP limit: 1" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
     ".claude/" | Set-Content "$p\.gitignore" -Encoding ASCII
@@ -11408,8 +11409,191 @@ Test-Case "0.61.0 #7: over the project's human-gate WIP limit, close-unit will n
     [System.IO.File]::WriteAllText("$p\CLAUDE.md", $cm, (New-Object System.Text.UTF8Encoding($false)))
     $x = Invoke-Pf $p @("-Id","T5.1","-Title","u")
     Assert ($x.Code -eq 0) "a project with no limit line was blocked:`n$($x.Out)"
+    # S50: 'off' is a line without a number - declined, so nothing is enforced (S1 and S2 still wait:
+    # reading 'off' as 0 or 1 would refuse S6) and nothing errors
+    $cm = [System.IO.File]::ReadAllText("$p\CLAUDE.md").TrimEnd() + "`n- Human-gate WIP limit: off`n"
+    [System.IO.File]::WriteAllText("$p\CLAUDE.md", $cm, (New-Object System.Text.UTF8Encoding($false)))
+    # T5.1 was S5's only task, so S5 rolled up: its story-level close comes before another story starts
+    $x = Invoke-Pf $p @("-Id","S5","-Title","S5 closed"); Assert ($x.Code -eq 0) "story-level close of S5:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T6.1","-Title","u")
+    Assert ($x.Code -eq 0 -and $x.Out -notmatch 'HUMAN-GATE WIP LIMIT') "a project whose limit is 'off' was blocked:`n$($x.Out)"
   } finally { Remove-Sandbox $sb }
   Assert ([System.IO.File]::ReadAllText((Join-Path $kit "templates\generic\CLAUDE.md")) -match '(?m)^- Human-gate WIP limit: 3\s*$') "the project template does not set the default limit of 3"
+}
+
+# S50: upgrade-project ADDS '- Human-gate WIP limit: 10' when the project's CLAUDE.md has no such line (the
+# owner's decision of 2026-11-24; new projects keep the template's 3). A line that is already there - a
+# number, or 'off' to decline - is never changed. FIXTURES ONLY, under the temp folder (S26).
+function New-S50Project([string]$sb, [string]$name, [string[]]$humanSection, [string]$eol = "`n") {
+  $p = Join-Path $sb $name; New-Item -ItemType Directory -Force $p | Out-Null
+  $lines = @("# Project: t", "", "## Stack", "- x", "", "## Build / test", "- Build: ``exit 0``", "- Test:  ``cmd /c echo Total: 1``", "")
+  if ($humanSection.Count -gt 0) { $lines += $humanSection; $lines += "" }
+  $lines += @("## Notes", "- mine")
+  Write-S27File "$p\CLAUDE.md" (($lines -join $eol) + $eol)
+  return $p
+}
+function Invoke-S50Upgrade([string]$p) {
+  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "upgrade-project.ps1") -ProjectDir $p 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+function Get-S50Bytes([string]$p) { return [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes("$p\CLAUDE.md")) }
+function Get-S50LimitLineCount([string]$p) {
+  return [regex]::Matches([System.IO.File]::ReadAllText("$p\CLAUDE.md"), '(?im)^\s*-\s*\*{0,2}Human-gate WIP limit').Count
+}
+# The human-in-loop section as raw text: its heading line up to the next heading (or the end of the file).
+function Get-S50HumanSection([string]$p) {
+  $m = [regex]::Match([System.IO.File]::ReadAllText("$p\CLAUDE.md"), '(?ims)^#{1,6}[ \t]*Human[ \t-]+in[^\n]*\n.*?(?=^#{1,6}[ \t]|\z)')
+  if ($m.Success) { return $m.Value } else { return "" }
+}
+function Invoke-S50DocStats([string]$p, [string]$mode) {
+  return (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p $mode 2>&1 | Out-String)
+}
+
+Test-Case "S50 AC1: upgrade-project adds the human-gate WIP limit at 10 when the project has none" {
+  $sb = New-Sandbox
+  try {
+    # (a) the template's heading, two steps of the project's own, no limit line
+    $p = New-S50Project $sb "a" @("## Human-in-loop", "- step one", "- step two")
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(a) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ((Get-S50LimitLineCount $p) -eq 1) "(a) expected exactly one 'Human-gate WIP limit' line after the upgrade, found $(Get-S50LimitLineCount $p):`n$raw"
+    Assert ($raw.Contains("## Human-in-loop`n- step one`n- step two`n- Human-gate WIP limit: 10`n`n## Notes`n")) "(a) '- Human-gate WIP limit: 10' is not the LAST bullet of the human-in-loop section:`n$raw"
+    Assert ($r.Out -match 'Human-gate WIP limit: 10') "(a) the upgrade does not say which line it added:`n$($r.Out)"
+    Assert ($r.Out -match 'more than 10 stories') "(a) the upgrade does not say what the limit now refuses:`n$($r.Out)"
+    Assert ($r.Out -match 'doc-stats -HumanGates') "(a) the upgrade does not name 'doc-stats -HumanGates':`n$($r.Out)"
+    Assert ($r.Out -match 'Human-gate WIP limit: off') "(a) the upgrade does not say that 'off' declines the limit:`n$($r.Out)"
+    Assert ($r.Out -notmatch 'OPTIONAL: stop new stories') "(a) the old OPTIONAL note about the limit is still printed:`n$($r.Out)"
+    Assert ($r.Out -match 'OPTIONAL: close-unit can run a QUICK test subset') "(a) the optional 'Fast test:' note is gone - that one stays optional:`n$($r.Out)"
+    $o = Invoke-S50DocStats $p "-HumanGates"
+    Assert ($o -match "limit \(CLAUDE\.md 'Human-gate WIP limit'\): 10") "(a) doc-stats -HumanGates does not print the limit 10 after the upgrade:`n$o"
+    $before = Get-S50Bytes $p
+    $r2 = Invoke-S50Upgrade $p
+    Assert ($r2.Code -eq 0) "(a) the second upgrade failed: exit $($r2.Code). Output: $($r2.Out)"
+    Assert ((Get-S50Bytes $p) -eq $before) "(a) a second upgrade changed CLAUDE.md:`n$([System.IO.File]::ReadAllText("$p\CLAUDE.md"))"
+    Assert ($r2.Out -notmatch 'Human-gate WIP limit: 10') "(a) the second upgrade reports adding the line again:`n$($r2.Out)"
+
+    # (b) another level and spelling of the heading; a wrapped step; a comment below the list
+    $p = New-S50Project $sb "b" @("### Human in the Loop (manual checks)", "- flash the board", "  and wait for the green LED", "<!-- mine -->")
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(b) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ((Get-S50LimitLineCount $p) -eq 1) "(b) expected exactly one 'Human-gate WIP limit' line, found $(Get-S50LimitLineCount $p):`n$raw"
+    Assert ($raw.Contains("### Human in the Loop (manual checks)`n- flash the board`n  and wait for the green LED`n- Human-gate WIP limit: 10`n<!-- mine -->`n`n## Notes`n")) "(b) the line did not land after the last step (and its wrapped line) of a '### Human in the Loop' section:`n$raw"
+    Assert ($raw -notmatch '(?m)^## Human-in-loop') "(b) a second human-in-loop heading was appended although the project has one:`n$raw"
+    $before = Get-S50Bytes $p
+    $r2 = Invoke-S50Upgrade $p
+    Assert ((Get-S50Bytes $p) -eq $before) "(b) a second upgrade changed CLAUDE.md"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S50 AC2: an existing limit - a number or off - is never changed, and a project with no human-in-loop heading gets one" {
+  $sb = New-Sandbox
+  try {
+    # (i) a number of the project's own
+    $p = New-S50Project $sb "three" @("## Human-in-loop", "- none", "- Human-gate WIP limit: 3")
+    $secBefore = Get-S50HumanSection $p
+    Assert ($secBefore.Contains("- Human-gate WIP limit: 3`n")) "(i) fixture error: the human-in-loop section was not found"
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(i) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    Assert ((Get-S50HumanSection $p) -ceq $secBefore) "(i) the human-in-loop section changed although it already had a limit:`n$(Get-S50HumanSection $p)"
+    Assert ((Get-S50LimitLineCount $p) -eq 1) "(i) a second 'Human-gate WIP limit' line was added"
+    Assert ($r.Out -notmatch 'Human-gate WIP limit: 10') "(i) the upgrade reports adding a limit to a project that has one:`n$($r.Out)"
+    $before = Get-S50Bytes $p
+    $r2 = Invoke-S50Upgrade $p
+    Assert ((Get-S50Bytes $p) -eq $before) "(i) a second upgrade changed CLAUDE.md"
+
+    # (ii) 'off' - declined. Four stories wait only on a human task, so the count is over every default.
+    $p = New-S50Project $sb "off" @("## Human-in-loop", "- none", "- Human-gate WIP limit: off")
+    New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $t = @("# Task map", "", "## Tasks", "")
+    foreach ($n in 1..4) { $t += @("### [x] T$n.1 - build it   (Story S$n)", "### [ ] T$n.2 - [human] try it   (Story S$n)") }
+    Write-S27File "$p\docs\TASKS.md" (($t -join "`n") + "`n")
+    Write-S27File "$p\docs\STORIES.md" ("# Stories`n`n" + ((1..4 | ForEach-Object { "### Story S${_}: s$_   <!-- Status: TODO -->" }) -join "`n") + "`n")
+    $secBefore = Get-S50HumanSection $p
+    Assert ($secBefore.Contains("- Human-gate WIP limit: off`n")) "(ii) fixture error: the human-in-loop section was not found"
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(ii) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    Assert ((Get-S50HumanSection $p) -ceq $secBefore) "(ii) the human-in-loop section changed although the limit was declined with 'off':`n$(Get-S50HumanSection $p)"
+    Assert ((Get-S50LimitLineCount $p) -eq 1) "(ii) a second 'Human-gate WIP limit' line was added next to 'off'"
+    Assert ($r.Out -notmatch 'Human-gate WIP limit: 10') "(ii) the upgrade reports adding a limit to a project that declined it:`n$($r.Out)"
+    $before = Get-S50Bytes $p
+    $r2 = Invoke-S50Upgrade $p
+    Assert ((Get-S50Bytes $p) -eq $before) "(ii) a second upgrade changed CLAUDE.md"
+    $j = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Json | Out-String | ConvertFrom-Json)
+    Assert ($j.humanGateLimit -eq -1) "(ii) doc-stats read 'off' as the limit $($j.humanGateLimit) (expected -1: no limit)"
+    Assert ((@($j.humanGateStories) -join ',') -eq 'S1,S2,S3,S4') "(ii) fixture error: stories waiting on a human = '$(@($j.humanGateStories) -join ',')'"
+    $o = Invoke-S50DocStats $p "-HumanGates"
+    Assert ($o -match 'switched off' -and $o -match 'nothing is enforced') "(ii) doc-stats -HumanGates does not say the limit is switched off:`n$o"
+    Assert ($o -notmatch "no 'Human-gate WIP limit' line") "(ii) doc-stats -HumanGates says there is no line, but the line says 'off':`n$o"
+    $o = Invoke-S50DocStats $p "-Findings"
+    Assert ($o -match '\[wip\] 4 stories' -and $o -match 'switched off') "(ii) the [wip] finding does not say the limit is switched off:`n$o"
+    Assert ($o -notmatch "Add '- Human-gate WIP limit") "(ii) the [wip] finding tells a project that declined the limit to add the line:`n$o"
+
+    # (iii) no human-in-loop heading at all: the heading and the line go at the end of the file
+    $p = New-S50Project $sb "nohead" @()
+    Assert ((Get-S50HumanSection $p) -eq "") "(iii) fixture error: the project has a human-in-loop heading"
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(iii) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ($raw.EndsWith("`n`n## Human-in-loop`n- Human-gate WIP limit: 10`n")) "(iii) the heading and the line were not appended at the end of the file:`n$raw"
+    Assert ((Get-S50LimitLineCount $p) -eq 1 -and [regex]::Matches($raw, '(?m)^## Human-in-loop').Count -eq 1) "(iii) expected one heading and one line:`n$raw"
+    Assert ($raw.Contains("## Notes`n- mine`n")) "(iii) the project's own last section was not kept:`n$raw"
+    Assert ($r.Out -match 'Human-gate WIP limit: 10') "(iii) the upgrade does not say which line it added:`n$($r.Out)"
+    $j = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Json | Out-String | ConvertFrom-Json)
+    Assert ($j.humanGateLimit -eq 10) "(iii) doc-stats reads the limit $($j.humanGateLimit) from the appended line (expected 10)"
+    $before = Get-S50Bytes $p
+    $r2 = Invoke-S50Upgrade $p
+    Assert ((Get-S50Bytes $p) -eq $before) "(iii) a second upgrade changed CLAUDE.md:`n$([System.IO.File]::ReadAllText("$p\CLAUDE.md"))"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S50 AC3: the added line keeps the file's line endings" {
+  $sb = New-Sandbox
+  try {
+    $sec = @("## Human-in-loop", "- step one", "- step two")
+    # LF stays LF
+    $p = New-S50Project $sb "lf" $sec
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(lf) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $b = [System.IO.File]::ReadAllBytes("$p\CLAUDE.md")
+    Assert ((Get-S50LimitLineCount $p) -eq 1) "(lf) the limit line was not added"
+    Assert ($b -notcontains 13) "(lf) CR bytes found in an LF project's CLAUDE.md after the limit line was added"
+    Assert ($b[0] -eq 35) "(lf) the file no longer starts with '#' - a byte order mark was added"
+
+    # CRLF stays CRLF, and the added line ends CRLF
+    $p = New-S50Project $sb "crlf" $sec "`r`n"
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(crlf) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert (Test-S27Crlf "$p\CLAUDE.md") "(crlf) a bare LF was found in a CRLF project's CLAUDE.md after the limit line was added"
+    Assert ($raw.Contains("- step two`r`n- Human-gate WIP limit: 10`r`n`r`n## Notes`r`n")) "(crlf) the added line does not end CRLF inside the section:`n$raw"
+    Assert ([System.IO.File]::ReadAllBytes("$p\CLAUDE.md")[0] -eq 35) "(crlf) the file no longer starts with '#' - a byte order mark was added"
+    $before = Get-S50Bytes $p
+    $r2 = Invoke-S50Upgrade $p
+    Assert ((Get-S50Bytes $p) -eq $before) "(crlf) a second upgrade changed CLAUDE.md"
+
+    # CRLF, no heading: the appended heading and line are CRLF too
+    $p = New-S50Project $sb "crlf-nohead" @() "`r`n"
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(crlf-nohead) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert (Test-S27Crlf "$p\CLAUDE.md") "(crlf-nohead) a bare LF was found after the heading and the line were appended"
+    Assert ($raw.EndsWith("`r`n`r`n## Human-in-loop`r`n- Human-gate WIP limit: 10`r`n")) "(crlf-nohead) the appended heading and line are not CRLF at the end of the file:`n$raw"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S50 AC4: a document says that an upgrade adds the limit at 10 and that off declines it" {
+  $said = @()
+  foreach ($d in @("README.md", "docs\GUIDE.md", "CHEATSHEET.md")) {
+    $t = ([System.IO.File]::ReadAllText((Join-Path $kit $d)) -replace '\s+', ' ')
+    foreach ($m in [regex]::Matches($t, 'Human-gate WIP limit')) {
+      $from = [Math]::Max(0, $m.Index - 300); $len = [Math]::Min($t.Length - $from, 600)
+      $w = $t.Substring($from, $len)
+      if ($w -match '(?i)upgrade' -and $w -match '\b10\b' -and $w -cmatch '\boff\b') { $said += $d; break }
+    }
+  }
+  Assert ($said.Count -ge 1) "none of README.md, docs\GUIDE.md and CHEATSHEET.md says, where it names 'Human-gate WIP limit', that an upgrade adds it at 10 and that 'off' declines it"
 }
 
 Test-Case "0.61.0 #5: a roll-up writes machine-made close evidence; the grade card must quote it and may not exceed its cap" {
