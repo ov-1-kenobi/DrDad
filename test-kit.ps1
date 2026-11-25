@@ -634,6 +634,70 @@ Test-Case "prose never names a model alias or roster count that is not real" {
   Assert ($badCount.Count -eq 0) "roster counts in prose have drifted from what ships: $(($badCount | Sort-Object -Unique) -join '; ')"
 }
 
+Test-Case "S48 AC7: SUBAGENTS.md states the number of agents the kit installs and names every one of them" {
+  # The case above reads a count only where DIGITS stand directly before the word "agents" or "commands".
+  # SUBAGENTS.md said "This kit installs ten globally": a number word, with no "agents" after it, so it
+  # went on listing ten agents while the kit shipped eighteen. This count is EXACT (not a floor) and is
+  # pinned to digits in that one sentence, so no table of number words is needed.
+  $real = @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File | ForEach-Object { $_.BaseName })
+  Assert ($real.Count -gt 0) "no agent files found in global\agents - this case would prove nothing"
+  $t = Get-Content (Join-Path $kit "SUBAGENTS.md") -Raw
+  $bad = @()
+
+  $m = [regex]::Match($t, 'This kit installs (\d+) globally')
+  if (-not $m.Success) {
+    $bad += "the count must be written in DIGITS in the sentence 'This kit installs <N> globally' (global\agents holds $($real.Count))"
+  } elseif ([int]$m.Groups[1].Value -ne $real.Count) {
+    $bad += "it says the kit installs $($m.Groups[1].Value) agents, global\agents holds $($real.Count)"
+  }
+
+  # The roster runs from that sentence to the example code block. A name in it is a backticked lowercase
+  # token with no dot and no slash, which leaves out `install.ps1` and `global/agents/`.
+  $from = [regex]::Match($t, 'This kit installs \S+ globally')
+  if (-not $from.Success) {
+    $bad += "the roster sentence 'This kit installs <N> globally' is gone, so the roster cannot be found"
+  } else {
+    $passage = $t.Substring($from.Index)
+    $fence = $passage.IndexOf('```')
+    if ($fence -gt 0) { $passage = $passage.Substring(0, $fence) }
+    $roster = @([regex]::Matches($passage, '`([a-z][a-z0-9-]*)`') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $missing = @($real | Where-Object { $roster -notcontains $_ })
+    $extra   = @($roster | Where-Object { $real -notcontains $_ })
+    if ($missing.Count) { $bad += "the roster does not name $($missing.Count) installed agent(s): $($missing -join ', ')" }
+    if ($extra.Count)   { $bad += "the roster names what has no file in global\agents: $($extra -join ', ')" }
+  }
+
+  # Outside the roster too: a *-agent name in this document is a file, or it is stale.
+  $ordinary = @('per-agent', 'sub-agent', 'multi-agent')   # English compounds, not agent names
+  $stale = @([regex]::Matches($t, '(?<![A-Za-z0-9-])[a-z][a-z0-9]*-agent\b(?!-)') | ForEach-Object { $_.Value } |
+    Where-Object { $ordinary -notcontains $_ -and $real -notcontains $_ } | Sort-Object -Unique)
+  if ($stale.Count) { $bad += "it names agent(s) that have no file in global\agents: $($stale -join ', ')" }
+
+  Assert ($bad.Count -eq 0) "SUBAGENTS.md: $($bad -join '; ')"
+}
+
+Test-Case "S48 AC7: the /build flow in SUBAGENTS.md names only agents build.md names, and names close-unit" {
+  # The passage said "requirements-agent -> dev-agent -> qa-agent, looping until tests pass" long after
+  # /build had become: per task dev (or ui then ux) -> qa -> close-unit; per story grade -> hygiene ->
+  # close-unit -RequireGrade. global\commands\build.md IS the flow; this passage may only repeat it.
+  $t = Get-Content (Join-Path $kit "SUBAGENTS.md") -Raw
+  $build = Get-Content (Join-Path $kit "global\commands\build.md") -Raw
+  $sec = [regex]::Match($t, '(?ms)^#{2,3} [^\n]*/build[^\n]*\n(.*?)(?=^#{2,3} |\z)')
+  Assert $sec.Success "SUBAGENTS.md has no section whose heading names /build - the flow passage cannot be found"
+  $passage = $sec.Groups[1].Value
+  $edge = '(?![A-Za-z0-9-])'
+  $roster = @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File | ForEach-Object { $_.BaseName })
+  $named = @($roster | Where-Object { $passage -cmatch ('(?<![A-Za-z0-9-])' + [regex]::Escape($_) + $edge) })
+  $named += @([regex]::Matches($passage, '(?<![A-Za-z0-9-])[a-z][a-z0-9]*-agent\b(?!-)') | ForEach-Object { $_.Value })
+  $named = @($named | Sort-Object -Unique)
+  $bad = @()
+  if ($named.Count -lt 2) { $bad += "the /build passage names fewer than two agents ($($named -join ', ')) - it no longer describes a flow" }
+  $notInBuild = @($named | Where-Object { $build -cnotmatch ('(?<![A-Za-z0-9-])' + [regex]::Escape($_) + $edge) })
+  if ($notInBuild.Count) { $bad += "the /build passage names agent(s) global\commands\build.md does not: $($notInBuild -join ', ')" }
+  if ($passage -cnotmatch 'close-unit') { $bad += "the /build passage does not name close-unit, which closes every task and every story (it names: $($named -join ', '))" }
+  Assert ($bad.Count -eq 0) "SUBAGENTS.md: $($bad -join '; ')"
+}
+
 Test-Case "ONE shell-neutral entry point: dad <subcommand>, from any shell" {
   # The kit is Windows-native but the model is not reliably in any one shell, and every dialect it guesses
   # wrong is a silent failure: `2>nul` under bash writes stderr to a FILE and returns nothing (920-call

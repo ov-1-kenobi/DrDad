@@ -3,8 +3,9 @@
 A subagent is a *separate* Claude Code instance the main agent spawns to do a focused
 job. It has its **own context window**, does its work, and returns only a short summary.
 So it can read 10 files or search a datasheet 20 times and hand back 200 tokens - your
-main session's 64K stays clean. On a small local context window this is the single most
-effective mitigation.
+main session's context stays clean. In Local mode, where a local model's window is 64K, this is
+the single most effective mitigation; in Cloud and Hybrid the main session runs on an Anthropic
+model with a larger window, and delegating still keeps it lean.
 
 ## Two ways to use them
 
@@ -19,10 +20,42 @@ comes back.
 
 ### 2. Custom agents (reusable, scoped) - define once
 Markdown files with YAML frontmatter + a system prompt, in `%USERPROFILE%\.claude\agents\`
-(global) or `.claude/agents/` (per-project). **This kit installs ten globally** via
-`install.ps1` (source in `global/agents/`): `requirements-agent`, `architect-agent`, `taskmap-agent`,
-`dev-agent`, `grade-agent`, `qa-agent`, `doc-researcher`, `hygiene-agent`, `scribe-agent`,
-`librarian-agent`. Example shape:
+(global) or `.claude/agents/` (per-project). **This kit installs 18 globally** via
+`install.ps1` (source in `global/agents/`):
+
+- `architect-agent` - hunts underspecified contracts in the design and pins each one, with a worked
+  example, into DESIGN after a human-approved decision. Via /design.
+- `codebase-analyst` - reverse-engineers an existing codebase into a cited assessment (architecture map,
+  security assessment, top issues) in docs/ASSESSMENT.md. Via /assess.
+- `corpus-agent` - builds and refreshes one knowledge corpus from its CORPUS.md directive. Via /corpus.
+- `dev-agent` - implements one self-contained story in the project's language/stack.
+- `doc-researcher` - looks up exact facts in the project's indexed docs. Use before implementing.
+- `grade-agent` - grades a completed story against its intent and the project's standards and writes the
+  report card; does not edit code.
+- `hygiene-agent` - runs the formatter/linter, keeps project files in sync with the files on disk, and
+  checks that dependencies are declared, restored and used.
+- `librarian-agent` - audits cross-document consistency and returns findings tagged with who fixes them;
+  triages git recovery for a mangled file. Via /audit.
+- `playtest-agent` - for one just-built interactive unit in an experience project, produces a playtest
+  protocol; the verdict is the human's.
+- `qa-agent` - verifies one implemented requirement against its acceptance test; reports PASS/FAIL.
+- `requirements-agent` - fleshes the next story into one self-contained unit for the dev-agent; used when
+  there is no task map (or in PROTO mode).
+- `research-agent` - answers one research question from the web and captures the sources, with
+  provenance, into docs/sources/ and docs/SOURCES.md. Online. Via /research.
+- `scribe-agent` - manages STORIES.md: expands DESIGN epics into stories, normalizes, migrates. Via /stories.
+- `security-agent` - for the chosen stack, finds the current conventions, libraries and security guidance
+  and pins them as cited decisions in the design doc. Online. Via /design.
+- `survey-agent` - surveys one area of an existing codebase and returns what it does, every claim cited to
+  file:line. Read-only. Via /document.
+- `taskmap-agent` - decomposes STORIES.md into a dependency-ordered map of small, self-contained tasks and
+  writes docs/TASKS.md. Via /taskmap.
+- `ui-agent` - implements one unit of user interface (web / mobile-web) and verifies it by behaviour and
+  accessibility; used instead of dev-agent for units with a visible surface.
+- `ux-agent` - reviews one just-built visible surface for usability and returns prioritized suggestions
+  for ui-agent to apply; does not edit.
+
+Example shape:
 
 ```markdown
 ---
@@ -40,15 +73,18 @@ System prompt goes here...
 - `description` - when the main agent should reach for it automatically.
 - `tools` - *optional* allow-list. Omit to inherit all tools. MCP tools are named
   `mcp__<server>__<tool>`; our server is `local-tools`, so e.g. `mcp__local-tools__search_datasheets`.
-- `model` - *optional*. Pins this agent to a model (e.g. `model: qwen3-14b-cc`). With the local
-  Ollama endpoint the name passes straight through. Caveat on 16 GB VRAM: mixing a big model
-  (Next) with a small one across agents makes Ollama swap models in/out each hand-off - see the
-  README "Per-agent models" note. Often simpler to switch the whole session with `use-model.ps1`.
+- `model` - *optional*. Pins this agent to a model. In Local the value is an Ollama tag (e.g.
+  `model: qwen3-14b-cc`) and the name passes straight through to the Ollama endpoint. In Cloud and Hybrid
+  the loop runs on Anthropic and the kit's aliases resolve to Anthropic models (`CHEATSHEET.md`, "Backend
+  modes"), so the `-cc` tags and the caveat that follows are Local only. Local caveat on 16 GB of VRAM:
+  mixing a big model (Next) with a small one across agents makes Ollama swap models in/out each hand-off -
+  see "Per-agent models" in `docs/GUIDE.md`. Often simpler to switch the whole session with `use-model.ps1`.
 
 ### 3. Orchestrated (the `/build` command)
 The orchestrator is the **main session**, not a nested agent (subagents don't call each other).
-`/build` tells it to relay between the agents: requirements-agent -> dev-agent -> qa-agent, looping
-until tests pass.
+`/build` tells it to relay, per task: dev-agent (for a `[ui]` task, ui-agent in its place, then ux-agent)
+-> qa-agent -> `close-unit`; per story: grade-agent -> hygiene-agent -> `close-unit -RequireGrade`. requirements-agent
+runs only when the project has no task map.
 
 ## Why this matters for your build loop
 
