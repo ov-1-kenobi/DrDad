@@ -17,7 +17,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 300 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 340 checks and must print
   `0 failed`), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;
@@ -122,8 +122,9 @@ together, and each item names its evidence.
   and `STATUS.md` is derived from it. `close-unit` is the only closer: it builds, runs the tests, confirms they
   ran, and commits. When a story rolls up to DONE it stamps the story heading in `docs/STORIES.md` with
   `closed:close-unit`, and when they apply it adds commit trailers (`UX-reviewed:`, `Playtested:`,
-  `Shrink-accepted:`). The stamp is only text, so the status guard does not rely on it: where the
-  project's pre-commit hook is installed, a commit that marks a story DONE outside `close-unit` is refused,
+  `Shrink-accepted:`). The stamp is only text, so the status guard (`dad-status-guard.ps1`) does not rely
+  on it: where the project's pre-commit hook is installed, the hook runs the guard after the secret scan and
+  a commit that marks a story DONE outside `close-unit` is refused,
   and `close-unit` itself refuses a close while such a marker sits in the working tree, unless that close is
   the one rolling the story up. A human can override the guard; it is a tripwire, not a lock. A task ticked
   by hand outside `close-unit` is flagged.

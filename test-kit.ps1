@@ -3422,6 +3422,61 @@ Test-Case "S49 AC1: README and GUIDE recommend /proto for small jobs, say what i
   Assert ($r.Count -eq 0) ("seed: a path that merely ends in /proto or /design is not the command and must not qualify, got: [" + ($r -join '; ') + "]")
 }
 
+Test-Case "T46.18: README or GUIDE names every command and gate that releases 0.60.0 and 0.61.0 added" {
+  # The cheatsheet got its rows with the releases; the README and the guide did not, so a reader of either
+  # could not find 11 of these 13 names (audit of 2026-11-10, finding 3). Literal, case-sensitive matches on
+  # purpose: a name is what a reader searches for. Whitespace is collapsed first, so a name wrapped across
+  # a line break still counts.
+  $names = @(
+    'dad source-tier',
+    'dad archive-tasks',
+    'dad doctor -PrunePermissions',
+    'dad doc-stats -HumanGates',
+    'dad grade-trends -RecordRetro',
+    'dad-status-guard',
+    'Fast test:',
+    'source-stats -LockCheck',
+    '[e2e]',
+    '[human]',
+    'Human-gate WIP limit',
+    'grades\<story>_EVIDENCE.md',
+    '`tiered` column'
+  )
+  $missingIn = {
+    param([string]$Text)
+    $flat = $Text -replace '\s+', ' '
+    @($names | Where-Object { -not $flat.Contains($_) })
+  }
+  $docsText = (Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8) + "`n" + (Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8)
+  $missing = @(& $missingIn $docsText)
+  Assert ($missing.Count -eq 0) ("neither README.md nor docs/GUIDE.md names: " + ($missing -join ' | ') + " - each needs one sentence on what it does, next to the commands or rules it belongs with")
+
+  # Seeds: the check must name what is absent, and must not take a similar word for the name.
+  $seed = ($names -join "`n")
+  $m = @(& $missingIn $seed)
+  Assert ($m.Count -eq 0) ("seed: a text holding all 13 names must pass, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingIn ($seed.Replace('dad archive-tasks', 'the archive')))
+  Assert (($m.Count -eq 1) -and ($m[0] -eq 'dad archive-tasks')) ("seed: a text without 'dad archive-tasks' must report exactly that name, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingIn ($seed.Replace('`tiered` column', 'were the sources tiered?')))
+  Assert (($m.Count -eq 1) -and ($m[0] -eq '`tiered` column')) ("seed: the word 'tiered' in a sentence is not the column and must be reported missing, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingIn ($seed.Replace('dad doctor -PrunePermissions', "dad doctor`n  -PrunePermissions")))
+  Assert ($m.Count -eq 0) ("seed: a name wrapped across a line break must still count, got: [" + ($m -join ' | ') + "]")
+
+  # qa: 'Fast test:' was in the guide BEFORE this task - in the proto-check.ps1 row, which says what
+  # proto-check does with that line, not that close-unit runs it on a task close. So the check above stays
+  # green with the new sentence deleted. Hold the name where its rule lives: the close-unit.ps1 row of the
+  # Files table. (The other name already present, 'Human-gate WIP limit', was described where it stood.)
+  $fastInCloseRow = {
+    param([string[]]$Lines)
+    @($Lines | Where-Object { ($_ -match '^\|\s*`close-unit\.ps1`') -and $_.Contains('Fast test:') }).Count
+  }
+  $guideLines = @(Get-Content (Join-Path $kit "docs\GUIDE.md") -Encoding UTF8)
+  $c = & $fastInCloseRow $guideLines
+  Assert ($c -eq 1) ("docs/GUIDE.md: the close-unit.ps1 row of the Files table must name 'Fast test:' (found in $c such row(s)) - close-unit is what runs that line on a task close, and the proto-check.ps1 row alone does not say so")
+  $c = & $fastInCloseRow @('| `close-unit.ps1` | ticks the task. |', '| `proto-check.ps1` / `.cmd` | runs `Build:`, then `Fast test:` when the file has that line. |')
+  Assert ($c -eq 0) "seed: 'Fast test:' in the proto-check.ps1 row only must not count as the close-unit.ps1 row naming it, got $c"
+}
+
 Test-Case "dad-doctor's Copilot harness section renders without erroring" {
   # The R37 section was previously covered only by the parse check and C2f's static assertions - nothing
   # ever RAN it. Guarded so it never becomes environment-dependent (the trap the corpus shell-door case
