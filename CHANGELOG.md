@@ -2,6 +2,173 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.62.0 - 2026-11-25  "truth pass"
+
+Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new
+gate. Built through the kit's own loop: stories S47 to S52, every unit closed by close-unit. Existing
+projects: run `upgrade-project.cmd`. Every machine: re-run `install.cmd` - hooks, `dad` and the live
+commands and agents use the INSTALLED copy.
+
+Measured on this source:
+- the review's run (0.61.0): 306 cases, 4 failures - all from an 8.3 short-form path or
+  `NoDefaultCurrentDirectoryInExePath=1`
+- after S47, in an emulation of that environment (TEMP in 8.3 short form, the variable set, no `.` in
+  PATH): 317 passed, 0 failed, 0 skipped
+- at release: 369 `Test-Case` definitions (346 after S52; 306 cases in the review's run); the full suite ran 376, 0 failed
+- the ratchet's own tests row for this repo: 187 before (it did not scan `.ps1`), 556 after
+- `docs/DESIGN.md`: 39 requirements before, 47 after
+- `dad doc-stats -Findings` on this repo: 10 lines before the back-fill of 2026-11-25 (six `[scribe]` hand-closed
+  stories, `[integrity]` 26 units with no commit, two `[taskmap]`, one `[status]`), 0 after
+
+### Fixed - a project path in 8.3 short form let the scratch sweep delete a file git tracks (S47)
+- tidy.ps1 built its list of tracked files from Resolve-Path (which KEEPS a short form such as
+  `C:\Users\KOVERM~1\...`) and compared it with Get-ChildItem's FullName (always long). No tracked file
+  matched, so `tidy -Fix -TmpOnly`, and the story-close sweep that calls it, deleted tracked files under
+  `_tmp\`. Reproduced on a real short path: "removed=2 kept=0". tidy.ps1, close-unit.ps1 and ratchet.ps1 now
+  take the project path in its long form once; a drive root is not trimmed to a drive-relative `C:`.
+- The same short path, with the project under a folder named `_tmp` or `bin`, made close-unit treat a stale
+  build output as current and refuse a valid grade-card citation. Both are held by cases now.
+- NOT done: about twenty other scripts resolve the project path the same way (T46.19).
+
+### Fixed - four suite cases failed on a machine with a short-form TEMP or a strict cmd.exe (S47)
+- The S29 and S33 install-conflict cases compared a short-form profile path with long FullNames; the S21
+  AC5 fixture ran a bare `runtests.cmd` through `cmd /c`.
+- The suite now pins the strict shell for its own process (the variable set, `.` removed from PATH), so a
+  bare-name fixture fails on every machine, not on one. Found on the way: a literal `.` in PATH hides the
+  failure, which is why it never showed on the dev machine.
+
+### Fixed - the ratchet did not count the kit's own suite (S47)
+- ratchet.ps1 scanned .cs, .py, .js and similar for `[Fact]`, `def test_`, `it(` ... and never `.ps1`. A
+  deleted `Test-Case` went unnoticed. It now counts lines starting `Test-Case "..."` in a `.ps1` (and
+  Pester's `It` in `*.Tests.ps1`), outside `_tmp\`. A suite file that cannot be read is named and not
+  compared for that run. No other language's count changed (measured on a mixed fixture: 9 before, 9 + 5
+  after).
+
+### Changed - the documents say what the code does (S48)
+- README: a suite-checked case floor instead of "270 checks"; `closed:close-unit` is a stamp in the story
+  heading, the commit trailers are `UX-reviewed:`, `Playtested:`, `Shrink-accepted:`; gates-smoke provokes
+  three gates; what the status guard does and does not guarantee.
+- CHEATSHEET leads with Cloud; everything local-GPU-only sits under one Local-mode section (124 old
+  non-blank lines: 111 verbatim, 13 reworded, 0 dropped).
+- SECURITY.md states, per mode, what leaves the machine - and the uncomfortable parts: an unattended
+  install installs Claude Code by default; the installed allow-list lets the agent run git, npm and
+  PowerShell without asking. That list is permissive on purpose (the owner's decision) and the document
+  says so and why. The root settings.json is documented as the Local-shaped install template.
+- SUBAGENTS.md: 18 agents, not "ten"; the real /build flow.
+- Who writes docs/STATUS.md: close-unit writes the Snapshot through doc-stats; the librarian composes the
+  narrative and the orchestrator applies it. The librarian was told to write a file it has no tool to
+  write; librarian-agent.md and audit.md now describe a procedure that can be followed.
+- README and GUIDE describe the commands and rules 0.60.0 and 0.61.0 added (T46.18).
+- CORRECTION to the 0.60.0 entry below: it says the kit repo "still tracks its own docs/API-SURFACE.md.
+  Nothing in this change deletes it". The first close-unit run in this repo (T47.1) removed it, as
+  close-unit does for any project.
+
+### Added - a status-guard refusal is logged (S48)
+- dad-status-guard.ps1 writes one `block` line (gate `status-guard`) per refusal; an allowed or
+  overridden run writes nothing.
+
+### Added - /proto is the recommended path for a small job, and it checks its own work (S49)
+- README and GUIDE say when to reach for `/proto` (a script, a one-file tool, a spike, a change that fits
+  in one sitting), what it gives up (no locked contract, no task map, no per-unit grade) and when to switch
+  to `/design`.
+- `dad proto-check -Title "<topic>"` (proto-check.ps1): the project's `Build:` command, then `Fast test:`
+  when CLAUDE.md has one, else `Test:`, then a commit of what the pass produced. GREEN commits. RED (build
+  or tests) commits nothing and says what failed. YELLOW commits but warns and writes no "verified" stamp:
+  a test command that exits 0 with no test count (the owner's decision), and a project with no test command
+  at all. Gate id `proto-check`.
+- `/proto`'s options step asks about command-line conventions before any code is written: what `--help`
+  prints, the exit codes, stdout against stderr, the argument style. The answer is a dated decision.
+- verify-lib.ps1 now holds the build/test helpers close-unit and proto-check share.
+
+### Changed - upgrade-project adds the human-gate WIP limit (S50)
+- A project whose CLAUDE.md has no `Human-gate WIP limit` line gets `- Human-gate WIP limit: 10` under its
+  human-in-loop heading (the owner's decision; it used to be an OPTIONAL note, so the limit was silently
+  off). `- Human-gate WIP limit: off` declines it and the next upgrade leaves it alone. A project that has
+  the line is byte-identical after the upgrade. New projects still start at 3.
+- close-unit and doc-stats read the line with or without a list bullet.
+
+### Changed - the model lineup (S51; the Local measurement is still owed)
+- Cloud: `quality` -> `claude-fable-5-2`; `coder`, `oss` -> `claude-opus-5-5`; `dev`, `gemma` ->
+  `claude-sonnet-5-5`; `fast` and the small fast model -> `claude-haiku-5-5`. `dev` stays the install
+  default. Fable is priced above Opus and is not offered to an organization on zero data retention; the
+  documents say so where the aliases are listed.
+- Local: `coder` is `qwen3.8-27b-cc` from `qwen3.8:27b` (about 18 GB). It has NOT yet been measured in the
+  kit's loop (T51.3, a human step) and the documents say so. `quality` (`qwen3-coder-next-cc`) remains the
+  local recommendation for `/build`.
+- `qwen3-coder-30b-cc` is recorded in models.json as retired: `uninstall -Full` still removes it and `dad
+  doctor` notes it, so an 18 GB model is not orphaned silently. install.ps1 takes every id from the manifest.
+
+### Changed - the product is called DrDad everywhere a user sees it (S52)
+- Banners, usage text, the Stop-hook message, script headers. The kit commits as `DrDad <drdad@local>`;
+  scaffold and upgrade subjects start `DrDad scaffold:` / `DrDad upgrade:`. History is not rewritten.
+- `~/.bashrc`: install writes `# >>> DrDad >>>` and REPLACES a block written under the old name; uninstall
+  strips either. A project pre-commit hook with the old header is recognised as the kit's and renamed in
+  place.
+- The dev-path placeholder is `C:\Projects\Claude\MCP\DrDad`; install rewrites both the new and the old
+  form.
+- package-kit no longer ships `_tmp\` (it copies the live folder, and the scratch folder went with it).
+
+### Fixed - a close that was refused still made its commit (T46.22)
+- `close-unit -Id S1 -RequireGrade` with a grade card that fails the check printed the FAIL and "close-unit
+  INCOMPLETE", exited 1 - and committed `S1: S1 polish` anyway. The next close took that commit as proof
+  that the story had its story-level close, so the grade gate held for one run. Found by qa on a fixture.
+- A close that has any problem when it reaches the commit step now makes NO commit and puts back what it
+  wrote: the tick, the story marker, the STATUS Snapshot, the RECIPES rows, the close evidence, an archive
+  move. The unit's own source changes stay in the working tree. Its output shows one `UNDO` line in place
+  of the `ok task -> [x]` / `ok story -> DONE` lines, which `/build` and `/spec` act on.
+- BEHAVIOUR CHANGES that follow from "non-zero exit = not closed": (1) a close whose only problem is the
+  reindex (`reindex failed`, `local-tools.exe not built`) used to commit and exit 1; it is now refused
+  after its build and tests passed, and the message names the way through (fix it and close again, or
+  close again with `-NoReindex`). On a machine whose embedding backend is down that is every close.
+  (2) a project with no git repository used to keep its tick with exit 1 on every close; now nothing is
+  kept (`-NoCommit` is the way through). (3) a refused `-NoCommit` close is undone on disk too.
+- The grade cap binds when the same run wrote the evidence (a project with no task map): only the
+  requirement to QUOTE the evidence line is skipped there. Before, a grade-A card passed under a B cap.
+- Old and new are identical on every successful path (21 close steps compared: exit code, output,
+  commits, files on disk).
+
+### Fixed - `dad <sub>` split an argument at a comma (T46.23)
+- `dad source-tier S010,S011 secondary` - the form `source-tier` and `source-stats` print as the next step -
+  failed with "A positional parameter cannot be found". dad.cmd rebuilt its arguments in a `%1` / `shift`
+  loop, which splits at `,` `;` `=`; under delayed expansion, which removed every `!` and `^`; stopped at
+  the first empty `""`; and ran the target through `call`, a second parse that dropped a lone `%` and
+  turned `/?` into cmd's own help. The loop dated from 0.21.0.
+- dad.cmd now hands the tail on as typed. In about 115 probed rows from cmd.exe, PowerShell 5.1 and Git
+  Bash the target receives what the direct wrapper receives. A quoted `-Title` that contains a space may
+  hold `< > ; & | ( ) , = ! ^ %`. Still not safe: one of `& | < >` in an argument with no space, from
+  PowerShell or Git Bash. An unquoted ampersand or pipe that reaches dad.cmd is refused (exit 2) and the
+  target is not run; it used to run with half its arguments and exit 0.
+- BEHAVIOUR CHANGE: `use-model.cmd`, `use-fast.cmd`, `use-quality.cmd`, `uninstall.cmd`, `reindex.cmd` and
+  `install.cmd` return their script's exit code. Run by their own name they returned 0 whatever happened
+  (the old `call` in dad.cmd had hidden it for all but `install`). A scheduled task pointed at
+  `reindex.cmd` now shows a failed run when the reindex fails. A suite case audits all 41 wrappers.
+
+### Fixed - doc-stats misread finished work (T46.21)
+- `[research]` flagged a DONE task whose body - its `Refs:` line with it - a story close had just moved to
+  the archive; `[taskmap]` said of two stories closed by close-unit that "/build will never reach that
+  work"; and the "no commit mentions it" test matched an id as a substring, so `T46.15` and `T46.20` in
+  other subjects hid a hand-ticked T46.1 and T46.2 (2 reported, 4 true).
+
+### Design and bookkeeping
+- docs/DESIGN.md unlocked, amended and re-locked on the owner's OK: R5, R8, R9, R14, R15, R26, R28, C2,
+  C3, C5a corrected in place; R41 to R48 state the 0.60.0 / 0.61.0 behaviour.
+- S38 to S45 (marked DONE by hand in 0.61.0) and T46.1 to T46.4 were closed again through close-unit, with
+  no override flag: eight story-level closes, each a build and a full suite run (353 ran, 0 failed), each
+  its own commit (16b144f, 88751f4, b7972a0, a2a0ee1, 178429c, b57bd6e, 433daad, b1a26cd; tasks 1761084).
+- `dad archive-tasks -AllDone`: 108 finished task bodies moved to `docs/archive/`; docs/TASKS.md 532 KB ->
+  159 KB, headings and counts unchanged.
+- T46.12: two console transcripts that sat in the kit's root (ignored by git, but package-kit copies the
+  live folder, so a release zip would have carried them) were moved out of the kit folder on the owner's
+  word.
+
+### Not done, recorded
+- T51.3 and T46.6: two measurements only a human at a harness can make.
+- T46.19 (the other Resolve-Path scripts) and T46.20 (28 small defects found on the way, among them:
+  close-unit's capture of the ratchet never reaches its fail-open branch; `uninstall -Full` cannot be
+  sandboxed; a project on husky or lefthook gets no status guard in its hook; the undo strips a UTF-8
+  BOM).
+- DESIGN C3b's per-gate table has no row yet for `status-guard` or `proto-check` (needs an unlock).
+
 ## 0.61.0 - 2026-11-10
 
 The nine "Tier 2" items from the same review, each implemented as the option the owner chose in

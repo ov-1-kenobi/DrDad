@@ -6743,7 +6743,9 @@ Test-Case "an UNREADABLE task ledger is an error, not a count of zero" {
     Set-Content "$p\docs\STORIES.md" $st -Encoding UTF8
     Set-Content "$p\docs\TASKS.md" $good -Encoding UTF8      # only S1.1 has tasks
     $out4 = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>&1 | Out-String
-    Assert ($out4 -match '(?is)2\s+of\s+3\s+stories\s+have\s+NO\s+tasks') "stories with no tasks went unreported - a truncated taskmap looks complete"
+    # T46.21 made this count the OPEN stories (a DONE story with no tasks is finished, not skipped), and the
+    # finding says so: all three stories here are TODO, so it is still 2 of 3.
+    Assert ($out4 -match '(?is)2\s+of\s+3\s+open\s+stories\s+have\s+NO\s+tasks') "stories with no tasks went unreported - a truncated taskmap looks complete"
     Assert ($out4 -match 'S4\.1') "the finding does not name which stories were skipped"
 
     # And a freshly scaffolded template (small, legitimately empty) must not be flagged either.

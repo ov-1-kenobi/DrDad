@@ -1010,13 +1010,14 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** none
 - **Refs:** review "Also seen": no README, no CI.
 
-### [ ] T46.12 - [human] decide: remove the kit repo's own tracked `docs/API-SURFACE.md`; delete or move the root `audit.txt`   (Story S46)
+### [x] T46.12 - [human] decide: remove the kit repo's own tracked `docs/API-SURFACE.md`; delete or move the root `audit.txt`   (Story S46)
 - **Goal:** the kit repo follows its own 0.60.0 rule, and its root holds no stray transcript.
 - **Touches:** `docs/API-SURFACE.md` (7,786 lines, tracked, indexed), `audit.txt` (untracked, an October console transcript).
 - **Do:** on the human's yes: `api-surface.ps1 -Migrate` in the kit repo, commit the removal, reindex; and delete `audit.txt` or move it to `_tmp/`.
 - **Acceptance:** `git ls-files docs/API-SURFACE.md` is empty; no `audit.txt` at the root.
 - **Depends on:** none
 - **Refs:** audit findings 4 and 6 of 2026-11-10. Deleting kit files needs the owner's approval.
+- **Decided (owner, 2026-11-25):** "move them out of packageable area, if they are scratch/no-longer needed remove them". Both root transcripts (`audit.txt` and `humantestinstructionsof0_61_0.txt`) were MOVED, not deleted, to `D:\projects\DrDad-owner-files\` beside the repo - `package-kit` copies the live folder, so they would have shipped in a release zip. `docs/API-SURFACE.md` had already left git with the first close-unit run in this repo (T47.1).
 
 ### [ ] T46.13 - [human] decide the two options left open: the WIP limit on `/design` and `/stories` ("7B+"), and one story at a time ("9D")   (Story S46)
 - **Goal:** a recorded yes or no for each.
