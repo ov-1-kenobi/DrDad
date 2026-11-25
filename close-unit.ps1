@@ -44,6 +44,14 @@ $proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName; if ($proj.Length -g
 $notes = New-Object System.Collections.Generic.List[string]
 $problems = New-Object System.Collections.Generic.List[string]
 $warns = New-Object System.Collections.Generic.List[string]
+# T46.22: a note about BOOKKEEPING this run wrote (the tick, the DONE stamp, the evidence, the archive, the
+# Snapshot, the RECIPES rows) is tagged here: note text -> what to call it once it has been taken back. The
+# final report prints a tagged note as "ok" only when the bookkeeping stands; after a roll-back (step 4b or
+# 5b) it goes on one UNDO line instead, in words that hold no "-> DONE" / "-> [x]" (/build and /spec act on
+# that literal text). Tagged in place, not kept in a second list, so a normal run prints exactly as before.
+$bookNote = @{}
+$script:bookUndone = $false
+function Add-BookNote([string]$text, [string]$undoneAs) { $notes.Add($text); $bookNote[$text] = $undoneAs }
 
 # Gate log (DESIGN C3/C3b, gate "close-unit-refusal"): one line per verdict via dad-gates-log.ps1, into the
 # project's grades\gates-log.jsonl. Fail-open: logging never changes a verdict or exit code. -SkipVerify (the
@@ -215,22 +223,34 @@ function Test-GradeCard([string]$unitId) {
   # facts (grades\<id>_EVIDENCE.md) and the card has to QUOTE them. Only for a story that has such a file:
   # stories closed by an older kit, and their cards, are not re-judged.
   $evFile = Join-Path $proj "grades\$($unitId)_EVIDENCE.md"
-  # (An evidence file written by THIS very run postdates the card being checked - nothing could have quoted it yet.)
-  if ((Test-Path -LiteralPath $evFile) -and $script:evidenceFresh -ne $unitId) {
+  # An evidence file written by THIS very run postdates the card being checked - nothing could have quoted it
+  # yet, so the QUOTE is not asked for. The CAP is (T46.22): it used to be skipped with the quote, so a
+  # story closed without a task map (`close-unit -Id <story> -RequireGrade` is then the run that writes the
+  # evidence) took an A although that run's own evidence said "closes blocked for failing tests: 1 ...
+  # grade cap: B". The refusal carries the line and says what to do, because step 4b removes the fresh file.
+  if (Test-Path -LiteralPath $evFile) {
+    $fresh = ($script:evidenceFresh -eq $unitId)
     $evLine = @([System.IO.File]::ReadAllLines($evFile) | Where-Object { $_ -match '^Evidence \(close-unit' }) | Select-Object -First 1
     if (-not $evLine) { return "grades\$($unitId)_EVIDENCE.md has no 'Evidence (close-unit' line - the evidence file was edited or is damaged; restore it from git (it is written once, at the roll-up)" }
     if ($evLine) {
       $norm = { param($t) ([regex]::Replace([string]$t, '\s+', ' ')).Trim() }
-      if (-not (& $norm $text).Contains((& $norm $evLine))) {
+      if (-not $fresh -and -not (& $norm $text).Contains((& $norm $evLine))) {
         return "grade card does not quote the close evidence - copy this line from grades\$($unitId)_EVIDENCE.md into the card's Assessment, unchanged: $evLine"
       }
       $capM = [regex]::Match($evLine, 'grade cap:\s*([A-F][+-]?)')
       if ($capM.Success) {
         $rank = @{ "A+"=1;"A"=2;"A-"=3;"B+"=4;"B"=5;"B-"=6;"C+"=7;"C"=8;"C-"=9;"D+"=10;"D"=11;"D-"=12;"F"=13 }
         $gm = [regex]::Match($text, '(?im)^\s*\**\s*Current grade:\s*\**\s*([A-F][+-]?)')
-        if (-not $gm.Success) { return "the close evidence caps this grade at $($capM.Groups[1].Value), but the card has no readable '**Current grade: <letter>**' line to check against it" }
+        # What to do is spelled out only where this is a REFUSAL of fresh evidence (-RequireGrade): there the
+        # evidence file is gone again after the run. Without -RequireGrade the caller only warns and the file stays.
+        $todo = ""
+        if ($fresh -and $RequireGrade) { $todo = ". This close wrote that evidence and takes it back with the refusal, so the card need not quote it: set '**Current grade:**' (and its Grade history row) to $($capM.Groups[1].Value) or lower, then close again" }
+        if (-not $gm.Success) {
+          if ($todo) { return "the close evidence of this run ($evLine) caps this grade at $($capM.Groups[1].Value), but the card has no readable '**Current grade: <letter>**' line to check against it$todo" }
+          return "the close evidence caps this grade at $($capM.Groups[1].Value), but the card has no readable '**Current grade: <letter>**' line to check against it"
+        }
         if ($gm.Success -and $rank.ContainsKey($gm.Groups[1].Value) -and $rank[$gm.Groups[1].Value] -lt $rank[$capM.Groups[1].Value]) {
-          return "grade $($gm.Groups[1].Value) is above the cap $($capM.Groups[1].Value) set by the close evidence ($evLine) - a story whose closes were blocked for failing tests, or that has open findings, is not an A"
+          return "grade $($gm.Groups[1].Value) is above the cap $($capM.Groups[1].Value) set by the close evidence ($evLine) - a story whose closes were blocked for failing tests, or that has open findings, is not an A$todo"
         }
       }
     }
@@ -355,7 +375,7 @@ function Set-StoryDone([string]$storyId) {
         $lines[$i] = $lines[$i].TrimEnd() + "   <!-- Status: DONE closed:close-unit -->"
       }
       Save-Text $storiesFile $lines
-      $notes.Add("story $storyId -> DONE (all its tasks are [x], stamped closed:close-unit)")
+      Add-BookNote "story $storyId -> DONE (all its tasks are [x], stamped closed:close-unit)" "story $storyId stamped DONE"
       $script:storyFlipped = $storyId        # this run turned the story DONE (issue 5: write its evidence)
       return
     }
@@ -805,6 +825,30 @@ $rolledBack = $false
 $script:storyFlipped = $null
 $script:evidenceFresh = $null
 $origRecipes = $null
+$origEvidence = $null
+$commitTried = $false
+# Put every bookkeeping file this run wrote back as it was before the run: the tick, the story marker, the
+# STATUS Snapshot, the RECIPES rows, the close evidence and an archive move. ONE undo with two callers:
+# step 4b (the close was refused before the commit, T46.22) and step 5b (the commit did not land).
+# Returns $true when the tick or a story marker was put back. The unit's own source changes are not touched.
+function Restore-Bookkeeping {
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  $undone = $false
+  if ($null -ne $origTasks -and [System.IO.File]::ReadAllText($tasksFile) -ne $origTasks) { [System.IO.File]::WriteAllText($tasksFile, $origTasks, $enc); $undone = $true }
+  if ($null -ne $origStories -and [System.IO.File]::ReadAllText($storiesFile) -ne $origStories) { [System.IO.File]::WriteAllText($storiesFile, $origStories, $enc); $undone = $true }
+  if ($null -ne $origStatus -and (Test-Path $statusFile) -and [System.IO.File]::ReadAllText($statusFile) -ne $origStatus) { [System.IO.File]::WriteAllText($statusFile, $origStatus, $enc) }
+  if ($null -ne $origRecipes) { $rp = Join-Path $docs "RECIPES.md"; if ((Test-Path $rp) -and [System.IO.File]::ReadAllText($rp) -ne $origRecipes) { [System.IO.File]::WriteAllText($rp, $origRecipes, $enc) } }
+  # An evidence file that was there before this run (a story re-opened by hand and rolled up again) is put
+  # back, not deleted: deleting it would leave a tracked file missing after a close that did not happen.
+  if ($evidenceWritten -and $null -ne $origEvidence) { [System.IO.File]::WriteAllText($evidenceWritten, $origEvidence, $enc) }
+  elseif ($evidenceWritten -and (Test-Path -LiteralPath $evidenceWritten)) { Remove-Item -LiteralPath $evidenceWritten -Force }
+  if ($archiveFile) {
+    if ($null -ne $origArchive) { [System.IO.File]::WriteAllText($archiveFile, $origArchive, $enc) }
+    elseif (Test-Path -LiteralPath $archiveFile) { Remove-Item -LiteralPath $archiveFile -Force }
+  }
+  $script:bookUndone = $true      # from here on the tagged notes ($bookNote) describe state that is gone
+  return $undone
+}
 
 # --- 1) tick the unit ---
 $closedTask = $false
@@ -817,7 +861,7 @@ if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s
       else {
         $lines[$i] = [regex]::Replace($lines[$i], '^(###\s*\[)\s(\])', '$1x$2')
         Save-Text $tasksFile $lines
-        $notes.Add("task $Id -> [x] in TASKS.md")
+        Add-BookNote "task $Id -> [x] in TASKS.md" "task $Id ticked"
       }
       if ($lines[$i] -match '\(Story\s+([A-Za-z0-9._-]+)\)') { $parentStory = $Matches[1] }
       $closedTask = $true
@@ -831,7 +875,7 @@ if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s
            Where-Object { $_ -match '^###\s*\[[ x]\]' -and $_ -match ('\(Story\s+' + [regex]::Escape($parentStory) + '\)') }
     $done = @($all | Where-Object { $_ -match '^###\s*\[x\]' }).Count
     if ($all.Count -gt 0 -and $done -eq $all.Count) { Set-StoryDone $parentStory; $storyClosed = $parentStory }
-    else { $notes.Add("story $parentStory : $done/$($all.Count) tasks done - not rolling up yet") }
+    else { Add-BookNote "story $parentStory : $done/$($all.Count) tasks done - not rolling up yet" "" }      # a count that includes the tick: dropped with it
   }
 }
 elseif ((Test-Path $storiesFile) -and (Select-String -Path $storiesFile -Pattern "\b$esc\b" -Quiet)) {
@@ -851,9 +895,11 @@ if ($script:storyFlipped) {
     $tl = "no Test command in CLAUDE.md - tests NOT run"
     if ($SkipVerify) { $tl = "tests NOT verified (-SkipVerify)" }
     elseif ($tcmd -and $null -ne $count) { $tl = "tests exit 0, $count ran" }
+    $evPrior = Join-Path $proj "grades\$($script:storyFlipped)_EVIDENCE.md"
+    if (Test-Path -LiteralPath $evPrior) { $origEvidence = [System.IO.File]::ReadAllText($evPrior) }
     $evidenceWritten = Write-StoryEvidence $script:storyFlipped $tl
     $script:evidenceFresh = $script:storyFlipped
-    $notes.Add("close evidence written for the grader: grades\$($script:storyFlipped)_EVIDENCE.md (the card must quote its Evidence line)")
+    Add-BookNote "close evidence written for the grader: grades\$($script:storyFlipped)_EVIDENCE.md (the card must quote its Evidence line)" "close evidence written for $($script:storyFlipped)"
   } catch { $warns.Add("could not write the close evidence for $($script:storyFlipped): $($_.Exception.Message)") }
 }
 if ($retroWarn.Count -gt 0) {
@@ -885,7 +931,7 @@ if (-not $closedTask -and $storyClosed -and $problems.Count -eq 0 -and (Test-Pat
       if ($LASTEXITCODE -ne 0) { $warns.Add("archive-tasks exited $LASTEXITCODE for $storyClosed - its task bodies were NOT archived; run: dad archive-tasks -Story $storyClosed") }
       $am = [regex]::Match($ao, 'archive-tasks: moved=(\d+) bytes=(\d+)')
       if ($am.Success -and [int]$am.Groups[1].Value -gt 0) {
-        $notes.Add("archived $($am.Groups[1].Value) task bod(y/ies) of $storyClosed to docs\archive\TASKS-$storyClosed.md (TASKS.md is $([math]::Round([int]$am.Groups[2].Value / 1KB)) KB smaller; headings and counts unchanged)")
+        Add-BookNote "archived $($am.Groups[1].Value) task bod(y/ies) of $storyClosed to docs\archive\TASKS-$storyClosed.md (TASKS.md is $([math]::Round([int]$am.Groups[2].Value / 1KB)) KB smaller; headings and counts unchanged)" "archived $($am.Groups[1].Value) task bod(y/ies) of $storyClosed"
       }
     }
   } catch { $warns.Add("could not archive the task bodies of ${storyClosed}: $($_.Exception.Message)") }
@@ -898,26 +944,30 @@ if (-not $closedTask -and $storyClosed -and $problems.Count -eq 0 -and (Test-Pat
 # cannot be refreshed is a WARN, not a reason to refuse a verified close.
 $bookkeepingChanged = (($null -ne $origTasks -and [System.IO.File]::ReadAllText($tasksFile) -ne $origTasks) -or
                        ($null -ne $origStories -and [System.IO.File]::ReadAllText($storiesFile) -ne $origStories))
-if ((Test-Path $statusFile) -and $bookkeepingChanged) {
+# Not when a problem is already known (T46.22): this close is refused and its bookkeeping goes back in step 4b.
+if ((Test-Path $statusFile) -and $bookkeepingChanged -and $problems.Count -eq 0) {
   try {
     $ds = Join-Path $kit "doc-stats.ps1"
     if (Test-Path $ds) {
       & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $proj -UpdateStatus -FromClose | Out-Null
-      if ($LASTEXITCODE -eq 0) { $notes.Add("docs\STATUS.md Snapshot regenerated (counts + next task)") }
+      if ($LASTEXITCODE -eq 0) { Add-BookNote "docs\STATUS.md Snapshot regenerated (counts + next task)" "docs\STATUS.md Snapshot regenerated" }
       else { $warns.Add("docs\STATUS.md Snapshot NOT refreshed (doc-stats exit $LASTEXITCODE) - run: dad doc-stats -UpdateStatus") }
     }
   } catch { $warns.Add("docs\STATUS.md Snapshot NOT refreshed: $($_.Exception.Message)") }
 }
 
 # --- 3) reindex so the next unit's agents see the updated state ---
-if (-not $NoReindex) {
+# Not when a problem is already known (T46.22): the index would describe a tick that step 4b takes back.
+if (-not $NoReindex -and $problems.Count -eq 0) {
   $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
   if (Test-Path $exe) {
     # NOTE: never '2>&1' a native exe here - in PS 5.1 that wraps stderr in NativeCommandError, which
     # ErrorActionPreference=Stop turns into a terminating error even on exit code 0.
     & $exe --reindex $docs | Out-Null
-    if ($LASTEXITCODE -eq 0) { $notes.Add("reindexed $docs") } else { $problems.Add("reindex failed (exit $LASTEXITCODE)") }
-  } else { $problems.Add("local-tools.exe not built - skipped reindex") }
+    # T46.22: both texts name the way out - since a refused close is rolled back, a close whose build and
+    # tests passed would otherwise be undone for the search index alone with no hint how to get it through.
+    if ($LASTEXITCODE -eq 0) { $notes.Add("reindexed $docs") } else { $problems.Add("reindex failed (exit $LASTEXITCODE) - the search index of $docs could not be rebuilt (local-tools.exe says why above; often the embedding backend is not reachable). Fix that and close again, or close again with -NoReindex") }
+  } else { $problems.Add("local-tools.exe not built - skipped reindex. Build it (in the kit folder: dotnet build local-tools\local-tools.csproj -c Release, or re-run install.cmd) and close again, or close again with -NoReindex") }
 }
 
 # 0.60.0 (issue 14): this block used to run AFTER the commit, so the first close of a project left
@@ -951,7 +1001,7 @@ if ($problems.Count -eq 0) {
         }
         $rt = $rt.TrimEnd() + "`r`n" + ($add -join "`r`n") + "`r`n"
         [System.IO.File]::WriteAllText($recipes, $rt, (New-Object System.Text.UTF8Encoding($false)))
-        $notes.Add("recorded $($add.Count) verified command(s) in docs\RECIPES.md")
+        Add-BookNote "recorded $($add.Count) verified command(s) in docs\RECIPES.md" "recorded $($add.Count) verified command(s) in docs\RECIPES.md"
       }
     }
   } catch { $warns.Add("could not update docs\RECIPES.md: $($_.Exception.Message)") }
@@ -962,7 +1012,10 @@ $committed = $false
 if (-not $NoCommit) {
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $problems.Add("git not found - no checkpoint") }
   elseif (-not (Test-Path (Join-Path $proj ".git"))) { $problems.Add("no git repo here - run upgrade-project.cmd to add one") }
-  else {
+  elseif ($problems.Count -eq 0) {
+    # T46.22: only a close with NO problem so far reaches the commit. A problem found by a check above used
+    # to be reported at the very end, after this block had committed anyway - see step 4b.
+    $commitTried = $true
     Push-Location $proj
     # git writes harmless notices (CRLF normalization) to stderr. In PS 5.1 those become
     # NativeCommandError records, which ErrorActionPreference=Stop would treat as fatal - so relax it
@@ -1071,16 +1124,7 @@ if (-not $NoCommit) {
       # completed. Restore both files, and unstage, so the project is exactly as it was before this run.
       if ($commitFailed) {
         try {
-          $enc = New-Object System.Text.UTF8Encoding($false)
-          if ($null -ne $origTasks -and [System.IO.File]::ReadAllText($tasksFile) -ne $origTasks) { [System.IO.File]::WriteAllText($tasksFile, $origTasks, $enc); $rolledBack = $true }
-          if ($null -ne $origStories -and [System.IO.File]::ReadAllText($storiesFile) -ne $origStories) { [System.IO.File]::WriteAllText($storiesFile, $origStories, $enc); $rolledBack = $true }
-          if ($null -ne $origStatus -and (Test-Path $statusFile) -and [System.IO.File]::ReadAllText($statusFile) -ne $origStatus) { [System.IO.File]::WriteAllText($statusFile, $origStatus, $enc) }
-          if ($null -ne $origRecipes) { $rp = Join-Path $docs "RECIPES.md"; if ((Test-Path $rp) -and [System.IO.File]::ReadAllText($rp) -ne $origRecipes) { [System.IO.File]::WriteAllText($rp, $origRecipes, $enc) } }
-          if ($evidenceWritten -and (Test-Path -LiteralPath $evidenceWritten)) { Remove-Item -LiteralPath $evidenceWritten -Force }
-          if ($archiveFile) {
-            if ($null -ne $origArchive) { [System.IO.File]::WriteAllText($archiveFile, $origArchive, $enc) }
-            elseif (Test-Path -LiteralPath $archiveFile) { Remove-Item -LiteralPath $archiveFile -Force }
-          }
+          if (Restore-Bookkeeping) { $rolledBack = $true }
           git reset -q | Out-Null
           if ($rolledBack) { $problems.Add("bookkeeping ROLLED BACK: the TASKS.md tick and any STORIES.md DONE marker were restored, because the commit did not land - '$Id' is NOT closed") }
         } catch { $problems.Add("could not roll the bookkeeping back after the failed commit: $($_.Exception.Message) - check docs\TASKS.md and docs\STORIES.md by hand") }
@@ -1089,8 +1133,26 @@ if (-not $NoCommit) {
     finally { $ErrorActionPreference = $prevEap; Pop-Location }
   }
 }
-elseif ($storyClosed) {
+elseif ($storyClosed -and $problems.Count -eq 0) {
   $warns.Add("-NoCommit: story $storyClosed is marked DONE on disk but NOT committed. The pre-commit guard refuses a hand commit of that marker; a human who means it sets DAD_ALLOW_STATUS_EDIT=1 for that commit.")
+}
+
+# --- 4b) REFUSED before the commit: no commit, and the bookkeeping goes back (T46.22) ---
+# A problem found before step 4 (the -RequireGrade card in 2b, a story heading that is not in STORIES.md, a
+# failed reindex, no git) was only REPORTED at the end: the commit block ran regardless, so a close that
+# printed INCOMPLETE and exited 1 still left "<id>: <title>" in history - and step 0b takes exactly that
+# commit as proof the story had its story-level close. The grade gate held for one run. Now such a close
+# never reaches the commit (above), and what it already wrote is undone here with the undo of step 5b, so
+# the tree is what it was and the re-run after the fix is a clean first close. -NoCommit closes included:
+# a non-zero exit means "not closed" on disk too.
+if ($problems.Count -gt 0 -and -not $commitTried) {
+  try {
+    if (Restore-Bookkeeping) {
+      $rolledBack = $true
+      $problems.Add("bookkeeping ROLLED BACK: the TASKS.md tick, any STORIES.md DONE marker and what this run wrote with them (close evidence, STATUS Snapshot, task archive) are as they were before the run, and NO commit was made, because the close was refused before the commit - '$Id' is NOT closed")
+    }
+    elseif (-not $NoCommit) { $warns.Add("NO commit was made: the close was refused before the commit (FAIL below). Your changes are still in the working tree; fix the problem and close again.") }
+  } catch { $problems.Add("could not roll the bookkeeping back after the refused close: $($_.Exception.Message) - check docs\TASKS.md and docs\STORIES.md by hand") }
 }
 
 # --- verify bookkeeping on disk ---
@@ -1161,7 +1223,13 @@ if ($problems.Count -eq 0) {
 }
 
 Write-Host "== close-unit $Id ==" -ForegroundColor Cyan
-foreach ($n in $notes) { Write-Host "  ok   $n" -ForegroundColor Green }
+$undoneNotes = New-Object System.Collections.Generic.List[string]
+foreach ($n in $notes) {
+  # T46.22: bookkeeping that was rolled back is not "ok" - see $bookNote at the top.
+  if ($script:bookUndone -and $bookNote.ContainsKey($n)) { if ($bookNote[$n]) { $undoneNotes.Add($bookNote[$n]) }; continue }
+  Write-Host "  ok   $n" -ForegroundColor Green
+}
+if ($undoneNotes.Count -gt 0) { Write-Host "  UNDO this run did it and then TOOK IT BACK - none of it is in effect: $($undoneNotes -join '; ')" -ForegroundColor Yellow }
 foreach ($w in $warns) { Write-Host "  WARN $w" -ForegroundColor Yellow }
 foreach ($p in $problems) { Write-Host "  FAIL $p" -ForegroundColor Red }
 if ($problems.Count -gt 0) {

@@ -8254,7 +8254,10 @@ Test-Case "close-unit refuses a STORY close when tests run zero tests" {
     $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
     "# Stories`n`n### Story S1: One   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
     New-Item -ItemType Directory -Force "$p\grades" | Out-Null
-    ("# Grade - S1`n`n## Grade history`n| 1 | 2026-07-30 | A | init |`n`n## Assessment`n" + ('detail. ' * 120) + " See docs/STORIES.md:1.`n## Suggestions`n1. none") |
+    # T46.22: by the time this story closes, two of its closes were blocked for tests, so its evidence caps the
+    # grade at B - and the cap now binds on evidence the closing run writes itself. The card says B, readably
+    # (it used to carry an A in the history and no 'Current grade' line, and closed only because the cap was skipped).
+    ("# Grade - S1`n`n**Current grade: B**`n`n## Grade history`n| 1 | 2026-07-30 | B | init |`n`n## Assessment`n" + ('detail. ' * 120) + " See docs/STORIES.md:1.`n## Suggestions`n1. none") |
       Set-Content "$p\grades\S1_GRADE.md" -Encoding UTF8
     Push-Location $p
     $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -8346,7 +8349,9 @@ Test-Case "S21 AC5: close-unit reads the passed count from the skipped-aware sum
     $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
     "# Stories`n`n### Story S1: One   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
     New-Item -ItemType Directory -Force "$p\grades" | Out-Null
-    ("# Grade - S1`n`n## Grade history`n| 1 | 2026-07-30 | A | init |`n`n## Assessment`n" + ('detail. ' * 120) + " See docs/STORIES.md:1.`n## Suggestions`n1. none") |
+    # T46.22: one close of this story was blocked for tests before it closes, so its evidence caps the grade at
+    # B - and the cap now binds on evidence the closing run writes itself. The card says B, readably.
+    ("# Grade - S1`n`n**Current grade: B**`n`n## Grade history`n| 1 | 2026-07-30 | B | init |`n`n## Assessment`n" + ('detail. ' * 120) + " See docs/STORIES.md:1.`n## Suggestions`n1. none") |
       Set-Content "$p\grades\S1_GRADE.md" -Encoding UTF8
     Push-Location $p
     $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -8465,8 +8470,8 @@ Test-Case "close-unit -RequireGrade refuses a story with no real grade card" {
     # real card -> accept
     ("# Grade - S1`n`n## Grade history`n| 1 | 2026-07-30 | A | initial |`n`n## Assessment`n" + ('detail. ' * 120) + " See docs/STORIES.md:1.`n## Suggestions`n1. none") |
       Set-Content "$p\grades\S1_GRADE.md" -Encoding UTF8
-    # 0.61.0 (issue 5): an earlier refused run already rolled the story up and wrote its close evidence; a real
-    # card quotes that line, so this one does too.
+    # 0.61.0 (issue 5): a card must quote the close evidence of a story that has an evidence file. T46.22: a
+    # refused run no longer leaves one behind (its roll-up is undone), so here there is none and nothing is added.
     if (Test-Path "$p\grades\S1_EVIDENCE.md") { Add-Content "$p\grades\S1_GRADE.md" -Encoding UTF8 -Value (@(Get-Content "$p\grades\S1_EVIDENCE.md" | Where-Object { $_ -match '^Evidence \(close-unit' })[0]) }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $cu -Id S1 -Title "One" -ProjectDir $p -NoReindex -SkipVerify -RequireGrade | Out-Null
     Assert ($LASTEXITCODE -eq 0) "rejected a real grade card"
@@ -8495,16 +8500,18 @@ Test-Case "close-unit -RequireGrade AC1: a headings-only card with no citation i
       Set-Content "$p\grades\S1_GRADE.md" -Encoding UTF8
     & powershell -NoProfile -ExecutionPolicy Bypass -File $cu -Id S1 -ProjectDir $p -NoReindex -SkipVerify -RequireGrade 2>$null | Out-Null
     Assert ($LASTEXITCODE -ne 0) "accepted a grade card with no citation"
-    # NOTE: close-unit rolls the story up in STORIES.md before the grade gate runs, so the refusal is the
-    # non-zero exit (a later -RequireGrade run is what gates the close), not an un-DONE file.
+    # close-unit stamps the story DONE in STORIES.md before the grade gate runs; since T46.22 the refusal
+    # takes the stamp back (until then the refusal was the non-zero exit only, and the DONE file was committed).
+    Assert (-not (Select-String "$p\docs\STORIES.md" -Pattern 'Status: DONE' -Quiet)) "the refused close left the story DONE on disk"
+    Assert (((git -C $p rev-list --count HEAD | Out-String).Trim()) -eq '1') "the refused close made a commit"
 
     # a test-name citation against a sandbox test-kit.ps1 -> accept
     New-Item -ItemType Directory -Force "$p\grades" | Out-Null
     "Test-Case `"sandbox named case`" {`n  Assert `$true `"x`"`n}" | Set-Content "$p\test-kit.ps1" -Encoding UTF8
     ("# Grade - S1`n`n## Grade history`n| 1 | 2026-07-30 | A | initial |`n`n## Assessment`n" + $filler + " Verified by ``sandbox named case``.`n## Suggestions`n1. none") |
       Set-Content "$p\grades\S1_GRADE.md" -Encoding UTF8
-    # 0.61.0 (issue 5): an earlier refused run already rolled the story up and wrote its close evidence; a real
-    # card quotes that line, so this one does too.
+    # 0.61.0 (issue 5): a card must quote the close evidence of a story that has an evidence file. T46.22: a
+    # refused run no longer leaves one behind (its roll-up is undone), so here there is none and nothing is added.
     if (Test-Path "$p\grades\S1_EVIDENCE.md") { Add-Content "$p\grades\S1_GRADE.md" -Encoding UTF8 -Value (@(Get-Content "$p\grades\S1_EVIDENCE.md" | Where-Object { $_ -match '^Evidence \(close-unit' })[0]) }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $cu -Id S1 -Title "One" -ProjectDir $p -NoReindex -SkipVerify -RequireGrade | Out-Null
     Assert ($LASTEXITCODE -eq 0) "rejected a card citing an existing Test-Case name"
@@ -8528,8 +8535,8 @@ Test-Case "close-unit -RequireGrade AC1: a card citing an existing file:line is 
     git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
     $ErrorActionPreference = $prev; Pop-Location
     $cu = Join-Path $kit "close-unit.ps1"
-    # 0.61.0 (issue 5): an earlier refused run already rolled the story up and wrote its close evidence; a real
-    # card quotes that line, so this one does too.
+    # 0.61.0 (issue 5): a card must quote the close evidence of a story that has an evidence file. T46.22: a
+    # refused run no longer leaves one behind (its roll-up is undone), so here there is none and nothing is added.
     if (Test-Path "$p\grades\S1_EVIDENCE.md") { Add-Content "$p\grades\S1_GRADE.md" -Encoding UTF8 -Value (@(Get-Content "$p\grades\S1_EVIDENCE.md" | Where-Object { $_ -match '^Evidence \(close-unit' })[0]) }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $cu -Id S1 -Title "One" -ProjectDir $p -NoReindex -SkipVerify -RequireGrade | Out-Null
     Assert ($LASTEXITCODE -eq 0) "rejected a card citing close-unit.ps1:1"
@@ -10521,6 +10528,34 @@ function Invoke-ProtoCheck([string]$p, [string]$title) {
 function Get-PfCommitCount([string]$p) { return [int]((git -C $p rev-list --count HEAD | Out-String).Trim()) }
 function Get-PfSubject([string]$p) { return (git -C $p log -1 --format=%s | Out-String).Trim() }
 function Get-PfDirty([string]$p) { return (git -C $p status --porcelain -uall | Out-String).Trim() }
+# T46.22: every file of the project outside .git as "relative path<TAB>sha256" (ignored files included).
+# Get-PfTreeDiff of two of these names exactly the files a run created, removed or changed.
+function Get-PfTree([string]$p) {
+  $root = (Get-Item -LiteralPath $p -Force).FullName.TrimEnd('\')
+  return @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | Where-Object { $_.FullName.Substring($root.Length) -notmatch '^\\\.git\\' } |
+    ForEach-Object { $_.FullName.Substring($root.Length + 1) + "`t" + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } | Sort-Object)
+}
+function Get-PfTreeDiff([string[]]$before, [string[]]$after) {
+  return @(@($before | Where-Object { $after -cnotcontains $_ }) + @($after | Where-Object { $before -cnotcontains $_ }) | ForEach-Object { ($_ -split "`t")[0] } | Sort-Object -Unique)
+}
+# T46.22: the fixture with story S1 rolled up by its two task closes, so S1 owes its story-level close.
+function New-PfRolledUp([string]$sb) {
+  $p = New-PfFixture $sb
+  $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "setup, T1.1:`n$($x.Out)"
+  $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "setup, the roll-up of S1:`n$($x.Out)"
+  return $p
+}
+# T46.22: a grade card for S1 that passes every -RequireGrade check (size, history, a citation that resolves,
+# the quoted close evidence, a grade at the cap). -NoQuote leaves the evidence line out: the one defect - and
+# then no evidence file is needed. -Grade sets the letter; -Grade '' writes a card with NO 'Current grade' line.
+function Set-PfGradeCard([string]$p, [switch]$NoQuote, [string]$Grade = "B") {
+  $quote = ""
+  if (-not $NoQuote) { $quote = "- " + @([System.IO.File]::ReadAllLines("$p\grades\S1_EVIDENCE.md") | Where-Object { $_ -match '^Evidence \(close-unit' })[0] + "`n" }
+  $current = "Overall: fine"; if ($Grade) { $current = "**Current grade: $Grade**" }
+  $body = "# Story S1 : report card`n`n$current`n`n## Grade history`n| 1 | 2026-11-25 | $Grade | initial |`n`n## Assessment`n- read tests/ApiTests.cs:1`n$quote`n## Suggestions`n1. [mechanical] none`n" + ("padding so the card is not a stub. " * 24) + "`n"
+  New-Item -ItemType Directory -Force "$p\grades" | Out-Null
+  [System.IO.File]::WriteAllText("$p\grades\S1_GRADE.md", $body, (New-Object System.Text.UTF8Encoding($false)))
+}
 
 Test-Case "0.60.0 #1: new-project writes a PORTABLE .mcp.json (no absolute path) and a v2 hook that finds the kit through DAD_HOME" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
@@ -10684,9 +10719,22 @@ Test-Case "0.60.0 #2: when the commit does not land, the tick and the DONE stamp
     $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
     New-Item -ItemType Directory -Force "$p\.git\hooks" | Out-Null
     [System.IO.File]::WriteAllText("$p\.git\hooks\pre-commit", "#!/bin/sh`necho hook says no`nexit 1`n", (New-Object System.Text.UTF8Encoding($false)))
+    # T46.22 (qa): a RECIPES.md that appears after the first close gets its "Verified by close-unit" rows from
+    # THIS close - and they are bookkeeping too, so the shared undo must take them out again.
+    $recipes0 = "# Recipes`n`n- mine`n"
+    [System.IO.File]::WriteAllText("$p\docs\RECIPES.md", $recipes0, (New-Object System.Text.UTF8Encoding($false)))
     $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
     Assert ($x.Code -eq 1) "a close whose commit failed exited 0:`n$($x.Out)"
     Assert ($x.Out -match 'ROLLED BACK') "no roll-back was reported:`n$($x.Out)"
+    Assert ($x.Out -match 'recorded \d+ verified command' -and [System.IO.File]::ReadAllText("$p\docs\RECIPES.md") -ceq $recipes0) "the rows this close added to docs\RECIPES.md were not taken out again (or the fixture never added any):`n$($x.Out)"
+    # T46.22 (qa): a commit that was TRIED and did not land is step 5b's case; step 4b (refused BEFORE the commit) must not also report it
+    Assert ($x.Out -notmatch 'refused before the commit') "a commit that did not land is reported as a close refused before the commit:`n$($x.Out)"
+    # T46.22 (follow-up, qa D2): what step 5b took back is not reported as "ok" - one UNDO line names it
+    $okLines = @($x.Out -split "`r?`n" | Where-Object { $_ -match '^\s*ok\s' })
+    Assert ($x.Out -notmatch '->\s*DONE' -and $x.Out -notmatch '->\s*\[x\]') "the output of a close whose commit failed still says '-> DONE' or '-> [x]':`n$($x.Out)"
+    Assert (@($okLines | Where-Object { $_ -match 'T1\.2|DONE|evidence|recorded' }).Count -eq 0) "a close whose commit failed reports bookkeeping it took back as ok:`n$($okLines -join "`n")"
+    Assert ($x.Out -match '(?m)^\s*UNDO .*task T1\.2 ticked; story S1 stamped DONE; close evidence written for S1; recorded \d+ verified command') "the close whose commit failed does not name what it took back on an UNDO line:`n$($x.Out)"
+    Assert (@($okLines | Where-Object { $_ -match 'tests verified' }).Count -eq 1) "the note that the tests were verified is no longer reported as ok:`n$($x.Out)"
     Assert (-not (Select-String "$p\docs\TASKS.md" -Pattern '^###\s*\[x\]\s*T1\.2' -Quiet)) "T1.2 is still ticked on disk after the commit failed"
     Assert (Select-String "$p\docs\STORIES.md" -Pattern 'Story S1: One\s+<!-- Status: TODO -->' -Quiet) "the DONE stamp is still on disk after the commit failed"
     Assert (-not ((git -C $p diff --cached --name-only | Out-String).Trim())) "files were left staged after the failed commit"
@@ -12458,6 +12506,329 @@ Test-Case "0.61.0 #5: a roll-up writes machine-made close evidence; the grade ca
   } finally { Remove-Sandbox $sb }
   $ga = [System.IO.File]::ReadAllText((Join-Path $kit "global\agents\grade-agent.md"))
   Assert ($ga -match 'THE CLOSE EVIDENCE COMES FIRST' -and $ga -match 'grade cap: B') "grade-agent is not told to read and quote the close evidence"
+}
+
+# T46.22: a close that ends INCOMPLETE for a reason found BEFORE the commit used to commit anyway, and only
+# then print the FAIL and exit 1. Found on a fixture: `close-unit -Id S1 -RequireGrade` with a card that does
+# not quote the evidence left the commit "S1: S1 polish" - which step 0b takes as proof the story was closed.
+Test-Case "T46.22 (a): a story-level close refused by -RequireGrade exits 1, makes NO commit and leaves the tree as it was (the gate log gets its block line, no allow line)" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfRolledUp $sb
+    Set-PfGradeCard $p -NoQuote
+    $n0 = Get-PfCommitCount $p; $head0 = (git -C $p rev-parse HEAD | Out-String).Trim()
+    $st0 = @(git -C $p status --porcelain -uall); $tree0 = Get-PfTree $p
+    $log0 = @([System.IO.File]::ReadAllLines("$p\grades\gates-log.jsonl"))
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'does not quote the close evidence' -and $x.Out -match 'close-unit INCOMPLETE') "the close was not refused for the card (exit $($x.Code)):`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0 -and ((git -C $p rev-parse HEAD | Out-String).Trim()) -eq $head0) "a refused close made a commit ($n0 before, $(Get-PfCommitCount $p) after; last: $(Get-PfSubject $p)):`n$($x.Out)"
+    Assert ($x.Out -notmatch 'committed:|story commit recorded') "the refused close reports a commit:`n$($x.Out)"
+    Assert ($x.Out -match 'NO commit was made') "the refused close does not say that no commit was made:`n$($x.Out)"
+    # git status: the block line goes to grades\gates-log.jsonl, which this project tracks - so that ONE
+    # modified file is the only difference allowed. The card the grader wrote stays as it was (untracked).
+    $st1 = @(git -C $p status --porcelain -uall)
+    $new = @($st1 | Where-Object { $st0 -cnotcontains $_ }); $gone = @($st0 | Where-Object { $st1 -cnotcontains $_ })
+    Assert ($gone.Count -eq 0 -and $new.Count -eq 1 -and $new[0] -ceq ' M grades/gates-log.jsonl') "git status is not what it was plus the gate log. New: [$($new -join '] [')] gone: [$($gone -join '] [')]"
+    Assert (-not ((git -C $p diff --cached --name-only | Out-String).Trim())) "the refused close left files staged"
+    # every file outside .git, ignored ones included (.claude\ holds the open-story list and the verified stamp)
+    $changed = @(Get-PfTreeDiff $tree0 (Get-PfTree $p))
+    Assert (($changed -join ',') -ceq 'grades\gates-log.jsonl') "a refused close created, removed or changed: $($changed -join ', ') (only grades\gates-log.jsonl may differ)"
+    # the gate log: ratchet.ps1 logs its own no-shrink verdict (step 0d, another gate); close-unit adds ONE line, a block
+    $added = @([System.IO.File]::ReadAllLines("$p\grades\gates-log.jsonl") | Select-Object -Skip $log0.Count)
+    $mine = @($added | Where-Object { $_ -match '"gate":"close-unit-refusal"' })
+    Assert ($mine.Count -eq 1 -and $mine[0] -match '"decision":"block"' -and $mine[0] -match 'S1 INCOMPLETE') "expected one close-unit block line for S1 in the gate log, got:`n$($added -join "`n")"
+    Assert (@($added | Where-Object { $_ -match '"gate":"close-unit-refusal"' -and $_ -match '"decision":"allow"' }).Count -eq 0) "a refused close logged an allow line:`n$($added -join "`n")"
+    Assert (@($added | Where-Object { $_ -notmatch '"gate":"(close-unit-refusal|ratchet)"' }).Count -eq 0) "unexpected gate-log lines from a refused close:`n$($added -join "`n")"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.22 (b): after a refused story-level close the story still owes its close - a task of another story is refused with IS DONE BUT NOT CLOSED" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfRolledUp $sb
+    Set-PfGradeCard $p -NoQuote
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'does not quote the close evidence') "setup: the story-level close was not refused for the card:`n$($x.Out)"
+    Assert (@((git -C $p log --format=%s | Out-String) -split "`r?`n" | Where-Object { $_ -match '^S1: ' }).Count -eq 0) "the refused close left an 'S1:' commit - step 0b takes that as the story's close"
+    $x = Invoke-Pf $p @("-Id","T2.1","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'STORY S1 IS DONE BUT NOT CLOSED') "a task of another story closed although the close of S1 had been refused (exit $($x.Code)):`n$($x.Out)"
+    Assert (-not (Select-String "$p\docs\TASKS.md" -Pattern '^###\s*\[x\]\s*T2\.1' -Quiet)) "T2.1 was ticked anyway"
+    Assert ((Test-Path "$p\.claude\.dad-story-open") -and ((Get-Content "$p\.claude\.dad-story-open" -Raw) -match '(?m)^S1\s*$')) "S1 is no longer recorded as owing its story-level close"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.22 (c): with the card fixed, the close that was refused succeeds and makes exactly one commit; the next story may start" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfRolledUp $sb
+    Set-PfGradeCard $p -NoQuote
+    $n0 = Get-PfCommitCount $p
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish","-RequireGrade")
+    Assert ($x.Code -eq 1) "setup: the story-level close was not refused:`n$($x.Out)"
+    Set-PfGradeCard $p
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish","-RequireGrade")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'close-unit OK') "the close was refused although the card now quotes the evidence:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq ($n0 + 1)) "the refused close and the good one made $((Get-PfCommitCount $p) - $n0) commit(s) between them, expected exactly 1"
+    Assert ((Get-PfSubject $p) -ceq 'S1: S1 polish') "the story commit is not HEAD: $(Get-PfSubject $p)"
+    Assert (@((git -C $p log --format=%s | Out-String) -split "`r?`n" | Where-Object { $_ -match '^S1: ' }).Count -eq 1) "there is not exactly one 'S1:' commit"
+    Assert ((git -C $p show --stat --format= HEAD | Out-String) -match 'grades/S1_GRADE\.md') "the grade card is not in the story commit"
+    Assert (-not (Get-PfDirty $p)) "the tree is not clean after the story-level close: $(Get-PfDirty $p)"
+    Assert (-not (Test-Path "$p\.claude\.dad-story-open")) "S1 is still recorded as open after its story-level close"
+    $x = Invoke-Pf $p @("-Id","T2.1","-Title","u")
+    Assert ($x.Code -eq 0) "T2.1 is still refused after S1 was closed:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.22 (d): a refused ROLL-UP leaves the task unticked and the story not DONE - tick, marker, evidence and Snapshot go back, no commit; the re-run is a clean first close" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText("$p\docs\STATUS.md", "# Status`n`n## Snapshot`n- old`n`n## Notes`n- mine`n", $enc)
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "a dashboard" 2>&1 | Out-Null
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'Snapshot regenerated') "setup, T1.1:`n$($x.Out)"
+    $n0 = Get-PfCommitCount $p; $tree0 = Get-PfTree $p
+    # the provocation: the task close that rolls S1 up is run with -RequireGrade, and there is no card yet.
+    # By step 2b the run has ticked T1.2, stamped S1 DONE and written grades\S1_EVIDENCE.md.
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'no grade card') "the roll-up was not refused at the grade check:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "a refused roll-up made a commit: $(Get-PfSubject $p)"
+    Assert ($x.Out -match 'ROLLED BACK') "no roll-back was reported:`n$($x.Out)"
+    # (follow-up, qa D2) what the run took back is not reported as "ok": /build and /spec act on the literal
+    # text "story <id> -> DONE", and the evidence note would send the grader to a file that is gone again.
+    # It goes on ONE "UNDO" line, in other words; the notes that still hold (build, tests) stay "ok".
+    $okLines = @($x.Out -split "`r?`n" | Where-Object { $_ -match '^\s*ok\s' })
+    Assert ($x.Out -notmatch '->\s*DONE' -and $x.Out -notmatch '->\s*\[x\]') "the output of a rolled-back close still says '-> DONE' or '-> [x]':`n$($x.Out)"
+    Assert (@($okLines | Where-Object { $_ -match 'T1\.2|DONE|evidence' }).Count -eq 0) "a rolled-back close reports bookkeeping it took back as ok:`n$($okLines -join "`n")"
+    Assert ($x.Out -match '(?m)^\s*UNDO .*task T1\.2 ticked; story S1 stamped DONE; close evidence written for S1') "the rolled-back close does not name what it took back on an UNDO line:`n$($x.Out)"
+    Assert (@($okLines | Where-Object { $_ -match 'build verified' }).Count -eq 1 -and @($okLines | Where-Object { $_ -match 'tests verified' }).Count -eq 1) "notes that are still true (build verified, tests verified) are no longer reported as ok:`n$($x.Out)"
+    # (qa) the problem was known at step 2b, so the Snapshot of step 2c is not regenerated just to be put back
+    Assert ($x.Out -notmatch 'Snapshot regenerated') "a close already refused at the grade check still regenerated the STATUS Snapshot:`n$($x.Out)"
+    Assert (-not (Select-String "$p\docs\TASKS.md" -Pattern '^###\s*\[x\]\s*T1\.2' -Quiet)) "T1.2 is still ticked after the refused roll-up"
+    Assert (Select-String "$p\docs\STORIES.md" -Pattern 'Story S1: One\s+<!-- Status: TODO -->' -Quiet) "S1 is still DONE on disk after the refused roll-up"
+    Assert (-not (Test-Path "$p\grades\S1_EVIDENCE.md")) "the close evidence of a roll-up that did not happen was left on disk"
+    Assert (-not (Test-Path "$p\.claude\.dad-story-open")) "S1 was recorded as owing a story-level close although it never rolled up"
+    Assert ((Get-Content "$p\.claude\.dad-verified" -Raw) -notmatch 'T1\.2') "a refused close wrote the verified stamp"
+    Assert (-not ((git -C $p diff --cached --name-only | Out-String).Trim())) "the refused roll-up left files staged"
+    # Two files may differ, both under grades\: the gate log (the block line), and retro-log.md - the retro
+    # baseline grade-trends writes ONCE at a project's first roll-up attempt (step 0g, before any check
+    # of this close); it counts stories from here and is not this close's bookkeeping.
+    $changed = @(Get-PfTreeDiff $tree0 (Get-PfTree $p))
+    Assert (($changed -join ',') -ceq 'grades\gates-log.jsonl,grades\retro-log.md') "a refused roll-up created, removed or changed: $($changed -join ', ') (TASKS.md, STORIES.md, STATUS.md and the evidence must be as before)"
+    # (qa) the same refusal with -NoCommit is undone as well: a non-zero exit means "not closed" on disk too,
+    # and the run does not warn about a DONE marker it has just taken back
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u","-NoCommit","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'no grade card' -and $x.Out -match 'ROLLED BACK') "the -NoCommit roll-up was not refused at the grade check and rolled back:`n$($x.Out)"
+    Assert (-not (Select-String "$p\docs\TASKS.md" -Pattern '^###\s*\[x\]\s*T1\.2' -Quiet)) "T1.2 is still ticked after the refused -NoCommit roll-up"
+    Assert (Select-String "$p\docs\STORIES.md" -Pattern 'Story S1: One\s+<!-- Status: TODO -->' -Quiet) "S1 is still DONE on disk after the refused -NoCommit roll-up"
+    Assert (-not (Test-Path "$p\grades\S1_EVIDENCE.md")) "the refused -NoCommit roll-up left its close evidence on disk"
+    Assert ($x.Out -notmatch 'is marked DONE on disk') "the refused -NoCommit roll-up warns that S1 is DONE on disk, after taking the marker back:`n$($x.Out)"
+    Assert ($x.Out -notmatch '->\s*DONE' -and $x.Out -notmatch '->\s*\[x\]' -and $x.Out -match '(?m)^\s*UNDO .*story S1 stamped DONE') "the refused -NoCommit roll-up still says '-> DONE' or '-> [x]', or has no UNDO line:`n$($x.Out)"
+    # the re-run after the fix (here: closing the task the way /build does, without -RequireGrade) is a first close
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'task T1\.2 -> \[x\]' -and $x.Out -match 'story S1 -> DONE') "the re-run did not close T1.2 and roll S1 up:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq ($n0 + 1) -and (Get-PfSubject $p) -ceq 'T1.2: u') "the re-run did not make exactly one commit 'T1.2: u' ($((Get-PfCommitCount $p) - $n0) made; last: $(Get-PfSubject $p))"
+    Assert (Test-Path "$p\grades\S1_EVIDENCE.md") "the real roll-up wrote no close evidence"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.22 (e): a roll-up refused because the story heading is not in STORIES.md takes the tick back and makes no commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    # the task map names story S1, the story file has lost its heading (a real shape: a story renumbered by hand)
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", "# Stories`n`n### Story S2: Two   <!-- Status: TODO -->`n- y`n", $enc)
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "S1 heading lost" 2>&1 | Out-Null
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "setup, T1.1:`n$($x.Out)"
+    $n0 = Get-PfCommitCount $p; $tasks0 = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'story S1 not found in STORIES\.md') "the roll-up of a story with no heading was not refused:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "the refused roll-up made a commit: $(Get-PfSubject $p)"
+    Assert ($x.Out -match 'ROLLED BACK' -and $x.Out -notmatch 'VERIFY FAILED') "the refusal does not report the roll-back (or reports the restored tick as a failed verify):`n$($x.Out)"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md") -ceq $tasks0) "docs\TASKS.md is not what it was before the refused close (T1.2 still ticked?)"
+    Assert (-not ((git -C $p status --porcelain -uall -- docs | Out-String).Trim())) "docs\ is dirty after the refused close: $((git -C $p status --porcelain -uall -- docs | Out-String).Trim())"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.22 (f): a story-level close refused for the reindex - after the task archive and the Snapshot were written - puts both back and makes no commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText("$p\docs\STATUS.md", "# Status`n`n## Snapshot`n- old`n`n## Notes`n- mine`n", $enc)
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "a dashboard" 2>&1 | Out-Null
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "setup, T1.1:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "setup, the roll-up:`n$($x.Out)"
+    # a kit copy with NO local-tools.exe: a close without -NoReindex gets "local-tools.exe not built" in step 3,
+    # which comes AFTER step 2d (the archive move) and step 2c (the Snapshot) have written their files
+    $k2 = Join-Path $sb "kit-no-exe"; New-Item -ItemType Directory -Force $k2 | Out-Null
+    Get-ChildItem -LiteralPath $kit -Filter *.ps1 -File | Where-Object { $_.Name -ne 'test-kit.ps1' } | Copy-Item -Destination $k2
+    Assert (-not (Test-Path "$k2\local-tools")) "fixture error: the kit copy has a local-tools folder"
+    # (qa) a problem known BEFORE step 3 - here the grade card - stops the run there: no archive move (2d), no
+    # reindex (3). So the card is the ONLY problem reported; the missing exe is not looked at until the re-run.
+    Set-PfGradeCard $p -NoQuote
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$k2\close-unit.ps1" -ProjectDir $p -Id S1 -Title "S1 polish" -RequireGrade 2>&1 | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 1 -and $out -match 'does not quote the close evidence') "setup: the close was not refused for the card (exit $code):`n$out"
+    Assert ($out -notmatch 'local-tools\.exe not built' -and $out -notmatch 'reindex') "a close already refused for the card still went on to the reindex step:`n$out"
+    Assert ($out -notmatch 'archived \d+ task' -and -not (Test-Path "$p\docs\archive")) "a close already refused for the card still moved the task bodies to the archive:`n$out"
+    Remove-Item -LiteralPath "$p\grades\S1_GRADE.md" -Force
+    $n0 = Get-PfCommitCount $p; $tree0 = Get-PfTree $p
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$k2\close-unit.ps1" -ProjectDir $p -Id S1 -Title "S1 polish" 2>&1 | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 1 -and $out -match 'local-tools\.exe not built') "the close was not refused for the reindex (exit $code):`n$out"
+    Assert ($out -match 'archived 2 task bod' -and $out -match 'Snapshot regenerated') "fixture error: the run did not get as far as the archive move and the Snapshot before it was refused:`n$out"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "the refused close made a commit: $(Get-PfSubject $p)"
+    Assert ($out -match 'ROLLED BACK') "no roll-back was reported:`n$out"
+    # (follow-up, qa D2) the archive move and the Snapshot were taken back: named on the UNDO line, not as "ok"
+    $okLines = @($out -split "`r?`n" | Where-Object { $_ -match '^\s*ok\s' })
+    Assert (@($okLines | Where-Object { $_ -match 'archived|Snapshot' }).Count -eq 0) "a rolled-back close reports the archive move or the Snapshot as ok:`n$($okLines -join "`n")"
+    Assert ($out -match '(?m)^\s*UNDO .*archived 2 task bod\(y/ies\) of S1; docs.STATUS\.md Snapshot regenerated') "the rolled-back close does not name the archive move and the Snapshot on an UNDO line:`n$out"
+    Assert (@($okLines | Where-Object { $_ -match 'tests verified' }).Count -eq 1) "the note that the tests were verified is no longer reported as ok:`n$out"
+    # (follow-up 3) build and tests passed and the close is undone for the index alone: the refusal names the way out
+    Assert (@($out -split "`r?`n" | Where-Object { $_ -match '^\s*FAIL\s+local-tools\.exe not built' -and $_ -match 'close again' -and $_ -match '-NoReindex' }).Count -eq 1) "the reindex refusal does not say how to get the close through (build local-tools and close again, or -NoReindex):`n$out"
+    Assert (-not (Test-Path "$p\docs\archive\TASKS-S1.md")) "the archive file of a close that did not happen was left on disk"
+    $changed = @(Get-PfTreeDiff $tree0 (Get-PfTree $p))
+    Assert (($changed -join ',') -ceq 'grades\gates-log.jsonl') "a refused close created, removed or changed: $($changed -join ', ') (TASKS.md, STATUS.md and docs\archive must be as before)"
+    Assert ((Test-Path "$p\.claude\.dad-story-open") -and ((Get-Content "$p\.claude\.dad-story-open" -Raw) -match '(?m)^S1\s*$')) "S1 is no longer recorded as owing its story-level close"
+    # the same close from the real kit (reindex skipped, as every fixture close here does) completes: one commit
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish")
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1) -and (Get-PfSubject $p) -ceq 'S1: S1 polish') "the close did not complete with one commit once the problem was gone (exit $($x.Code)):`n$($x.Out)"
+    Assert (Test-Path "$p\docs\archive\TASKS-S1.md") "the completed close did not archive the task bodies"
+    # (qa, re-check) a PLAIN task close - no roll-up - refused at step 3 is undone like the others, and the
+    # "n/m tasks done" count, which included the tick, does not stay behind as an "ok" line
+    $n1 = Get-PfCommitCount $p
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$k2\close-unit.ps1" -ProjectDir $p -Id T2.1 -Title "u" 2>&1 | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 1 -and $out -match 'local-tools\.exe not built' -and $out -match '(?m)^\s*UNDO .*task T2\.1 ticked') "a plain task close was not refused for the reindex with its tick named on the UNDO line (exit $code):`n$out"
+    Assert ((Get-PfCommitCount $p) -eq $n1 -and -not (Select-String "$p\docs\TASKS.md" -Pattern '^###\s*\[x\]\s*T2\.1' -Quiet)) "the refused task close made a commit or left T2.1 ticked"
+    Assert ($out -notmatch 'tasks done - not rolling up yet' -and $out -notmatch '->\s*\[x\]') "the refused task close still reports the tick, or a task count that includes it:`n$out"
+    # (qa, re-check) the OTHER reindex refusal - the exe is there and fails - needs a built exe to provoke, so
+    # its text is pinned in the source: it must name the way out as well (seen live with a stub exe in the QA pass)
+    Assert ([System.IO.File]::ReadAllText((Join-Path $kit "close-unit.ps1")) -match 'reindex failed \(exit \$LASTEXITCODE\)[^"\r\n]*close again with -NoReindex') "the 'reindex failed' refusal in close-unit.ps1 no longer names -NoReindex as the way out"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.22 (g): a refused roll-up of a story that already has a close-evidence file in git puts that file back - it is not deleted" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfRolledUp $sb
+    # the human re-opens S1 (one task unticked, the story back to TODO) and commits that; the evidence file stays tracked
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $tk0 = [System.IO.File]::ReadAllText("$p\docs\TASKS.md"); $tk = $tk0.Replace("### [x] T1.2", "### [ ] T1.2")
+    $st0 = [System.IO.File]::ReadAllText("$p\docs\STORIES.md"); $st = $st0.Replace("### Story S1: One   <!-- Status: DONE closed:close-unit -->", "### Story S1: One   <!-- Status: TODO -->")
+    Assert ($tk -cne $tk0 -and $st -cne $st0) "fixture error: S1 could not be re-opened (the tick or the DONE stamp was not found)"
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tk, $enc); [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $st, $enc)
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=h -c user.email=h@h commit -q -m "human: S1 re-opened" 2>&1 | Out-Null
+    Assert (-not (Get-PfDirty $p)) "fixture error: the tree is not clean after re-opening S1: $(Get-PfDirty $p)"
+    $ev = "$p\grades\S1_EVIDENCE.md"; $ev0 = [System.IO.File]::ReadAllText($ev); $n0 = Get-PfCommitCount $p
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'no grade card') "the second roll-up was not refused at the grade check:`n$($x.Out)"
+    Assert ($x.Out -match '(?m)^\s*UNDO .*close evidence written for S1') "fixture error: the refused run did not rewrite the evidence (nothing to put back), or does not name it on its UNDO line:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "the refused roll-up made a commit: $(Get-PfSubject $p)"
+    Assert (Test-Path $ev) "the refused roll-up DELETED the evidence file that was in git before it ran"
+    Assert ([System.IO.File]::ReadAllText($ev) -ceq $ev0) "the evidence file is not what it was before the refused roll-up"
+    $st1 = @(git -C $p status --porcelain -uall)
+    Assert ($st1.Count -eq 1 -and $st1[0] -ceq ' M grades/gates-log.jsonl') "git status after the refused roll-up is not just the gate log: [$($st1 -join '] [')]"
+  } finally { Remove-Sandbox $sb }
+}
+
+# (qa, from the mutation check of T46.22: an undo that left an EXISTING archive file as the refused run had
+# appended to it passed every case above - (f) only covers an archive file the run itself created.)
+Test-Case "T46.22 (h): a refused story-level close of a story whose archive file is already in git puts that file back as it was" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfRolledUp $sb
+    # an archive of S1 from earlier (a story closed once and re-opened, or a hand-made catch-up) is in git
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $arch = "$p\docs\archive\TASKS-S1.md"; $arch0 = "# Archived tasks - story S1`n`n### [x] T1.0 - an earlier unit   (Story S1)`n- **Goal:** kept`n`n"
+    New-Item -ItemType Directory -Force "$p\docs\archive" | Out-Null
+    [System.IO.File]::WriteAllText($arch, $arch0, $enc)
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=h -c user.email=h@h commit -q -m "human: an earlier archive of S1" 2>&1 | Out-Null
+    Assert (-not (Get-PfDirty $p)) "fixture error: the tree is not clean: $(Get-PfDirty $p)"
+    $k2 = Join-Path $sb "kit-no-exe"; New-Item -ItemType Directory -Force $k2 | Out-Null
+    Get-ChildItem -LiteralPath $kit -Filter *.ps1 -File | Where-Object { $_.Name -ne 'test-kit.ps1' } | Copy-Item -Destination $k2
+    $n0 = Get-PfCommitCount $p; $tasks0 = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$k2\close-unit.ps1" -ProjectDir $p -Id S1 -Title "S1 polish" 2>&1 | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 1 -and $out -match 'local-tools\.exe not built' -and $out -match 'archived 2 task bod') "fixture error: the close was not refused for the reindex after appending to the archive (exit $code):`n$out"
+    Assert ((Get-PfCommitCount $p) -eq $n0 -and $out -match 'ROLLED BACK') "the refused close made a commit or reported no roll-back:`n$out"
+    Assert (Test-Path $arch) "the refused close DELETED the archive file that was in git before it ran"
+    Assert ([System.IO.File]::ReadAllText($arch) -ceq $arch0) "the archive file is not what it was before the refused close (the bodies this run appended are still in it)"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md") -ceq $tasks0) "docs\TASKS.md is not what it was before the refused close (the task bodies are still stubs)"
+    $st1 = @(git -C $p status --porcelain -uall)
+    Assert ($st1.Count -eq 1 -and $st1[0] -ceq ' M grades/gates-log.jsonl') "git status after the refused close is not just the gate log: [$($st1 -join '] [')]"
+  } finally { Remove-Sandbox $sb }
+}
+
+# (follow-up, qa D1) Without a task map `close-unit -Id <story> -RequireGrade` is itself the run that stamps the
+# story DONE and writes its evidence. Such "fresh" evidence cannot have been quoted by the card, so the quote
+# is not asked for - but the whole evidence check was skipped with it, cap included: a card graded A closed
+# a story whose own evidence line, written by that very run, said "grade cap: B". (On HEAD the refused run of
+# step 2 left its evidence behind and so hid this; the hole was there whenever the card came first.)
+Test-Case "T46.22 (i): the grade cap binds when the -RequireGrade close itself writes the evidence (no task map) - an A over 'grade cap: B' is refused with no commit; the same card at B closes with one commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    Remove-Item -LiteralPath "$p\docs\TASKS.md" -Force
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "no task map" 2>&1 | Out-Null
+    # (1) one close of S1 is blocked for failing tests
+    "x" | Set-Content "$p\fail.flag" -Encoding ASCII
+    $x = Invoke-Pf $p @("-Id","S1","-Title","One")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'TESTS FAILED') "setup (1): the close over a red suite was not refused:`n$($x.Out)"
+    Remove-Item "$p\fail.flag" -Force
+    # (2) no card yet: refused, and the evidence that run wrote goes back with the refusal
+    $x = Invoke-Pf $p @("-Id","S1","-Title","One","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'no grade card') "setup (2): the close without a card was not refused:`n$($x.Out)"
+    Assert (-not (Test-Path "$p\grades\S1_EVIDENCE.md")) "setup (2): the refused close left its evidence file on disk"
+    # (3) the card: graded A, a citation that resolves, 800+ bytes, a history - and no evidence quote (there is no line to quote)
+    Set-PfGradeCard $p -NoQuote -Grade "A"
+    $n0 = Get-PfCommitCount $p
+    # (4) the close writes the evidence (one blocked close -> cap B) and must hold the card to it
+    $x = Invoke-Pf $p @("-Id","S1","-Title","One","-RequireGrade")
+    Assert ($x.Code -eq 1) "a card graded A closed a story whose evidence - written by that very close - caps the grade at B (exit $($x.Code)):`n$($x.Out)"
+    Assert ($x.Out -match 'grade A is above the cap B' -and $x.Out -match 'closes blocked for failing tests: 1;.*grade cap: B') "the refusal does not name the cap and the evidence line it comes from:`n$($x.Out)"
+    Assert ($x.Out -match 'to B or lower, then close again' -and $x.Out -match 'need not quote it') "the refusal does not tell the grader what to do (regrade to the cap; no quote needed):`n$($x.Out)"
+    Assert ($x.Out -notmatch 'does not quote the close evidence') "the card was asked to quote evidence that did not exist when it was written:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "the refused close made a commit: $(Get-PfSubject $p)"
+    Assert (Select-String "$p\docs\STORIES.md" -Pattern 'Story S1: One\s+<!-- Status: TODO -->' -Quiet) "S1 is DONE on disk after the refused close"
+    Assert (-not (Test-Path "$p\grades\S1_EVIDENCE.md")) "the refused close left its evidence file on disk"
+    # (4b) a card with no readable grade line cannot slip under the cap this way either
+    Set-PfGradeCard $p -NoQuote -Grade ""
+    $x = Invoke-Pf $p @("-Id","S1","-Title","One","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match "caps this grade at B, but the card has no readable '\*\*Current grade") "a card with no Current grade line passed a capped story:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "the close refused for an unreadable grade made a commit: $(Get-PfSubject $p)"
+    # (5) regraded to B - still without the quote - the same close goes through: exactly one commit
+    Set-PfGradeCard $p -NoQuote -Grade "B"
+    $x = Invoke-Pf $p @("-Id","S1","-Title","One","-RequireGrade")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'close-unit OK') "a card at the cap was refused (is the quote being asked of fresh evidence?):`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq ($n0 + 1) -and (Get-PfSubject $p) -ceq 'S1: One') "the close did not make exactly one commit 'S1: One' ($((Get-PfCommitCount $p) - $n0) made; last: $(Get-PfSubject $p))"
+    Assert (((git -C $p show HEAD:docs/STORIES.md | Out-String)) -match 'Story S1.*Status: DONE closed:close-unit') "S1 is not DONE in the story commit"
+    Assert ((git -C $p show HEAD:grades/S1_EVIDENCE.md | Out-String) -match 'grade cap: B') "the evidence with its cap is not in the story commit"
+  } finally { Remove-Sandbox $sb }
+
+  # without -RequireGrade the same finding stays a WARN (as every grade finding does): the close goes through,
+  # the evidence stays on disk - so the warning must not say the run took it back
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    Remove-Item -LiteralPath "$p\docs\TASKS.md" -Force
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "no task map" 2>&1 | Out-Null
+    "x" | Set-Content "$p\fail.flag" -Encoding ASCII
+    $x = Invoke-Pf $p @("-Id","S1","-Title","One"); Assert ($x.Code -eq 1 -and $x.Out -match 'TESTS FAILED') "setup: the close over a red suite was not refused:`n$($x.Out)"
+    Remove-Item "$p\fail.flag" -Force
+    Set-PfGradeCard $p -NoQuote -Grade "A"
+    $x = Invoke-Pf $p @("-Id","S1","-Title","One")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'close-unit OK') "a close without -RequireGrade was refused for the grade card:`n$($x.Out)"
+    Assert (@($x.Out -split "`r?`n" | Where-Object { $_ -match '^\s*WARN\s' -and $_ -match 'grade A is above the cap B' }).Count -eq 1) "the close does not warn that the card grades above the cap of its fresh evidence:`n$($x.Out)"
+    Assert ($x.Out -notmatch 'takes it back' -and (Test-Path "$p\grades\S1_EVIDENCE.md")) "the warning says the evidence was taken back, or the evidence file is gone, after a close that went through:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
 }
 
 Test-Case "0.61.0 #6: suggestions recurring on 3+ cards are listed at every roll-up, and hold the story close once 5 stories closed without a retro; no recurrence = no gate" {

@@ -3517,7 +3517,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** T52.4 (it was the last task to edit test-kit.ps1)
 - **Refs:** DESIGN R47 (the working documents stay small - archive-tasks moves the bodies of finished tasks), R42 (close-unit is the only writer of close state); `doc-stats.ps1` near the lines that build the `[research]`, `[taskmap]` and `[integrity]` findings.
 
-### [ ] T46.22 - close-unit: a close that ends INCOMPLETE for a reason found before the commit makes no commit   (Story S46)
+### [x] T46.22 - close-unit: a close that ends INCOMPLETE for a reason found before the commit makes no commit   (Story S46)
 - **Goal:** "non-zero exit = not closed" is true: a refused close leaves no commit that the next close can take for the story's close.
 - **Context:** found by qa on T46.18 (2026-11-25), on a fixture: `close-unit -Id S1 -Title "S1 polish" -RequireGrade` with a grade card that does not quote the evidence line printed the FAIL and "close-unit INCOMPLETE", exit 1 - and still made the commit `S1: S1 polish` (3 commits before, 4 after). The grade problem is added to `$problems` in step 2b (near line 868); the commit block (step 4, near line 961) does not look at `$problems`, and only the final report (near line 1167) does. The next close of another story's task then passed with no "IS DONE BUT NOT CLOSED" refusal, because step 0b (near line 519) takes any `S1:` commit as proof the story was closed. So the grade gate holds for one run only. The existing case (test-kit.ps1, the `-RequireGrade` cases near line 12394) asserts the exit code and the message, not the commit count.
 - **Touches:** `close-unit.ps1`, `test-kit.ps1`.
