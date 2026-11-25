@@ -127,7 +127,7 @@ The main-model pull and the model-size note apply to Local only. Cloud and Hybri
 login.
 
 - **Ollama** (recent build). Pull your main model: `ollama pull qwen3-coder-next:q4_K_M`.
-  install pulls the smaller `qwen3:14b`, `nomic-embed-text`, and `gemma3:4b` for you.
+  A Local install pulls `devstral`, the smaller `qwen3:14b`, `nomic-embed-text`, and `gemma3:4b` for you.
   - **Match the model to the machine.** Next is 80B / 3B-active (~45 GB RAM/VRAM). On a 16 GB card it
     runs mostly from system RAM with GPU offload - better quality, slower. On a lighter box, make the
     **14B the primary** (`use-fast.cmd`) or point that entry in `models.json` at a smaller model.
@@ -298,7 +298,7 @@ codes, stdout/stderr, argument style).
 The design is split by lifecycle: **DESIGN.md/TEDD.md** (contract - requirements/epics/stack, the only lockable doc) | **STORIES.md** (backlog) | **TASKS.md** (task map).
 Lock/unlock: `/design` and `/proto` flip DESIGN `Status:` DRAFT <-> LOCKED **on your confirmation**. STORIES/TASKS stay editable even while DESIGN is LOCKED; never `/spec` a DRAFT DESIGN.
 Pipeline: `/scaffold` (DRAFT DESIGN) -> `/design` -> `/stories` -> (optional) `/taskmap` -> lock DESIGN -> `/spec` or `/build`.
-Tip: `/design` and `/stories` on `use-model.cmd oss`; `use-quality.cmd` (Next) for `/taskmap`, hands-off `/build`, hard `/spec`; `use-model.cmd dev` (Devstral) for fast `/proto` and iteration.
+Tip: `/design` and `/stories` on `use-model.cmd oss`; `use-quality.cmd` (in Local: Next, the Local recommendation for `/build`) for `/taskmap`, hands-off `/build`, hard `/spec`; `use-model.cmd dev` (in Local: Devstral) for fast `/proto` and iteration.
 
 The commands read the project type from `CLAUDE.md`, so the same loop works for Unity, .NET,
 Python, embedded, or anything. It self-loops on auto-testable work; manual/hardware/visual
@@ -370,9 +370,11 @@ on its own (even outside `/build`). It's a one-phrase change to each agent's `de
 
 ## Switching models
 
-Four roles (full table in `CHEATSHEET.md`):
-- **`quality` -> `qwen3-coder-next-cc`** - 80B-A3B Next, most capable. **Default for `/build` & hard `/spec`** (slower, RAM-offloaded - worth it when you fire-and-forget).
+Five roles, named here by their Local models (full table in `CHEATSHEET.md`, which also lists the optional
+`gemma` and, under "Backend modes", the Anthropic model each alias takes in Cloud and Hybrid):
+- **`quality` -> `qwen3-coder-next-cc`** - 80B-A3B Next, most capable. **Local default for `/build` & hard `/spec`** (slower, RAM-offloaded - worth it when you fire-and-forget).
 - **`dev` -> `devstral-cc`** - Devstral 24B, fits the GPU. Fast iteration coding, `/proto`, quick `/spec`; no CJK.
+- **`coder` -> `qwen3.8-27b-cc`** - Qwen3.8 27B: tools, thinking, image input. About 18 GB of weights, so it partly offloads on a 16 GB card. Not yet measured in the kit's loop.
 - **`oss` -> `gpt-oss-20b-cc`** - MoE (~A3.6B), THE planner: `/design`, `/stories`, `/audit`. Most literal instruction-follower.
 - **`fast` -> `qwen3-14b-cc`** - dense 14B, quickest, for light edits.
 

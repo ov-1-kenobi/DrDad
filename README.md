@@ -253,8 +253,10 @@ changes.
 
 **Cloud (`install.ps1`, no flag; `-Cloud` also works):** the default mode.
 The base-URL redirect is dropped, so Claude Code uses
-its normal Anthropic auth. Aliases map to Anthropic models (`fast` -> Haiku 4.5, `dev`/`coder`/`oss`/`gemma`
--> Sonnet 5, `quality` -> Opus 5); switch tiers with `dad use-model <alias>`. Your GPU is **not** idle
+its normal Anthropic auth. Aliases map to Anthropic models (`fast` -> Haiku 5.5; `dev`, `gemma` ->
+Sonnet 5.5; `coder`, `oss` -> Opus 5.5; `quality` -> Fable 5.2); switch tiers with `dad use-model <alias>`.
+Fable 5.2 is priced above Opus, and an organization on zero data retention cannot use it - use `coder`
+(Opus 5.5) there. Your GPU is **not** idle
 here: the `local-tools` RAG (semantic search, corpus, `describe_image` UI review) still runs on Ollama if it
 is up, so cloud mode VERIFIES the embed/vision models are pulled (without Ollama, `search_datasheets`,
 indexing and `describe_image` fail, and only `dad docs-find` falls back to a literal scan).
@@ -271,6 +273,10 @@ afternoon where you still want output. Two examples of the size of job it is for
 - a small Unity3D prototype built from a one-page game design document.
 
 Do not expect it to carry a large build unattended; that ceiling is the reason Cloud is the default.
+
+The Local recommendation for `/build` is the `quality` alias (`qwen3-coder-next-cc`), which offloads to RAM
+and is slow. `coder` is Qwen3.8 27B (`qwen3.8-27b-cc`): about 18 GB of weights, so it partly offloads on a
+16 GB card, and it is not yet measured in the kit's loop. `CHEATSHEET.md` has the Local model table.
 
 **Hybrid (`install.ps1 -Hybrid`):** the cloud agent loop of `-Cloud`, **plus** your GPU offered to the cloud
 model as a drudge co-processor. It sets `LOCALTOOLS_HYBRID=1`, which turns on one extra MCP tool,

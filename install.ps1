@@ -461,11 +461,21 @@ if ($Hybrid) {
   Write-Host "      3) Open a project in VS Code, run /scaffold then index_datasheets (RAG uses Ollama if present, else a literal scan)." -ForegroundColor Green
   Write-Host "Local resilience mode: install.cmd -Local" -ForegroundColor Cyan
 } else {
+  # The Local closing lines read the manifest, as the Cloud and Hybrid ones do (S51 AC4): the default entry,
+  # every alias, and the base tags of the entries install does not pull by itself (autoPull false). Computed
+  # HERE because the Cloud variables above are set only inside 'if ($cloudLoop)'. No model name is typed in:
+  # if the manifest has no default entry, the name is the one step 7 just wrote to settings.json.
+  $mfl = Get-Content (Join-Path $root "models.json") -Raw | ConvertFrom-Json
+  $defLocal = @($mfl.models | Where-Object { $_.default }) | Select-Object -First 1
+  $defLocalName = if ($defLocal -and $defLocal.name) { $defLocal.name } else { "$($s.env.ANTHROPIC_MODEL)" }
+  $defLocalAlias = if ($defLocal -and $defLocal.alias) { " (alias '$($defLocal.alias)')" } else { "" }
+  $localAliases = @($mfl.models | ForEach-Object { $_.alias }) -join " / "
+  $optionalPulls = @($mfl.models | Where-Object { -not $_.autoPull } | ForEach-Object { "$($_.from) ($($_.alias))" }) -join ", "
   Write-Host "MODE = LOCAL (Ollama redirect + offline flags) [$modeReason]" -ForegroundColor Green
-  Write-Host "DEFAULT model = devstral-cc (Devstral). Switch with use-model.cmd: dev / coder / oss / fast / quality." -ForegroundColor Green
+  Write-Host "DEFAULT model = $defLocalName$defLocalAlias. Switch with use-model.cmd: $localAliases." -ForegroundColor Green
   Write-Host "Next: 1) RESTART Ollama (quit from tray, reopen) so tuning + the new models are live." -ForegroundColor Green
   Write-Host "      2) RESTART Claude Code - hooks (the dad-guard stop guard) load at startup." -ForegroundColor Green
   Write-Host "      3) Open a project folder in VS Code, run /scaffold then index_datasheets." -ForegroundColor Green
-  Write-Host "      Optional pulls, then re-run: 'ollama pull gemma4' (optional dense generalist), 'ollama pull qwen3-coder-next:q4_K_M' (escalation)." -ForegroundColor Cyan
+  if ($optionalPulls) { Write-Host "      Optional pulls ('ollama pull <tag>'), then re-run: $optionalPulls." -ForegroundColor Cyan }
   Write-Host "Switch to the cloud with: install.cmd -Cloud" -ForegroundColor Cyan
 }

@@ -3634,7 +3634,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Depends on:** T50.1
 - **Context:** Story S51 (the owner's choices of 2026-11-24). Current Claude ids: `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` - use these exact strings, no date suffix. Ollama's library lists `qwen3.8:27b` at 18 GB (page fetched 2026-11-24). The manifest is the single source of truth for models (CLAUDE.md convention): never hard-code a model list in a script. Sandboxed installs only (R35): never run `install.ps1`, `uninstall.ps1` or `use-model.ps1` against the real profile, and never run `ollama pull` or `ollama rm`.
 
-### [ ] T51.2 - README, GUIDE, CHEATSHEET and SUBAGENTS describe the lineup as the manifest has it; `quality` is the local /build recommendation   (Story S51)
+### [x] T51.2 - README, GUIDE, CHEATSHEET and SUBAGENTS describe the lineup as the manifest has it; `quality` is the local /build recommendation   (Story S51)
 - **Goal:** story S51 AC4, and the Fable caveats stated once.
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `SUBAGENTS.md`, `test-kit.ps1`
 - **Do:**

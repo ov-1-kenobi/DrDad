@@ -6,8 +6,9 @@ The commands, agents and gates are the same in all three modes. What differs is 
 (Anthropic in Cloud and Hybrid, Ollama in Local) and whether a local model is available to it as a tool
 (Hybrid).
 - **Cloud** - the default: `install.ps1` with no flag (`-Cloud` also works). The agent loop talks to
-  Anthropic. The aliases map to Anthropic models: `fast` -> Haiku 4.5; `dev`, `coder`, `oss`, `gemma` ->
-  Sonnet 5; `quality` -> Opus 5.
+  Anthropic. The aliases map to Anthropic models: `fast` -> Haiku 5.5; `dev`, `gemma` -> Sonnet 5.5;
+  `coder`, `oss` -> Opus 5.5; `quality` -> Fable 5.2. Fable 5.2 is priced above Opus, and an organization
+  on zero data retention cannot use it - use `coder` (Opus 5.5) there.
 - **Hybrid** - `install.ps1 -Hybrid`: the cloud loop plus the `local_generate` tool, which runs a local
   model on your GPU.
 - **Local** - `install.ps1 -Local`: the loop runs on Ollama on this machine. Everything that applies only to
@@ -123,6 +124,8 @@ Backend modes).
 **Keep-it-straight map (alias -> model -> use):**
 - **`oss`     -> gpt-oss-20b (MoE)** - THE planner: `/design`, `/stories`, `/audit`. Most literal.
 - **`dev`     -> Devstral 24B** - GPU-resident, FAST; daily iteration, `/proto`, quick `/spec`, no CJK.
+- **`coder`   -> Qwen3.8 27B** - tools, thinking, image input. About 18 GB of weights, so it partly
+  offloads on a 16 GB card. Not yet measured in the kit's loop.
 - **`fast`    -> 14B (Qwen)** - snappy light edits.
 - **`quality` -> Next (Qwen 80B)** - most capable; **Local default for `/build`** and hard `/spec`. Slower (RAM-offload).
 
@@ -135,7 +138,9 @@ Switch with the scripts below, then **start a NEW Claude Code session** (this bu
 |------------------------|------------------------------------|----------------------------------|--------------------|
 | `qwen3-coder-next-cc`  | 80B-A3B Next (offloads to RAM)     | **Local DEFAULT for /build** + hard /spec; most capable | `use-quality.cmd`  |
 | `devstral-cc`          | Devstral 24B, fits GPU (EU/Apache) | **fast** iteration, /proto, quick /spec, no CJK | `use-model.cmd dev` |
+| `qwen3.8-27b-cc`       | Qwen3.8 27B, about 18 GB of weights (partly offloads on a 16 GB card) | tools + thinking + image input; not yet measured in the kit's loop | `use-model.cmd coder` |
 | `gpt-oss-20b-cc`       | ~21B MoE (A3.6B), smallest reasoner | **planning** - /design, /stories, /audit | `use-model.cmd oss` |
+| `gemma4-cc`            | Gemma 4 ~26B dense (partly offloads) | optional generalist; prefer `oss` for planning | `use-model.cmd gemma` |
 | `qwen3-14b-cc`         | dense 14B, fully on GPU, fastest   | quick light edits                | `use-fast.cmd`     |
 | any tag you built      | e.g. a custom `-cc`                | as needed                        | `use-model.cmd <name>` |
 
@@ -156,6 +161,7 @@ reload it at each grade step - usually not worth it.
 ```
 use-quality.cmd          -> qwen3-coder-next-cc   (Local DEFAULT for /build + hard /spec: most capable)
 use-model.cmd dev        -> devstral-cc          (fast iteration coding, /proto, quick /spec)
+use-model.cmd coder      -> qwen3.8-27b-cc       (Qwen3.8 27B; not yet measured in the kit's loop)
 use-model.cmd oss        -> gpt-oss-20b-cc       (planning: /design / /stories / /audit)
 use-fast.cmd             -> qwen3-14b-cc          (fast / light edits)
 use-model.cmd <name>     -> any Ollama tag

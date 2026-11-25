@@ -2279,6 +2279,237 @@ Test-Case "S51 AC3: coder resolves to Qwen3.8 27B in Local and Opus 5.5 in Cloud
   } finally { Remove-Sandbox $sb }
 }
 
+# S51 AC4 helpers. Pure (text in, findings out), so the case can seed them.
+# 'claude-opus-5-5' -> "Opus 5.5"; $null for an id that is not claude-<family>-<major>-<minor>.
+function Get-CloudTierLabel([string]$CloudId) {
+  $m = [regex]::Match($CloudId, '^claude-([a-z]+)-(\d+)-(\d+)$')
+  if (-not $m.Success) { return $null }
+  $fam = $m.Groups[1].Value
+  return ($fam.Substring(0, 1).ToUpper() + $fam.Substring(1) + ' ' + $m.Groups[2].Value + '.' + $m.Groups[3].Value)
+}
+
+# Every place $Text maps an alias to an Anthropic tier, in three written forms: `a` -> Family V; the grouped
+# forms `a`, `b` -> Family V and `a`/`b` -> Family V; and the bracket form `a` (Family V). A map may wrap, so
+# a line break counts as a space. $Want is alias -> label ("Opus 5.5"). Returns Found (the aliases some map
+# names) and Problems (a map that names another family or version, no version, or an alias $Want lacks).
+function Get-CloudMapFindings([string]$Text, [hashtable]$Want) {
+  $tier = '(Haiku|Sonnet|Opus|Fable)\b(?:\s+(\d+(?:\.\d+)?))?'
+  $pairs = @()
+  foreach ($m in [regex]::Matches($Text, '((?:`[a-z0-9]+`(?:\s*(?:,|/|\band\b|\bor\b)\s*)?)+)\s*->\s*' + $tier)) {
+    foreach ($a in [regex]::Matches($m.Groups[1].Value, '`([a-z0-9]+)`')) {
+      $pairs += @{ alias = $a.Groups[1].Value; family = $m.Groups[2].Value; version = $m.Groups[3].Value; at = $m.Index }
+    }
+  }
+  foreach ($m in [regex]::Matches($Text, '`([a-z0-9]+)`\s*\(' + $tier + '\)')) {
+    $pairs += @{ alias = $m.Groups[1].Value; family = $m.Groups[2].Value; version = $m.Groups[3].Value; at = $m.Index }
+  }
+  $found = @(); $problems = @()
+  foreach ($p in $pairs) {
+    $line = ([regex]::Matches($Text.Substring(0, $p.at), "`n")).Count + 1
+    $said = ("$($p.family) $($p.version)").Trim()
+    if (-not $Want.ContainsKey($p.alias)) { $problems += "line ${line}: maps '$($p.alias)' to $said, and models.json has no alias '$($p.alias)'"; continue }
+    $found += $p.alias
+    if ($said -cne $Want[$p.alias]) { $problems += "line ${line}: maps '$($p.alias)' to '$said'; models.json has $($Want[$p.alias])" }
+  }
+  return @{ Found = @($found | Sort-Object -Unique); Problems = $problems }
+}
+
+# Every claim that something is the default or the recommendation for /build, with the alias named NEAREST
+# to the claim inside the same unit. A unit is a table row, a heading, a line of a code fence, a list item
+# (with its wrapped lines) or a paragraph. An alias is named by `alias`, **alias**, use-model <alias>,
+# use-quality / use-fast, or the entry's -cc name. Local = the claim itself says "Local" ("Local default for
+# /build"); a bare "Default for /build" does not, and Cloud is the install default.
+function Get-BuildDefaultClaims([string]$Text, $Models) {
+  $lines = $Text -split "`r?`n"
+  $units = @(); $cur = $null; $inFence = $false
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $l = $lines[$i]
+    $isFence = $l -match '^\s*```'
+    if ($isFence) { $inFence = -not $inFence }
+    $alone = $isFence -or $inFence -or ($l -match '^\s*\|') -or ($l -match '^#{1,6} ')
+    if ($alone -or (-not $l.Trim())) {
+      if ($cur) { $units += $cur; $cur = $null }
+      if ($alone -and $l.Trim()) { $units += @{ line = $i + 1; text = $l.Trim() } }
+      continue
+    }
+    if ($cur -and ($l -match '^\s*([-*]|\d+\.) ')) { $units += $cur; $cur = $null }
+    if ($cur) { $cur.text = $cur.text + ' ' + $l.Trim() } else { $cur = @{ line = $i + 1; text = $l.Trim() } }
+  }
+  if ($cur) { $units += $cur }
+
+  $aliasAlt = (@($Models | ForEach-Object { [regex]::Escape("$($_.alias)") }) -join '|')
+  $word = '\b(?:default|recommend(?:ation|ed|s)?)\b'
+  $claimRx = '(?i)(?:\blocal\s+)?' + $word + '[^.;|]{0,40}?/build\b|/build\b[^.;|]{0,40}?' + $word
+  $claims = @()
+  foreach ($u in $units) {
+    $t = $u.text
+    $cm = @([regex]::Matches($t, $claimRx))
+    if ($cm.Count -eq 0) { continue }
+    $named = @()
+    foreach ($m in [regex]::Matches($t, '`(' + $aliasAlt + ')`|\*\*(' + $aliasAlt + ')\*\*|use-model(?:\.cmd|\.ps1)?\s+(' + $aliasAlt + ')\b')) {
+      $a = "$($m.Groups[1].Value)$($m.Groups[2].Value)$($m.Groups[3].Value)"
+      $named += @{ alias = $a; from = $m.Index; to = $m.Index + $m.Length }
+    }
+    foreach ($m in [regex]::Matches($t, '\buse-(quality|fast)\b')) { $named += @{ alias = $m.Groups[1].Value; from = $m.Index; to = $m.Index + $m.Length } }
+    foreach ($e in $Models) {
+      foreach ($m in [regex]::Matches($t, '(?<![A-Za-z0-9.:-])' + [regex]::Escape("$($e.name)") + '(?![A-Za-z0-9])')) {
+        $named += @{ alias = "$($e.alias)"; from = $m.Index; to = $m.Index + $m.Length }
+      }
+    }
+    foreach ($c in $cm) {
+      $best = $null; $bestGap = [int]::MaxValue
+      foreach ($n in $named) {
+        $gap = 0
+        if ($n.to -le $c.Index) { $gap = $c.Index - $n.to } elseif ($n.from -ge ($c.Index + $c.Length)) { $gap = $n.from - ($c.Index + $c.Length) }
+        if ($gap -lt $bestGap) { $bestGap = $gap; $best = $n.alias }
+      }
+      $shown = $t; if ($shown.Length -gt 160) { $shown = $shown.Substring(0, 160) + '...' }
+      $claims += @{ Line = $u.line; Alias = "$best"; Local = [bool]($c.Value -match '(?i)\blocal\b'); Claim = $c.Value; Text = $shown }
+    }
+  }
+  return $claims
+}
+
+Test-Case "S51 AC4: the documents describe the model lineup the manifest has" {
+  # models.json is the single source of truth, and four documents and the installer's Local closing lines
+  # each restated part of it by hand: CHEATSHEET and README kept the previous cloud tiers, CHEATSHEET's
+  # Local table had no row for coder, GUIDE called quality the default for /build without saying Local, and
+  # install.ps1 printed a default model and two pull hints that were typed in, not read.
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  $want = @{}
+  foreach ($e in $mf.models) {
+    $label = Get-CloudTierLabel "$($e.cloud)"
+    Assert ($label) "models.json: the cloud id '$($e.cloud)' of '$($e.alias)' is not claude-<family>-<major>-<minor>, so no document can be checked against it"
+    $want["$($e.alias)"] = $label
+  }
+  $aliases = @($mf.models | ForEach-Object { "$($_.alias)" })
+  $bad = @()
+
+  # (a) Wherever a document maps an alias to an Anthropic tier, it is the manifest's family and version.
+  #     CHEATSHEET's map must name EVERY alias, so deleting the map does not pass.
+  foreach ($doc in @("README.md", "CHEATSHEET.md", "docs\GUIDE.md")) {
+    $r = Get-CloudMapFindings (Get-Content (Join-Path $kit $doc) -Raw) $want
+    foreach ($p in @($r.Problems)) { $bad += "(a) ${doc} $p" }
+    if ($doc -eq "CHEATSHEET.md") {
+      $unmapped = @($aliases | Where-Object { @($r.Found) -notcontains $_ })
+      if ($unmapped.Count) { $bad += "(a) CHEATSHEET.md maps no Anthropic model for: $($unmapped -join ', ') (Backend modes lists every alias)" }
+    }
+  }
+  # Seeds for (a), against a fixed table so they hold when the manifest moves on.
+  $seedWant = @{ fast = 'Haiku 5.5'; dev = 'Sonnet 5.5'; gemma = 'Sonnet 5.5'; coder = 'Opus 5.5'; oss = 'Opus 5.5'; quality = 'Fable 5.2' }
+  $good = 'The aliases map: `fast` -> Haiku 5.5; `dev`, `gemma` ->' + "`n" + '  Sonnet 5.5; `coder`/`oss` -> Opus 5.5; `quality` -> Fable 5.2. Use `coder` (Opus 5.5) there.'
+  $r = Get-CloudMapFindings $good $seedWant
+  Assert (@($r.Problems).Count -eq 0 -and @($r.Found).Count -eq 6) "seed: a correct grouped, wrapped map must give 0 problems and find 6 aliases, got $(@($r.Found).Count) found and: [$(@($r.Problems) -join '; ')]"
+  $r = Get-CloudMapFindings ("# T`n`n" + 'Map: `fast` -> Haiku 5.5; `quality` -> Opus 5.') $seedWant
+  Assert (@($r.Problems).Count -eq 1 -and $r.Problems[0] -like "line 3: maps 'quality' to 'Opus 5';*") "seed: a map saying quality -> Opus 5 must give 1 problem at line 3, got: [$(@($r.Problems) -join '; ')]"
+  $r = Get-CloudMapFindings 'Map: `dev`, `gemma` -> Sonnet 5.5; `coder` -> Sonnet 5.5.' $seedWant
+  Assert (@($r.Problems).Count -eq 1 -and $r.Problems[0] -like "*maps 'coder' to 'Sonnet 5.5';*") "seed: a map saying coder -> Sonnet 5.5 must give 1 problem, got: [$(@($r.Problems) -join '; ')]"
+  $r = Get-CloudMapFindings 'Map: `dev`, `coder` -> Sonnet 5.5. Use `quality` (Opus 5.5) or `plan` -> Opus 5.5.' $seedWant
+  Assert (@($r.Problems).Count -eq 3) "seed: coder inside a group, the bracket form and an alias the table lacks must give 3 problems, got: [$(@($r.Problems) -join '; ')]"
+
+  # (b) CHEATSHEET's Local model table: one row per manifest entry, selected with that entry's alias, and no
+  #     row names a -cc model the manifest does not have (a retired one included).
+  $cs = @(Get-Content (Join-Path $kit "CHEATSHEET.md"))
+  $start = -1
+  for ($i = 0; $i -lt $cs.Count; $i++) { if ($cs[$i] -match '^## Local mode \(Ollama on your GPU\)\s*$') { $start = $i; break } }
+  Assert ($start -ge 0) "CHEATSHEET.md has no heading '## Local mode (Ollama on your GPU)'"
+  $hdr = -1
+  for ($i = $start + 1; $i -lt $cs.Count; $i++) { if ($cs[$i] -match '^\|\s*Model \(Ollama tag\)') { $hdr = $i; break } }
+  Assert ($hdr -ge 0) "the Local section of CHEATSHEET.md has no table whose first column is 'Model (Ollama tag)'"
+  $rows = @()
+  for ($i = $hdr + 2; $i -lt $cs.Count -and $cs[$i] -match '^\|'; $i++) {
+    $cells = @($cs[$i].Trim().Trim('|') -split '(?<!\\)\|')
+    $sel = ''
+    $last = $cells[$cells.Count - 1]
+    if ($last -match 'use-(quality|fast)\.cmd') { $sel = $Matches[1] } elseif ($last -match 'use-model\.cmd\s+([a-z0-9]+)') { $sel = $Matches[1] }
+    $rows += @{
+      line = $i + 1; select = $sel
+      first = @([regex]::Matches($cells[0], '`([a-z0-9][a-z0-9.:_-]*-cc)`') | ForEach-Object { $_.Groups[1].Value })
+      all = @([regex]::Matches($cs[$i], '(?<![A-Za-z0-9.:_-])([a-z0-9][a-z0-9.:_-]*-cc)\b') | ForEach-Object { $_.Groups[1].Value })
+    }
+  }
+  $names = @($mf.models | ForEach-Object { "$($_.name)" })
+  $retiredNames = @($mf.retired | Where-Object { $_ } | ForEach-Object { "$($_.name)" })
+  foreach ($e in $mf.models) {
+    $mine = @($rows | Where-Object { $_.first -contains "$($e.name)" })
+    if ($mine.Count -ne 1) { $bad += "(b) CHEATSHEET.md's Local model table has $($mine.Count) rows for $($e.name) (alias $($e.alias)); it needs exactly 1"; continue }
+    if ($mine[0].select -ne "$($e.alias)") { $bad += "(b) CHEATSHEET.md line $($mine[0].line): the row for $($e.name) is selected with '$($mine[0].select)', and models.json has it behind '$($e.alias)'" }
+  }
+  foreach ($row in $rows) {
+    foreach ($n in @($row.all | Where-Object { $names -notcontains $_ } | Sort-Object -Unique)) {
+      $why = if ($retiredNames -contains $n) { "a model models.json lists as retired" } else { "a model models.json does not have" }
+      $bad += "(b) CHEATSHEET.md line $($row.line): the Local model table names $n, $why"
+    }
+  }
+
+  # (c) Each of the three documents calls quality the Local default or recommendation for /build, and calls
+  #     nothing else that. Seeds first: the helper must see a claim for another alias and a bare "Default".
+  $c = @(Get-BuildDefaultClaims ('- **`quality` -> Next** - most capable; **Local default for `/build`**.' + "`n" + '- **`coder` -> Other** - the' + "`n" + '  recommendation for `/build`.' + "`n`n" + '| `devstral-cc` | **Default for /build** | `use-model.cmd dev` |') $mf.models)
+  $got = @($c | ForEach-Object { "$($_.Line):$($_.Alias):$($_.Local)" }) -join ' '
+  Assert ($got -eq '1:quality:True 2:coder:False 5:dev:False') "seed: three claims (quality with Local on line 1, coder without on line 2, dev without on line 5) expected, got: [$got]"
+  foreach ($doc in @("README.md", "CHEATSHEET.md", "docs\GUIDE.md")) {
+    $claims = @(Get-BuildDefaultClaims (Get-Content (Join-Path $kit $doc) -Raw) $mf.models)
+    foreach ($cl in $claims) {
+      if ($cl.Alias -ne 'quality') { $bad += "(c) ${doc} line $($cl.Line) calls '$($cl.Alias)' the default or recommendation for /build ('$($cl.Claim)') - models.json gives that to quality: $($cl.Text)" }
+      elseif (-not $cl.Local) { $bad += "(c) ${doc} line $($cl.Line) says '$($cl.Claim)' without saying Local - quality is the LOCAL recommendation, and the install default is Cloud: $($cl.Text)" }
+    }
+    if (@($claims | Where-Object { $_.Alias -eq 'quality' -and $_.Local }).Count -eq 0) { $bad += "(c) ${doc} never calls quality the Local default or recommendation for /build" }
+  }
+
+  # (d) The Local closing lines of install.ps1 come from the manifest. Route: a REAL install.ps1 -Local, only
+  #     through Invoke-SandboxInstall (sandbox env asserted under %TEMP%; PATH narrowed, so no ollama runs),
+  #     plus a look at the source of those lines so a typed-in name that happens to be right does not pass.
+  $def = @($mf.models | Where-Object { $_.default })[0]
+  $optional = @($mf.models | Where-Object { -not $_.autoPull })
+  Assert ($def -and $optional.Count -ge 1) "models.json needs a default entry and at least one autoPull:false entry for this check to mean anything"
+  $tokenRx = { param([string]$lit) '(?<![A-Za-z0-9.:_-])' + [regex]::Escape($lit) + '(?![A-Za-z0-9.:_-])' }
+  $instSrc = Get-Content (Join-Path $kit "install.ps1") -Raw
+  $at = $instSrc.LastIndexOf('MODE = LOCAL')
+  Assert ($at -ge 0) "install.ps1 has no 'MODE = LOCAL' closing line"
+  $branch = $instSrc.LastIndexOf('} else {', $at)   # the Local branch opens here; its variables are computed inside it
+  Assert ($branch -ge 0) "install.ps1: no '} else {' before the 'MODE = LOCAL' closing line - the Local branch moved; update this check"
+  $localSrc = $instSrc.Substring($branch)
+  foreach ($e in $mf.models) {
+    foreach ($lit in @("$($e.name)", "$($e.from)")) {
+      if ($localSrc -cmatch (& $tokenRx $lit)) { $bad += "(d) install.ps1's Local closing lines spell out '$lit' - they must read it from models.json" }
+    }
+  }
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $mach = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $mach | Out-Null
+    $real = Get-RealMachineSnapshot
+    $o = Invoke-SandboxInstall $h $mach @('-Local')
+    $code = $script:LastInstallExit
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed -Local install" }
+    Assert ($code -eq 0) "the sandboxed -Local install exited $code : $o"
+    $done = $o.LastIndexOf('== DONE ==')
+    Assert ($done -ge 0) "the sandboxed -Local install never printed '== DONE ==': $o"
+    $tail = $o.Substring($done)
+    $tailLines = @($tail -split "`r?`n")
+    if (-not $tail.Contains('MODE = LOCAL')) { $bad += "(d) a -Local install's closing lines do not say MODE = LOCAL: $tail" }
+    $defLine = @($tailLines | Where-Object { $_ -match 'DEFAULT model' })
+    if ($defLine.Count -ne 1) { $bad += "(d) a -Local install prints $($defLine.Count) 'DEFAULT model' lines, expected 1: $tail" }
+    else {
+      if ($defLine[0] -notmatch ('DEFAULT model = ' + [regex]::Escape("$($def.name)") + '(?![A-Za-z0-9.:_-])')) { $bad += "(d) a -Local install does not name the manifest's default model $($def.name): $($defLine[0])" }
+      if ($defLine[0] -notmatch ("alias '" + [regex]::Escape("$($def.alias)") + "'")) { $bad += "(d) a -Local install does not name the default's alias '$($def.alias)': $($defLine[0])" }
+      # the alias list is what follows 'use-model.cmd:' (the default's own alias is quoted before it)
+      $listPart = "$(@($defLine[0] -split 'use-model(?:\.cmd)?:', 2)[1])"
+      $unlisted = @($aliases | Where-Object { $listPart -cnotmatch ('(?<![A-Za-z0-9-])' + [regex]::Escape($_) + '(?![A-Za-z0-9-])') })
+      if ($unlisted.Count) { $bad += "(d) a -Local install's alias list (after 'use-model.cmd:') omits: $($unlisted -join ', ') : $($defLine[0])" }
+    }
+    $optLine = @($tailLines | Where-Object { $_ -match 'Optional pulls' })
+    if ($optLine.Count -ne 1) { $bad += "(d) a -Local install prints $($optLine.Count) 'Optional pulls' lines, expected 1: $tail" }
+    else {
+      foreach ($e in $optional) { if ($optLine[0] -cnotmatch (& $tokenRx "$($e.from)")) { $bad += "(d) the optional pulls do not mention $($e.from) (alias $($e.alias), autoPull false): $($optLine[0])" } }
+      foreach ($e in @($mf.models | Where-Object { $_.autoPull })) { if ($optLine[0] -cmatch (& $tokenRx "$($e.from)")) { $bad += "(d) the optional pulls list $($e.from), which install pulls by itself (autoPull true): $($optLine[0])" } }
+    }
+  } finally { Remove-Sandbox $sb }
+
+  Assert ($bad.Count -eq 0) "$($bad.Count) place(s) where a document or the installer does not say what models.json says: $($bad -join ' || ')"
+}
+
 Test-Case "sync-models -Report runs without changing anything" {
   if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) { return }   # optional in CI
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "sync-models.ps1") -Report | Out-Null
