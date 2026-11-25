@@ -146,6 +146,12 @@
 - **Gotcha:** `_tmp\` is swept at every story close (files over an hour old), so the helper has to be put back; never write log files into the repo's `_tmp\` during a run - the secret scan inside the package-kit case throws on a file another process holds open. Cases that need the built `local-tools.exe` SKIP under `-SkipBuild`.
 - **Verified:** 2026-11-24, Fable 5.2
 
+- **Command:** `ingest_url` on `https://app.unpkg.com/<package>@<version>/files/<path>` (for example `https://app.unpkg.com/@fission-ai/openspec@2.2.0/files/dist/core/specs-apply.js`)
+- **Does:** fetches a source file of a published npm package WHOLE, placeholders in angle brackets included.
+- **When:** research needs the text of a code file. `https://raw.githubusercontent.com/<org>/<repo>/<ref>/<path>` works for prose and config, but `ingest_url` strips anything in angle brackets and CUTS the file at the first HTML-looking tag in a comment (a TypeScript file arrived truncated mid-function).
+- **Gotcha:** the unpkg file is the BUILD of a released version, not `main`; say which version a statement rests on. `ingest_url` also writes its raw fetch under `docs/web/` (T46.7) - in this repo those files are not ASCII and fail the suite; move them out and reindex. Do not fetch commit-API pages (they list e-mail addresses).
+- **Verified:** 2026-11-25, Fable 5.2 (OpenSpec 2.2.0: the unpkg copy of specs-apply.js was complete where the raw GitHub fetch stopped near line 733)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |
