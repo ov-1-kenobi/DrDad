@@ -9851,6 +9851,84 @@ Test-Case "0.60.0 #2: dad-status-guard reads HEADINGS only, allows a brand-new S
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S48 AC9: a status-guard refusal leaves one block line in the gate log, and an allowed run leaves none" {
+  # The guard refused in two places - the pre-commit hook and close-unit's start-up check - and wrote to the
+  # gate log in neither, so a refused hand commit left no trace. Only a REFUSAL is logged: the guard runs on
+  # every commit, and an allow line in a tracked log would leave the tree dirty after each one.
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb -WithHook
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    # one clean close first: it creates the gate log AND commits it, so the log is TRACKED from here on (as in
+    # a scaffolded project) and a stray line would show up in git status
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u")
+    Assert ($x.Code -eq 0) "setup close failed:`n$($x.Out)"
+    Assert ((git -C $p ls-files grades/gates-log.jsonl | Out-String).Trim()) "setup: the gate log is not tracked after a clean close"
+    Assert (@(Get-GL $p "status-guard").Count -eq 0) "close-unit's own commit (allowed by the guard) wrote a status-guard line"
+
+    # (1) a normal commit through the hook: allowed, nothing logged, the log is not left dirty
+    "n" | Set-Content "$p\note.txt" -Encoding ASCII
+    git -C $p add -A 2>&1 | Out-Null
+    $o = (git -C $p -c user.name=a -c user.email=a@a commit -q -m "plain" 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "a plain commit was refused:`n$o"
+    Assert (@(Get-GL $p "status-guard").Count -eq 0) "an ALLOWED commit wrote a status-guard line"
+    Assert ((git -C $p status --porcelain | Out-String) -notmatch 'gates-log') "an allowed commit left the gate log dirty"
+
+    # (2) a hand-marked DONE, staged and committed by hand: refused by the hook, ONE block line
+    $forged = [System.IO.File]::ReadAllText("$p\docs\STORIES.md").Replace("### Story S1: One   <!-- Status: TODO -->", "### Story S1: One   <!-- Status: DONE closed:close-unit -->")
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $forged, $utf8)
+    $head0 = (git -C $p rev-parse HEAD | Out-String).Trim()
+    git -C $p add -A 2>&1 | Out-Null
+    $o = (git -C $p -c user.name=a -c user.email=a@a commit -m "T1.2: u; S1 DONE" 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -ne 0) "the pre-commit hook let a hand-written DONE marker through:`n$o"
+    Assert (((git -C $p rev-parse HEAD | Out-String).Trim()) -eq $head0) "a commit landed although the hook refused"
+    $sg = @(Get-GL $p "status-guard")
+    Assert ($sg.Count -eq 1) "the refused commit left $($sg.Count) status-guard line(s) in the gate log, expected exactly 1:`n$o"
+    Assert ($sg[0].decision -eq "block") "the status-guard line is not a block: $($sg[0].decision)"
+    Assert ($sg[0].reason -match '^story marked DONE outside close-unit \(staged\): ' -and $sg[0].reason -match '\bS1\b') "the reason does not name the story and 'staged': $($sg[0].reason)"
+    # the refused commit leaves the index as it was: the marker is still staged, the new log line is NOT
+    $staged = @(git -C $p diff --cached --name-only | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    Assert ($staged.Count -eq 1 -and $staged[0] -eq "docs/STORIES.md") "the refusal changed what is staged: $($staged -join ', ')"
+    Assert ((git -C $p show ":docs/STORIES.md" | Out-String) -match 'Story S1.*Status: DONE') "the staged STORIES.md was changed by the refusal"
+
+    # (3) the human override: allowed, and silent in the log; the commit holds what was staged and no more
+    $env:DAD_ALLOW_STATUS_EDIT = '1'
+    try { git -C $p -c user.name=h -c user.email=h@h commit -q -m "human: S1 imported as done" 2>&1 | Out-Null; $code = $LASTEXITCODE }
+    finally { Remove-Item Env:\DAD_ALLOW_STATUS_EDIT -ErrorAction SilentlyContinue }
+    Assert ($code -eq 0) "DAD_ALLOW_STATUS_EDIT=1 did not let a human commit the marker"
+    Assert (@(Get-GL $p "status-guard").Count -eq 1) "the overridden commit wrote a status-guard line"
+    $inCommit = @(git -C $p diff-tree --no-commit-id --name-only -r HEAD | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    Assert ($inCommit.Count -eq 1 -and $inCommit[0] -eq "docs/STORIES.md") "the override commit holds more than the staged marker: $($inCommit -join ', ')"
+
+    # (4) close-unit mode: a hand-set DONE sits in the working tree while ANOTHER story's task is closed
+    $forged = [System.IO.File]::ReadAllText("$p\docs\STORIES.md").Replace("### Story S2: Two   <!-- Status: TODO -->", "### Story S2: Two   <!-- Status: DONE closed:close-unit -->")
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $forged, $utf8)
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'MARKED DONE BY HAND') "close-unit banked a hand-written DONE marker under T1.2:`n$($x.Out)"
+    $sg = @(Get-GL $p "status-guard")
+    Assert ($sg.Count -eq 2) "the close-unit refusal left $($sg.Count) status-guard line(s) in all, expected 2 (one per refusal):`n$($x.Out)"
+    Assert ($sg[1].decision -eq "block" -and $sg[1].reason -match '^story marked DONE outside close-unit \(working tree\): ' -and $sg[1].reason -match '\bS2\b') "the second line is not a working-tree block naming S2: $($sg[1].decision) / $($sg[1].reason)"
+    # close-unit logs the same refusal under its OWN gate id too: two lines, one per gate - known and accepted
+    $cu = @(Get-GL $p "close-unit-refusal" | Where-Object { $_.decision -eq "block" -and $_.reason -match 'outside close-unit' })
+    Assert ($cu.Count -eq 1) "close-unit's own refusal line is missing or doubled ($($cu.Count))"
+
+    # (5) logging FAILS OPEN: the guard alone in a folder (no dad-gates-log.ps1 beside it) still refuses
+    $lonely = Join-Path $sb "lonely"; New-Item -ItemType Directory -Force $lonely | Out-Null
+    Copy-Item (Join-Path $kit "dad-status-guard.ps1") $lonely
+    Assert (-not (Test-Path "$lonely\dad-gates-log.ps1")) "the sandbox must not contain the log writer"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$lonely\dad-status-guard.ps1" -ProjectDir $p -WorkingTree 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 1) "with no log writer beside it the guard did not refuse (exit $LASTEXITCODE):`n$o"
+    Assert ($o -match 'REFUSED' -and $o -match '\bS2\b') "with no log writer the refusal lost its message:`n$o"
+    Assert (@(Get-GL $p "status-guard").Count -eq 2) "a status-guard line appeared with no log writer to write it"
+    # ... and a log writer that is there but BROKEN changes neither the verdict nor the message
+    "[Console]::Error.WriteLine('logger broke'); Write-Output 'logger broke'; throw 'logger broke'" | Set-Content "$lonely\dad-gates-log.ps1" -Encoding ASCII
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$lonely\dad-status-guard.ps1" -ProjectDir $p -WorkingTree 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 1) "a broken log writer changed the verdict (exit $LASTEXITCODE):`n$o"
+    Assert ($o -match 'REFUSED' -and $o -notmatch 'logger broke') "a broken log writer leaked into the refusal message:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "0.60.0 #3: a ratchet block stops the close; -AcceptShrink alone is refused; with a reason it closes and the reason is in the commit and the gate log" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox

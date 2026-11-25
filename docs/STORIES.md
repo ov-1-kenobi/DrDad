@@ -1545,7 +1545,7 @@
   - [x] AC6: in a fixture project whose suite is a `.ps1` file of `Test-Case "..."` definitions, the ratchet's `tests` count equals the number of definitions; adding one raises it, and removing one is refused as a shrink at the next close.
 - **Dev notes:** the same `Resolve-Path` shape is in about 25 kit scripts (`doc-stats.ps1` and `api-surface.ps1` also slice `FullName` by `$proj.Length`); this story fixes the two the review named. The rest is recorded as T46.19. Commits: T47.1 9645bcd, T47.2 3a04f64, T47.3 f2c51e8, T47.4 ba3a609.
 
-### Story S48: The kit's own documents say what the code does - mode, counts, commit trailers, who writes STATUS - and a status-guard refusal is logged   (R34, R38, R14, R19)   <!-- Status: TODO -->
+### Story S48: The kit's own documents say what the code does - mode, counts, commit trailers, who writes STATUS - and a status-guard refusal is logged   (R34, R38, R14, R19)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** a reader of README, CHEATSHEET, SECURITY, SUBAGENTS, CLAUDE.md or an agent file is told nothing the code contradicts, and each corrected claim is held by a suite case so it cannot drift again.
 - **Context:** review of 2026-11-24, each item checked against the source it cites:
   - README says Cloud is the default (R34a); `CHEATSHEET.md` lines 1-37 are written for local GPUs and call Qwen "DEFAULT for /build"; `SECURITY.md` says the kit "runs offline".
