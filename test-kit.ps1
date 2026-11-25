@@ -5841,6 +5841,125 @@ Test-Case "[research] flags an opinion-heavy or [research]-tagged task with no p
   } finally { Remove-Sandbox $sb }
 }
 
+# --- T46.21: three doc-stats findings that misread FINISHED work ------------------------------------
+# Seen on this kit after the S38-S45 back-fill closes: [research] named a task that was [x] (its Refs line
+# had moved to docs/archive with its body), the no-tasks [taskmap] finding named two stories that were
+# DONE, and "no commit mentions it" missed T46.1 and T46.2 because 'T46.15' and 'T46.20' contain them.
+function Invoke-T4621Findings([string]$p) {
+  return (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>&1 | Out-String)
+}
+# One more commit in a fixture repo: a real (non-doc) file changes too, so the doc-only-commit check stays out of it.
+function Add-T4621Commit([string]$p, [string]$subject) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try {
+    if (-not (Test-Path "$p\src")) { New-Item -ItemType Directory -Force "$p\src" | Out-Null }
+    Add-Content "$p\src\a.cs" -Encoding UTF8 -Value "// $subject"
+    git -C $p add -A 2>&1 | Out-Null
+    git -C $p -c user.name=t -c user.email=t@t commit -q -m $subject 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "fixture commit '$subject' failed (git exit $LASTEXITCODE)" }
+  } finally { $ErrorActionPreference = $prev }
+}
+
+Test-Case "T46.21 (a): [research] skips a task that is [x] (its Refs line went to the archive with its body); the same task as [ ] still raises it" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    Set-Content "$p\docs\DESIGN.md" -Encoding UTF8 @('# Design', '', 'Status: LOCKED', '', '## Contracts', '### C1: x', '- **Worked example:** x')
+    Set-Content "$p\docs\STORIES.md" -Encoding UTF8 @('# Stories', '', '### Story S1: one   <!-- Status: DOING -->')
+    # T1.2: keyword in the heading, body archived (no Refs line left). T1.3: tagged, a keyword in its body.
+    $doneTasks = @(
+      '# Tasks', '', '## Build order', '', '## Tasks', '',
+      '### [ ] T1.1 - Home page list   (Story S1)', '- **Goal:** show pages', '',
+      '### [x] T1.2 - Migrate the content store   (Story S1)', '- archived: docs/archive/TASKS-S1.md (commit abc1234)', '',
+      '### [x] T1.3 - External sign-in [research]   (Story S1)', '- **Goal:** oauth login', '')
+    Set-Content "$p\docs\TASKS.md" -Encoding UTF8 $doneTasks
+    $flat = ((Invoke-T4621Findings $p) -replace '\s+',' ')
+    Assert ($flat -match 'STATE FINDINGS') "doc-stats -Findings did not run on the fixture: $flat"
+    Assert ($flat -notmatch '\[research\]') "[research] fired on tasks that are [x] - finished work has no 'how' left to invent: $flat"
+
+    # the same T1.2 as [ ] is work still to be built -> named; T1.3 stays [x] -> not named
+    Set-Content "$p\docs\TASKS.md" -Encoding UTF8 ($doneTasks | ForEach-Object { $_ -replace '^### \[x\] T1\.2 ', '### [ ] T1.2 ' })
+    $flat2 = ((Invoke-T4621Findings $p) -replace '\s+',' ')
+    Assert ($flat2 -match '\[research\] 1 opinion-heavy') "[research] did not flag exactly the one OPEN opinion-heavy task: $flat2"
+    Assert ($flat2 -match '\[research\][^\[]*T1\.2') "[research] did not name the open task T1.2"
+    Assert ($flat2 -notmatch '\[research\][^\[]*T1\.3') "[research] named T1.3, which is [x]"
+
+    # an open ungrounded task is still reported when the NEXT heading is a done task, and the done task's
+    # own Refs line does not ground the open one before it
+    Set-Content "$p\docs\TASKS.md" -Encoding UTF8 @(
+      '# Tasks', '', '## Build order', '', '## Tasks', '',
+      '### [ ] T1.4 - JWT bearer tokens   (Story S1)', '- **Goal:** sign requests', '',
+      '### [x] T1.5 - Payment page   (Story S1)', '- **Goal:** take a card', '- **Refs:** C1', '')
+    $flat3 = ((Invoke-T4621Findings $p) -replace '\s+',' ')
+    Assert ($flat3 -match '\[research\] 1 opinion-heavy[^\[]*T1\.4') "an open ungrounded task followed by a done task was not reported: $flat3"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.21 (b): the [taskmap] no-tasks finding leaves out a DONE story and still names an open story with no tasks" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    Set-Content "$p\docs\DESIGN.md" -Encoding UTF8 @('# Design', '', 'Status: LOCKED', '', '## Contracts', '### C1: x', '- **Worked example:** x')
+    Set-Content "$p\docs\TASKS.md" -Encoding UTF8 @(
+      '# Tasks', '', '## Build order', '', '## Tasks', '',
+      '### [ ] T1.1 - Home page list   (Story S1)', '- **Goal:** show pages', '')
+    # S2 was closed by close-unit before a task map covered it: DONE, no tasks -> nothing left for /build to miss
+    $twoStories = @('# Stories', '', '### Story S1: one   <!-- Status: DOING -->', '',
+                    '### Story S2: two   <!-- Status: DONE closed:close-unit -->')
+    Set-Content "$p\docs\STORIES.md" -Encoding UTF8 $twoStories
+    $out = Invoke-T4621Findings $p
+    Assert ($out -match 'STATE FINDINGS') "doc-stats -Findings did not run on the fixture: $out"
+    Assert ($out -notmatch 'have NO tasks') "the no-tasks finding fired for a story that is DONE: $out"
+
+    # an OPEN story with no tasks is exactly what the finding is for - and the numbers in it stay true
+    Set-Content "$p\docs\STORIES.md" -Encoding UTF8 ($twoStories + @('', '### Story S3: three   <!-- Status: TODO -->'))
+    $noTasks = @((Invoke-T4621Findings $p) -split "`r?`n" | Where-Object { $_ -match 'have NO tasks' })
+    Assert ($noTasks.Count -eq 1) "expected one no-tasks finding for the open story S3, got $($noTasks.Count)"
+    Assert ($noTasks[0] -match '\[taskmap\] 1 of 2 open stories have NO tasks \(S3\)') "the no-tasks finding does not read '1 of 2 open stories ... (S3)': $($noTasks[0])"
+    Assert ($noTasks[0] -notmatch '\bS2\b') "the no-tasks finding names S2, which is DONE: $($noTasks[0])"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.21 (c): a commit subject naming only T1.10 does not cover a ticked T1.1 ([dev], the UNVERIFIED count and a hand-ticked story's commit test match an id with boundaries)" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs","$p\src" | Out-Null
+    Set-Content "$p\docs\DESIGN.md" -Encoding UTF8 @('# Design', '', 'Status: LOCKED', '', '## Contracts', '### C1: x', '- **Worked example:** x')
+    Set-Content "$p\docs\STORIES.md" -Encoding UTF8 @('# Stories', '', '### Story S1: one   <!-- Status: DOING -->')
+    Set-Content "$p\docs\TASKS.md" -Encoding UTF8 @(
+      '# Tasks', '', '## Build order', '', '## Tasks', '',
+      '### [x] T1.1 - first   (Story S1)', '- **Goal:** x', '',
+      '### [x] T1.10 - tenth   (Story S1)', '- **Goal:** y', '')
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git -C $p init -q 2>&1 | Out-Null; git -C $p config core.autocrlf false
+    $ErrorActionPreference = $prev
+    Add-T4621Commit $p "T1.10: tenth"
+
+    # the only subject is 'T1.10: tenth' - it contains the text 'T1.1' but does not name that task
+    $out = Invoke-T4621Findings $p
+    Assert ($out -match '\[dev\] T1\.1 is done but no commit mentions it') "T1.1 (ticked, no commit of its own) was hidden by 'T1.10' in another subject: $out"
+    Assert ($out -notmatch '\[dev\] T1\.10 is done') "T1.10 is named by a commit subject and was still reported: $out"
+    Assert ($out -match '2/2 \[x\] \(1 committed, 1 UNVERIFIED\)') "STATE FACTS does not count T1.1 as UNVERIFIED: $out"
+
+    # a subject that names T1.1 itself clears both
+    Add-T4621Commit $p "T1.1: first"
+    $out2 = Invoke-T4621Findings $p
+    Assert ($out2 -notmatch '\[dev\] T1\.1 is done') "T1.1 is still reported after a commit named it: $out2"
+    Assert ($out2 -notmatch 'UNVERIFIED') "STATE FACTS still shows an UNVERIFIED task after every ticked task was named by a commit: $out2"
+
+    # the hand-ticked STORY check asks the same question: S1 is DONE with no stamp and all its tasks [x], and
+    # the only subject that contains 'S1' has it inside 'ps1' and 'S10' -> not a commit for S1 -> flagged
+    Set-Content "$p\docs\STORIES.md" -Encoding UTF8 @('# Stories', '', '### Story S1: one   <!-- Status: DONE -->')
+    Add-T4621Commit $p "tidy close-unit.ps1 notes ahead of S10"
+    $out3 = Invoke-T4621Findings $p
+    Assert ($out3 -match 'story S1 is marked DONE but has NO close-unit stamp') "a hand-ticked S1 passed as committed because 'ps1' / 'S10' contain its id: $out3"
+    Add-T4621Commit $p "S1: one"
+    $out4 = Invoke-T4621Findings $p
+    Assert ($out4 -notmatch 'story S1 is marked DONE') "a stamp-less S1 with all tasks [x] and a commit naming S1 was flagged: $out4"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "doc-stats flags a default-scaffold entry point (the bare home page cms3 shipped)" {
   # The front door fell through every UI check: the home view was never a [ui] task, so ux-agent never looked,
   # and the nav-links check passed because links existed (just auth-gated). A stock-scaffold home is greppable.

@@ -289,6 +289,15 @@ $result = [ordered]@{
   humanGateLimit   = $humanGateLimit
 }
 
+# "Does a commit subject mention this id?" - asked with BOUNDARIES: the id must not be preceded by a letter
+# or digit, nor followed by a digit. A plain substring test let a longer id hide a shorter one: on this kit
+# T46.1 and T46.2 were ticked with no commit of their own, and 'T46.15' / 'T46.20' in other subjects made
+# both look committed (2 reported, 4 true). The same shape let 'S1' be found inside 'close-unit.ps1'.
+function Test-IdInLog([string]$logText, [string]$id) {
+  if (-not $logText -or -not $id) { return $false }
+  return ($logText -match ('(?<![A-Za-z0-9])' + [regex]::Escape($id) + '(?![0-9])'))
+}
+
 if ($Findings) {
   # The STATE half of an audit, computed rather than observed. An /audit on a healthy project reported
   # "DESIGN.md Status: LOCKED header missing" (it is on line 5), "STORIES.md missing <!-- Status --> markers
@@ -603,12 +612,15 @@ if ($Findings) {
   # ~30 stories, and the task map covered E1-E3 then stopped, because the agent hung partway through E4.
   # Nothing said so. The totals looked plausible, and 13 stories had simply never been planned.
   # Only meaningful once SOME tasks parse - otherwise the unreadable-ledger finding above already owns it.
+  # A story whose heading is DONE is left out: it is finished and banked (closed before a task map covered
+  # it), so "/build will never reach that work" is not true of it. The count is of the stories still open.
   if ($tasks.Count -gt 0 -and $storyIds.Count -gt 0) {
     $mapped = @($tasks | Where-Object { $_.Story } | ForEach-Object { $_.Story } | Select-Object -Unique)
-    $unmapped = @($storyIds | Where-Object { $mapped -notcontains $_ })
+    $openStoryIds = @($storyIds | Where-Object { $storiesDone -notcontains $_ })
+    $unmapped = @($openStoryIds | Where-Object { $mapped -notcontains $_ })
     if ($unmapped.Count -gt 0) {
       $shown = ($unmapped | Select-Object -First 10) -join ', '
-      $f.Add("[taskmap] $($unmapped.Count) of $($storyIds.Count) stories have NO tasks ($shown) - /taskmap stopped early or skipped them; /build will never reach that work")
+      $f.Add("[taskmap] $($unmapped.Count) of $($openStoryIds.Count) open stories have NO tasks ($shown) - /taskmap stopped early or skipped them; /build will never reach that work")
     }
   }
 
@@ -682,7 +694,7 @@ if ($Findings) {
     foreach ($sid in $handTicked) {
       $mine = @($tasks | Where-Object { $_.Story -eq $sid })
       $allDone = ($mine.Count -gt 0) -and (@($mine | Where-Object { -not $_.Done }).Count -eq 0)
-      $hasCommit = ($coveringLog -match [regex]::Escape($sid))
+      $hasCommit = (Test-IdInLog $coveringLog $sid)
       if (-not ($allDone -and $hasCommit)) {
         $f.Add("[scribe] story $sid is marked DONE but has NO close-unit stamp - only close-unit may close a story (it verifies the build + tests). Either run close-unit on it, or revert the marker; a hand-ticked DONE is how a run claimed completion it had not done.")
       }
@@ -823,6 +835,10 @@ if ($Findings) {
     foreach ($ln in (Get-Content $tasksFile -Encoding UTF8)) {
       if ($ln -match '^###\s*\[( |x)\]\s*([A-Za-z0-9._-]+)') {
         if ($curTask -and $curOpinion -and -not $curRefs) { [void]$ungrounded.Add($curTask) }
+        # A task that is [x] is skipped: "dev will INVENT the how" is about work still to be built, and a
+        # story close moves a finished task's body - its Refs line with it - to docs/archive (R47), which
+        # left the heading alone here looking ungrounded. $curTask stays empty so its lines are not read.
+        if ($Matches[1] -eq 'x') { $curTask = ""; $curOpinion = $false; $curRefs = $false; continue }
         $curTask = $Matches[2]
         $curOpinion = (($ln -match '\[research\]') -or ($ln -match $opinionKw))
         $curRefs = $false
@@ -854,9 +870,9 @@ if ($Findings) {
       $log = (git log --oneline | Out-String)
       $headSha = (git rev-parse --short HEAD 2>$null | Out-String).Trim()
       foreach ($u in (@($storiesDone) + @($tasksDone | ForEach-Object { $_.Id }) | Select-Object -Unique)) {
-        if ($log -notmatch [regex]::Escape($u)) { [void]$uncommittedDone.Add($u) }
+        if (-not (Test-IdInLog $log $u)) { [void]$uncommittedDone.Add($u) }
       }
-      $uncommittedTaskCount = @($tasksDone | Where-Object { $log -notmatch [regex]::Escape($_.Id) }).Count
+      $uncommittedTaskCount = @($tasksDone | Where-Object { -not (Test-IdInLog $log $_.Id) }).Count
     } catch { } finally { Pop-Location; $ErrorActionPreference = $prevEap }
     if ($uncommittedDone.Count -ge 5) {
       $ackNote = ""
