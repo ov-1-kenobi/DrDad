@@ -928,12 +928,12 @@ Test-Case "kit text is ASCII-only" {
 }
 
 Test-Case "python helpers compile" {
-  if (-not (Get-Command python -ErrorAction SilentlyContinue)) { return }   # optional on CI
+  if (-not (Get-Command python -ErrorAction SilentlyContinue)) { Skip-Case "python is not installed" }   # optional on CI
   # Windows' app-execution-alias stub (WindowsApps\python.exe, installed by default on Windows 11) makes
   # Get-Command find "a python" even with no real interpreter present - it prints a Store-install prompt
   # and exits nonzero, which then read as "voice.py failed to compile" instead of "no python here".
   python --version *> $null
-  if ($LASTEXITCODE -ne 0) { return }   # the Store stub, not a real interpreter - treat as "optional on CI"
+  if ($LASTEXITCODE -ne 0) { Skip-Case "python on PATH is the Store stub, not an interpreter" }   # the Store stub, not a real interpreter - treat as "optional on CI"
   foreach ($f in @("voice.py", "transcribe.py")) {
     $p = Join-Path $kit $f
     if (Test-Path $p) { python -m py_compile $p; Assert ($LASTEXITCODE -eq 0) "$f failed to compile" }
@@ -1016,7 +1016,7 @@ Test-Case "api-surface resolves a type deriving from an ASP.NET framework base (
   # the ASP.NET Core shared framework is unavailable.
   $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
   if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
-  if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { return }
+  if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Skip-Case "dotnet is not installed" }
   $sb = New-Sandbox
   try {
     $p = Join-Path $sb "app"; New-Item -ItemType Directory -Force $p | Out-Null
@@ -1030,7 +1030,7 @@ Test-Case "api-surface resolves a type deriving from an ASP.NET framework base (
       'namespace App;',
       'public class ApplicationUser : IdentityUser { public string? FullName { get; set; } }')
     & dotnet build $p -c Release --nologo -v q *> $null
-    if ($LASTEXITCODE -ne 0) { return }   # no ASP.NET Core shared framework here -> skip, do not fail
+    if ($LASTEXITCODE -ne 0) { Skip-Case "no ASP.NET Core shared framework here (dotnet build of the fixture failed)" }   # no ASP.NET Core shared framework here -> skip, do not fail; inside try/finally with NO catch on purpose: the skip leaves through the finally (sandbox removed) and Test-Case counts SKIP - do not add a catch
     & $exe --api-surface $p *> $null
     $surfaceFile = Join-Path $p ".claude\API-SURFACE.md"   # 0.60.0: the default output moved out of docs\
     Assert (Test-Path $surfaceFile) "api-surface wrote no surface for the ASP.NET fixture"
@@ -2538,7 +2538,7 @@ Test-Case "S51 AC4: the documents describe the model lineup the manifest has" {
 }
 
 Test-Case "sync-models -Report runs without changing anything" {
-  if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) { return }   # optional in CI
+  if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) { Skip-Case "ollama is not installed" }   # optional in CI
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "sync-models.ps1") -Report | Out-Null
   Assert ($LASTEXITCODE -eq 0) "exit $LASTEXITCODE"
 }
@@ -3484,7 +3484,7 @@ Test-Case "dad-doctor's Copilot harness section renders without erroring" {
   # only assert it renders when the harness is present. Read-only - dad-doctor inspects, it never mutates.
   $hookFile = Join-Path $env:USERPROFILE ".copilot\hooks\dad.json"
   $haveCopilot = [bool](Get-Command copilot -ErrorAction SilentlyContinue)
-  if (-not ((Test-Path $hookFile) -or $haveCopilot)) { return }   # harness not on this box - nothing to assert
+  if (-not ((Test-Path $hookFile) -or $haveCopilot)) { Skip-Case "GitHub Copilot CLI harness not on this machine (no hooks\dad.json and no copilot on PATH)" }   # harness not on this box - nothing to assert
 
   $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
   Assert ($out -match 'copilot cli harness') "dad-doctor did not render the R37 section on a machine that has the harness"

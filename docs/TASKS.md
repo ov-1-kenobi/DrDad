@@ -718,7 +718,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 ### [x] T34.3 - DESIGN provenance notes: present KEEP / MOVE / SHORTEN to the human, record the choice, apply via /design unlock   (Story S34)   [HUMAN DECIDED: KEEP]
 - archived: docs/archive/TASKS-S34.md (commit 8829d41)
 
-### [ ] T35.1 - test-kit: convert the six optional-tool and compound bare `return` guards to `Skip-Case` with a reason   (Story S35)
+### [x] T35.1 - test-kit: convert the six optional-tool and compound bare `return` guards to `Skip-Case` with a reason   (Story S35)
 - **Goal:** a machine without Copilot hooks, python, dotnet or ollama shows SKIP lines for the affected cases instead of a green PASS for work that never ran.
 - **Touches:** `test-kit.ps1` only.
 - **Do:** find each guard BY TEXT (line numbers drift) and replace it in place, on its own line, keeping indentation and the trailing comment. Change NOTHING else in those cases; remove no case and weaken no assertion. The full list of guard sites found (6 conversions; the bare-`return` search over the file found no other prerequisite guard):
