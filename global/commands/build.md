@@ -60,8 +60,9 @@ security policy. Lowering the machine's security is my decision, not the loop's.
 Read `docs/STATUS.md` if present to orient. The docs are indexed - look things up with
 `docs-find.ps1 "<question>"` (a shell command; `search_datasheets` is the same corpus) rather than
 re-reading whole files. Nine graded runs called the MCP tool zero times and the shell constantly, so
-prefer the shell door and stop guessing at contract text. ONE status file (`docs/STATUS.md`, librarian-written):
-never create ad-hoc STATUS / BUILD_SUMMARY / NOTES files.
+prefer the shell door and stop guessing at contract text. ONE status file (`docs/STATUS.md`: close-unit
+writes its Snapshot; the orchestrator applies the librarian's narrative): never create ad-hoc STATUS /
+BUILD_SUMMARY / NOTES files.
 
 Scope: **$ARGUMENTS**  (empty = the next ready unit)
 
@@ -196,7 +197,9 @@ Run CLAUDE.md's build command once more and report the result. Then run
 baseline recorded after Gate 3) and relay its output verbatim in the end-of-scope report. If the baseline
 was forgotten, the script falls back to the session pointer window and labels it `source: session start` -
 a labelled default, not an error. The summary is descriptive only and never a gate. Then spawn
-**librarian-agent** (AUDIT) and route approved fixes to their owners. `grades/` + `docs/STATUS.md` are the running record.
+**librarian-agent** (AUDIT) and route approved fixes to their owners. It returns the STATUS narrative after
+its findings: write that into `docs/STATUS.md` in place of the sections below the `## Snapshot` block
+(leave the Snapshot block as `doc-stats` wrote it), then reindex. `grades/` + `docs/STATUS.md` are the running record.
 
 **Be decisive - act, don't narrate.** Spawn each subagent immediately and relay its result; never just
 describe the plan, and never re-print this command instead of running it. Do NOT ask permission for

@@ -62,7 +62,8 @@ if (Test-Path $verFile) {
 
 # Proven-commands log (indexed; agents look up working shell syntax here and append new successes).
 Copy-Item (Join-Path $templates "_common\docs\RECIPES.md") (Join-Path $proj "docs\RECIPES.md") -Force
-# Status dashboard (indexed; librarian-agent is its only writer - done/next/blockers at a glance).
+# Status dashboard (indexed; done/next/blockers at a glance - close-unit writes its Snapshot through
+# doc-stats, librarian-agent composes the narrative and the orchestrator applies it).
 Copy-Item (Join-Path $templates "_common\docs\STATUS.md") (Join-Path $proj "docs\STATUS.md") -Force
 # The research corpus: captured sources live here, their provenance in SOURCES.md. Both exist from the
 # start so /research has somewhere to put things and source-stats has something to check.

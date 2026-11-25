@@ -698,6 +698,82 @@ Test-Case "S48 AC7: the /build flow in SUBAGENTS.md names only agents build.md n
   Assert ($bad.Count -eq 0) "SUBAGENTS.md: $($bad -join '; ')"
 }
 
+Test-Case "S48 AC8: no document calls librarian-agent the only writer of STATUS.md, and the three instruction files name both real writers" {
+  # Nine places said librarian-agent is the "only writer" of docs/STATUS.md (or called the file
+  # "librarian-written" / "librarian-owned"). Its tools: line has no Write and no Edit. What happens: the
+  # Snapshot block is written by doc-stats.ps1 -UpdateStatus (close-unit runs it on every close, /audit runs
+  # it too); the narrative sections are composed by librarian-agent, RETURNED in its reply, and written
+  # into the file by the orchestrator. A document that names a writer has to name those.
+  $files = @()
+  $files += Join-Path $kit "CLAUDE.md"
+  $tplClaude = @(Get-ChildItem (Join-Path $kit "templates") -Directory | ForEach-Object { Join-Path $_.FullName "CLAUDE.md" } | Where-Object { Test-Path $_ })
+  Assert ($tplClaude.Count -gt 0) "no templates\*\CLAUDE.md found - this case would prove nothing about what a scaffolded project is told"
+  $files += $tplClaude
+  $files += Join-Path $kit "templates\_common\docs\STATUS.md"
+  $files += @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File | ForEach-Object { $_.FullName })
+  $files += @(Get-ChildItem (Join-Path $kit "global\commands") -Filter *.md -File | ForEach-Object { $_.FullName })
+  foreach ($n in @("README.md", "docs\GUIDE.md", "CHEATSHEET.md", "SUBAGENTS.md", "new-project.ps1")) { $files += Join-Path $kit $n }
+  $bad = @()
+
+  # (a) the claim itself, in any of its three spellings
+  $claim = '(?i)librarian[^.\n]{0,80}only writer|only writer[^.\n]{0,40}librarian|librarian-(written|owned)'
+  foreach ($f in $files) {
+    if (-not (Test-Path $f)) { $bad += "$($f.Substring($kit.Length + 1)) is in this case's list and does not exist"; continue }
+    $n = 0
+    foreach ($line in (Get-Content $f -Encoding UTF8)) {
+      $n++
+      if ($line -match $claim) { $bad += "$($f.Substring($kit.Length + 1)):$n calls the librarian the writer of STATUS.md ('$($Matches[0])')" }
+    }
+  }
+
+  # (b) librarian-agent.md said it across two lines ("...with ONE exception: / docs/STATUS.md is YOUR file -
+  # you are its only writer"), which (a) cannot see: the word librarian is not on that line.
+  $libPath = Join-Path $kit "global\agents\librarian-agent.md"
+  $n = 0
+  foreach ($line in (Get-Content $libPath -Encoding UTF8)) {
+    $n++
+    if ($line -match '(?i)only writer|is YOUR file|Owns and refreshes') { $bad += "global\agents\librarian-agent.md:$n tells the agent it owns or writes STATUS.md ('$($Matches[0])')" }
+  }
+
+  # (c) the corrected wording is THERE, in one passage, in the three files a model reads as instructions
+  foreach ($f in (@($libPath, (Join-Path $kit "CLAUDE.md")) + $tplClaude)) {
+    $paras = @([regex]::Split((Get-Content $f -Raw), '(?:\r?\n)[ \t]*(?:\r?\n)'))
+    $hit = @($paras | Where-Object { $_ -cmatch 'STATUS\.md' -and $_ -cmatch 'Snapshot' -and $_ -cmatch 'orchestrator' })
+    if ($hit.Count -eq 0) { $bad += "$($f.Substring($kit.Length + 1)) has no passage that names STATUS.md, the Snapshot and the orchestrator together" }
+  }
+
+  # (d) what all of that wording rests on. If the librarian is given Write or Edit, the documents are wrong
+  # again in the other direction - fail here so they are reread, not silently contradicted.
+  $tools = [regex]::Match((Get-Content $libPath -Raw), '(?m)^tools:[ \t]*(.+)$')
+  if (-not $tools.Success) { $bad += "global\agents\librarian-agent.md has no tools: line" }
+  elseif (@($tools.Groups[1].Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ceq 'Write' -or $_ -ceq 'Edit' }).Count) {
+    $bad += "global\agents\librarian-agent.md now has Write or Edit in its tools: line - every document says the orchestrator applies its narrative; reread them all"
+  }
+
+  Assert ($bad.Count -eq 0) "who writes docs/STATUS.md: $($bad -join '; ')"
+}
+
+Test-Case "S48 AC8: no agent file claims to be the only online agent while more than one agent can search the web" {
+  # research-agent.md said "ONLINE - the only agent that reaches the internet" (description) and "You are
+  # the only agent here that goes online" (body) while security-agent and corpus-agent list web_search too.
+  # A model that believes the sentence routes every online question to the wrong agent.
+  $agents = @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File)
+  Assert ($agents.Count -gt 0) "no agent files found in global\agents - this case would prove nothing"
+  $online = @(); $claims = @()
+  foreach ($a in $agents) {
+    $n = 0
+    foreach ($line in (Get-Content $a.FullName -Encoding UTF8)) {
+      $n++
+      if ($line -cmatch '^tools:' -and $line -cmatch 'mcp__local-tools__web_search') { $online += $a.BaseName }
+      if ($line -match '(?i)only agent that reaches the internet|only online agent|only agent[^.\n]{0,20}(goes|is) online') { $claims += "$($a.Name):$n ('$($Matches[0])')" }
+    }
+  }
+  Assert ($online.Count -gt 0) "no agent lists mcp__local-tools__web_search in its tools: line - the tool was renamed and this case would prove nothing"
+  if ($online.Count -gt 1) {
+    Assert ($claims.Count -eq 0) "$($online.Count) agents can search the web ($($online -join ', ')), yet: $($claims -join '; ')"
+  }
+}
+
 Test-Case "ONE shell-neutral entry point: dad <subcommand>, from any shell" {
   # The kit is Windows-native but the model is not reliably in any one shell, and every dialect it guesses
   # wrong is a silent failure: `2>nul` under bash writes stderr to a FILE and returns nothing (920-call

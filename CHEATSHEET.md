@@ -61,8 +61,9 @@ is under "Models" in the last section.)
 Status**; `STORIES.md` (`/stories`) and `TASKS.md` (`/taskmap`) are working docs, editable even while LOCKED.
 `docs/RECIPES.md` (created by `/scaffold`) is the proven-commands log: agents search it for shell syntax
 that worked on this machine and append new successes (then reindex).
-`docs/STATUS.md` (created by `/scaffold`) is the dashboard - done/next/blockers; librarian-owned + derived.
-Read it first when resuming; refresh with `/audit status`.
+`docs/STATUS.md` (created by `/scaffold`) is the dashboard - done/next/blockers; derived: close-unit writes
+the Snapshot, the orchestrator applies the librarian's narrative. Read it first when resuming; refresh
+with `/audit status`.
 - `Status: DRAFT`  -> `/design` and `/proto` may edit it; `/spec` will offer to lock first.
 - `Status: LOCKED` -> `/spec` and `/build` implement it; the doc is read-only.
 - **Flipping it:** `/design` and `/proto` set LOCKED (when ready) or unlock to DRAFT (to edit) **on your

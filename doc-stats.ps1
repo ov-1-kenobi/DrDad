@@ -610,7 +610,7 @@ if ($Findings) {
   # A real project's dashboard said "Stories: 35/54, Tasks: 307/362, NEXT: T30.17" ten days and 200 closed
   # tasks after that stopped being the case (109 stories, 895 tasks by then). Two computed checks:
   #   - the Snapshot counts must equal the real counts (close-unit regenerates them on every close);
-  #   - the narrative sections, which only the librarian writes, must not be many closes old.
+  #   - the narrative sections, which the librarian composes and the orchestrator applies, must not be many closes old.
   $statusFile = Join-Path $docs "STATUS.md"
   if (Test-Path -LiteralPath $statusFile) {
     $stText = [System.IO.File]::ReadAllText($statusFile)
@@ -976,15 +976,15 @@ if ($UpdateStatus) {
   # Take the counting away from the model entirely. Telling the librarian to run this script was not
   # enough - a real audit reported "STATUS.md has been refreshed with current progress metrics" having
   # never invoked it, so the dashboard carried estimates. The Snapshot line is now generated here; the
-  # librarian owns only the prose sections below it.
+  # the librarian composes only the prose sections below it (the orchestrator applies them).
   $statusPath = Join-Path $docs "STATUS.md"
   if (-not (Test-Path $statusPath)) {
     Write-Host "no docs\STATUS.md to update (upgrade-project.cmd creates it)" -ForegroundColor Yellow
     exit 0
   }
   $today = (Get-Date).ToString("yyyy-MM-dd")
-  # Narrative freshness. The Snapshot is generated; the sections below it are prose only the librarian
-  # writes, and nothing said how old they were. A plain -UpdateStatus is the librarian's refresh (/audit
+  # Narrative freshness. The Snapshot is generated; the sections below it are prose the librarian composes
+  # and the orchestrator applies, and nothing said how old they were. A plain -UpdateStatus is the /audit refresh (/audit
   # status), so it stamps today and zero; -FromClose is close-unit, which keeps the date and counts up.
   $narrDate = $today; $narrCount = 0
   if ($FromClose) {

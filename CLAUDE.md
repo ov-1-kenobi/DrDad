@@ -15,7 +15,8 @@ This folder IS the **DrDad** kit (local, offline Claude Code). Editing it here m
 - Visual contract: `docs/STYLE.md` - palette / type / tone / branding for a UI project (`/design` fills it;
   ux-agent reviews surfaces against it; `doc-stats` WARNs when CSS drifts off the palette).
 - Dashboard: `docs/STATUS.md` - done / next ready / blockers at a glance. READ IT FIRST when starting or
-  resuming work. DERIVED (librarian-agent is its only writer; TASKS/STORIES/grades win on conflict) -
+  resuming work. DERIVED (close-unit writes the Snapshot through doc-stats; librarian-agent composes the
+  narrative and the orchestrator applies it; TASKS/STORIES/grades win on conflict) -
   refresh with `/audit status`; never hand-edit it or treat it as the source of truth.
 - All indexed in `local-tools`; use `search_datasheets` / `doc-researcher`, cite them.
 
@@ -93,9 +94,9 @@ Add a `Test-Case` for any bug you fix here - that is how this gate stays useful.
   hand-reconstruct a broken file from memory.
 - **Scratch work goes in _tmp/** (gitignored; close-unit sweeps files older than an hour out of it at every story close, and dad tidy empties it) - NEVER scatter ad-hoc
 SUMMARY/COMPLETE/NOTES files at the project root; state belongs in TASKS/STORIES/STATUS.
-- **ONE status file:** `docs/STATUS.md` (librarian-written). NEVER create ad-hoc status/summary/notes
-  files (root STATUS.md, BUILD_SUMMARY.md, NOTES.md, ...). Summaries go in chat; state goes in
-  TASKS/STORIES/STATUS via their owners.
+- **ONE status file:** `docs/STATUS.md` (derived - see the Dashboard bullet). NEVER create ad-hoc
+  status/summary/notes files (root STATUS.md, BUILD_SUMMARY.md, NOTES.md, ...). Summaries go in chat;
+  state goes in TASKS/STORIES/STATUS via their owners.
 
 ## Proven recipes (docs/RECIPES.md - all sessions AND subagents follow this)
 - **Consult first:** before an unfamiliar shell operation, `search_datasheets` for it - RECIPES.md holds

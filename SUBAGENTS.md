@@ -35,6 +35,7 @@ Markdown files with YAML frontmatter + a system prompt, in `%USERPROFILE%\.claud
 - `hygiene-agent` - runs the formatter/linter, keeps project files in sync with the files on disk, and
   checks that dependencies are declared, restored and used.
 - `librarian-agent` - audits cross-document consistency and returns findings tagged with who fixes them;
+  composes the narrative of docs/STATUS.md for the orchestrator to apply (close-unit writes its Snapshot);
   triages git recovery for a mangled file. Via /audit.
 - `playtest-agent` - for one just-built interactive unit in an experience project, produces a playtest
   protocol; the verdict is the human's.

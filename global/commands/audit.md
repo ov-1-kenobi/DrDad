@@ -40,7 +40,9 @@ dad doc-stats -UpdateStatus
 That writes the `## Snapshot` block of `docs/STATUS.md` deterministically and prints the numbers. Use
 them verbatim from here on. A real audit once reported "STATUS.md refreshed with current progress
 metrics" without ever running this - the dashboard said 1/1 stories on a project with 14. The librarian
-owns the PROSE sections of STATUS; it does not compute counts and must not overwrite the Snapshot block.
+COMPOSES the prose sections of STATUS and returns them in its reply (it has no Write or Edit tool); YOU,
+the orchestrator, write them into the file below the `## Snapshot` block. Nobody computes counts by hand
+and nobody edits the Snapshot block - leave it exactly as `doc-stats` wrote it.
 
 **THEN produce the run summary:**
 ```
@@ -69,9 +71,12 @@ yourself, one finding at a time, and report what changed. Only `[human]` finding
   - `[design]` -> tell me to run `/design` (DESIGN edits need the unlock flow) - do not edit DESIGN here
   - `[git-recover]` -> librarian-agent in RECOVER mode, then run its restore command on my OK
   - `[index]` -> already fixed (reindexed) - just report it
-- **`status`:** spawn the librarian-agent in **STATUS** mode - it regenerates `docs/STATUS.md` (the
-  dashboard: done/next/blockers, derived from TASKS/STORIES/grades) and reindexes. Pass along any blockers
-  I have mentioned so they get recorded. (A full audit refreshes STATUS automatically.)
+- **`status`:** spawn the librarian-agent in **STATUS** mode - it composes the narrative sections of
+  `docs/STATUS.md` (the dashboard: done/next/blockers, derived from TASKS/STORIES/grades) and RETURNS
+  them. Pass along any blockers I have mentioned so they get recorded. Then YOU write what it returned
+  into the sections below the `## Snapshot` block (replace those sections; leave the Snapshot block as
+  `doc-stats` wrote it) and reindex. (A full audit ends the same way: the librarian returns the narrative
+  after its findings, and you apply it.)
 - **`recover <file>`:** spawn the librarian-agent in **RECOVER <file>** mode; relay the last good commit +
   what a restore would lose + the exact command; run it only on my OK, then rebuild to confirm.
 
