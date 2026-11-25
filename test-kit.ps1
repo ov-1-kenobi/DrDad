@@ -10782,24 +10782,59 @@ Test-Case "S49 AC2: dad proto-check builds, tests and commits on green, and comm
     Assert ($x.Code -eq 1 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "(e) a red Fast test: exit $($x.Code), $((Get-PfCommitCount $p) - $n0 - 1) new commit(s) - expected 1 and none:`n$($x.Out)"
   } finally { Remove-Sandbox $sb }
 
-  # --- (f) no test line: build only, the plain note, exit 0, one commit; and a folder that is no repository ---
+  # --- (f) no test line: build only is YELLOW, by the rule of the no-count case below (S49 grade card: a run
+  #     that tested nothing was reported 'proto-check OK' and stamped verified, BETTER than a run whose tests
+  #     printed no count). Exit 0, one commit, ONE warning, the reason on the result line, no stamp.
+  #     And a folder that is no repository. ---
+  # the lines of an output that say nothing was tested, apart from the result line (which repeats the reason)
+  $untestedLines = { param($o) @(($o -split "`r?`n") | Where-Object { $_ -match '(?i)nothing\s+(was\s+)?tested' -and $_ -notmatch '^proto-check ' }) }
+  # the lines that say "verified" about anything but the build
+  $verifiedLines = { param($o) @(($o -split "`r?`n") | Where-Object { $_ -match '(?i)verified' -and $_ -notmatch '^\s*ok\s+build verified\b' }) }
   $sb = New-Sandbox
   try {
     $p = New-PfFixture $sb
     $n0 = Get-PfCommitCount $p
     "# Project: t`n`n## Build / test`n- Build: ``exit 0``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    New-Item -ItemType Directory -Force "$p\src" | Out-Null
+    "public class B { }" | Set-Content "$p\src\B.cs" -Encoding UTF8
     $x = Invoke-ProtoCheck $p "build only"
     Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "(f) no test line: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - expected 0 and one:`n$($x.Out)"
-    Assert ($x.Out -match '(?i)nothing\s+was\s+tested') "(f) no test line: the output does not say nothing was tested:`n$($x.Out)"
     Assert ((Get-PfSubject $p) -ceq "proto: build only" -and -not (Get-PfDirty $p)) "(f) no test line: subject '$(Get-PfSubject $p)', dirty: $(Get-PfDirty $p)"
+    $said = @(& $untestedLines $x.Out)
+    Assert ($said.Count -eq 1 -and $said[0] -cmatch '^\s*WARN\b.*NOTHING WAS TESTED') "(f) no test line: expected ONE line saying nothing was tested, a WARN - got $($said.Count):`n$($x.Out)"
+    Assert ($x.Out -cmatch '(?m)^proto-check YELLOW - the build ran and NOTHING WAS TESTED' -and $x.Out -cnotmatch '(?m)^proto-check OK') "(f) no test line: the result line is not 'proto-check YELLOW - the build ran and NOTHING WAS TESTED ...' (or still says OK):`n$($x.Out)"
+    $flat = $x.Out -replace '\s+', ' '
+    Assert ($flat.Contains("'Fast test:'") -and $flat.Contains("'Test:'")) "(f) no test line: the output does not name the two CLAUDE.md lines that are missing:`n$($x.Out)"
+    $v = @(& $verifiedLines $x.Out)
+    Assert ($v.Count -eq 0) "(f) no test line: the output says 'verified' about more than the build: $($v -join ' | ')"
     $g = & $lastPc $p
-    Assert ($g -and $g.decision -eq "allow" -and $g.reason -match 'nothing tested') "(f) the allow line does not say nothing was tested: $($g | ConvertTo-Json -Compress)"
+    Assert ($g -and $g.decision -eq "allow" -and $g.reason -cmatch 'build ok, NOTHING TESTED - no test command \(yellow\)' -and $g.reason -cmatch 'committing as proto: build only') "(f) the allow line does not carry 'build ok, NOTHING TESTED - no test command (yellow)': $($g | ConvertTo-Json -Compress)"
+    Assert (-not (Test-Path "$p\.claude\.dad-verified")) "(f) no test line: a run that tested nothing wrote the .dad-verified stamp"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $guard -Check -ProjectDir $p | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "(f) no test line: the stop guard blocks after the yellow run although its commit left no uncommitted code"
+    # build only with nothing to commit is still yellow, and still no stamp
+    $x = Invoke-ProtoCheck $p "build only again"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "(f) no test line, nothing changed: exit $($x.Code), $((Get-PfCommitCount $p) - $n0 - 1) new commit(s):`n$($x.Out)"
+    Assert ($x.Out -cmatch '(?m)^proto-check YELLOW - ' -and $x.Out -match '(?i)nothing\s+to\s+commit') "(f) no test line, nothing changed: the output does not say YELLOW and nothing to commit:`n$($x.Out)"
+    Assert (-not (Test-Path "$p\.claude\.dad-verified")) "(f) no test line, nothing changed: the .dad-verified stamp was written"
 
     $np = Join-Path $sb "plain"; New-Item -ItemType Directory -Force $np | Out-Null
     "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 2``" | Set-Content "$np\CLAUDE.md" -Encoding UTF8
     $x = Invoke-ProtoCheck $np "no repo"
     Assert ($x.Code -eq 0) "no repository: a green check exited $($x.Code), expected 0:`n$($x.Out)"
     Assert ($x.Out -match '(?i)no\s+git\s+repository' -and -not (Test-Path "$np\.git")) "no repository: the output does not say there is no repository to commit to (or one was created):`n$($x.Out)"
+    Assert ($x.Out -cmatch '(?m)^proto-check OK \(not committed\)' -and (Test-Path "$np\.claude\.dad-verified")) "no repository: a green check does not end 'proto-check OK (not committed)', or left no stamp:`n$($x.Out)"
+    # no repository AND no test line: yellow there too, one warning, and no stamp (the green run's is removed first)
+    Remove-Item "$np\.claude\.dad-verified" -Force
+    "# Project: t`n`n## Build / test`n- Build: ``exit 0``" | Set-Content "$np\CLAUDE.md" -Encoding UTF8
+    $x = Invoke-ProtoCheck $np "no repo"
+    Assert ($x.Code -eq 0 -and -not (Test-Path "$np\.git")) "no repository, no test line: exit $($x.Code), expected 0 (or a repository was created):`n$($x.Out)"
+    Assert ($x.Out -cmatch '(?m)^proto-check YELLOW \(not committed\) - the build ran and NOTHING WAS TESTED' -and $x.Out -cnotmatch '(?m)^proto-check OK') "no repository, no test line: the result line is not 'proto-check YELLOW (not committed) - ...':`n$($x.Out)"
+    $said = @(& $untestedLines $x.Out)
+    Assert ($said.Count -eq 1 -and $said[0] -cmatch '^\s*WARN\b.*NOTHING WAS TESTED') "no repository, no test line: expected ONE WARN line saying nothing was tested, got $($said.Count):`n$($x.Out)"
+    $g = & $lastPc $np
+    Assert ($g -and $g.decision -eq "allow" -and $g.reason -cmatch 'NOTHING TESTED - no test command \(yellow\)' -and $g.reason -match 'nothing committed') "no repository, no test line: the allow line does not carry the condition: $($g | ConvertTo-Json -Compress)"
+    Assert (-not (Test-Path "$np\.claude\.dad-verified")) "no repository, no test line: a run that tested nothing wrote the .dad-verified stamp"
     "# Project: t`n`n## Build / test`n- Build: ``exit 5``" | Set-Content "$np\CLAUDE.md" -Encoding UTF8
     $x = Invoke-ProtoCheck $np "no repo"
     Assert ($x.Code -eq 1) "no repository: a red build exited $($x.Code), expected 1:`n$($x.Out)"
@@ -10888,11 +10923,48 @@ Test-Case "S49 AC2: dad proto-check builds, tests and commits on green, and comm
     $g = & $lastPc $p
     Assert ($g -and $g.decision -eq "block" -and $g.reason -match 'commit') "hook refusal: the last proto-check gate line is not a block naming the commit: $($g | ConvertTo-Json -Compress)"
     Assert (-not (& $staged $p)) "hook refusal: the refused files were left staged: $(& $staged $p)"
+    # a refused commit leaves TWO lines, not one: the allow that had to be written before the commit, then the block
+    $pcl = @(Get-GL $p "proto-check")
+    Assert ($pcl.Count -eq 2 -and $pcl[0].decision -eq "allow" -and $pcl[0].reason -match 'committing as proto: leak' -and $pcl[1].decision -eq "block") "hook refusal: expected an allow '... committing as proto: leak' and then the block that corrects it, got $($pcl.Count) line(s): $($pcl | ConvertTo-Json -Compress)"
     Remove-Item "$p\tools\settings.txt" -Force
     "ok" | Set-Content "$p\tools\settings.txt" -Encoding ASCII
     $x = Invoke-ProtoCheck $p "no leak"
     Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq ($n0 + 1)) "with the hook installed a clean pass did not commit (exit $($x.Code)):`n$($x.Out)"
   } finally { Remove-Sandbox $sb }
+
+  # --- git itself fails ONE step: a git.cmd shim, first on PATH for the script's process only, in front of the
+  #     real git. (1) the reset that takes .claude\.dad-* back out of the index exits 3: red, and the message
+  #     names git reset (it used to say "git add exited 3"). (2) the staged-files query comes back empty, as
+  #     when status lists a change git add stages none of: exit 0 and no commit, and the "committing as" allow
+  #     line is followed by a second line that corrects it. ---
+  $sb = New-Sandbox
+  $keepPath = $env:PATH
+  try {
+    $p = New-PfFixture $sb
+    $n0 = Get-PfCommitCount $p
+    $realGit = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+    $shim = Join-Path $sb "shim"; New-Item -ItemType Directory -Force $shim | Out-Null
+    $writeShim = { param($rule) [System.IO.File]::WriteAllText((Join-Path $shim "git.cmd"), "@echo off`r`n$rule`r`n`"$realGit`" %*`r`nexit /b %ERRORLEVEL%`r`n", [System.Text.Encoding]::ASCII) }
+    "public class More { }" | Set-Content "$p\tests\More.cs" -Encoding UTF8
+
+    & $writeShim 'if "%~1"=="reset" if "%~3"=="--" exit /b 3'
+    $env:PATH = "$shim;$keepPath"
+    try { $x = Invoke-ProtoCheck $p "reset fails" } finally { $env:PATH = $keepPath }
+    $flat = $x.Out -replace '\s+', ' '
+    Assert ($x.Code -eq 1 -and (Get-PfCommitCount $p) -eq $n0) "git reset fails: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - expected 1 and none:`n$($x.Out)"
+    Assert ($flat -match 'git reset \(.*\) exited 3' -and $flat -notmatch 'git add( -A)? exited') "git reset fails: the message does not name git reset as the command that exited 3 (or blames git add):`n$($x.Out)"
+    Assert (-not (& $staged $p)) "git reset fails: the files were left staged: $(& $staged $p)"
+    $pcl = @(Get-GL $p "proto-check")
+    Assert ($pcl.Count -eq 2 -and $pcl[1].decision -eq "block" -and $pcl[1].reason -match 'git reset') "git reset fails: the second gate line is not a block naming git reset: $($pcl | ConvertTo-Json -Compress)"
+
+    & $writeShim 'if "%~1"=="diff" exit /b 0'
+    $env:PATH = "$shim;$keepPath"
+    try { $x = Invoke-ProtoCheck $p "nothing staged" } finally { $env:PATH = $keepPath }
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq $n0) "nothing could be staged: exit $($x.Code), $((Get-PfCommitCount $p) - $n0) commit(s) - expected 0 and none:`n$($x.Out)"
+    $pcl = @(Get-GL $p "proto-check" | Select-Object -Skip 2)
+    Assert ($pcl.Count -eq 2 -and $pcl[0].decision -eq "allow" -and $pcl[0].reason -match 'committing as proto: nothing staged') "nothing could be staged: fixture - the run did not take the path that writes 'committing as' first: $($pcl | ConvertTo-Json -Compress)"
+    Assert ($pcl[1].decision -eq "allow" -and $pcl[1].reason -match 'nothing could be staged - no commit made' -and $pcl[1].reason -match '3 test\(s\) ran') "nothing could be staged: the 'committing as' line is not corrected by a second line saying no commit was made: $($pcl | ConvertTo-Json -Compress)"
+  } finally { $env:PATH = $keepPath; Remove-Sandbox $sb }
 }
 
 # (j) The S47 shape: $proj must be the LONG form, or git's paths and FullName-based work disagree about one folder.
@@ -11055,6 +11127,24 @@ Test-Case "S49 AC2: /proto names the check, and dad lists it" {
   Assert ($at -ge 0) "dad's printed usage has no 'dad proto-check -Title' line"
   Assert ($closing -ge 0 -and $closing -lt $at -and $at -lt $lifecycle) "dad's usage lists proto-check outside 'Closing work out' (line $at; section $closing..$lifecycle)"
   Assert ($usage[$at].TrimEnd() -ceq ($src[0] -replace '^echo ', '').TrimEnd()) "dad's proto-check usage line does not print as written:`n$($usage[$at])`nvs`n$($src[0])"
+
+  # THE ROUTE proto.md tells a model to type: 'dad proto-check ...'. Every other case calls proto-check.ps1
+  # directly, so one real call goes through dad.cmd -> proto-check.cmd -> proto-check.ps1. No -Title is the
+  # script's own usage error: its message proves the dispatch reached the script, and exit 2 (not 1, not 0)
+  # that both wrappers pass the code through. Run from an empty sandbox: the script stops before it reads or
+  # writes anything, and the folder must still be empty afterwards.
+  $sb = New-Sandbox
+  try {
+    Push-Location $sb
+    try {
+      $routeOut = (& cmd /c "`"$dadCmd`" proto-check 2>&1" | Out-String)
+      $routeCode = $LASTEXITCODE
+    } finally { Pop-Location }
+    Assert ($routeCode -eq 2) "'dad proto-check' with no -Title: exit $routeCode through dad.cmd, expected the script's usage code 2:`n$routeOut"
+    Assert (($routeOut -replace '\s+', ' ') -match 'ERROR: -Title is required') "'dad proto-check' with no -Title did not print the script's '-Title is required' message - the dispatch did not reach proto-check.ps1:`n$routeOut"
+    $left = @(Get-ChildItem -LiteralPath $sb -Force | ForEach-Object { $_.Name })
+    Assert ($left.Count -eq 0) "'dad proto-check' with no -Title wrote into the folder it was run from: $($left -join ', ')"
+  } finally { Remove-Sandbox $sb }
 
   # the wrapper: close-unit.cmd's shape, CRLF throughout
   $pc = [System.IO.File]::ReadAllText((Join-Path $kit "proto-check.cmd"))

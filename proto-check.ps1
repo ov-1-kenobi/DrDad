@@ -7,15 +7,16 @@
 #   1. CLAUDE.md's "Build:" command            red, or no such line -> nothing is committed, exit 1
 #   2. its "Fast test:" command when the file has that line, else its "Test:" command
 #                                              red, or ZERO tests reported -> nothing is committed, exit 1
-#                                              neither line -> build only, with a plain note that nothing was tested
-#   3. on green: git add -A, commit "proto: <topic>", print the short sha
+#                                              neither line -> build only, and the run is YELLOW: nothing was tested
+#   3. on green or yellow: git add -A, commit "proto: <topic>", print the short sha
 #
 # Usage (run from the project folder, or pass -ProjectDir):
 #   proto-check.ps1 -Title "csv export spike"
 #
 # Exit codes: 0 = green (committed, or nothing to commit, or no repository to commit to), last line "proto-check OK"
-#                 or YELLOW: the tests exited 0 but printed no test count - it still commits, with a WARN, the
-#                 last line says "proto-check YELLOW", and no .dad-verified stamp is written
+#                 or YELLOW: the tests exited 0 but printed no test count, or CLAUDE.md has no test command at
+#                 all (build only) - it still commits, with a WARN, the last line says "proto-check YELLOW - <why>",
+#                 and no .dad-verified stamp is written
 #             1 = red (build, tests, or the commit was refused) - nothing was committed, "proto-check RED"
 #             2 = usage (no -Title, or -ProjectDir does not exist)
 #
@@ -62,8 +63,13 @@ if (-not $topic) {
 }
 $msg = "proto: $topic"
 
-# Gate log (DESIGN C3/C3b, gate "proto-check"): one line per run via dad-gates-log.ps1, into the project's
-# grades\gates-log.jsonl. Fail-open: logging never changes the verdict or the exit code. Written the way
+# Gate log (DESIGN C3/C3b, gate "proto-check"): via dad-gates-log.ps1, into the project's
+# grades\gates-log.jsonl. ONE line per run, except where the allow line has to be written before the commit
+# it announces (so that it lands inside that commit) and the commit then does not happen - those runs leave
+# TWO lines, the second correcting the first: allow "... committing as proto: <topic>", then
+#   - block "... but the commit was refused: <why>"                 (git or the pre-commit hook refused it)
+#   - allow "... nothing could be staged - no commit made"          (status listed a change git add staged none of)
+# Fail-open: logging never changes the verdict or the exit code. Written the way
 # ratchet.ps1's Write-GateLog is - empty args are omitted (a native call drops them); the reason is
 # flattened, quote-swapped and capped before the native call. Keep the arg-cleanup in step with that copy.
 function Write-GateLog([string]$decision, [string]$why) {
@@ -120,7 +126,8 @@ function Show-Notes {
 }
 # The LAST line is the result a /proto pass reports verbatim: OK (green), YELLOW, or RED (Stop-Red and the
 # refused commit below). green = the build and the tests ran; yellow = the tests exited clean but reported
-# no count; red = nothing was committed.
+# no count, or the project has no test command (the reason is ON the line, since it is the one line that
+# gets quoted); red = nothing was committed.
 function Show-Result([string]$suffix) {
   if ($yellow) { Write-Host "proto-check YELLOW$suffix - $yellow" -ForegroundColor Yellow }
   else { Write-Host "proto-check OK$suffix" -ForegroundColor Green }
@@ -147,13 +154,18 @@ Add-Note 'ok' "build verified ($buildCmd)"
 # - it still commits, exit 0 - but nothing confirms a test ran, so it is not reported as verified either:
 # a WARN line, a YELLOW result line, the condition in the gate-log reason, and no .dad-verified stamp.
 # The same for 'Test:' and 'Fast test:'. (close-unit's own rules for a missing count are not changed.)
+# BUILD ONLY IS YELLOW TOO (S49 grade card, 2026-11-24): with no test line at all (absent, or a '<...>'
+# placeholder) certainly nothing was tested. That run used to end 'proto-check OK' with the stamp - reported
+# BETTER than the run above, where something probably was. Same treatment, and the warning is said ONCE: the
+# WARN line of the report (the result line under it carries the reason, as every yellow result line does).
 $testKind = 'Fast test'
 $testCmd = Get-ClaudeCommand 'Fast test'
 if (-not $testCmd) { $testKind = 'Test'; $testCmd = Get-ClaudeCommand 'Test' }
 $tested = ""
 if (-not $testCmd) {
-  Write-Host "[proto-check] NOTE: CLAUDE.md has no 'Fast test:' and no 'Test:' line - the build ran, NOTHING WAS TESTED." -ForegroundColor Yellow
-  $tested = "no test command, nothing tested"
+  $yellow = "the build ran and NOTHING WAS TESTED (CLAUDE.md has no 'Fast test:' and no 'Test:' line)"
+  $tested = "NOTHING TESTED - no test command (yellow)"
+  Add-Note 'WARN' "the build ran and NOTHING WAS TESTED - CLAUDE.md has no 'Fast test:' and no 'Test:' line"
 } else {
   Write-Host "[proto-check] tests (CLAUDE.md '${testKind}:'): $testCmd" -ForegroundColor Cyan
   $t = Invoke-Verify $testCmd
@@ -193,7 +205,7 @@ if (-not $haveGit -or -not (Test-Path -LiteralPath (Join-Path $proj ".git"))) {
 $sha = ""
 $commitProblem = ""
 $nothingToCommit = $false
-$allowLogged = $false     # one line per run: set when this run's allow line is already written
+$allowLogged = $false     # set when this run's last word is already in the gate log (no "nothing to commit" line after it)
 Push-Location $proj
 # git writes harmless notices (CRLF normalization) to stderr. In PS 5.1 those become NativeCommandError
 # records, which ErrorActionPreference=Stop would treat as fatal - so relax it here and judge git ONLY by
@@ -230,10 +242,18 @@ try {
       # ignored" as soon as the folder exists AND is gitignored, which is the normal case (measured, git 2.53).
       # The glob reset exits 0 with .claude\ absent, untracked, ignored or tracked, and leaves a tracked
       # .claude\settings.json staged (measured 2026-11-24).
+      # $step: WHICH of the two failed. A failing reset used to be reported as "git add exited N".
+      $step = "git add -A"
       git add -A | Out-Null
-      if ($LASTEXITCODE -eq 0) { git reset -q -- ":(glob).claude/.dad-*" | Out-Null }
-      if ($LASTEXITCODE -ne 0) { $commitProblem = "git add exited $LASTEXITCODE" }
-      elseif (-not ((git diff --cached --name-only | Out-String).Trim())) { $nothingToCommit = $true; $allowLogged = $true }   # status listed something git add could not stage
+      if ($LASTEXITCODE -eq 0) { $step = "git reset (taking .claude/.dad-* back out of the index)"; git reset -q -- ":(glob).claude/.dad-*" | Out-Null }
+      if ($LASTEXITCODE -ne 0) { $commitProblem = "$step exited $LASTEXITCODE" }
+      elseif (-not ((git diff --cached --name-only | Out-String).Trim())) {
+        # status listed something git add staged none of. The allow line above already says "committing as
+        # ..." and no commit follows, so a second line corrects it (it keeps $green: on a yellow run the last
+        # line must still carry the condition).
+        $nothingToCommit = $true; $allowLogged = $true
+        Write-GateLog "allow" "proto-check: $green, nothing could be staged - no commit made"
+      }
       else {
         # The identity strings are close-unit.ps1's, so a machine with no git identity can still commit.
         # No --no-verify: the pre-commit hook (secret scanner, status guard) runs and may refuse.
@@ -254,7 +274,9 @@ try {
 finally { $ErrorActionPreference = $prevEap; Pop-Location }
 
 if ($commitProblem) {
-  Write-Host "[proto-check] COMMIT REFUSED - the build and the tests are green, but nothing was committed." -ForegroundColor Red
+  # never "the tests are green" on a run that had no test command
+  $passed = if ($testCmd) { "the build and the tests are green" } else { "the build is green (nothing was tested)" }
+  Write-Host "[proto-check] COMMIT REFUSED - $passed, but nothing was committed." -ForegroundColor Red
   Write-Host "              $commitProblem" -ForegroundColor Red
   Write-Host "              The files were unstaged again. Fix what the hook names (never --no-verify), then run this again." -ForegroundColor Red
   Write-Host "proto-check RED - this pass is NOT done. Fix the above, then run it again." -ForegroundColor Red
@@ -268,11 +290,11 @@ if ($nothingToCommit) {
 } else {
   Add-Note 'ok' "committed: $sha $msg"
 }
-# The stamp says "verified". A yellow run verified the build only, so it leaves none: its commit is what
-# satisfies the Stop hook (no uncommitted code), and that is true without overstating anything.
+# The stamp says "verified". A yellow run verified the build only (its tests printed no count, or it has no
+# test command), so it leaves none: its commit is what satisfies the Stop hook (no uncommitted code), and
+# that is true without overstating anything.
 if (-not $yellow) { Write-VerifiedStamp }
 Write-Host "== proto-check: $topic ==" -ForegroundColor Cyan
 Show-Notes
-if (-not $testCmd) { Write-Host "  NOTE nothing was tested - CLAUDE.md has no 'Fast test:' and no 'Test:' line" -ForegroundColor Yellow }
 Show-Result ""
 exit 0
