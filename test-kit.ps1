@@ -11438,7 +11438,8 @@ function Invoke-S50Upgrade([string]$p) {
 }
 function Get-S50Bytes([string]$p) { return [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes("$p\CLAUDE.md")) }
 function Get-S50LimitLineCount([string]$p) {
-  return [regex]::Matches([System.IO.File]::ReadAllText("$p\CLAUDE.md"), '(?im)^\s*-\s*\*{0,2}Human-gate WIP limit').Count
+  # the bullet is optional (- * + or none), as in the readers and in upgrade-project.ps1
+  return [regex]::Matches([System.IO.File]::ReadAllText("$p\CLAUDE.md"), '(?im)^\s*(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit').Count
 }
 # The human-in-loop section as raw text: its heading line up to the next heading (or the end of the file).
 function Get-S50HumanSection([string]$p) {
@@ -11502,6 +11503,21 @@ Test-Case "S50 AC2: an existing limit - a number or off - is never changed, and 
     $before = Get-S50Bytes $p
     $r2 = Invoke-S50Upgrade $p
     Assert ((Get-S50Bytes $p) -eq $before) "(i) a second upgrade changed CLAUDE.md"
+
+    # (i-b) a limit typed WITHOUT the dash, and with * as the bullet: the upgrade leaves it alone, so the
+    # readers must read it too - otherwise the line is respected and enforces nothing (S50 grade card).
+    foreach ($shape in @(@{ N = "nodash"; L = "Human-gate WIP limit: 5"; V = "5" }, @{ N = "star"; L = "* Human-gate WIP limit: 6"; V = "6" })) {
+      $p = New-S50Project $sb $shape.N @("## Human-in-loop", "- none", $shape.L)
+      $r = Invoke-S50Upgrade $p
+      Assert ($r.Code -eq 0 -and (Get-S50LimitLineCount $p) -eq 1) "(i-b $($shape.N)) the upgrade added a second limit line or failed: exit $($r.Code)"
+      $hg = Invoke-S50DocStats $p "-HumanGates"
+      Assert ($hg -match ("limit \(CLAUDE\.md 'Human-gate WIP limit'\):\s*" + $shape.V + "\b")) "(i-b $($shape.N)) doc-stats does not read the limit $($shape.V) from '$($shape.L)' - the upgrade respects that line, so the readers must enforce it:`n$hg"
+      $cuText = Get-Content (Join-Path $kit "close-unit.ps1") -Raw
+      $dsText = Get-Content (Join-Path $kit "doc-stats.ps1") -Raw
+      foreach ($pair in @(@{ F = "close-unit.ps1"; T = $cuText }, @{ F = "doc-stats.ps1"; T = $dsText })) {
+        Assert ($pair.T.Contains("(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit")) "(i-b) $($pair.F) reads the limit line with a fixed '- ' bullet again - it must accept the shapes upgrade-project.ps1 respects"
+      }
+    }
 
     # (ii) 'off' - declined. Four stories wait only on a human task, so the count is over every default.
     $p = New-S50Project $sb "off" @("## Human-in-loop", "- none", "- Human-gate WIP limit: off")

@@ -1609,11 +1609,11 @@
 - **Data / interfaces:** `upgrade-project.ps1`, `templates/generic/CLAUDE.md` (the heading it targets; the template value stays 3), `README.md` / `docs/GUIDE.md` / `CHEATSHEET.md` (one sentence where the limit is described), `test-kit.ps1`.
 - **Dependencies:** none.
 - **Acceptance (testable):**
-  - [ ] AC1: upgrading a fixture project whose CLAUDE.md has the heading but no line adds exactly `- Human-gate WIP limit: 10` under it and reports it; `doc-stats -HumanGates` then prints the limit 10.
-  - [ ] AC2: a project with no such heading gets the heading and the line appended; a project that has the line with another number, or with `off`, is byte-identical after the upgrade; a second upgrade of any of them changes nothing.
-  - [ ] AC3: an LF file stays LF and a CRLF file stays CRLF.
-  - [ ] AC4: README, GUIDE or CHEATSHEET says that an upgrade adds the limit at 10 and that `off` declines it.
-- **Dev notes:** R46(a) (the limit itself) and R15 (the upgrade path) get one clause each at the 0.62.0 unlock.
+  - [x] AC1: upgrading a fixture project whose CLAUDE.md has the heading but no line adds exactly `- Human-gate WIP limit: 10` under it and reports it; `doc-stats -HumanGates` then prints the limit 10.
+  - [x] AC2: a project with no such heading gets the heading and the line appended; a project that has the line with another number, or with `off`, is byte-identical after the upgrade; a second upgrade of any of them changes nothing.
+  - [x] AC3: an LF file stays LF and a CRLF file stays CRLF.
+  - [x] AC4: README, GUIDE or CHEATSHEET says that an upgrade adds the limit at 10 and that `off` declines it.
+- **Dev notes:** R46(a) (the limit itself) and R15 (the upgrade path) got one clause each at the 0.62.0 unlock (commit 289d4e4). Task commit: T50.1 95d70ba. The readers (close-unit, doc-stats) accept the same line shapes the upgrade respects - a bullet of - * + or none.
 
 ### Story S51: the model guidance is current - three cloud tiers on the newest Claude models, and Qwen3.8 27B behind `coder`   (R9, R21, R34)   <!-- Status: TODO -->
 - **Goal:** a fresh install resolves every alias to a model that is current, the documents recommend what the manifest says, and nothing in the kit names a model id that the manifest does not.

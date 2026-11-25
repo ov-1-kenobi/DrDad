@@ -267,9 +267,11 @@ $humanGateLimitOff = $false     # S50: the line is there but holds no number ('o
 $hgClaude = Join-Path $proj "CLAUDE.md"
 if (Test-Path -LiteralPath $hgClaude) {
   $hgText = [System.IO.File]::ReadAllText($hgClaude)
-  $hgm = [regex]::Match($hgText, '(?im)^\s*-\s*\*{0,2}Human-gate WIP limit\*{0,2}\s*:\s*(\d+)')
+  # S50: the bullet is optional (- * + or none) - the same shapes close-unit.ps1 reads and
+  # upgrade-project.ps1 treats as "the line is already there"; the three must agree.
+  $hgm = [regex]::Match($hgText, '(?im)^\s*(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit\*{0,2}\s*:\s*(\d+)')
   if ($hgm.Success) { $humanGateLimit = [int]$hgm.Groups[1].Value }
-  elseif ($hgText -match '(?im)^\s*-\s*\*{0,2}Human-gate WIP limit\*{0,2}\s*:') { $humanGateLimitOff = $true }
+  elseif ($hgText -match '(?im)^\s*(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit\*{0,2}\s*:') { $humanGateLimitOff = $true }
 }
 
 $result = [ordered]@{

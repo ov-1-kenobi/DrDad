@@ -448,7 +448,10 @@ if ($myTaskStory -and -not $SkipVerify) {
   $wipCm = Join-Path $proj "CLAUDE.md"
   $wipLimit = -1
   if (Test-Path -LiteralPath $wipCm) {
-    $wm = [regex]::Match([System.IO.File]::ReadAllText($wipCm), '(?im)^\s*-\s*\*{0,2}Human-gate WIP limit\*{0,2}\s*:\s*(\d+)')
+    # S50: the bullet is optional and may be - * or +, the same shapes upgrade-project.ps1 treats as "the
+    # line is already there". Reading only "- " left a line typed without the dash respected by the upgrade
+    # and enforcing nothing - the silently-off limit this story exists to remove.
+    $wm = [regex]::Match([System.IO.File]::ReadAllText($wipCm), '(?im)^\s*(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit\*{0,2}\s*:\s*(\d+)')
     if ($wm.Success) { $wipLimit = [int]$wm.Groups[1].Value }
   }
   if ($wipLimit -ge 0) {
