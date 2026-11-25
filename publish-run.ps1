@@ -132,7 +132,7 @@ Push-Location $repo
 $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
 try {
   git add -- "runs/$slug" "runs/INDEX.md" 2>&1 | Out-Null
-  git -c user.name="DAD-kit" -c user.email="dad-kit@local" commit -q -m "run: $slug (kit $kitVer)" 2>&1 | Out-Null
+  git -c user.name="DrDad" -c user.email="drdad@local" commit -q -m "run: $slug (kit $kitVer)" 2>&1 | Out-Null
   $ok = [bool](git rev-parse --verify HEAD 2>$null)
 } catch { $ok = $false } finally { $ErrorActionPreference = $prev; Pop-Location }
 if ($ok) {

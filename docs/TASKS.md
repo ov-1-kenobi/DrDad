@@ -3667,7 +3667,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Context:** Story S52; the review of 2026-11-24 counted 291 Stop-hook blocks in one project that began "DAD-kit stop guard:". The command stays `dad`; script names, `DAD_HOME` and `.dad-*` files are not renamed. `.cmd` files are CRLF, everything else LF; ASCII only.
 - **Refs:** DESIGN R8 (installer), R22 (the Stop hook); Story S5; the suite case `the old brand is gone, and pre-rename projects still work` (the decided pattern: assert the old name is absent, and that what was set up under it still works).
 
-### [ ] T52.2 - the kit commits as `DrDad <drdad@local>`, and its two commit subjects start `DrDad`   (Story S52)
+### [x] T52.2 - the kit commits as `DrDad <drdad@local>`, and its two commit subjects start `DrDad`   (Story S52)
 - **Goal:** story S52 AC3.
 - **Touches:** `close-unit.ps1`, `new-project.ps1`, `upgrade-project.ps1`, `publish-run.ps1`, `test-kit.ps1`
 - **Do:**

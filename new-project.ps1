@@ -151,7 +151,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         git config core.autocrlf false
         git add -A
         # -c fallbacks so the commit works even if git user.name/email is not configured on this box.
-        git -c user.name="DAD-kit" -c user.email="dad-kit@local" commit -q -m "DAD scaffold: initial commit"
+        git -c user.name="DrDad" -c user.email="drdad@local" commit -q -m "DrDad scaffold: initial commit"
         # Verify a commit EXISTS rather than trusting that the command did not throw - git reports plenty
         # of failures through its exit code and stderr without raising anything PowerShell would catch.
         $head = (git rev-parse --verify HEAD 2>$null)

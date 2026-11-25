@@ -7927,7 +7927,7 @@ Test-Case "scaffold general: docs + wiring + git + hook" {
       $st = (git status --porcelain | Out-String).Trim(); $log = (git log --oneline | Out-String)
       $ErrorActionPreference = $prev; Pop-Location
       Assert (-not $st) "working tree not clean after scaffold: $st"
-      Assert ($log -match 'DAD scaffold') "no initial commit"
+      Assert ($log -cmatch 'DrDad scaffold: initial commit') "no initial commit"
     }
   } finally { Remove-Sandbox $sb }
 }
@@ -12522,6 +12522,90 @@ Test-Case "0.61.0 hook: the v2 pre-commit hook really runs the kit DAD_HOME name
     Assert ($o -match 'DrDad kit not found') "the refusal does not say the kit was not found:`n$o"
     Assert ($o -notmatch 'secret scan failed') "the refusal still blames the secret scan:`n$o"
   } finally { $env:DAD_HOME = $keep; Remove-Sandbox $sb }
+}
+
+Test-Case "S52 AC3: the kit commits as DrDad <drdad@local>, and its scaffold and upgrade subjects start DrDad" {
+  # DESIGN R8 names the commit identity. Checks (1)-(5) each read a REAL commit made by the script on a
+  # fixture under %TEMP%; (6) reads the scripts' source. This case stands here and not beside 'S52 AC2' because it uses New-PfFixture /
+  # Invoke-Pf / Invoke-ProtoCheck, which are defined in the '0.60.0 process fixes' section: a case runs
+  # where it stands, so above that section those helpers do not exist yet.
+  # Nothing in the kit recognises its own commits by author or by the scaffold / upgrade subject (units are
+  # found by '<id>:' in the subject), so commits made under the previous identity need no special handling.
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $want = 'DrDad <drdad@local>'
+  $who = { param([string]$d, [string]$rev = 'HEAD') (git -C $d log -1 '--format=%an <%ae>' $rev | Out-String).Trim() }
+  $subject = { param([string]$d, [string]$rev = 'HEAD') (git -C $d log -1 --format=%s $rev | Out-String).Trim() }
+  $roots = { param([string]$d) @((git -C $d rev-list --max-parents=0 HEAD | Out-String) -split "`r?`n" | Where-Object { $_.Trim() }) }
+
+  # (1) a close-unit task close. The fixture repository has an identity of its OWN configured (repository
+  # config, under %TEMP%): the kit's '-c' identity must win over it, as it does over a machine's.
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    git -C $p config user.name "Some Human" | Out-Null; git -C $p config user.email "human@example.com" | Out-Null
+    $n0 = Get-PfCommitCount $p
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u")
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq $n0 + 1) "(1) close-unit: the task close did not make its commit (exit $($x.Code)):`n$($x.Out)"
+    Assert ((& $subject $p) -cmatch '^T1\.1:') "(1) close-unit: the last commit is not the unit's: $(& $subject $p)"
+    Assert ((& $who $p) -ceq $want) "(1) close-unit: the unit's commit is authored '$(& $who $p)', expected '$want'"
+  } finally { Remove-Sandbox $sb }
+
+  # (2) a green proto-check pass (the fixture is the one 'S49 AC2' uses: a DRAFT design plus new code)
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    git -C $p config user.name "Some Human" | Out-Null; git -C $p config user.email "human@example.com" | Out-Null
+    $n0 = Get-PfCommitCount $p
+    New-Item -ItemType Directory -Force "$p\src" | Out-Null
+    "# Design`n`nStatus: DRAFT`n`n- 2026-11-25: csv export writes to stdout" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    "public class Tool { }" | Set-Content "$p\src\Tool.cs" -Encoding UTF8
+    $x = Invoke-ProtoCheck $p "csv export"
+    Assert ($x.Code -eq 0 -and (Get-PfCommitCount $p) -eq $n0 + 1) "(2) proto-check: the green pass did not make its commit (exit $($x.Code)):`n$($x.Out)"
+    Assert ((& $who $p) -ceq $want) "(2) proto-check: the pass's commit is authored '$(& $who $p)', expected '$want'"
+  } finally { Remove-Sandbox $sb }
+
+  $sb = New-Sandbox
+  try {
+    # (3) a scaffold: the root commit
+    $p = Join-Path $sb "gen"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-String)
+    Assert (Test-Path (Join-Path $p ".git")) "(3) scaffold: new-project made no repository:`n$o"
+    $r = @(& $roots $p)
+    Assert ($r.Count -eq 1) "(3) scaffold: expected one root commit, found $($r.Count):`n$o"
+    Assert ((& $who $p $r[0]) -ceq $want) "(3) scaffold: the initial commit is authored '$(& $who $p $r[0])', expected '$want'"
+    Assert ((& $subject $p $r[0]).StartsWith('DrDad scaffold:', [StringComparison]::Ordinal)) "(3) scaffold: the initial commit's subject is '$(& $subject $p $r[0])', expected it to start 'DrDad scaffold:'"
+
+    # (4) an upgrade of a project that has NO repository yet: that is when upgrade-project makes a baseline
+    $p2 = Join-Path $sb "old"; New-Item -ItemType Directory -Force "$p2\docs" | Out-Null
+    "# Project: t`n`n## Stack`n- x" | Set-Content "$p2\CLAUDE.md" -Encoding UTF8
+    "# Design`nStatus: DRAFT`n" | Set-Content "$p2\docs\DESIGN.md" -Encoding UTF8
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "upgrade-project.ps1") -ProjectDir $p2 2>&1 | Out-String)
+    Assert (Test-Path (Join-Path $p2 ".git")) "(4) upgrade: upgrade-project made no repository for a project that had none (exit $LASTEXITCODE):`n$o"
+    $r = @(& $roots $p2)
+    Assert ($r.Count -eq 1) "(4) upgrade: expected one root commit, found $($r.Count):`n$o"
+    Assert ((& $who $p2 $r[0]) -ceq $want) "(4) upgrade: the baseline commit is authored '$(& $who $p2 $r[0])', expected '$want'"
+    Assert ((& $subject $p2 $r[0]).StartsWith('DrDad upgrade:', [StringComparison]::Ordinal)) "(4) upgrade: the baseline commit's subject is '$(& $subject $p2 $r[0])', expected it to start 'DrDad upgrade:'"
+
+    # (5) publish-run's local commit (the fixture is the one the 'publish-run secret-scans ...' case uses;
+    # with no -RunsRepo the run is committed into the fixture project itself)
+    $p3 = Join-Path $sb "pub"; New-Item -ItemType Directory -Force "$p3\docs" | Out-Null
+    "# Design`n`nStatus: LOCKED" | Set-Content "$p3\docs\DESIGN.md" -Encoding UTF8
+    "# Tasks`n`n## Tasks`n`n### [x] T1.1 - a   (Story S1)`n- **Goal:** x" | Set-Content "$p3\docs\TASKS.md" -Encoding UTF8
+    git -C $p3 init -q 2>&1 | Out-Null; git -C $p3 config core.autocrlf false | Out-Null
+    git -C $p3 add -A 2>&1 | Out-Null; git -C $p3 -c user.name=t -c user.email=t@t commit -q -m base 2>&1 | Out-Null
+    $good = Join-Path $sb "good.txt"; "/build`nT1.1 closed, tests green." | Set-Content $good -Encoding UTF8
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "publish-run.ps1") -Transcript $good -ProjectDir $p3 -Label s1 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0 -and (& $subject $p3) -cmatch '^run: ') "(5) publish-run: the run was not committed (exit $LASTEXITCODE, last subject '$(& $subject $p3)'):`n$o"
+    Assert ((& $who $p3) -ceq $want) "(5) publish-run: the run's commit is authored '$(& $who $p3)', expected '$want'"
+  } finally { Remove-Sandbox $sb }
+
+  # (6) from source: no kit script still commits under the previous identity. The two strings are built by
+  # concatenation so that this case adds no occurrence of them to the kit's text.
+  $oldEmail = 'dad' + '-kit' + '@local'; $oldUser = 'user.name="' + 'DAD' + '-kit"'
+  $stale = @(Get-ChildItem -LiteralPath $kit -Filter *.ps1 -File | Where-Object { $_.Name -ne 'test-kit.ps1' } |
+             Where-Object { $t = [System.IO.File]::ReadAllText($_.FullName); $t.Contains($oldEmail) -or $t.Contains($oldUser) } |
+             ForEach-Object { $_.Name })
+  Assert ($stale.Count -eq 0) "(6) $($stale.Count) kit script(s) still commit under the previous identity: $($stale -join ', ')"
 }
 
 # ---------------------------------------------------------------- summary

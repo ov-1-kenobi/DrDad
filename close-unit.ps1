@@ -1040,7 +1040,7 @@ if (-not $NoCommit) {
         # to commit" and leave no trace in history that the story was ever closed; record it.
         $prevStoryEnv = $env:DAD_CLOSE_UNIT_STORY
         $env:DAD_CLOSE_UNIT_STORY = $storyClosed
-        try { git -c user.name="DAD-kit" -c user.email="dad-kit@local" commit -q --allow-empty -m $msg @trailers | Out-Null }
+        try { git -c user.name="DrDad" -c user.email="drdad@local" commit -q --allow-empty -m $msg @trailers | Out-Null }
         finally { $env:DAD_CLOSE_UNIT_STORY = $prevStoryEnv }
         if ($LASTEXITCODE -eq 0) { $notes.Add("story commit recorded: $((git log --oneline -1 | Out-String).Trim())"); $committed = $true }
         else { $problems.Add("git commit (story commit) exited $LASTEXITCODE"); $commitFailed = $true }
@@ -1051,7 +1051,7 @@ if (-not $NoCommit) {
         # story this run rolled up. Set for the lifetime of this one git call and removed again.
         $prevStoryEnv = $env:DAD_CLOSE_UNIT_STORY
         if ($storyClosed) { $env:DAD_CLOSE_UNIT_STORY = $storyClosed }
-        try { git -c user.name="DAD-kit" -c user.email="dad-kit@local" commit -q -m $msg @trailers | Out-Null }
+        try { git -c user.name="DrDad" -c user.email="drdad@local" commit -q -m $msg @trailers | Out-Null }
         finally { $env:DAD_CLOSE_UNIT_STORY = $prevStoryEnv }
         if ($LASTEXITCODE -ne 0) { $problems.Add("git commit exited $LASTEXITCODE"); $commitFailed = $true }
         # --- 5) VERIFY the commit actually landed and mentions this unit ---

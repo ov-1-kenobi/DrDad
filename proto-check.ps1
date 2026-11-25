@@ -257,7 +257,7 @@ try {
       else {
         # The identity strings are close-unit.ps1's, so a machine with no git identity can still commit.
         # No --no-verify: the pre-commit hook (secret scanner, status guard) runs and may refuse.
-        git -c user.name="DAD-kit" -c user.email="dad-kit@local" commit -q -m $msg | Out-Null
+        git -c user.name="DrDad" -c user.email="drdad@local" commit -q -m $msg | Out-Null
         if ($LASTEXITCODE -ne 0) {
           $commitProblem = "git commit exited $LASTEXITCODE - the project's pre-commit hook (secret scanner, status guard) or git itself refused it; its own message is above"
         } else {

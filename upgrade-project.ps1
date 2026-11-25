@@ -325,7 +325,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         git init -q
         git config core.autocrlf false   # see new-project.ps1: predictable endings, no CRLF notices
         git add -A
-        git -c user.name="DAD-kit" -c user.email="dad-kit@local" commit -q -m "DAD upgrade: baseline commit"
+        git -c user.name="DrDad" -c user.email="drdad@local" commit -q -m "DrDad upgrade: baseline commit"
         $gitOk = [bool](git rev-parse --verify HEAD 2>$null)   # a commit must EXIST, not merely not-throw
         if ($gitOk) { Write-Host "  git: initialized + baseline commit" -ForegroundColor Green }
       } catch { Write-Host "  git init/commit failed" -ForegroundColor Yellow } finally { Pop-Location }
