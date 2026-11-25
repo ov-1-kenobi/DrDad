@@ -361,7 +361,7 @@ T47.1 -> T47.2 (needs T47.1) -> T47.3 (needs T47.2) -> T47.4 (needs T47.3)
 (added 2026-11-24; Story S47 - release 0.62.0. Chained because all three edit test-kit.ps1.)
 T46.19 (needs T47.2)
 T46.20 (needs T47.4)
-T46.21 (needs T52.4) -> T46.22 (needs T46.21) -> T46.23 (needs T46.22)
+T46.21 (needs T52.4) -> T46.22 (needs T46.21) -> T46.23 (needs T46.22) -> T46.24 (needs T46.23)
 T48.1 (needs T47.4) -> T48.2 (needs T48.1) -> T48.3 (needs T48.2) -> T48.4 (needs T48.3) -> T48.5 (needs T48.4) -> T48.6 (needs T48.5)
 (added 2026-11-24; Story S48 - release 0.62.0. Chained because every task adds a case to test-kit.ps1.)
 T49.1 (needs T48.6) -> T49.3 (needs T49.1)
@@ -1121,6 +1121,15 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 - **Acceptance:** suite cases that run the repo's `dad.cmd` for real: `dad source-tier S010,S011 secondary` on a fixture ledger resolves two sources (it then refuses for want of a console - that refusal is the expected end); an argument with `=` and one with `;` arrive whole; a quoted argument with spaces, and a `-Title` containing parentheses, arrive unchanged (for example through `dad close-unit` on a fixture project, or a small echo target); `dad` with no arguments and `dad help` still print the usage. `test-kit.ps1` prints `0 failed`.
 - **Depends on:** T46.22 (both add cases to test-kit.ps1)
 - **Refs:** DESIGN R47 (`dad source-tier`), CLAUDE.md Conventions (`.cmd` files are CRLF and ASCII); `docs/RECIPES.md` (the close-unit title entry records which characters a `-Title` cannot carry today).
+
+### [ ] T46.24 - doc-stats: the "ticked by a doc-only commit" check matches the task's own heading, not any line with `[x]` and the id   (Story S46)
+- **Goal:** a commit that only PLANS a task is never reported as having ticked it, so a story's close evidence does not carry a false finding and a false grade cap.
+- **Context:** seen at the S35 roll-up, 2026-11-25. `doc-stats -Findings` printed `[integrity] 1 unit(s) were ticked by a DOC-ONLY commit close-unit never made ... T35.2 (commit aa21bd4: 'taskmap: shard S35 into T35.1-T35.2')`. That commit ADDED the task as `### [ ] T35.2` (unticked); close-unit ticked it in aab1f49. The check's pattern (`doc-stats.ps1`, `$tickPattern`) is `^\+.*(\[x\].*\b<id>\b|\b<id>\b.*Status:\s*DONE\b)`: any added line holding `[x]` and, later, the id. The same commit added this sentence to the Build order note: "the FINISHED S34 chain (T34.3 is [x]). Both S35 tasks edit only `test-kit.ps1` (T35.2 also `CHANGELOG.md`)". It matched. Consequence: `grades\S35_EVIDENCE.md` (written once, at the roll-up) says `open findings naming S35: 1; grade cap: B`, so the story's grade is capped by a false positive, and the finding stays in `doc-stats -Findings` for good - no later commit can clear it, because the old commit is what matches.
+- **Touches:** `doc-stats.ps1`, `test-kit.ps1`.
+- **Do:** make the pattern match only the line that IS the task's heading being added ticked: `^\+###\s*\[x\]\s*<id>\b` (the comment above the check says the Status-DONE alternative is for stories and that this check covers TASKS ONLY - remove that alternative or keep it only if a case shows it is reachable). Do not change which commits are candidates.
+- **Acceptance:** suite cases on a fixture repository: (a) a docs-only commit that adds `### [ ] T1.2 ...` together with a prose line containing `[x]` and `T1.2` raises no finding for T1.2 once close-unit has ticked it; (b) a docs-only commit that adds `### [x] T1.2 ...` with a subject that is not close-unit's shape still raises it (the existing case `doc-stats flags a hand-ticked task committed WITHOUT close-unit` passes unchanged); (c) on this repo `doc-stats -Findings` no longer names T35.2. `test-kit.ps1` prints `0 failed`.
+- **Depends on:** T46.23 (it edited test-kit.ps1 last in this story)
+- **Refs:** DESIGN R42, R45 (the close evidence and its grade cap); `grades/S35_EVIDENCE.md`; `doc-stats.ps1` near `$tickPattern`.
 
 ### [x] T47.1 - tidy.ps1 compares tracked and swept files in one long-path form; a case with a real 8.3 short path   (Story S47)
 - archived: docs/archive/TASKS-S47.md (commit 9645bcd)
