@@ -2115,15 +2115,32 @@ Test-Case "S29 AC1/AC2: dad-doctor reads Cloud and Local back from settings.json
 # code is left in $script:LastInstallExit. (The first parameter is NOT named $Home: that is an automatic variable.)
 # -KitRoot (S52 AC5): run the install.ps1 of a kit COPY instead of the repository's. A copy is accepted only
 # under %TEMP% - the installer writes nothing into its own folder in sandbox mode, and a copy is a fixture.
-function Invoke-SandboxInstall([string]$SandboxHome, [string]$Machine, [string[]]$Flags, [string]$KitRoot = $kit) {
+# -ExtraPath (S36 T36.1): ONE extra directory put FIRST on the child's PATH (a stub-tool directory); the base PATH
+# stays narrowed to System32 + $PSHOME. It must exist and be under %TEMP%. Empty = the PATH is exactly as before.
+# -InstallScript (S36 T36.1): run THIS script instead of <KitRoot>\install.ps1 (a mutated temp copy). It must
+# exist and be under %TEMP%. Empty = the script is exactly as before. Pass both BY NAME: the fourth positional
+# parameter is -KitRoot.
+function Invoke-SandboxInstall([string]$SandboxHome, [string]$Machine, [string[]]$Flags, [string]$KitRoot = $kit, [string]$ExtraPath = "", [string]$InstallScript = "") {
   $tmpRoot = $env:TEMP
   foreach ($p in @($SandboxHome, $Machine)) { Assert ($p -and $p.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: sandbox path is not under TEMP: $p" }
   Assert ($KitRoot -eq $kit -or $KitRoot.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: a kit copy must be under TEMP: $KitRoot"
+  $childPath = "$env:SystemRoot\System32;$PSHOME"
+  if ($ExtraPath) {
+    Assert ($ExtraPath.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: the extra PATH directory is not under TEMP: $ExtraPath"
+    Assert (Test-Path -LiteralPath $ExtraPath -PathType Container) "Run-Install: the extra PATH directory does not exist: $ExtraPath"
+    $childPath = "$ExtraPath;$env:SystemRoot\System32;$PSHOME"
+  }
+  $installPs1 = Join-Path $KitRoot "install.ps1"
+  if ($InstallScript) {
+    Assert ($InstallScript.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: an alternate install script must be under TEMP: $InstallScript"
+    Assert (Test-Path -LiteralPath $InstallScript -PathType Leaf) "Run-Install: the alternate install script does not exist: $InstallScript"
+    $installPs1 = $InstallScript
+  }
   $sU = $env:USERPROFILE; $sH = $env:HOME; $sS = $env:DAD_INSTALL_SANDBOX; $sP = $env:PATH
   try {
-    $env:USERPROFILE = $SandboxHome; $env:HOME = $SandboxHome; $env:DAD_INSTALL_SANDBOX = $Machine; $env:PATH = "$env:SystemRoot\System32;$PSHOME"
+    $env:USERPROFILE = $SandboxHome; $env:HOME = $SandboxHome; $env:DAD_INSTALL_SANDBOX = $Machine; $env:PATH = $childPath
     Assert ($env:USERPROFILE -eq $SandboxHome -and $env:HOME -eq $SandboxHome -and $env:DAD_INSTALL_SANDBOX -eq $Machine) "Run-Install: sandbox env vars not set, refusing to launch"
-    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $KitRoot "install.ps1") @Flags -Yes 2>&1 | Out-String)
+    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $installPs1 @Flags -Yes 2>&1 | Out-String)
     $script:LastInstallExit = $LASTEXITCODE
   } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:DAD_INSTALL_SANDBOX = $sS; $env:PATH = $sP }
   $o

@@ -724,7 +724,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
 ### [x] T35.2 - test-kit: detector flags compound `$have*` and `Get-Command` bare-return guards; stand-in child run shows python/dotnet/ollama SKIP; CHANGELOG   (Story S35)
 - archived: docs/archive/TASKS-S35.md (commit aab1f49)
 
-### [ ] T36.1 - test-kit: wide-snapshot by-hand run of `install.ps1 -Cloud -CopilotCli` with STUB npm/node/code/ollama/copilot first on PATH, then extend `Invoke-SandboxInstall` with optional extra-PATH and alternate-script parameters   (Story S36)
+### [x] T36.1 - test-kit: wide-snapshot by-hand run of `install.ps1 -Cloud -CopilotCli` with STUB npm/node/code/ollama/copilot first on PATH, then extend `Invoke-SandboxInstall` with optional extra-PATH and alternate-script parameters   (Story S36)
 - **Goal:** the first run of a stubbed PATH (tools that EXIST, so the seam's `SKIP (sandbox)` branches are reachable) is proven harmless to the real machine BY HAND, and only then does the shared helper learn to put a stub directory on the child's PATH.
 - **Touches:** `test-kit.ps1` only (step 3). Steps 1-2 write nothing in the repo; stubs and notes live under `%TEMP%` (for example `%TEMP%\dad-s36-<random>`).
 - **Do:**

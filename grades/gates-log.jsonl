@@ -726,3 +726,15 @@
 {"v":1,"ts":"2026-11-25T20:19:23.527Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"7b0752c1-6812-4b1c-b087-711bf5d34750"}
 {"v":1,"ts":"2026-11-25T20:43:17.724Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 559, stories 57, tasks 185)","session":""}
 {"v":1,"ts":"2026-11-25T20:43:23.981Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S35","session":""}
+{"v":1,"ts":"2026-11-25T20:43:32.184Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"7b0752c1-6812-4b1c-b087-711bf5d34750"}
+{"v":1,"ts":"2026-11-25T23:04:31.288Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-25T23:05:17.557Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-25T23:28:57.250Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-25T23:33:33.591Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-25T23:33:37.660Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-25T23:33:43.673Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T10:11:57.292Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T10:13:52.083Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T10:21:48.492Z","gate":"loop-guard","decision":"block","tool":"Bash","reason":"BLOCKED: you have now run this SAME command 4 times in a row, with nothing in between: timeout 115 tail -n +1 -f \u0027$TEMP/dad-s36-qa-suite.txt\u0027 | grep -m1 \u0027suite exit=\u0027; grep -c -E \u0027^\\s*(PASS|FAIL|SKIP)\u0027 \u0027$TEMP/dad-s36-qa-suite.txt\u0027 Repeating it will produce the same result again. The result you are g","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T16:21:03.071Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 559, stories 57, tasks 185)","session":""}
+{"v":1,"ts":"2026-11-26T16:21:04.835Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T36.1","session":""}
