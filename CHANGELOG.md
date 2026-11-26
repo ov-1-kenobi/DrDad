@@ -39,21 +39,33 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   allow-list: the stubs only log their arguments and exit 0, so a call that should have been skipped is
   visible nowhere else. Allowed are `npm view <pkg> version`, `node --version`, `copilot --version`,
   `claude --version` and `ollama list`; anything else fails the case and is named.
-- A fifth case proves the allow-list check can fail: in two TEMP copies of the installer one skip branch
+- One more case proves the allow-list check can fail: in two TEMP copies of the installer one skip branch
   each is un-nested (`code --install-extension`, and the `ollama pull` in `Ensure-OllamaModel`); the stub
   log then holds the forbidden call and the check throws for it. The repository's install.ps1 is compared
-  by SHA1 before and after.
+  by SHA1 before and after; where git is available, the exit code of `git diff --quiet -- install.ps1`
+  must also be the same before and after. (That command compares the working tree with the index, so
+  the first version of the check, which required 0, failed on any unstaged edit of install.ps1.)
+- After the story's review, two more cases. One runs `-Cloud` with a stub `claude` on PATH whose
+  `--version` prints 0.0.1: the installer reports `[harness] update available: 0.0.1 -> 99.0.0` and then
+  `SKIP (sandbox): npm install -g @anthropic-ai/claude-code`, and the stub log holds `claude --version`
+  and nothing forbidden. The other launches no installer: it seeds stub logs and requires the allow-list
+  check to throw, naming the line, for `npm install -g x`, `ollama create x`, `ollama pull x`,
+  `code --install-extension x` and `npm view x version extra`, to throw for an empty and for a missing
+  log, and to pass for the measured clean log, also with `claude --version` and `node --version` added.
 - `Invoke-SandboxInstall` (the suite's helper) takes an optional extra PATH directory and an alternate
   script path, both accepted only under %TEMP%. Before the helper changed, the stubbed
-  `-Cloud -CopilotCli` run was done by hand (runs A, B and B2) with the real machine's state recorded before and after.
+  `-Cloud -CopilotCli` run was done by hand (runs A, B and B2) with the real machine's state recorded
+  before and after.
 - Measured (2026-11-26): the stub log of the `-Cloud`, `-Local` and `-Hybrid` runs is `ollama list`,
   `npm view @anthropic-ai/claude-code version`, `copilot --version`, `npm view @github/copilot version`;
-  `-CopilotCli` adds a second `copilot --version`. 377 `Test-Case` definitions (372 before the story);
-  the full suite printed `== 383 passed, 0 failed, 1 skipped ==` (378 before) and exited 0.
-- Not covered: the claude-code "update available" branch (a stub `claude` on PATH) was run by hand only;
-  the claude and copilot `npm install` branches and the USER Path / `DAD_HOME` writes are not un-nested
-  in the fifth case, on purpose - un-nested they would reach a real request to localhost or the real
-  registry. The stub tools are `.cmd` files, so a call that does not go through PATH is not seen by the log.
+  `-CopilotCli` adds a second `copilot --version`; the stub `claude` adds `claude --version` after
+  `ollama list`. 379 `Test-Case` definitions (372 before the story); the full suite printed
+  `== 385 passed, 0 failed, 1 skipped ==` (378 before) and exited 0.
+- Not covered: the claude and copilot `npm install` branches and the USER Path / `DAD_HOME` writes are
+  not un-nested in the mutation case, on purpose - un-nested they would reach a real request to localhost
+  or the real registry - so for the three `npm install` skips the suite shows that the SKIP line is
+  printed and that no `npm install` reaches the log, not that the case fails when the skip is removed.
+  The stub tools are `.cmd` files, so a call that does not go through PATH is not seen by the log.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 

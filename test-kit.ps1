@@ -2120,16 +2120,22 @@ Test-Case "S29 AC1/AC2: dad-doctor reads Cloud and Local back from settings.json
 # -InstallScript (S36 T36.1): run THIS script instead of <KitRoot>\install.ps1 (a mutated temp copy). It must
 # exist and be under %TEMP%. Empty = the script is exactly as before. Pass both BY NAME: the fourth positional
 # parameter is -KitRoot.
+# Get-SandboxChildPath is the ONE place the child's PATH is spelled: Invoke-SandboxInstall launches with it and
+# Assert-StubPathOnly checks the stubs against it, so the pre-launch check cannot verify a PATH the child no longer gets.
+function Get-SandboxChildPath([string]$ExtraPath = "") {
+  if ($ExtraPath) { return "$ExtraPath;$env:SystemRoot\System32;$PSHOME" }
+  "$env:SystemRoot\System32;$PSHOME"
+}
+
 function Invoke-SandboxInstall([string]$SandboxHome, [string]$Machine, [string[]]$Flags, [string]$KitRoot = $kit, [string]$ExtraPath = "", [string]$InstallScript = "") {
   $tmpRoot = $env:TEMP
   foreach ($p in @($SandboxHome, $Machine)) { Assert ($p -and $p.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: sandbox path is not under TEMP: $p" }
   Assert ($KitRoot -eq $kit -or $KitRoot.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: a kit copy must be under TEMP: $KitRoot"
-  $childPath = "$env:SystemRoot\System32;$PSHOME"
   if ($ExtraPath) {
     Assert ($ExtraPath.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: the extra PATH directory is not under TEMP: $ExtraPath"
     Assert (Test-Path -LiteralPath $ExtraPath -PathType Container) "Run-Install: the extra PATH directory does not exist: $ExtraPath"
-    $childPath = "$ExtraPath;$env:SystemRoot\System32;$PSHOME"
   }
+  $childPath = Get-SandboxChildPath $ExtraPath
   $installPs1 = Join-Path $KitRoot "install.ps1"
   if ($InstallScript) {
     Assert ($InstallScript.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: an alternate install script must be under TEMP: $InstallScript"
@@ -2358,7 +2364,7 @@ function Assert-StubLogClean([string]$Log) {
 function Assert-StubPathOnly([string]$StubBin, [bool]$WithClaude) {
   $sP = $env:PATH
   try {
-    $env:PATH = "$StubBin;$env:SystemRoot\System32;$PSHOME"
+    $env:PATH = Get-SandboxChildPath $StubBin
     $want = @('npm', 'node', 'code', 'ollama', 'copilot'); $absent = @('dotnet')
     if ($WithClaude) { $want += 'claude' } else { $absent += 'claude' }
     foreach ($t in $want) {
@@ -2374,7 +2380,9 @@ function Assert-StubPathOnly([string]$StubBin, [bool]$WithClaude) {
   } finally { $env:PATH = $sP }
 }
 
-function Test-StubSandbox([string]$Mode, [bool]$CopilotCli) {
+# -WithClaude: a stub claude.cmd (--version prints 0.0.1) is on the child's PATH too, so the installer takes the
+# "installed, older than latest" side of the claude-code branch instead of the "not installed" side.
+function Test-StubSandbox([string]$Mode, [bool]$CopilotCli, [bool]$WithClaude = $false) {
   $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
   $vision = "$($mf.visionModel)"
   $draft = "$(@($mf.models | Where-Object { $_.default }) | Select-Object -First 1 -ExpandProperty from)"
@@ -2382,6 +2390,7 @@ function Test-StubSandbox([string]$Mode, [bool]$CopilotCli) {
   Assert ($draft) "models.json has no default model with a 'from' tag"
   $what = "-$Mode"; $flags = @("-$Mode")
   if ($CopilotCli) { $what = "-$Mode -CopilotCli"; $flags += "-CopilotCli" }
+  if ($WithClaude) { $what += " (stub claude)" }
   $sb = New-Sandbox
   try {
     $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"; $stubBin = Join-Path $sb "stub-bin"; $log = Join-Path $sb "stub.log"
@@ -2390,8 +2399,8 @@ function Test-StubSandbox([string]$Mode, [bool]$CopilotCli) {
     # T36.1 measured: without AppData\Local the first Receive-Job of the child fails ("The Persistence Path does
     # not exist"), Get-LatestVersion returns "" and the update-available branches are never reached.
     New-Item -ItemType Directory -Force (Join-Path $h "AppData\Local") | Out-Null
-    New-StubBin $stubBin $log $false
-    Assert-StubPathOnly $stubBin $false
+    New-StubBin $stubBin $log $WithClaude
+    Assert-StubPathOnly $stubBin $WithClaude
     $real = Get-RealMachineSnapshot
     $o = Invoke-SandboxInstall $h $m $flags -ExtraPath $stubBin
     $exit = $script:LastInstallExit
@@ -2417,6 +2426,17 @@ function Test-StubSandbox([string]$Mode, [bool]$CopilotCli) {
     else { $not += @('== 9) Install GitHub Copilot CLI hooks ==') }
     foreach ($s in $need) { Assert ($o.Contains($s)) "$what output lacks '$s': $o" }
     foreach ($s in $not) { Assert (-not $o.Contains($s)) "$what output must not contain '$s': $o" }
+    if ($WithClaude) {
+      # The claude-code pair for an INSTALLED, older claude: the report line first, then the SKIP - and the stub
+      # was really asked for its version (the allow-list above already refused any 'npm install' line).
+      $upd = '[harness] update available: 0.0.1 -> 99.0.0'
+      $skipCc = 'SKIP (sandbox): npm install -g @anthropic-ai/claude-code'
+      $iUpd = $o.IndexOf($upd)
+      Assert ($iUpd -ge 0) "$what output lacks '$upd' (the claude-code update-available branch was not reached): $o"
+      Assert ($o.IndexOf($skipCc, $iUpd + $upd.Length) -ge 0) "$what output has no '$skipCc' AFTER '$upd': $o"
+      $logLines = @(Get-Content -LiteralPath $log | ForEach-Object { "$_".Trim() })
+      Assert ($logLines -ccontains 'claude --version') "$what stub log has no 'claude --version' line - the claude stub was not reached. Whole log: $($logLines -join ' | ')"
+    }
     $dj = Join-Path $h ".copilot\hooks\dad.json"
     if ($CopilotCli) { Assert (Test-Path -LiteralPath $dj) "$what did not write $dj" }
     else { Assert (-not (Test-Path -LiteralPath (Join-Path $h ".copilot"))) "$what (no -CopilotCli) created a .copilot directory in the sandbox home" }
@@ -2428,15 +2448,21 @@ Test-Case "S36 AC1: install.ps1 -Cloud with stub npm/code/ollama on PATH reports
 Test-Case "S36 AC1: install.ps1 -Local with stub npm/code/ollama on PATH reports SKIP (sandbox) and logs no forbidden call" { Test-StubSandbox "Local" $false }
 Test-Case "S36 AC1: install.ps1 -Hybrid with stub npm/code/ollama on PATH reports SKIP (sandbox) and logs no forbidden call" { Test-StubSandbox "Hybrid" $false }
 Test-Case "S36 AC1: install.ps1 -Cloud -CopilotCli with a stub copilot on PATH reports SKIP (sandbox), writes dad.json and logs no forbidden call" { Test-StubSandbox "Cloud" $true }
+Test-Case "S36 AC1: install.ps1 -Cloud with a stub claude on PATH reports 'update available' and still SKIPs the npm install (sandbox)" { Test-StubSandbox "Cloud" $false $true }
 
 Test-Case "S36 AC2: with one skip branch un-nested in a TEMP copy of install.ps1 the stub log records the forbidden call and the check FAILs" {
-  # The proof that the four cases above can fail. Only TEMP copies are mutated; the copies still run inside the
+  # The proof that the stub-sandbox cases above can fail. Only TEMP copies are mutated; the copies still run inside the
   # seam, and the two branches un-nested here reach nothing but the code and ollama stubs. The claude and copilot
   # 'npm install' branches are NOT un-nested (they lead to Invoke-PostUpdateSmoke and a real request to
   # localhost:11434), nor is any branch that reaches the real SetEnvironmentVariable.
   $repoInstall = Join-Path $kit "install.ps1"
   $sha = { (Get-FileHash -LiteralPath $repoInstall -Algorithm SHA1).Hash }
   $shaBefore = & $sha
+  # 'git diff --quiet -- <file>' compares the working tree with the INDEX: it exits 1 for any unstaged edit of
+  # install.ps1, whoever made it. So the exit code is recorded BEFORE the copies are made and only required to
+  # be the same afterwards - the case answers for what it did itself, not for an edit somebody is part-way through.
+  $gitBefore = $null
+  if ($haveGit) { & git -C $kit diff --quiet -- install.ps1; $gitBefore = $LASTEXITCODE }
   $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
   $vision = "$($mf.visionModel)"
   $enc = New-Object System.Text.UTF8Encoding($false)
@@ -2498,8 +2524,43 @@ Test-Case "S36 AC2: with one skip branch un-nested in a TEMP copy of install.ps1
   Assert ($shaAfter -ceq $shaBefore) "the repository's install.ps1 changed during the mutation case (SHA1 $shaBefore -> $shaAfter)"
   if ($haveGit) {
     & git -C $kit diff --quiet -- install.ps1
-    Assert ($LASTEXITCODE -eq 0) "git diff --quiet -- install.ps1 exited $LASTEXITCODE - the repository's install.ps1 differs from HEAD"
+    $gitAfter = $LASTEXITCODE
+    Assert ($gitAfter -eq $gitBefore) "git diff --quiet -- install.ps1 exited $gitBefore before the mutation case and $gitAfter after it - the case changed how the repository's install.ps1 compares with the index"
   }
+}
+
+Test-Case "S36: Assert-StubLogClean throws for a seeded forbidden call (naming the line), an empty log and a missing log, and passes for the measured clean log" {
+  # No installer launch. The mutation case above cannot safely produce an 'npm install' line (un-nested, those
+  # branches reach a real request), so the allow-list is held against seeded logs here.
+  $clean = @('ollama list', 'npm view @anthropic-ai/claude-code version', 'copilot --version', 'npm view @github/copilot version')
+  $sb = New-Sandbox
+  try {
+    $log = Join-Path $sb "stub.log"
+    Assert ($log.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "seeded log is not under TEMP: $log"
+    foreach ($bad in @('npm install -g x', 'ollama create x', 'ollama pull x', 'code --install-extension x', 'npm view x version extra')) {
+      # the forbidden line sits BETWEEN clean lines, so the throw is for that line and not for a missing 'ollama list'
+      Set-Content -LiteralPath $log -Value (@($clean[0], $clean[1], $bad, $clean[2], $clean[3])) -Encoding ASCII
+      $caught = ""
+      try { Assert-StubLogClean $log } catch { $caught = "$($_.Exception.Message)" }
+      Assert ($caught) "forbidden line: Assert-StubLogClean did NOT throw for a log that holds '$bad'"
+      Assert ($caught.Contains("forbidden call '$bad'")) "forbidden line: Assert-StubLogClean threw for '$bad' without naming it: $caught"
+    }
+    [System.IO.File]::WriteAllText($log, "")
+    $caught = ""
+    try { Assert-StubLogClean $log } catch { $caught = "$($_.Exception.Message)" }
+    Assert ($caught) "empty log: Assert-StubLogClean did NOT throw for an empty log"
+    Remove-Item -LiteralPath $log -Force
+    Assert (-not (Test-Path -LiteralPath $log)) "missing log: $log could not be removed"
+    $caught = ""
+    try { Assert-StubLogClean $log } catch { $caught = "$($_.Exception.Message)" }
+    Assert ($caught) "missing log: Assert-StubLogClean did NOT throw for a log that does not exist"
+    Assert ($caught.Contains('does not exist')) "missing log: Assert-StubLogClean threw, but not for the missing file: $caught"
+
+    Set-Content -LiteralPath $log -Value $clean -Encoding ASCII
+    try { Assert-StubLogClean $log } catch { throw "clean log: Assert-StubLogClean threw for the measured clean log: $($_.Exception.Message)" }
+    Set-Content -LiteralPath $log -Value (@($clean) + @('claude --version', 'node --version')) -Encoding ASCII
+    try { Assert-StubLogClean $log } catch { throw "clean log: Assert-StubLogClean threw for the clean log plus 'claude --version' and 'node --version': $($_.Exception.Message)" }
+  } finally { Remove-Sandbox $sb }
 }
 
 Test-Case "install/uninstall drive models from the manifest" {
