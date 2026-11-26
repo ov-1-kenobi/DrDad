@@ -30,6 +30,31 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   tasks ... (T35.2 also ...": its pattern matches any added line with `[x]` and, later, the id. The close
   evidence counted that finding, so S35's grade is capped at B by a false positive.
 
+### Added - the installer's sandbox skip branches are tested with the tools present (S36)
+- test-kit.ps1: the `DAD_INSTALL_SANDBOX` skip branches of install.ps1 are now exercised with stub npm,
+  node, code, ollama and copilot first on the child's PATH, for `-Cloud`, `-Local`, `-Hybrid` and
+  `-Cloud -CopilotCli`. Until now every sandboxed install ran on a PATH without those tools, so the
+  "tool exists" side of each branch, and its `SKIP (sandbox)` line, was never reached. Each case asserts
+  the SKIP lines of its mode, exit 0, an unchanged snapshot of the real machine, and a stub-log
+  allow-list: the stubs only log their arguments and exit 0, so a call that should have been skipped is
+  visible nowhere else. Allowed are `npm view <pkg> version`, `node --version`, `copilot --version`,
+  `claude --version` and `ollama list`; anything else fails the case and is named.
+- A fifth case proves the allow-list check can fail: in two TEMP copies of the installer one skip branch
+  each is un-nested (`code --install-extension`, and the `ollama pull` in `Ensure-OllamaModel`); the stub
+  log then holds the forbidden call and the check throws for it. The repository's install.ps1 is compared
+  by SHA1 before and after.
+- `Invoke-SandboxInstall` (the suite's helper) takes an optional extra PATH directory and an alternate
+  script path, both accepted only under %TEMP%. Before the helper changed, the stubbed
+  `-Cloud -CopilotCli` run was done by hand (runs A, B and B2) with the real machine's state recorded before and after.
+- Measured (2026-11-26): the stub log of the `-Cloud`, `-Local` and `-Hybrid` runs is `ollama list`,
+  `npm view @anthropic-ai/claude-code version`, `copilot --version`, `npm view @github/copilot version`;
+  `-CopilotCli` adds a second `copilot --version`. 377 `Test-Case` definitions (372 before the story);
+  the full suite printed `== 383 passed, 0 failed, 1 skipped ==` (378 before) and exited 0.
+- Not covered: the claude-code "update available" branch (a stub `claude` on PATH) was run by hand only;
+  the claude and copilot `npm install` branches and the USER Path / `DAD_HOME` writes are not un-nested
+  in the fifth case, on purpose - un-nested they would reach a real request to localhost or the real
+  registry. The stub tools are `.cmd` files, so a call that does not go through PATH is not seen by the log.
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new

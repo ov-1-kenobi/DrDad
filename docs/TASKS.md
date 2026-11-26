@@ -755,7 +755,7 @@ interactive MCP approval), T46.5 is a /design unlock that depends on it, and T46
   11. Everything else (settings.json merge, commands/agents copy, hook rewrite) touches only `$env:USERPROFILE` = the sandbox home.
   No remaining path reaches a REAL write or the network while the seam is intact and the stub dir is first on PATH; the stubs exit 0, so a regression that really ran a tool is visible ONLY in the stub log (hence the allow-list assertion in T36.2). Stub output design: `npm view` prints a higher version only so the update-available branch (and its SKIP line) is exercised; `list` prints one line so the installer neither loops nor tries to pull the embed model. `Test-Case` sets `$ErrorActionPreference = "Continue"`. NEVER run `install.ps1` outside the seam with any flag. Never touch `D:\projects\GalacticDataNetwork\gdn1`. Do not mutate any branch so it reaches the real `SetEnvironmentVariable` (human decision 2026-10-07). ASCII only, PowerShell 5.1.
 
-### [ ] T36.2 - test-kit: four stub-tool sandbox cases (`-Cloud`, `-Local`, `-Hybrid`, `-CopilotCli`), temp-copy mutation, CHANGELOG entry   (Story S36)
+### [x] T36.2 - test-kit: four stub-tool sandbox cases (`-Cloud`, `-Local`, `-Hybrid`, `-CopilotCli`), temp-copy mutation, CHANGELOG entry   (Story S36)
 - **Goal:** the seam's skip branches are proven to SKIP when npm, node, code, ollama and copilot EXIST, a regression would be caught by the stub log, and the change is recorded.
 - **Touches:** `test-kit.ps1` (new helper function plus new `Test-Case`s directly after the S33 AC2 case, anchored by name; do not edit existing cases), `CHANGELOG.md` (one entry).
 - **Do:**

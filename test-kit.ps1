@@ -2309,6 +2309,199 @@ Test-Case "S33 AC2: install.ps1 -Local -Cloud exits non-zero before writing anyt
   } finally { Remove-Sandbox $sb }
 }
 
+# S36 T36.2: the seam's SKIP (sandbox) branches with the tools PRESENT. Until here every sandbox install ran on a
+# PATH with no npm/node/code/ollama/copilot, so each "tool exists" branch (and its skip) was never reached.
+# New-StubBin writes stand-in tools that only LOG their arguments and exit 0 - a stub cannot fail the installer,
+# so a regression that really called a tool shows ONLY in the log; Assert-StubLogClean is the check.
+# The stubs are the ones T36.1 ran by hand under the wide snapshot protocol. Redirection FIRST on the echo line,
+# so a trailing digit argument is not read as a handle number.
+function New-StubBin([string]$Dir, [string]$Log, [bool]$WithClaude) {
+  Assert ($Dir -and $Dir.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "New-StubBin: the stub directory is not under TEMP: $Dir"
+  Assert ($Log -and $Log.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "New-StubBin: the stub log is not under TEMP: $Log"
+  $vm = [regex]::Match((Get-Content (Join-Path $kit "install.ps1") -Raw), '\$CopilotMeasuredVersion\s*=\s*"([^"]+)"')
+  Assert ($vm.Success) "New-StubBin: `$CopilotMeasuredVersion not found in install.ps1"
+  $copilotVersion = $vm.Groups[1].Value
+  New-Item -ItemType Directory -Force $Dir | Out-Null
+  $stubs = [ordered]@{
+    npm     = @('if "%~1"=="view" echo 99.0.0')
+    node    = @('if "%~1"=="--version" echo v22.0.0')
+    code    = @()
+    ollama  = @('if "%~1"=="list" echo NAME ID SIZE MODIFIED', 'if "%~1"=="list" echo nomic-embed-text:latest abc123 274 MB 1 day ago')
+    copilot = @('if "%~1"=="--version" echo ' + $copilotVersion)
+  }
+  if ($WithClaude) { $stubs['claude'] = @('if "%~1"=="--version" echo 0.0.1') }
+  foreach ($n in $stubs.Keys) {
+    $body = @('@echo off', ('>>"' + $Log + '" echo ' + $n + ' %*')) + @($stubs[$n]) + @('exit /b 0')
+    Set-Content -LiteralPath (Join-Path $Dir "$n.cmd") -Value $body -Encoding ASCII
+  }
+}
+
+# Every line of the stub log must be a read-only call on the allow-list; the message names the FIRST line that is
+# not (npm install, code --install-extension, ollama pull, ollama create ...). An absent or empty log fails too:
+# 'ollama list' and 'npm view' always run when the stubs are really first on PATH.
+function Assert-StubLogClean([string]$Log) {
+  Assert (Test-Path -LiteralPath $Log -PathType Leaf) "stub log: $Log does not exist - no stub was called (the stub directory was not on the child's PATH)"
+  $lines = @(Get-Content -LiteralPath $Log | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+  $allow = @('^npm view \S+ version$', '^node --version$', '^copilot --version$', '^claude --version$', '^ollama list$')
+  foreach ($l in $lines) {
+    $ok = $false
+    foreach ($a in $allow) { if ($l -cmatch $a) { $ok = $true; break } }
+    Assert $ok "stub log: forbidden call '$l' (allowed: npm view <pkg> version, node --version, copilot --version, claude --version, ollama list). Whole log: $($lines -join ' | ')"
+  }
+  Assert ($lines -ccontains 'ollama list') "stub log: no 'ollama list' line - the ollama stub was not reached. Whole log: $($lines -join ' | ')"
+  Assert (@($lines | Where-Object { $_ -cmatch '^npm view ' }).Count -gt 0) "stub log: no 'npm view' line - the npm stub was not reached. Whole log: $($lines -join ' | ')"
+}
+
+# With PATH set exactly as Invoke-SandboxInstall -ExtraPath will set it for the child, the five tools must resolve
+# INSIDE the stub directory and claude/dotnet must not resolve at all (unless a claude stub was asked for). A stub
+# directory that is missing or not first would turn 'npm view' into a real registry call, so this precedes every launch.
+function Assert-StubPathOnly([string]$StubBin, [bool]$WithClaude) {
+  $sP = $env:PATH
+  try {
+    $env:PATH = "$StubBin;$env:SystemRoot\System32;$PSHOME"
+    $want = @('npm', 'node', 'code', 'ollama', 'copilot'); $absent = @('dotnet')
+    if ($WithClaude) { $want += 'claude' } else { $absent += 'claude' }
+    foreach ($t in $want) {
+      $c = @(Get-Command $t -ErrorAction SilentlyContinue) | Select-Object -First 1
+      Assert ($null -ne $c) "stub PATH: '$t' does not resolve at all"
+      $src = "$($c.Source)"
+      Assert ($src -and $src.StartsWith($StubBin + '\', [StringComparison]::OrdinalIgnoreCase)) "stub PATH: '$t' resolves to '$src' ($($c.CommandType)), not to a file under $StubBin - refusing to launch"
+    }
+    foreach ($t in $absent) {
+      $c = @(Get-Command $t -ErrorAction SilentlyContinue) | Select-Object -First 1
+      Assert ($null -eq $c) "stub PATH: '$t' resolves to '$($c.Source)' on the narrowed PATH - refusing to launch"
+    }
+  } finally { $env:PATH = $sP }
+}
+
+function Test-StubSandbox([string]$Mode, [bool]$CopilotCli) {
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  $vision = "$($mf.visionModel)"
+  $draft = "$(@($mf.models | Where-Object { $_.default }) | Select-Object -First 1 -ExpandProperty from)"
+  Assert ($vision) "models.json has no visionModel"
+  Assert ($draft) "models.json has no default model with a 'from' tag"
+  $what = "-$Mode"; $flags = @("-$Mode")
+  if ($CopilotCli) { $what = "-$Mode -CopilotCli"; $flags += "-CopilotCli" }
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"; $stubBin = Join-Path $sb "stub-bin"; $log = Join-Path $sb "stub.log"
+    foreach ($p in @($h, $m, $stubBin)) { Assert ($p.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "sandbox path is not under TEMP: $p" }
+    New-Item -ItemType Directory -Force $m | Out-Null
+    # T36.1 measured: without AppData\Local the first Receive-Job of the child fails ("The Persistence Path does
+    # not exist"), Get-LatestVersion returns "" and the update-available branches are never reached.
+    New-Item -ItemType Directory -Force (Join-Path $h "AppData\Local") | Out-Null
+    New-StubBin $stubBin $log $false
+    Assert-StubPathOnly $stubBin $false
+    $real = Get-RealMachineSnapshot
+    $o = Invoke-SandboxInstall $h $m $flags -ExtraPath $stubBin
+    $exit = $script:LastInstallExit
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the stubbed $what install" }
+    Assert ($exit -eq 0) "$what install with stub tools exited $exit : $o"
+    Assert-StubLogClean $log
+
+    $skipPull = "SKIP (sandbox): ollama pull "
+    $need = @('SKIP (sandbox): npm install -g @anthropic-ai/claude-code', 'SKIP (sandbox): code --install-extension', 'SKIP (sandbox): npm install -g @github/copilot', '[harness] update available')
+    $not = @("[warn] 'copilot' not on PATH", '[MISS] ollama', '[MISS] node', '[MISS] code')
+    if ($Mode -eq 'Local') {
+      # -Local never calls Ensure-OllamaModel, so it has neither the 'present' line nor a pull SKIP
+      $need += @('SKIP (sandbox): sync-models.ps1', 'SKIP (sandbox): ollama-tuning.ps1')
+      $not += @($skipPull)
+    } else {
+      $need += @('nomic-embed-text present', ($skipPull + $vision))
+      $not += @('SKIP (sandbox): sync-models.ps1')
+      if ($Mode -eq 'Hybrid') { $need += @(($skipPull + $draft), 'SKIP (sandbox): ollama-tuning.ps1') }
+      else { $not += @(($skipPull + $draft), 'SKIP (sandbox): ollama-tuning.ps1') }
+    }
+    if ($CopilotCli) { $need += @('== 9) Install GitHub Copilot CLI hooks ==', 'Copilot CLI matches the measured contract version') }
+    else { $not += @('== 9) Install GitHub Copilot CLI hooks ==') }
+    foreach ($s in $need) { Assert ($o.Contains($s)) "$what output lacks '$s': $o" }
+    foreach ($s in $not) { Assert (-not $o.Contains($s)) "$what output must not contain '$s': $o" }
+    $dj = Join-Path $h ".copilot\hooks\dad.json"
+    if ($CopilotCli) { Assert (Test-Path -LiteralPath $dj) "$what did not write $dj" }
+    else { Assert (-not (Test-Path -LiteralPath (Join-Path $h ".copilot"))) "$what (no -CopilotCli) created a .copilot directory in the sandbox home" }
+    Assert (Test-Path -LiteralPath (Join-Path $m "machine-env.txt")) "seam: machine-env.txt was not written under $m (the sandbox branch did not run)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S36 AC1: install.ps1 -Cloud with stub npm/code/ollama on PATH reports SKIP (sandbox) and logs no forbidden call" { Test-StubSandbox "Cloud" $false }
+Test-Case "S36 AC1: install.ps1 -Local with stub npm/code/ollama on PATH reports SKIP (sandbox) and logs no forbidden call" { Test-StubSandbox "Local" $false }
+Test-Case "S36 AC1: install.ps1 -Hybrid with stub npm/code/ollama on PATH reports SKIP (sandbox) and logs no forbidden call" { Test-StubSandbox "Hybrid" $false }
+Test-Case "S36 AC1: install.ps1 -Cloud -CopilotCli with a stub copilot on PATH reports SKIP (sandbox), writes dad.json and logs no forbidden call" { Test-StubSandbox "Cloud" $true }
+
+Test-Case "S36 AC2: with one skip branch un-nested in a TEMP copy of install.ps1 the stub log records the forbidden call and the check FAILs" {
+  # The proof that the four cases above can fail. Only TEMP copies are mutated; the copies still run inside the
+  # seam, and the two branches un-nested here reach nothing but the code and ollama stubs. The claude and copilot
+  # 'npm install' branches are NOT un-nested (they lead to Invoke-PostUpdateSmoke and a real request to
+  # localhost:11434), nor is any branch that reaches the real SetEnvironmentVariable.
+  $repoInstall = Join-Path $kit "install.ps1"
+  $sha = { (Get-FileHash -LiteralPath $repoInstall -Algorithm SHA1).Hash }
+  $shaBefore = & $sha
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  $vision = "$($mf.visionModel)"
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  $codeSkip = 'SKIP (sandbox): code --install-extension'
+  $pullSkip = "SKIP (sandbox): ollama pull $vision"
+  $mutations = @(
+    @{ n = "i"; names = "code --install-extension"; skip = $codeSkip
+       edit = {
+         param([string]$t)
+         $old = 'if ($sandbox) { Write-Host "  SKIP (sandbox): code --install-extension anthropic.claude-code" -ForegroundColor Yellow } else { code --install-extension anthropic.claude-code }'
+         $count = ([regex]::Matches($t, [regex]::Escape($old))).Count
+         Assert ($count -eq 1) "mutation (i): the code --install-extension skip pair was found $count time(s) in install.ps1, expected exactly 1"
+         $t.Replace($old, 'code --install-extension anthropic.claude-code')
+       } },
+    @{ n = "ii"; names = "ollama pull"; skip = $pullSkip
+       edit = {
+         param([string]$t)
+         $fn = [regex]::Match($t, '(?s)function Ensure-OllamaModel\(.*?\r?\n\}\r?\n')
+         Assert ($fn.Success) "mutation (ii): function Ensure-OllamaModel not found in install.ps1"
+         $old = 'if ($sandbox) {'
+         $count = ([regex]::Matches($fn.Value, [regex]::Escape($old))).Count
+         Assert ($count -eq 1) "mutation (ii): 'if (`$sandbox) {' was found $count time(s) inside Ensure-OllamaModel, expected exactly 1"
+         $t.Substring(0, $fn.Index) + $fn.Value.Replace($old, 'if ($false) {') + $t.Substring($fn.Index + $fn.Length)
+       } }
+  )
+  $real = Get-RealMachineSnapshot
+  $sb = New-Sandbox
+  try {
+    foreach ($mu in $mutations) {
+      $base = Join-Path $sb $mu.n
+      $h = Join-Path $base "home"; $m = Join-Path $base "machine"; $stubBin = Join-Path $base "stub-bin"; $log = Join-Path $base "stub.log"; $copy = Join-Path $base "copy"
+      New-Item -ItemType Directory -Force $m | Out-Null
+      New-Item -ItemType Directory -Force (Join-Path $h "AppData\Local") | Out-Null
+      New-Item -ItemType Directory -Force (Join-Path $copy "global") | Out-Null
+      foreach ($f in @('install.ps1', 'install-mode.ps1', 'harness-versions.ps1', 'models.json', 'settings.json', 'copilot-hooks.json', 'VERSION')) { Copy-Item -LiteralPath (Join-Path $kit $f) -Destination (Join-Path $copy $f) }
+      foreach ($d in @('commands', 'agents')) { Copy-Item -LiteralPath (Join-Path $kit "global\$d") -Destination (Join-Path $copy "global\$d") -Recurse }
+      $copyScript = Join-Path $copy "install.ps1"
+      $src = [System.IO.File]::ReadAllText($copyScript)
+      $mutated = & $mu.edit $src
+      Assert ($mutated -cne $src) "mutation ($($mu.n)): the replacement did not change the text"
+      [System.IO.File]::WriteAllText($copyScript, $mutated, $enc)
+
+      New-StubBin $stubBin $log $false
+      Assert-StubPathOnly $stubBin $false
+      $o = Invoke-SandboxInstall $h $m @('-Cloud') -ExtraPath $stubBin -InstallScript $copyScript
+      $exit = $script:LastInstallExit
+      Assert ($exit -eq 0) "mutation ($($mu.n)): the mutated copy exited $exit (the stubs exit 0, so the installer must not fail): $o"
+      $caught = ""
+      try { Assert-StubLogClean $log } catch { $caught = "$($_.Exception.Message)" }
+      Assert ($caught) "mutation ($($mu.n)): Assert-StubLogClean did NOT throw on a copy whose '$($mu.names)' skip branch is un-nested - the stub-log check cannot fail"
+      Assert ($caught.Contains("forbidden call '$($mu.names)")) "mutation ($($mu.n)): Assert-StubLogClean threw, but not for '$($mu.names)': $caught"
+      Assert (-not $o.Contains($mu.skip)) "mutation ($($mu.n)): the mutated copy still printed '$($mu.skip)': $o"
+      Assert ($o.Contains("DAD_HOME=$copy recorded")) "mutation ($($mu.n)): the run did not use the TEMP copy as its root (no 'DAD_HOME=$copy recorded' line): $o"
+    }
+  } finally { Remove-Sandbox $sb }
+  $after = Get-RealMachineSnapshot
+  foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the mutated-copy installs" }
+  $shaAfter = & $sha
+  Assert ($shaAfter -ceq $shaBefore) "the repository's install.ps1 changed during the mutation case (SHA1 $shaBefore -> $shaAfter)"
+  if ($haveGit) {
+    & git -C $kit diff --quiet -- install.ps1
+    Assert ($LASTEXITCODE -eq 0) "git diff --quiet -- install.ps1 exited $LASTEXITCODE - the repository's install.ps1 differs from HEAD"
+  }
+}
+
 Test-Case "install/uninstall drive models from the manifest" {
   $inst = Get-Content (Join-Path $kit "install.ps1") -Raw
   Assert ($inst -match 'sync-models\.ps1') "install.ps1 does not call sync-models.ps1"

@@ -738,3 +738,9 @@
 {"v":1,"ts":"2026-11-26T10:21:48.492Z","gate":"loop-guard","decision":"block","tool":"Bash","reason":"BLOCKED: you have now run this SAME command 4 times in a row, with nothing in between: timeout 115 tail -n +1 -f \u0027$TEMP/dad-s36-qa-suite.txt\u0027 | grep -m1 \u0027suite exit=\u0027; grep -c -E \u0027^\\s*(PASS|FAIL|SKIP)\u0027 \u0027$TEMP/dad-s36-qa-suite.txt\u0027 Repeating it will produce the same result again. The result you are g","session":"50993908-17b5-42be-8c11-6182eddb9344"}
 {"v":1,"ts":"2026-11-26T16:21:03.071Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 559, stories 57, tasks 185)","session":""}
 {"v":1,"ts":"2026-11-26T16:21:04.835Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T36.1","session":""}
+{"v":1,"ts":"2026-11-26T16:41:30.149Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T16:56:53.562Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T17:11:57.078Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T17:15:30.002Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"50993908-17b5-42be-8c11-6182eddb9344"}
+{"v":1,"ts":"2026-11-26T17:25:04.136Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 564, stories 57, tasks 185)","session":""}
+{"v":1,"ts":"2026-11-26T17:25:06.557Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T36.2","session":""}
