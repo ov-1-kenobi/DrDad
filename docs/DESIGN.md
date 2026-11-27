@@ -94,8 +94,9 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       every finding cited `file:line`; via `/assess`), `corpus-agent` (builds/refreshes one persistent
       knowledge corpus from its `CORPUS.md` directive, cited sources only; via `/corpus`), `playtest-agent`
       (for an EXPERIENCE project, turns a just-built interactive unit into a concrete playtest protocol -
-      cannot score fun, hands the verdict to the human), `ux-agent` (reviews a just-built visible surface
-      for usability against `docs/STYLE.md`, returns prioritized fixes for `ui-agent` - does not edit, hands
+      cannot score fun, hands the verdict to the human; amended 2026-11-26 (human), R55 and C9: it also
+      serves a `[feel]` unit in ANY project kind, general or experience), `ux-agent` (reviews a
+      just-built visible surface for usability against `docs/STYLE.md`, returns prioritized fixes for `ui-agent` - does not edit, hands
       taste to the human). `scribe-agent` manages STORIES.md (expand
       epics into stories, normalize, migrate); `taskmap-agent` shards STORIES.md into `docs/TASKS.md` (a
       dependency-ordered map of bite-sized tasks, reindexed) for tight-context runs; `grade-agent` grades each story's implementation into a running
@@ -649,28 +650,35 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       OpenSpec needs one because it identifies a requirement by its heading text [S003]; here the id is the
       identity and a new title is a MODIFIED. The Goal, the security decisions, the epics and the solution
       architecture are outside a proposal's reach; they still go through `/design`. The kit points at
-      `/change` in four more places: `/design` run on a LOCKED design names it before it offers to unlock;
-      the CLAUDE.md of the kit repository itself (not the template for new projects, which is separate)
+      `/change` in five more places: `/design` run on a LOCKED design names it before it offers to unlock;
+      the CLAUDE.md of the kit repository itself (not a template for new projects; those are separate)
       names it in the mode list and beside "never edit DESIGN prose when LOCKED"; the gap text of `/spec`
-      and `/build` names it; and `upgrade-project` adds the `/change` line to the mode list of an EXISTING
+      and `/build` names it; EVERY template `templates\*\CLAUDE.md` that carries its own mode list names
+      it in that list, so a new project of any kind starts with the line, and a template without a mode
+      list is left alone; and `upgrade-project` adds the `/change` line to the mode list of an EXISTING
       project's CLAUDE.md. Modelled on OpenSpec's
       change folders and delta specs [S001][S007]; where it departs is stated in R51. (Decided by the owner
       2026-11-25; review of 2026-11-24, recommendation 2.)
       Amended 2026-11-26 (human), S53-S57: the owner's answers 3, 10, 11, 26 and 28 on R49-R52 and C7 (the
       17 open questions and the 11 that followed) - what "the next free one" means, how the name is
       settled and that it is lower case, the places that point at `/change`, and which CLAUDE.md is the
-      kit's own - are the text above.
+      kit's own - and point 6 of the six task-map points decided the same day - every template with its
+      own mode list gets the `/change` line - are the text above.
 - [ ] R50: **What a change touches is computed, not recalled.** `dad change-impact <name>` validates the
       proposal and writes its Impact block. It refuses a `<name>` that is not lowercase kebab-case (C7)
       before any file is read. Valid means: every MODIFIED and REMOVED id exists in the
-      design; every ADDED id is free - not in use and not a tombstone; it need not be the next free one,
+      design and is not a tombstone (a MODIFIED would bring a removed id back; the fault names the id);
+      every ADDED id is free - not in use and not a tombstone; it need not be the next free one,
       and no lettered id under a tombstoned `C<n>` is ever free; an ADDED `C<n><letter>` has a parent
-      `C<n>` that exists and is not a tombstone; MODIFIED and ADDED carry the item's full text; REMOVED
+      `C<n>` that exists and is not a tombstone; MODIFIED and ADDED carry the item's full text, and that
+      text begins with the item line of its OWN id - the requirement bullet or the contract heading of
+      the id the operation names, never another's (the fault names the id); REMOVED
       carries a Reason and a Migration; no id appears in two operations (OpenSpec's validator makes the
       same class of check [S004]); and the proposal does not name both a contract and one of its own
       sub-contracts (the fault names both ids). The Impact block lists every story whose heading cites an
       affected id and every task whose `Refs:` line does, split into DONE and open; DONE work is listed
-      "to review"; an ADDED id is listed "no story covers it". For each MODIFIED and REMOVED id that has no
+      "to review"; an ADDED id that no story heading cites is listed "no story covers it"; an id is cited
+      only as a whole word, and the block's exact forms are in C7. For each MODIFIED and REMOVED id that has no
       `Base:` line it records a `Base:` hash of the text the proposal was written against (C7). A `Base:`
       line that is already there is never rewritten: when it no longer matches the design the proposal is
       STALE, the line is KEPT and the id is named. A rebase is the author's deliberate act (re-read the
@@ -681,13 +689,18 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       project that is not a git repository.
       Amended 2026-11-26 (human), S53-S57: the owner's answers 2, 3, 4, 8, 9c, 10b, 17b and 26 on R49-R52
       and C7 (the 17 open questions and the 11 that followed) - a stale `Base:` is kept, the two contract
-      validity rules, the lower-case name check, nothing written on a fault - are the text above.
+      validity rules, the lower-case name check, nothing written on a fault - and points 1 and 2 of the
+      six task-map points decided the same day - which ADDED ids are listed "no story covers it", the
+      whole-word match, a text that must begin with the item line of its own id, a tombstone that is
+      neither modified nor removed - are the text above.
 - [ ] R51: **Only the owner applies a change, and the apply is all or nothing.** `dad change-apply <name>`
       validates first and asks last. Every refusal that does not depend on the answer comes BEFORE the
       console check and the question, so a caller whose input is not a console is still told why a proposal
       cannot be applied, and the owner is only asked about a proposal that can be. It refuses, changing
       nothing: when `<name>` is not lowercase kebab-case (C7; before any file is read); when the
-      project is not a git repository (there is no `-NoCommit`); when the proposal is invalid (R50); when a
+      project is not a git repository (there is no `-NoCommit`); when the design's `Status:` is not LOCKED
+      (a DRAFT design is edited through `/design`, and the message says so); when the proposal is invalid
+      (R50); when a
       MODIFIED or REMOVED operation has no `Base:` line (the message names the id and says to run
       `dad change-impact <name>` first); when a `Base:` hash no longer matches the design; when an ADDED
       id has been taken; when the archive folder `docs/changes/archive/<YYYY-MM-DD>-<name>/` already
@@ -714,12 +727,15 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       Amended 2026-11-26 (human), S53-S57: the owner's answers 1, 4, 5, 10b, 13, 15, 16, 17a, 21, 23 and
       26 on R49-R52 and C7 (the 17 open questions and the 11 that followed) - refusals before the question,
       the added refusals, the lower-case name check, the full order after yes, the unchanged `Status:`
-      line, the commit's subject and its kit identity - are the text above.
+      line, the commit's subject and its kit identity - and point 3 of the six task-map points decided
+      the same day - a design that is not LOCKED is refused - are the text above.
 - [ ] R52: **An applied change becomes work, and an unapplied one stays visible.** After the apply,
       `/change follow-up <name>` - the line `dad change-apply` prints as the next step - hands the Impact
       list to `/stories` and `/taskmap`: every ADDED id gets a story, and every DONE story on the
       "to review" list is DECIDED in one of exactly two ways, the only two shapes `doc-stats` recognises:
-      a task of that story in TASKS.md whose `Refs:` line contains `change <name>` (the rework), or a line
+      a task of that story whose `Refs:` line contains `change <name>` (the rework) - the line is read in
+      TASKS.md AND in `docs/archive/TASKS-S<n>.md` of that story, so a rework task whose body has been
+      archived still counts and the finding stays quiet - or a line
       `- <YYYY-MM-DD> S<n>: no rework - <why>` in the `## Follow-up` section of the archived proposal,
       after the Impact block's end marker (C7). For each DONE story on the list `/change follow-up <name>`
       asks the owner "rework task, or no rework and why"; for a "no rework" it writes that line with the
@@ -736,7 +752,128 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       Amended 2026-11-26 (human), S53-S57: the owner's answers 12, 13, 14, 24 and 27 on R49-R52 and C7
       (the 17 open questions and the 11 that followed) - what "decided" is, the fourth `[change]`
       condition, `/change follow-up <name>` and who writes the follow-up line, the two findings that name
-      it, and what "cites" means at a task close - are the text above.
+      it, and what "cites" means at a task close - and point 5 of the six task-map points decided the
+      same day - the recogniser reads the archived task bodies too - are the text above.
+- [ ] R53: **The motion of a UI is chosen by a person, in STYLE.md; the design does not pin it.**
+      `templates/_common/docs/STYLE.md` gains a `## Motion` section: the kind of motion, on a line
+      `- Kind: <text>` (for example
+      "parallax conveyor", "slow sway with fade swaps", "static"), how speed, blur, size, opacity and haze
+      vary with depth, what "rotation" or "cycling" looks like on screen, how a new item enters and an
+      old one leaves, the reduced-motion behaviour, and one worked example in plain words that a person
+      can picture. `/design` step 2c proposes two or three motion directions alongside the palette - a
+      one-line rationale each, and a recommendation - and WAITS for the owner's pick, exactly as it does
+      for the visual direction; with the chosen direction it proposes the `Motion check minimum` line
+      that `dad motion-check` reads (C8). A static UI gets the line `- Kind: no motion`; the `Kind`
+      line is what tells `dad motion-check` whether STYLE.md declares motion (C8). `/proto` records a
+      dated motion decision in STYLE.md, not in DESIGN, and offers a `dad motion-check` look (R56) before
+      it ends. STYLE.md stays editable while DESIGN is LOCKED, so the owner retunes motion without an
+      unlock. The reason is a bake-off of the same brief built three ways: the run without the kit
+      drifted every photo across the screen, its speed tied to its depth (far 5 px/s, near 17 px/s),
+      and both kit runs built fixed slots (a 4 x 3 grid; 18 hard-coded positions) with a 10-30 px or
+      +/-12 px sway over 24-55 s and a fade swap every 6 s, because `/proto` had recorded "12 slots, 6 s
+      rotation" and the design had pinned it; the person judged only the first one's motion correct.
+      (Decided by the owner 2026-11-26; incident measured 2026-11-24.)
+- [ ] R54: **Contracts pin behaviour and invariants, never feel.** `architect-agent` pins what must
+      hold - for example "every stored photo is shown within N cycles", "reduced motion stops movement
+      but keeps photos visible", "a new upload appears within 1 s" - and does NOT pin animation formulas,
+      easing, exact timings or layout coordinates unless the owner asks for that explicitly. Those belong
+      in STYLE.md `## Motion` (R53), as tunable values with the picture they produce. "The owner asks
+      explicitly" is a line IN the contract, `- Feel pinned by the owner <YYYY-MM-DD>: <what was asked>`,
+      which architect-agent writes only with the owner's own words.
+      `doc-stats -Findings` reports `[feel]` when a contract contains animation parameters - keyframes,
+      easing, drift or offset formulas, per-frame maths; what it matches is the list of shapes in C9, and
+      it is a finding, as `[style]` and `[ux]` are, not a refusal; a contract that carries the owner's
+      line is skipped and listed as pinned by the owner. `[style]` keeps its one meaning (the CSS has
+      left the palette). In the incident architect-agent pinned the feel as a contract of that project
+      ("replace the oldest slot every 6 s", plus the exact drift formula `dx = ((i*7)%5 - 2)*6`), and
+      once feel was a contract everything downstream built to it.
+      (Decided by the owner 2026-11-26; incident measured 2026-11-24.)
+- [ ] R55: **A feel unit closes only on a person's sign-off.** `taskmap-agent` tags a task `[feel]` when
+      its acceptance is experiential - motion, animation, "looks like", depth, mood - and a story whose
+      Goal is experiential gets at least one `[feel]` task, in ANY project kind, general or experience.
+      A re-run of `/taskmap` tags OPEN tasks only, never a closed one, and its report names every tag
+      it added. `/build` routes every `[feel]` unit to `playtest-agent` after `ui-agent` and `ux-agent`, even in a
+      general project, and playtest-agent returns a concrete look-and-feel protocol - what to watch for,
+      for how long, at what window sizes - drawn from STYLE.md `## Motion`. The unit closes only with
+      `dad close-unit ... -FeelReviewed -FeelNote "<what I saw>"`, which writes a `Feel-reviewed:`
+      trailer into the commit and is CONSOLE-ONLY, as `dad source-tier` (R47) and `dad change-apply`
+      (R51) are: it refuses when its input is not a console, so no model and no unattended run closes a
+      feel unit, and a standing "take your recommended option" answer never satisfies the gate.
+      `-UxReviewed` and `-Playtested` are unchanged: `-Playtested` keeps its meaning for experience
+      projects, and both flags may apply to one project and to one unit. Without the sign-off
+      `close-unit` refuses the unit, and it stays open as a human gate: it counts toward the human-gate
+      WIP limit (R46) and is listed by `dad doc-stats -HumanGates`, and an unattended run lists the open
+      feel gates in its end-of-scope report. `-SkipVerify` does NOT skip the gate. A `[feel]` tag is
+      not an agent's to remove: `close-unit` compares the task's heading with its committed version and
+      refuses the close when a tag that was there is gone, naming it, and the agent prompts forbid the
+      edit. Adding the tag is always allowed, and `/build` adds it itself when ux-agent reports the
+      motion UNVERIFIED on a unit that is not tagged, and says so. `doc-stats -Findings` reports
+      `[feel]` when a project has closed `[feel]` tasks that are not exempt and have no commit recording
+      a feel review. The gate applies wherever a task carries
+      `[feel]`; a project may list task ids, each with a reason, in `grades/feel-exempt.txt`, and
+      `close-unit` then closes those with a WARN instead of refusing; a line without a reason exempts
+      nothing. An exemption cannot be told from the owner's own edit, so the agent prompts forbid
+      writing that file and every exempt id is REPORTED with its reason - at each close of that unit,
+      by `dad doc-stats -HumanGates`, in the `[feel]` finding and in the end-of-scope report. C9 pins
+      the tag, the sign-off, the refusals and both findings. In the incident `playtest-agent` was
+      routed only to experience (TEDD) projects, so a "general" project whose key story was experiential never got a feel review; the
+      unattended run's standing answers stood in for the human look; and one commit recorded the motion
+      as "UNVERIFIED", which was written down and never became a gate.
+      (Decided by the owner 2026-11-26; incident measured 2026-11-24.)
+- [ ] R56: **Motion is reviewed over time, not in one frame.** `dad motion-check <url>` (C8) loads the
+      page ONCE in a headless browser - Edge, then Chrome, driven over the DevTools protocol; there is no
+      Playwright path - captures several frames over time, emulates
+      reduced motion in the same load and captures again; it writes the frames, a pixel-difference score
+      per pair of frames, and a contact sheet (the frames side by side) for the person, and it exits
+      non-zero when the motion is below the minimum and STYLE.md declares motion. STYLE.md is the
+      `docs\STYLE.md` under `-ProjectDir` (default: the current directory), and it declares motion when
+      its `## Motion` section has a line `- Kind: <text>` whose text is not `no motion` or `static`; a
+      section still holding the template's placeholders declares nothing. The reduced-motion result is
+      reported and never changes the exit code. Everything is captured
+      inside ONE page load so that a random layout cannot pass for motion (measured by the spike: 0
+      within one load, 19% across two). With no browser it fails open with a clear message and its own
+      exit code, and that is never a pass. `ux-agent` checks motion against STYLE.md `## Motion` on
+      those frames (by default 4, about 1.5 s apart) and on the reduced-motion frames: it reports P1
+      when a surface that STYLE.md says moves is static - little or no displacement between frames - and
+      P2 when the motion contradicts the chosen direction (for example sway in place where parallax
+      travel was chosen). When the frames cannot be captured, ux-agent marks the motion UNVERIFIED, and
+      that raises the feel gate of R55; it never passes silently. The script is Windows-first like the
+      rest of the kit, and its working syntax is recorded in `docs/RECIPES.md`. In the incident
+      ux-agent reviewed single screenshots - one commit says "hover, drift, reduced-motion ...
+      UNVERIFIED", another verified only the contract ("22 photos rotate within 13 s") - and a still
+      frame cannot show motion. (Decided by the owner 2026-11-26; incident measured 2026-11-24.)
+- [ ] R57: **Tests may not flatten feel.** The prompts of `dev-agent`, `ui-agent` and `qa-agent` say:
+      inject the clock and the random source so the code is testable, and do NOT reshape continuous
+      motion into discrete or static behaviour just to make it unit-testable. The invariants (R54) are
+      unit-tested; the motion itself is verified end to end with `dad motion-check` (C8), run from
+      qa-agent's acceptance of the `[feel]` task. In the incident testability pushed the design toward
+      the static: the scene became pure functions with a seeded random source so that 538 unit tests
+      could pin it, and what they pinned was a slideshow.
+      (Decided by the owner 2026-11-26; incident measured 2026-11-24.)
+- [ ] R58: **A model is pinned per agent, from ONE table, and the installer writes the pins for the
+      mode.** `models.json` is the one source: it gains a table agent -> ALIAS (C10), where the alias
+      is one of its own `models` entries and never a model id, and no agent file in the repository
+      carries a model id - the files under `global\agents\` stay unpinned. The table, on the kit's
+      existing lineup, names 18 agents: `quality` for `architect-agent`, `taskmap-agent`, `grade-agent`,
+      `security-agent` and `codebase-analyst`; `oss` for `scribe-agent`, `requirements-agent`,
+      `librarian-agent`, `research-agent` and `corpus-agent`; `dev` for `dev-agent`, `qa-agent`,
+      `ui-agent`, `ux-agent`, `playtest-agent`, `hygiene-agent` and `survey-agent`; `fast` for
+      `doc-researcher`. `install.ps1` writes the `model:` line into the INSTALLED copies of the agent
+      files, under the Claude Code profile (`%USERPROFILE%\.claude\agents\`), resolved through the
+      alias's `cloud` id. Cloud and Hybrid get the pins - agents run in the cloud in both. LOCAL gets
+      NONE: every agent runs on the model of the conversation that starts the agent, and there is no
+      switch to turn Local pins on in this release (one GPU holds one model, and a custom Ollama model
+      name in an agent's `model:` field is not documented behaviour). An install that changes mode
+      rewrites or removes the pins to match. `dad doctor` reports the pins; `use-model` leaves them
+      alone. Only the Claude Code profile copies are pinned; the Copilot CLI copies are not (unmeasured
+      there, R37c). What this relies on is documented by Claude Code (Claude Code documentation, read
+      2026-11-26): the field accepts one of Claude Code's own aliases or a full model id, and the
+      precedence is the per-call override, then the agent file, then `CLAUDE_CODE_SUBAGENT_MODEL`,
+      then the model of the conversation that starts the agent. The first task confirms the Cloud
+      behaviour in a real run before the rest relies on it. The reason: today agents inherit the model
+      of the conversation that starts them (no agent file carries `model:`), so routine units cannot
+      run on a cheaper model without downgrading the whole conversation.
+      (Decided by the owner 2026-11-26.)
 
 ## Contracts (pin BEFORE locking - architect-agent writes these)
 ### C1: R36 planning-cost ratchet - thresholds, pricing message shape, worked examples
@@ -1805,7 +1942,9 @@ story that needs one must first get it measured and amended into C5 via `/design
 ### C7: R49-R52 change proposal - file format, item boundaries, the Base hash, what apply writes
 - **Status: DECIDED 2026-11-25 (human).** Amended 2026-11-26 (human), S53-S57: the owner's 17 answers to
   the open questions on R49-R52 and C7, and the answers 18-28 that followed the same day (docs/TASKS.md,
-  Open questions, decided one question at a time), are pinned in the bullets below; where an answer
+  Open questions, decided one question at a time), and the six task-map points decided the same day (the
+  Impact block's forms, two validity rules, the refusal of a design that is not LOCKED, the insert position
+  and the stamp's indent, the archived task bodies), are pinned in the bullets below; where an answer
   replaced a sentence, the sentence was rewritten. Not yet implemented.
 - **Decision:** one file per change, `docs/changes/<name>/proposal.md`. Operations are level-3 headings
   under `## What changes`; the Impact block is generated between two markers; an applied change lives in
@@ -1854,10 +1993,23 @@ story that needs one must first get it measured and amended into C5 via `/design
   only, never tildes. Three are enough when the contract's text holds no fence; when it holds one, the
   outer fence has more backticks than any fence inside it. `/change` always writes four. A line inside a
   fence is never a heading, so the rule on level-3 headings above is unchanged.
+  The IMPACT BLOCK between the two markers is five lines, always all five and always in this order:
+  `Affected ids:`, `Stories citing them:`, `Tasks citing them:`, `DONE work to review:` and
+  `No story covers:`. A list that is empty is written `none` (`Tasks citing them: none`); the line is
+  never left out and never left bare. Several entries on one line are separated by a comma and a space,
+  and there is one entry per unit and id: a story that cites two affected ids is two entries
+  (`S1 (DONE) cites R2, S1 (DONE) cites R3`). `Affected ids` are ordered R before C, then by number,
+  then by letter (`R2, R10, C1, C1a, C2`) - not in the order of the operation headings. `No story covers:`
+  lists only the ADDED ids that no story heading cites, not every ADDED id. An id is cited only as a
+  whole word: a story whose heading cites `C1a` does not cite `C1`, and one that cites `R20` does not
+  cite `R2`.
   `## Follow-up` belongs to the ARCHIVED proposal (R52): it comes after the Impact block's end marker and
   holds one line of exactly the shape shown per DONE story decided as needing no rework. The line is
   written by `/change follow-up <name>` with the reason the owner gave - never a reason of its own - or by
-  the owner by hand.
+  the owner by hand. The other shape of "decided" is a task of that story whose `Refs:` line contains
+  `change <name>`: the recogniser reads the `Refs:` lines of TASKS.md AND of
+  `docs/archive/TASKS-S<n>.md` of that story, so a rework task that was closed and whose body
+  `dad archive-tasks` moved keeps the `[change]` finding quiet.
 - **Name:** `<name>` is lowercase kebab-case, `^[a-z0-9]+(-[a-z0-9]+)*$` (R49). `/change` never writes
   into a `docs/changes/<name>/` that exists. `dad change-impact` and `dad change-apply` both refuse a
   `<name>` that does not match that pattern, before any file is read.
@@ -1885,7 +2037,13 @@ story that needs one must first get it measured and amended into C5 via `/design
 - **Validity of contract ids (R50):** an ADDED id is valid when it is free - it need not be the next free
   one. An ADDED `C<n><letter>` needs a parent `C<n>` that exists and is not a tombstone. No lettered id
   under a tombstoned `C<n>` is ever free. A proposal that names both a contract and one of its own
-  sub-contracts is INVALID: `dad change-impact` exits 1 and names both ids. Whenever `dad change-impact`
+  sub-contracts is INVALID: `dad change-impact` exits 1 and names both ids. Two more rules hold for
+  requirements and contracts alike, and each is INVALID, exit 1, with the id named: a MODIFIED or ADDED
+  whose text does not begin with the item line of its OWN id - the requirement bullet of that `R<n>`,
+  or as the first line of the fence the heading of that `C<n>` or `C<n><letter>` (a `MODIFIED R2`
+  that carries the bullet of R5 would rename or duplicate an id, against invariant (ii)); and a MODIFIED
+  or REMOVED that names a tombstone (the id is still in the design, but a MODIFIED would bring a removed
+  item back). Whenever `dad change-impact`
   finds a proposal invalid or stale it writes NOTHING: the proposal is byte-identical and the faults go to
   the console.
 - **Stamp lines:** a stamp line is a line of the shape the apply itself writes -
@@ -1897,9 +2055,12 @@ story that needs one must first get it measured and amended into C5 via `/design
   only; the earlier ones are in git and in the archive folders.
 - **What apply writes, REQUIREMENTS:** MODIFIED - the item is replaced by the proposal's text, verbatim
   but for stamp lines (its checkbox included: the author unticks a requirement whose new form is not
-  built), followed by one line `Amended <date> (human), change <name>.` at the item's continuation indent.
-  ADDED - the item is inserted after the last requirement, followed by
-  `Added <date> (human), change <name>.`. REMOVED - the item is replaced by ONE line:
+  built), followed by one line `Amended <date> (human), change <name>.` at the item's continuation indent:
+  the indent of the text's second line when it has one, else the width of the first line's
+  bullet-and-checkbox prefix (6 spaces for `- [ ] R2:`).
+  ADDED - the item is inserted directly after the last line of the last requirement, with no blank line
+  before it, followed by `Added <date> (human), change <name>.` at the indent found by the same rule.
+  REMOVED - the item is replaced by ONE line:
   `- R<n>: REMOVED <date> (human), change <name>: <Reason> Migration: <Migration>`.
 - **What apply writes, CONTRACTS:** MODIFIED - the item is replaced by the content of the proposal's
   fence, verbatim but for stamp lines, and the stamp is the line directly under the item's heading: a
@@ -1909,7 +2070,9 @@ story that needs one must first get it measured and amended into C5 via `/design
   ADDED `C<n><letter>` goes at the END of its parent `### C<n>` item, which is the parent's last line
   that is not blank: after the parent's last sub-contract, or after the parent's own body when it has
   none. An ADDED `C<n>` goes after the last `### C` item of the Contracts section. Position is by place in
-  the file, not by letter order. REMOVED - the heading stays and the body becomes ONE line, a column-0
+  the file, not by letter order. In both cases the inserted item goes DIRECTLY after the previous item's
+  last line: the apply puts no blank line before it, so an item inserted after one the apply did not
+  touch follows it with none. REMOVED - the heading stays and the body becomes ONE line, a column-0
   bullet that does not repeat the id:
   `- REMOVED <date> (human), change <name>: <Reason> Migration: <Migration>`. The lettered sub-contracts
   of a REMOVED `### C<n>` go with it, and the line then names them after the change name:
@@ -1917,8 +2080,8 @@ story that needs one must first get it measured and amended into C5 via `/design
   `, with ...` part is there only when the contract had sub-contracts. In all three cases exactly one
   blank line separates what the apply wrote or inserted from the next heading (Item boundaries).
 - **Order (R51):** within the design, REMOVED, then MODIFIED, then ADDED [S010]. The run as a whole:
-  (1) the name check, before any file is read; (2) every other refusal - not a git repository, an invalid
-  proposal, a missing or a stale `Base:`, an ADDED id that has been taken, an existing
+  (1) the name check, before any file is read; (2) every other refusal - not a git repository, a design
+  whose `Status:` is not LOCKED (a DRAFT design is edited through `/design`), an invalid proposal, a missing or a stale `Base:`, an ADDED id that has been taken, an existing
   `docs/changes/archive/<YYYY-MM-DD>-<name>/`, uncommitted changes in the design file; (3) the console
   check; (4) the question; and on yes (5) write the design - unlock, apply every operation, stamp;
   (6) the lock check, `source-stats -LockCheck`; (7) re-lock; (8) rewrite the proposal's `Status:` to
@@ -1986,7 +2149,10 @@ story that needs one must first get it measured and amended into C5 via `/design
   <!-- change-impact:end -->
   ```
   (`157297728351` is the hash of the one line `- [x] R2: **Export.** The tool exports CSV.`;
-  `919208939e85` of `- [x] R3: **Import.** The tool imports CSV.`.) After the owner answers yes to
+  `919208939e85` of `- [x] R3: **Import.** The tool imports CSV.`. In the Impact block `Affected ids`
+  stands R2, R3, R4 - by id, not in the order of the operation headings R2, R4, R3; R4 is under
+  `No story covers:` because no story heading cites it; and had no task cited an affected id, the third
+  line would read `Tasks citing them: none`.) After the owner answers yes to
   `dad change-apply export-json` on 2026-12-01 the design holds:
   ```
   | - [ ] R2: **Export.** The tool exports CSV and JSON.
@@ -2101,6 +2267,504 @@ story that needs one must first get it measured and amended into C5 via `/design
 - **Out of scope:** the Goal, security decisions, epics and solution architecture; merging two proposals
   into one; a partial MODIFIED; detecting two active proposals that touch the same id before either is
   applied (the second one's `Base:` goes stale at the first apply, which is the refusal that catches it).
+
+### C8: R56 dad motion-check - arguments, the single page load, the score, the minimum, exit codes, outputs
+- **Status: DECIDED 2026-11-26 (human).** Not yet implemented. A value marked "(spike)" is the setting of
+  the capture spike (this machine, Edge 158): the measurements in the worked example were
+  taken with it and no separate decision set it.
+- **Decision:** one kit script behind `dad motion-check`, PowerShell 5.1, Windows-first. It starts a
+  headless browser, drives it over the Chrome DevTools Protocol, loads the page ONCE, captures frames over
+  time, scores every pair of consecutive frames, emulates reduced motion in the same page load and
+  captures two more frames. It judges whether the page MOVES, never whether the motion is the right kind:
+  that is ux-agent's P2 and the owner's look (R56, R55).
+- **Command line:**
+  ```
+  dad motion-check <url> [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-Selector <css>] [-Out <dir>]
+                         [-ProjectDir <dir>] [-Browser auto|edge|chrome|<path.exe>]
+  ```
+  `<url>` is an `http://`, `https://` or `file://` address, or the path of a local HTML file (the suite's
+  fixture pages are loaded from disk). `-Frames` is the number of frames captured before reduced motion
+  is emulated, at least 3. `-IntervalMs` is the base interval between two frames ("Schedule" below).
+  `-SettleMs` is the wait between the end of the load and the first frame. `-Selector` clips every frame
+  to the bounding box of the first element the selector matches, measured ONCE, before the first frame,
+  so that all frames show the same rectangle (spike); the score is then the share of the pixels of that
+  rectangle. `-ProjectDir` is the project's directory: `docs\STYLE.md` is read from under it, and the
+  default of `-Out` is under it; its own default is the current directory. `-Out` is the directory the
+  outputs are written to; by default `_tmp\motion-check\<timestamp>\` under `-ProjectDir`, one new
+  directory per run. `-Browser` is in "Browser" below. There is no parameter for the minimum, the
+  tolerance or the viewport.
+- **One page load:** one browser process tree, one tab, ONE `Page.navigate`. Nothing reloads or navigates
+  again before the run ends: reduced motion is switched on by emulation in the SAME load
+  (`Emulation.setEmulatedMedia`, feature `prefers-reduced-motion` = `reduce`), not by a second load. The
+  viewport is 1280 x 720 CSS pixels at device scale factor 1 (spike).
+- **Schedule:** wait for the load to end; wait `-SettleMs` (1000 by default; an on-load transition scored
+  7-9% in the first pair and 0 after it, so without the settle it reads as motion); capture frame 1; then
+  capture the remaining frames at UNEVEN intervals, which cycle through base - 200 ms, base, base +
+  200 ms, where base is `-IntervalMs`: the interval before frame 2 is base - 200, before frame 3 base,
+  before frame 4 base + 200, before frame 5 base - 200 again, and so on. With the defaults,
+  `-Frames 4 -IntervalMs 1500`, the three intervals are 1300, 1500 and 1700 ms, in that order (motion
+  that repeats in step with one fixed interval nearly cancels out); with `-Frames 6 -IntervalMs 1000`
+  the five are 800, 1000, 1200, 800 and 1000 ms. Then emulate reduced motion, wait 300 ms (spike), and
+  capture two more
+  frames `-IntervalMs` apart. An interval is from one capture request to the next; the time recorded
+  for a frame is the time of its request, in ms from the request of frame 1.
+- **Score:** for each pair of consecutive frames (with 4 frames: 1-2, 2-3, 3-4) the score is the number of
+  changed pixels divided by the number of ALL pixels of the frame, written as a percentage. A pixel is
+  changed when the largest of its three absolute channel differences (red, green, blue; alpha is not
+  compared) is GREATER than 8. Every pixel is compared; there is no sampling and no step. The comparison
+  with the minimum uses the unrounded value. Two frames of different size are a failure (exit 4), not a
+  score.
+- **The two lines read from STYLE.md:** the script reads `docs\STYLE.md` under `-ProjectDir` and, between
+  the `## Motion` heading and the next `## ` heading, exactly two shapes of line; everything else in the
+  section is prose for people. `templates/_common/docs/STYLE.md` will carry both in its `## Motion`
+  section (R53), to be filled in as its other `<...>` lines are. (The `| ` gutter is NOT part of the
+  file.)
+  ```
+  | ## Motion
+  | - Kind: parallax conveyor
+  | - Motion check minimum: 2%
+  ```
+  1. `- Kind: <text>` - an optional list bullet, the word, a colon, the text up to the end of the line -
+     read with `(?im)^\s*(?:[-*+]\s*)?Kind\s*:\s*(\S.*?)\s*$`. It decides "STYLE.md declares motion",
+     below.
+  2. `- Motion check minimum: <n>%` - OPTIONAL; an optional list bullet, the words, a colon, a number
+     with an optional decimal part, a percent sign - read with
+     `(?im)^\s*(?:[-*+]\s*)?Motion check minimum\s*:\s*(\d+(?:\.\d+)?)\s*%`. It raises the minimum,
+     below. `/design` proposes it with the chosen direction (R53).
+- **Minimum:** 0.05% by default ("anything beyond a cursor blink moves": a blinking 6 x 40 px bar scored
+  0.026%). ONE `Motion check minimum` line (shape 2) raises it. A line whose number is below 0.05 is
+  IGNORED with a warning - on the console and in the summary - and the default is used; the minimum
+  never goes under 0.05%. A line of the section that begins with the words `Motion check minimum`, after
+  the optional bullet, and does not match shape 2 in full cannot be parsed: that, or two such lines in
+  the section, is a bad-arguments exit (2) that names the file and the line(s). The summary says which
+  minimum was used and where it came from: `default`, or the file and line of the STYLE.md line.
+- **Rule:** the page is MOVING when the number of pairs whose score is equal to or above the minimum is
+  at least two thirds of the number of pairs, rounded up - with `-Frames` 3: 2 of the 2 pairs; 4 (the
+  default): 2 of 3; 5: 3 of 4; 6: 4 of 5; 7: 4 of 6. Otherwise it is STATIC.
+- **"STYLE.md declares motion":** the `## Motion` section of `docs\STYLE.md` has a `- Kind: <text>` line
+  (shape 1) whose text, trimmed and compared without regard to case, is neither `no motion` nor
+  `static` - the first is what `/design` writes for a static UI (R53). Motion is NOT declared when there
+  is no STYLE.md, no `## Motion` section, no `Kind` line, a `Kind` line that reads `no motion` or
+  `static`, or a `Kind` line still holding the template's placeholder - a text that begins with `<` and
+  ends with `>`. When motion is not declared the script still captures, reports every score and the
+  result, adds a note that says which of these cases applied, and exits 0.
+- **Reduced motion:** the score of the one pair of reduced-motion frames is computed as above and
+  reported beside the word `stops` when every reduced-motion pair - there is one - is below the minimum
+  in use, `still moves` when not (every reduced-motion pair of the spike scored 0). It is a REPORT and
+  never changes the exit code, whatever `## Motion` says about reduced motion: reading it against
+  STYLE.md is ux-agent's (R56) and the owner's. The summary also records whether the page saw the
+  emulation (`matchMedia("(prefers-reduced-motion: reduce)").matches`, spike).
+- **Exit codes** - five distinct numbers, and every path sets one explicitly:
+
+  | Code | Meaning |
+  |---|---|
+  | 0 | MOVING; or STATIC while STYLE.md does not declare motion (the output says which, and carries the note when motion is not declared) |
+  | 1 | STATIC, and STYLE.md declares motion |
+  | 2 | bad arguments: no `<url>`, a local file that does not exist, `-Frames` below 3, a `-Selector` that matches nothing or whose box is empty or off screen (spike), a `Motion check minimum` line that cannot be parsed, or two of them |
+  | 3 | no browser was found, or the one found could not be started |
+  | 4 | any other failure: the navigation, the protocol connection, a capture, the file system |
+
+- **What a caller does with the code** (`ux-agent` in `/build` step 2b, `qa-agent` at its acceptance of
+  the `[feel]` task, `/proto`): 0 with MOVING - the page moves; whether it is the chosen KIND of motion
+  is still ux-agent's reading of the contact sheet (P2) and the owner's sign-off (C9). 0 with MOVING and
+  the note that the `Kind` line reads `no motion` or `static` - the page moves where STYLE.md says it
+  does not: the exit code stays 0 and ux-agent reports P2. 1 - ux-agent
+  reports P1, a surface that STYLE.md says moves is static, and qa-agent fails the acceptance back to the
+  builder. 2 - the call was wrong; correct it and run again; it is not a result. 3 and 4 - the frames
+  could not be captured: the motion is UNVERIFIED. This is what "fail open" means here: the tool does not
+  call the page static, the caller does not treat it as a failed test and the build goes on; and it is
+  NEVER a pass - the caller writes UNVERIFIED with the tool's message, and the feel gate of C9 stands. No
+  code of this tool closes or waives a feel gate, 0 included.
+- **Outputs,** in `-Out` (by default `_tmp\motion-check\<timestamp>\` under `-ProjectDir`, created by
+  the run): one PNG per frame, `frame-00.png` to `frame-03.png` for the default four,
+  and the two reduced-motion frames, `frame-04-reduced.png` and `frame-05-reduced.png` (the index is
+  zero-based, two digits and runs on; spike); `contact-sheet.png`, all frames side by side in capture
+  order, each labelled with its index and its time, the reduced-motion ones marked as such;
+  and `summary.json` with the address, the frame count and the requested times, the score of every pair,
+  the reduced-motion pair's score and word, the minimum used and where it came from, whether STYLE.md
+  declares motion, the result (MOVING or STATIC), every note and warning, the exit code, and the
+  browser's path and version. The console gets the per-pair scores, the minimum, the result, every note
+  and warning, and the path of the contact sheet.
+- **Browser:** the Chrome DevTools Protocol against Edge, then Chrome, is the ONLY path - there is no
+  Playwright path and no other driver. `-Browser auto` (the default) looks for Microsoft Edge first,
+  then Google Chrome; `edge`
+  and `chrome` look for that one only; a path to an `.exe` is used as given. Nothing found, or a browser
+  that does not start: exit 3, and the message names what was looked for and the value of `-Browser`.
+  The browser runs with `--headless=new`, a debugging port it picks itself and a profile directory of
+  its own under the temp directory whose name starts with `dad-motion-` (spike).
+- **Invariant(s):** (i) ONE navigation per run; the only thing that changes between the frames is time,
+  and for the last two the reduced-motion emulation; (ii) every pixel is compared - no sampling; (iii) the
+  script never ends on an unhandled error: under `powershell -File` a throw exits 1, which would read as
+  "static", so everything runs inside a handler and every exit names its code; (iv) at start it sweeps
+  the browser processes an earlier, killed run left behind (the spike counted about 16 after one kill),
+  matched by the `dad-motion-` profile name on their command line and by nothing else - it never stops a
+  browser the user started; (v) at the end, on every path, it stops its own browser and removes its temp
+  profile; (vi) a failed `Page.navigate` is read from `errorText` in the reply, which is how the protocol
+  reports it, and is exit 4; (vii) `--virtual-time-budget` is never used - it drops the connection;
+  (viii) exit 0 never follows from a missing browser or a failed capture.
+- **Worked example.** The project is `D:\work\photo-cms`, and the command is run from another directory:
+  ```
+  dad motion-check http://localhost:5000/wall -ProjectDir D:\work\photo-cms
+  ```
+  Its `docs\STYLE.md` holds (the `| ` gutter is NOT part of the file):
+  ```
+  | ## Motion
+  | - Kind: parallax conveyor
+  ```
+  so motion is declared, the minimum is 0.05% from `default`, four frames are requested at 0, 1300,
+  2800 and 4500 ms after the 1000 ms settle, and the outputs land in a new directory under
+  `D:\work\photo-cms\_tmp\motion-check\`. The table is the spike's measured scores (Edge 158, 1280 x
+  720, tolerance 8, three runs each, pairs 1.5 s apart) under that default minimum and under an added
+  `- Motion check minimum: 2%` line:
+
+  | Page | Score of each pair | Minimum 0.05% (default) | Minimum 2% |
+  |---|---|---|---|
+  | static page | 0 | 0 of 3 pairs reach it: STATIC, exit 1 | STATIC, exit 1 |
+  | continuous drift | about 12% | 3 of 3: MOVING, exit 0 | 3 of 3: MOVING, exit 0 |
+  | slight sway in place | 0.08% to 0.13% | 3 of 3: MOVING, exit 0 | 0 of 3: STATIC, exit 1 |
+  | blinking 6 x 40 px bar | 0.026% | 0 of 3: STATIC, exit 1 | STATIC, exit 1 |
+  | random layout, one load | 0 | STATIC, exit 1 | STATIC, exit 1 |
+
+  Every reduced-motion pair scored 0 and reads `stops`. The third row is the incident: a sway in place
+  passes the default and fails the 2% that `/design` proposes where travel was chosen, so a slideshow
+  built for a "parallax conveyor" fails mechanically. The last row scored 19% between two SEPARATE loads,
+  which is why there is one. With the line `- Kind: no motion` (or `- Kind: Static`) instead, the static
+  page exits 0 and says STATIC with the note that motion is not declared, and the drifting page exits 0
+  and says MOVING with the note that the `Kind` line reads `no motion` - ux-agent reports that as P2.
+  With `- Kind: <the kind of motion>`, the template's line left as it was, every row exits 0 with its
+  scores and the note that the `Kind` line is still a placeholder. With `- Motion check minimum: 0.01%`
+  the line is ignored with a warning and the rows read as under the default; with
+  `- Motion check minimum: two percent`, or with two minimum lines, every row exits 2. With `-Frames 5`
+  there are 4 pairs and 3 must reach the minimum: a page whose pairs score 9%, 0, 0 and 0 (an on-load
+  transition that outlasted the settle) is STATIC, exit 1. `-Frames 2` exits 2. With no Edge and no
+  Chrome on the machine every row exits 3 and the caller writes UNVERIFIED.
+- **Edge cases (decided 2026-11-26 (human)):** `<timestamp>` in the default `-Out` is `yyyyMMdd-HHmmss`,
+  local time. An `-IntervalMs` below 400 is exit 2 (base - 200 ms must stay a real wait). Two `- Kind:`
+  lines in one `## Motion` section are exit 2, as two minimum lines are. A `-ProjectDir` that does not
+  exist is exit 2. ONLY the `- Kind:` line decides whether motion is declared: placeholders elsewhere in
+  the section change nothing.
+- **Out of scope:** judging the KIND of motion; comparing a frame with a reference image; a viewport
+  other than 1280 x 720; audio, hover and other input-driven motion; browsers other than Edge and Chrome;
+  macOS and Linux; closing, waiving or recording a feel gate (C9).
+
+### C9: R55 the feel gate - the tag, the sign-off, what close-unit refuses, what counts as reviewed
+- **Status: DECIDED 2026-11-26 (human).** Not yet implemented.
+- **Decision:** a task tagged `[feel]` is closed only by
+  `dad close-unit ... -FeelReviewed -FeelNote "<what I saw>"`, typed by the owner at a console. Every
+  other close of it is refused unless the unit is exempt (grades/feel-exempt.txt, below), and until the
+  sign-off it is an open human gate. `-FeelReviewed` is a NEW
+  flag; `-UxReviewed` / `-UxNote` and `-Playtested` / `-PlaytestNote` are unchanged and may be given on
+  the same command line. Two findings carry the tag `[feel]`; `[style]` keeps its one meaning.
+- **The tag:** `[feel]` stands in the task heading where `[e2e]`, `[human]` and `[ui]` stand - after
+  `T<id> - ` and before the title - and is recognised anywhere in the heading line, in any case
+  (`(?i)\[feel\]`), as `[e2e]` is; a task may carry it beside another tag. (The `| ` gutter is NOT part
+  of the file: without it this document's readers would take the example for a task.)
+  ```
+  | ### [ ] T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes   (Story S12)
+  ```
+  `taskmap-agent` writes it, when the task's acceptance is experiential - motion, animation, "looks
+  like", depth, mood - and gives a story whose Goal is experiential at least one such task, in any
+  project kind (R55). A re-run of `/taskmap` over an existing task map may add the tag to OPEN tasks
+  and never to a closed (ticked) one, and its report names every tag it added, by task id. ADDING the
+  tag is always allowed, to anyone; `/build` adds it itself in one case ("UNVERIFIED motion" below).
+  REMOVING it is the owner's alone: the agent prompts forbid an agent to delete a `[feel]` tag, and
+  `close-unit` refuses the close when one is gone ("A removed tag" below).
+- **What `/build` does with a `[feel]` unit, in this order:** (1) step 2, `ui-agent` builds it;
+  (2) step 2b, `ux-agent` reviews the surface and its motion on the frames of `dad motion-check` (R56,
+  C8), and its P1 and P2 go back to ui-agent; (3) step 3, `qa-agent` accepts the task, and that
+  acceptance runs `dad motion-check` (R57); (4) step 3b, `playtest-agent` - in ANY project kind, a TEDD
+  is not required - returns the look-and-feel protocol drawn from STYLE.md `## Motion`: what to watch
+  for, for how long, at what window sizes; (5) the orchestrator relays the protocol, the path of the
+  contact sheet and the COMPLETE sign-off command line for this unit (with `-UxReviewed` where step 2b
+  ran), and stops work on this unit - it does not run `close-unit` for it, with the flag or without;
+  (6) the owner looks and types the command in a terminal, or says what is wrong, and those words go
+  back to ui-agent.
+- **The sign-off:**
+  ```
+  dad close-unit -Id T12.3 -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"
+  ```
+  `-FeelNote` is REQUIRED with `-FeelReviewed`: without it, or with one that is empty or only spaces,
+  `close-unit` refuses, changes nothing and exits 1. The flag is CONSOLE-ONLY, by the same check as
+  `source-tier.ps1`: `[Console]::IsInputRedirected`, and when that cannot be read the input counts as
+  redirected. When the input is not a console, `close-unit` prints
+  `NOT closed: a feel sign-off is the owner's own look, and input is not a console.` and
+  `Run it yourself in a terminal:` followed by the command line, and exits 3 (the code `source-tier.ps1`
+  uses). Nothing is ticked, written, staged or committed then. No flag and no environment variable
+  reaches past the check. At a console the close runs as any close does - the build is verified, the
+  task is ticked, the commit is made - and adds the trailer. `-FeelReviewed` belongs to a `[feel]` TASK
+  and to nothing else: given with the id of a task whose heading does not carry the tag, or with a
+  story id, `close-unit` refuses with a message that says which of the two it is, changes nothing and
+  exits 1; a sign-off is never recorded for a unit that has no feel gate.
+- **The trailer:** one paragraph of the commit body, written by `close-unit` and by nothing else:
+  `Feel-reviewed: <note>`, where `<note>` is the text of `-FeelNote`. "A commit records a feel review"
+  means: a commit body has a line matching `(?im)^\s*Feel-reviewed:`.
+- **Without the flag:** a TASK close of a unit whose heading carries `[feel]` and whose id is not exempt
+  is REFUSED before anything is ticked or committed, with exit 1 as the other refusals of `close-unit`
+  have, and logged as they are. The message begins
+  `[close-unit] FEEL GATE - '<id>' is NOT closed. Nothing was ticked or committed.`, says that a person
+  has to look at this unit, gives the sign-off command line above with the unit's id, says that it must
+  be typed by the owner in a terminal, and tells an agent to stop and hand that line over. The unit stays
+  open. `-SkipVerify` does NOT skip this gate: it skips what it skips today, and a `[feel]` unit closed
+  with it and without the sign-off is refused in the same words.
+- **A removed tag:** at the close of a task, `close-unit` compares the task's heading in the working
+  copy of TASKS.md with the heading of the same task id in the committed version (HEAD). When the
+  committed heading carries `[feel]` and the working one does not, the close is REFUSED before anything
+  is ticked or committed, with exit 1, by a message that names the task and the removed `[feel]` tag
+  and says that only the owner removes it; `-SkipVerify` and `-FeelReviewed` do not change that. A task
+  that is not in the committed version has nothing to compare and is not refused by this check.
+- **A human gate:** an open `[feel]` task is one only a human can clear, from the moment it is tagged.
+  `doc-stats` treats it exactly as it treats an open `[human]` task today: `dad doc-stats -HumanGates`
+  lists it, and a story that is not DONE and whose every open task is `[human]` or `[feel]` is waiting
+  on a human gate and counts toward the `Human-gate WIP limit` of R46, at which `close-unit` refuses the
+  first task of a new story. An open `[feel]` task that is EXEMPT is not a human gate: it is not listed
+  as one and does not count toward the limit; `-HumanGates` lists it apart, as exempt, with its reason.
+- **`grades/feel-exempt.txt`:** the owner's file; the gate does not depend on its existence (a project
+  without it has no exemptions, and the gate applies wherever a task carries `[feel]`). One task id per
+  line with its reason, read as `grades\e2e-exempt.txt` is read: the id is the text before the first
+  `#`, trimmed; the reason is the text after it, trimmed; a blank line and a line that starts with `#`
+  are skipped. The reason is REQUIRED: a line with no `#`, or with nothing but spaces after it, exempts
+  nothing, and the gate applies to that id as if the line were not there.
+  ```
+  T12.3   # the wall shipped in 1.2 and the owner judged it then, before this gate existed
+  ```
+  `close-unit` closes an exempt `[feel]` unit without `-FeelReviewed` and prints a WARN that names the
+  unit and quotes the reason and says that no feel review is recorded; it writes no `Feel-reviewed:`
+  trailer. An exemption an agent wrote cannot be told from the owner's own edit, so nothing tries to:
+  the agent prompts forbid an agent to write this file, and every exemption is put in front of the
+  owner instead - the id WITH its reason is printed at every close of that unit, by
+  `dad doc-stats -HumanGates`, in the first `[feel]` finding below, and in the end-of-scope report of
+  `/build`.
+- **The two `[feel]` findings** of `doc-stats -Findings`, both WARNs that block nothing:
+  1. NO RECORDED FEEL REVIEW - TASKS.md has at least one CLOSED (ticked) task whose heading carries
+     `[feel]`, whose id is not exempt, and for which no commit records a feel review: no commit whose
+     subject begins with `<id>: ` has the trailer above in its body. It says so once, as `[ux]` and
+     `[playtest]` do, names those task ids and names `-FeelReviewed`. Open `[feel]` tasks are not its
+     business - they are human gates. The finding lists every exempt id with its reason.
+  2. A CONTRACT PINS ANIMATION PARAMETERS (R54) - a line under a `### C<n>:` or `#### C<n><letter>:`
+     heading of the design's `## Contracts` section, fenced code blocks INCLUDED, matches one of the
+     shapes below; one finding per contract, naming the contract's id, the line number and the matched
+     text. A contract that carries the owner's line (R54) is SKIPPED and listed by id as pinned by the
+     owner, with the date: "the owner asked explicitly" is that line and nothing else, a bullet of the
+     contract of the form `Feel pinned by the owner <YYYY-MM-DD>: <what was asked>`, read with
+     `(?m)^\s*[-*+]\s*Feel pinned by the owner (\d{4}-\d{2}-\d{2}):\s*\S`, and written by
+     architect-agent only, with the owner's own words after the colon. (Shown with the `| ` gutter,
+     which is NOT part of the line - without it this contract would read as pinned by the owner.)
+     ```
+     | - Feel pinned by the owner 2026-11-26: drift each photo by the formula I gave, do not retune it
+     ```
+     The shapes are a LIST, deliberately short, of what an animation parameter looks like when it
+     is written down; the bare words (keyframes, easing, drift, offset, animation, transition) and plain
+     numbers with a unit never match, so a contract may name them, as this one and C8 do:
+     ```
+     @keyframes\s+[\w-]+\s*\{
+     (cubic-bezier|steps)\(\s*[\d.]
+     (?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b
+     (?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]
+     ```
+     In words: a keyframes at-rule with its name and opening brace; an easing function with its first
+     argument; a CSS animation or transition declaration that carries a duration; an offset or drift
+     variable assigned an arithmetic expression (the formula quoted in R54 is one). None of the four
+     matches its own pattern text, and the suite runs the finding over the kit's OWN design and expects
+     no such finding. Exact timings and layout coordinates written as prose are NOT matched - they
+     cannot be told from a behavioural limit such as "appears within 1 s" - and stay the business of
+     architect-agent's prompt (R54).
+- **UNVERIFIED motion:** when `ux-agent` or `qa-agent` reports the motion of a `[feel]` unit UNVERIFIED
+  (C8, codes 3 and 4, or no frames at all), nothing about the gate changes and nothing can waive it: the
+  orchestrator passes the word UNVERIFIED and the tool's message to the owner with the protocol, and the
+  unit stays open until the console sign-off. When `ux-agent` reports the motion UNVERIFIED on a unit
+  that is NOT tagged, `/build` itself writes `[feel]` into that task's heading in TASKS.md - in the
+  place "The tag" gives - and says in its output that it did and why; from then on the unit is a
+  `[feel]` unit in every respect, the gate included.
+- **Standing answers and unattended runs:** a standing answer ("take your recommended option") is given
+  to a model, and a model's input is never a console, so it cannot satisfy the gate; nothing else is
+  needed to exclude it. A `/build` run that reaches its end of scope with open `[feel]` tasks lists
+  them in its end-of-scope report - the `[feel]` lines of `dad doc-stats -HumanGates`, each with its
+  sign-off command line - and every exempt id with its reason.
+- **Invariant(s):** (i) a `Feel-reviewed:` trailer exists only where `close-unit` ran with
+  `-FeelReviewed` on a console, for a task whose heading carries `[feel]`; (ii) a refused close leaves
+  TASKS.md, STORIES.md, the index and the git history as they were; (iii) a `[feel]` task is ticked by
+  a sign-off or by an exemption with a reason, and by nothing else - `-SkipVerify` included; (iv) no
+  result of `dad motion-check`, of ux-agent or of playtest-agent closes a feel unit; (v) `-UxReviewed`
+  and `-Playtested` behave as before, in a project with `[feel]` tasks and in one without; (vi) no
+  agent removes a `[feel]` tag or writes `grades/feel-exempt.txt`, and no closed task is tagged
+  afterwards by `/taskmap`.
+- **Worked example.** Story S12 of a general project (no TEDD) has three tasks; T12.1 and T12.2 are
+  ticked, and TASKS.md holds:
+  ```
+  | ### [ ] T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes   (Story S12)
+  ```
+  `/build` has built it, ux-agent has reviewed it on a contact sheet, qa-agent's acceptance ran
+  `dad motion-check` (exit 0), and playtest-agent returned its protocol. An agent that now runs
+  `dad close-unit -Id T12.3 -Title "photo wall drift"` gets, with exit 1 and nothing ticked or committed:
+  ```
+  [close-unit] FEEL GATE - 'T12.3' is NOT closed. Nothing was ticked or committed.
+  ```
+  followed by the sign-off line and the instruction to hand it to the owner. The same agent trying
+  `dad close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine"` gets, with
+  exit 3 and nothing ticked or committed:
+  ```
+  NOT closed: a feel sign-off is the owner's own look, and input is not a console.
+  Run it yourself in a terminal:  dad close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine"
+  ```
+  `dad doc-stats -HumanGates`, in a project whose CLAUDE.md says `- Human-gate WIP limit: 3`, prints:
+  ```
+  == human gates: D:\work\photo-cms ==
+    [ ] * T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes   (Story S12)
+
+    1 open human task(s). * = the ONLY thing its story is waiting for (1 stor(y/ies): S12).
+    limit (CLAUDE.md 'Human-gate WIP limit'): 3
+  ```
+  The owner watches the page for a minute at two window sizes, as the protocol says, and types in a
+  terminal:
+  ```
+  dad close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "far photos drift slower than near ones; new upload develops in; reduced motion holds still"
+  ```
+  The task is ticked, S12 rolls up, and the commit `T12.3: photo wall drift` carries in its body the
+  paragraph:
+  ```
+  Feel-reviewed: far photos drift slower than near ones; new upload develops in; reduced motion holds still
+  ```
+  `dad doc-stats -HumanGates` then prints `  none open.` and the limit line, and the first `[feel]`
+  finding is gone. Counter-example that MUST refuse: the unattended run whose standing answer was "take
+  your recommended option" reaches T12.3 - both closes above are refused, T12.3 stays open, and the
+  end-of-scope report lists it with its sign-off line.
+  Four more refusals and non-refusals, each starting again from the open T12.3 above.
+  (a) The tag removed: an agent edits the heading to
+  `[ ] T12.3 - the photo wall drifts as STYLE.md Motion describes   (Story S12)` and runs
+  `dad close-unit -Id T12.3 -Title "photo wall drift"`, with `-SkipVerify` or without: HEAD's heading
+  of T12.3 carries `[feel]` and the working one does not, so the close is refused with exit 1, the
+  message names T12.3 and the removed `[feel]` tag, and nothing is ticked or committed.
+  (b) The flag where there is no gate: the owner, at a console, types
+  `dad close-unit -Id T12.2 -Title "photo store" -FeelReviewed -FeelNote "fine"` - T12.2's heading has
+  no `[feel]` - or the same with `-Id S12`: each is refused with exit 1 and a message that says the
+  flag is for a `[feel]` task; no trailer is written.
+  (c) An exemption: `grades/feel-exempt.txt` holds the line
+  `T12.3   # the wall shipped in 1.2 and the owner judged it then, before this gate existed`. Then
+  `dad doc-stats -HumanGates` does not list T12.3 as a human gate, S12 does not count toward the limit,
+  and T12.3 is listed as exempt with the reason `the wall shipped in 1.2 and the owner judged it then,
+  before this gate existed`; `dad close-unit -Id T12.3 -Title "photo wall drift"` closes it, prints
+  the WARN that names T12.3, quotes that reason and says no feel review is recorded, and writes no
+  trailer; the first finding does not name T12.3 as unreviewed and lists it with its reason. Had the
+  line been `T12.3` alone, or `T12.3   #`, it would exempt nothing and the close would be refused as at
+  the top of this example.
+  (d) A tag added: in story S13, ux-agent reports the motion of the untagged T13.1 UNVERIFIED (C8 exit
+  3, no browser). `/build` rewrites the heading, says that it tagged T13.1 `[feel]` because its motion
+  is UNVERIFIED, and T13.1 is from then on refused without the sign-off:
+  ```
+  | ### [ ] T13.1 - the upload tile develops in   (Story S13)
+  | ### [ ] T13.1 - [feel] the upload tile develops in   (Story S13)
+  ```
+  A later `/taskmap` re-run finds the open T13.2 and the ticked T12.1 experiential: it tags T13.2,
+  leaves T12.1 as it is, and its report says `[feel]` was added to T13.2.
+- **Edge cases (decided 2026-11-26 (human)):** `-FeelReviewed` typed for an untagged task or for a story
+  id is refused FIRST, with exit 1, whether or not the input is a console - the order of the change flow
+  (C7): every refusal comes before the console check. Exemptions have their OWN `[feel]` line in
+  `doc-stats -Findings`, printed whenever `grades/feel-exempt.txt` exempts at least one task, also when
+  no closed task lacks a review. `close-unit` compares a heading with the last commit; `doc-stats`
+  ADDITIONALLY reports, as a `[feel]` line, a task whose heading carried `[feel]` in any earlier commit
+  of the task map and does not carry it now, so a removal that was committed first is still seen. The
+  two bans - removing a `[feel]` tag, adding an exemption - are written into the prompts of the agents
+  that write the task map or close units (dev-agent, qa-agent, ui-agent, hygiene-agent, taskmap-agent)
+  and into `/build`. A contract "pinned by the owner" is listed as an informational line, not a WARN.
+- **Out of scope:** judging the feel - that is the person's; changing `-UxReviewed`, `-Playtested`, the
+  `[ux]` and `[playtest]` findings or the playtest of an experience project; a sign-off given in chat, in
+  a file or by a standing answer; a blocking form of either finding.
+
+### C10: R58 agent model pins - the table in models.json, what install writes, per mode
+- **Status: DECIDED 2026-11-26 (human).** Not yet implemented.
+- **Decision:** `models.json` holds ONE table, agent -> alias. `install.ps1`, after it has copied the
+  agent files from `global\agents\` into the Claude Code profile (`%USERPROFILE%\.claude\agents\`),
+  writes one `model: <cloud id>` line into the frontmatter of every installed copy the table names
+  when the mode is Cloud or Hybrid, and leaves every installed copy WITHOUT a `model:` line when the
+  mode is Local. The files under `global\agents\` in the repository are read and never written.
+- **The table:** a top-level object `agentModels` in `models.json`. The key is the agent's name - the
+  `name:` of its file, which is the file name without `.md`; the value is the `alias` of one entry of
+  the `models` list, never a model id. The key name is camelCase with no prefix, as the file's other
+  top-level keys are (`embedModel`, `smallFastModel`, `cloudSmallFast`), and a string
+  `_agentModelsComment` beside it says who reads the table, as `_cloudComment` and `_retiredComment` do
+  for theirs. The complete table is the 18 agents of R58. An agent that is ABSENT from the table gets
+  no pin: its installed copy has no `model:` line in any mode. A value that is not the `alias` of an
+  entry of `models` is an install ERROR that names the agent and the alias.
+- **The line written:** exactly `model: <cloud id>` - the key, a colon, one space, then the `cloud`
+  value of the `models` entry whose `alias` is the table's value, and nothing after it. Its place is
+  given by rule, not by line number: the frontmatter is the lines between the file's first line, `---`,
+  and the next line that is `---`; the `model:` line is the LAST line of the frontmatter, directly
+  above the closing `---` (every kit agent file has `name:`, `description:`, `tools:` in that order, so
+  it follows `tools:`). A frontmatter line that already begins with `model:` is REPLACED by it, so an
+  installed copy never holds two. Nothing below the closing `---` is read for this or changed. The
+  file stays ASCII with no BOM, and the new line ends as the other frontmatter lines of that file end
+  (CRLF or LF, as found).
+- **Per mode** - the mode is the one the install resolved and prints, whether a switch gave it or not:
+
+  | Mode | Installed copy of an agent in the table | Installed copy of an agent not in it |
+  |---|---|---|
+  | Cloud | one `model: <cloud id>` line | no `model:` line |
+  | Hybrid | the same line as in Cloud | no `model:` line |
+  | Local | no `model:` line | no `model:` line |
+
+  An install that CHANGES the mode leaves the copies as that table says for the new mode: a line left
+  by an earlier Cloud or Hybrid install is removed by a Local install, and a Local install followed by
+  a Cloud one pins again. There is no switch that pins in Local.
+- **Idempotence:** a second install of the same mode from the same kit changes no byte of any
+  installed agent file.
+- **Who else touches the pins:** `dad doctor` REPORTS them (its wording is in "Open"). `use-model`
+  neither reads the table nor writes a `model:` line: changing the model of the conversation changes
+  no pin. Copies of the agent files made for Copilot CLI - C5b names `%USERPROFILE%\.copilot\agents\`
+  and a project's `.github\agents\` - never get a `model:` line from this contract, and
+  `install.ps1 -CopilotCli` changes nothing about the pins (unmeasured there, R37c).
+- **Invariant(s):** (i) no file under `global\agents\` is modified by an install, and none carries a
+  model id; (ii) an installed copy holds at most one `model:` line, inside its frontmatter; (iii) in
+  Local no installed copy of a kit agent holds one; (iv) every id written is the `cloud` value of a
+  `models` entry at the time of the install - the table itself holds aliases only; (v) apart from that
+  one line, an installed copy is what the install wrote before this contract.
+- **Worked example.** `models.json` holds, among its `models`, `dev` with `"cloud": "claude-sonnet-5-5"`,
+  `quality` with `"cloud": "claude-fable-5-2"` and `fast` with `"cloud": "claude-haiku-5-5"`, and this
+  excerpt of the table:
+  ```
+  "agentModels": {
+    "architect-agent": "quality",
+    "dev-agent": "dev",
+    "doc-researcher": "fast"
+  }
+  ```
+  `global\agents\dev-agent.md` begins, and after every install still begins (the two long lines are
+  shortened here):
+  ```
+  ---
+  name: dev-agent
+  description: Implements ONE self-contained story in the project's language/stack, ...
+  tools: Read, Write, Edit, Grep, Bash, mcp__local-tools__search_datasheets, ...
+  ---
+  ```
+  After `install.ps1 -Cloud`, `%USERPROFILE%\.claude\agents\dev-agent.md` begins:
+  ```
+  ---
+  name: dev-agent
+  description: Implements ONE self-contained story in the project's language/stack, ...
+  tools: Read, Write, Edit, Grep, Bash, mcp__local-tools__search_datasheets, ...
+  model: claude-sonnet-5-5
+  ---
+  ```
+  and the installed `architect-agent.md` carries `model: claude-fable-5-2`, `doc-researcher.md`
+  `model: claude-haiku-5-5`. `install.ps1 -Hybrid` gives the same three lines. Running
+  `install.ps1 -Cloud` again changes no byte. After `install.ps1 -Local` the installed `dev-agent.md`
+  begins as the repository's file does - the five lines of the first block above, no `model:` line -
+  and so do the other two. Counter-example that MUST fail: with
+  `"qa-agent": "sonnet"` in the table the install reports an error that names `qa-agent` and `sonnet`,
+  because no `models` entry has that alias; `"qa-agent": "claude-sonnet-5-5"` fails the same way - a
+  model id is not an alias.
+- **Edge cases (decided 2026-11-26 (human)):** `dad doctor` prints ONE summary line for the pins (how
+  many agents are pinned, and the mode) and a WARN naming every installed agent whose `model:` line
+  disagrees with the table and the mode, with "re-run install.cmd". A table key for which
+  `global\agents\` has no file is an install WARN and the install goes on. An alias that is not in
+  `models`, or whose `cloud` value is missing or empty, is an install ERROR naming it; the whole table
+  is checked BEFORE any agent file is written, so an error leaves every installed copy as it was. If
+  the first task's real run does not confirm the documented behaviour (the field, the precedence), the
+  story STOPS there and goes back to the owner - nothing is built on an unconfirmed harness behaviour
+  (R37c). `uninstall.ps1` needs nothing new: it removes the installed agent files whole.
+- **Out of scope:** pins in Local; a per-project override of the table; pinning the model of the
+  conversation itself; agent files the kit did not install; the Copilot CLI copies; the choice of
+  which alias suits which agent beyond the table of R58.
 
 ## Components
 ### local-tools (C# MCP server)
