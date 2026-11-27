@@ -40,11 +40,18 @@
 - Estimate given to the owner on 2026-11-26: about 24 hours of loop time to 0.63.0 feature complete,
   0.64.0 about 20-24 hours more plus the owner's sign-offs. Re-estimate after S53 closes with measured
   per-task times.
-- Which model for what (the owner's plan): Sonnet for dev, qa and hygiene work; Opus (or better) for
-  grading, stories, task maps and anything that pins a contract. Until S58 is installed every agent
-  inherits the conversation's model.
+- Which model for what (the owner, 2026-11-27): run the conversation on Opus 5.5 - the owner is moving off
+  Fable because of its usage limits. Until S58 is installed no agent file carries a pin, so the
+  orchestrator passes the per-call model override when it spawns agents: Sonnet for dev-agent, qa-agent
+  and hygiene-agent; no override (Opus, inherited) for grade-agent, scribe-agent, taskmap-agent and
+  architect-agent. After S58 is installed the pins do this by themselves.
 
 ## Issues & blockers (dated; clear them when resolved)
+- 2026-11-27: R58 / C10 put architect, taskmap, grade, security and codebase-analyst on the `quality`
+  alias, which models.json resolves to Fable 5.2 in Cloud mode - so once S58 is installed every story
+  close would grade on Fable, against the owner's wish to stay off it. Needs the owner's decision BEFORE
+  T58.2 writes the table: move those agents to another alias (R58 names the groups, so that is a design
+  change) or change the `quality` alias's cloud id in models.json. [human]
 - 2026-11-26: four points the task map raised, in docs/TASKS.md Open questions (none blocks a task; each
   task says which way it went): the exit code for a mistyped `dad motion-check` parameter (tasks use 2);
   S63 AC9 says two waiting stories at a limit of 2 refuse, the script refuses only above the limit (the
