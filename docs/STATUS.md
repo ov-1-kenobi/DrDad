@@ -7,94 +7,96 @@
 - Narrative sections below last refreshed (/audit status): 2026-11-26; units closed since: 1
 
 ## Done (recent, newest first)
-- 2026-11-26 DESIGN amended and re-locked twice on the owner's approval: 588a145 (R49-R52, C7 - the 17
-  questions and 12 follow-ups) and 60d385f (R53-R58, C8-C10 added; R6 clause; the six task-map points).
-  Every decision is recorded in docs/TASKS.md, Open questions, in the RESOLVED entries dated 2026-11-26.
-- 2026-11-26 S36 closed (A, iteration 2): 60d86d7 T36.1, 190c591 T36.2, 1b1531d story close; full suite
-  385 ran, 0 failed.
-- 2026-11-26 S53-S57 rewritten to the decided behaviour (d8d32b1) and sharded into T53.1-T57.5, 21 tasks,
-  shared code in change-lib.ps1 (b5c2433). T46.25 written (14a2b6f).
+- 2026-11-26 T46.25 closed (fd44fc2): `test-kit.ps1 -Only <regex>`; this repo's CLAUDE.md has a
+  `Fast test:` (22 cases, about 30 s, run by close-unit on every task close) and a validation gate that
+  reads "filtered per task, full at story close and release". Full suite at that point: 390 passed,
+  0 failed, 1 skipped (dev's run).
+- 2026-11-26 Task map for everything planned (f9b9159): S58 -> T58.1-T58.7, S59-S65 -> 24 tasks; the
+  change-flow tasks T53.1-T57.5 brought in line with the six points pinned the same day.
+- 2026-11-26 Stories (200a1fa): S58 (agent model pins, R58 / C10, release 0.63.0) and S59-S65 (release
+  0.64.0, motion and feel, R53-R57 / C8 / C9); S53-S57 updated.
+- 2026-11-26 DESIGN amended and re-locked twice on the owner's approval: 588a145 (R49-R52, C7) and
+  60d385f (R53-R58, C8-C10 added; R6 clause; the six task-map points). Every decision is recorded in
+  docs/TASKS.md, Open questions, in the RESOLVED entries dated 2026-11-26.
+- 2026-11-26 S36 closed (A, iteration 2): 60d86d7, 190c591, 1b1531d.
 - 2026-11-25 S35 closed (573ac39); kit 0.62.0 "truth pass"; S47-S52. Record: CHANGELOG.md.
 - Earlier: see CHANGELOG.md and grades/S<n>_GRADE.md.
 
 ## In progress / next ready
-- HANDOFF 2026-11-26: the session that did the work above ended on a model limit. Two agents were running
-  when this was written and their work may be in the tree UNCOMMITTED - check `git status` and `git diff`
-  FIRST:
-  1. dev-agent on T46.25 (test-kit.ps1 `-Only`, this repo's CLAUDE.md `Fast test:` and validation gate,
-     README / GUIDE / CHEATSHEET, CHANGELOG). If the diff looks complete: run the new cases filtered, the
-     build, then the FULL suite once (this task changes the harness), send it through qa-agent, then
-     `./dad.cmd close-unit -Id T46.25 -Title "..."`. If it is half done: give the task and the diff to a
-     fresh dev-agent. Never hand-reconstruct a mangled file; restore from git.
-  2. scribe-agent on docs/STORIES.md: (a) small edits to S53-S57 for the six task-map points, (b) S58
-     (R58 / C10, agent model pins), (c) the 0.64.0 stories (R53-R57, C8, C9), expected S59 onward. If
-     STORIES.md is modified: check it (`./dad.cmd doc-stats -Findings` must show no new [design], [scribe]
-     or Security-review finding; ASCII; LF), then commit it as `stories: ...`. If (b) or (c) is missing,
-     run `/stories` for it (the brief is in the design: R53-R58, C8-C10, and the RESOLVED entries).
-- THEN, in this order (the owner's order):
-  1. `/taskmap` for S58 and for the 0.64.0 stories; in the same run bring these existing tasks in line with
-     the six task-map points (RESOLVED entry "the six task-map points"): T53.1 (Impact forms), T53.3
-     (refuse a design that is not LOCKED, with a case), T54.1 and T55.1 (two more validity rules), T54.3 /
-     T55.2 / T55.3 (insert position), T56.3 (five places, not four), T56.4 (every template with a mode
-     list), T57.3 (read docs/archive too).
-  2. BUILD: T46.25 first, then S58 (model pins - so later agents run on the pinned models; its first
-     task is a real-run confirmation that needs the owner or a real Claude Code run), then S53, S54, S55,
-     S56, S57 (release 0.63.0), then the 0.64.0 stories. S37 and the rest of S46 come after.
-- Estimate given to the owner on 2026-11-26: about 24 hours of loop time to 0.63.0 feature complete with
-  filtered per-task runs; 0.64.0 about 20-24 hours more plus the owner's console sign-offs. Re-estimate
-  after S53 closes.
-- Which model for what (the owner's plan): Sonnet for dev, qa, hygiene work; Opus (or better) for
-  stories, task maps, grading and anything that pins a contract.
+- Nothing mid-flight. The tree was clean at this handoff apart from grades/gates-log.jsonl (an append-only
+  gate log; close-unit commits it).
+- BUILD ORDER (the owner's; `doc-stats` names T37.1 as "next" because it walks the list top-down - the
+  owner's order below wins):
+  1. S58 - agent model pins (release 0.63.0). T58.1 is the OWNER's: a real Claude Code run that confirms
+     an agent file's `model:` line decides which model answers. T58.2 to T58.6 can be built without it;
+     T58.7 and the story close cannot, and a NO from T58.1 stops the story.
+  2. S53, S54, S55, S56, S57 - the change flow (`/change`, `dad change-impact`, `dad change-apply`);
+     T57.5 sets the 0.63.0 release date.
+  3. S59 to S65 - release 0.64.0, motion and feel. T59.1 opens the release and STOPS if
+     `## 0.63.0 - in progress` is still open. T65.2 is the OWNER's verification run with a console
+     sign-off; the release cannot finish unattended, by design (R55, C9).
+  4. S37 and the rest of S46 afterwards.
+- 72 tasks open, 166 of 238 done; 49 of 65 stories done.
+- Estimate given to the owner on 2026-11-26: about 24 hours of loop time to 0.63.0 feature complete,
+  0.64.0 about 20-24 hours more plus the owner's sign-offs. Re-estimate after S53 closes with measured
+  per-task times.
+- Which model for what (the owner's plan): Sonnet for dev, qa and hygiene work; Opus (or better) for
+  grading, stories, task maps and anything that pins a contract. Until S58 is installed every agent
+  inherits the conversation's model.
 
 ## Issues & blockers (dated; clear them when resolved)
+- 2026-11-26: four points the task map raised, in docs/TASKS.md Open questions (none blocks a task; each
+  task says which way it went): the exit code for a mistyped `dad motion-check` parameter (tasks use 2);
+  S63 AC9 says two waiting stories at a limit of 2 refuse, the script refuses only above the limit (the
+  task follows the script); S63 AC3's "reads no environment variable" wording; three narrow readings of
+  C9. [human]
+- 2026-11-26: TASKS.md is 534 KB; `./dad.cmd archive-tasks -AllDone -DryRun` shows what can move out.
+  [taskmap]
 - 2026-11-26: the installed copy (D:\Tools\DrDad) is older than the repo; `dad` on PATH runs the INSTALLED
   scripts. In this repo call `./dad.cmd`. Re-run install.cmd after the next change under global\. [human]
 - 2026-11-26: Ollama was started on the owner's machine by T36.1's `ollama list` snapshot and may still
   be running; no model was pulled or changed. Quit it from the tray if unwanted. [human]
 - 2026-11-26: `doc-stats -Findings` reports T35.2 as "ticked by a doc-only commit": a known false finding,
   filed as T46.24. [dev]
-- 2026-11-26: S58's first task and every 0.64.0 feel sign-off need a PERSON (a real Claude Code run; a
-  console). The 0.64.0 release cannot finish unattended, by design (R55, C9). [human]
 - 2026-11-25: this repo's CLAUDE.md has no `Human-gate WIP limit` line; nothing is enforced. [human]
 - 2026-11-25: DESIGN C3b has no per-gate table row for `status-guard` or `proto-check`. Not done at the
-  unlocks of 2026-11-26 (out of their approved scope); needs the owner at a later unlock. [design]
+  unlocks of 2026-11-26 (outside their approved scope); needs the owner at a later unlock. [design]
 - 2026-11-25: T46.20 holds 28 small defects found during 0.62.0; T46.19 - about twenty scripts still
   resolve the project path with Resolve-Path. Add to T46.20: two low-priority S36 test tightenings from
-  grades/S36_GRADE.md suggestion 5 (TEMP prefix compared without a trailing separator; one message
-  check). [dev]
-- 2026-10-03: AC boxes are unticked across DONE stories (S3-S23, S29 AC3, and now S35, S36); the tick
-  policy is the owner's open decision. [human]
+  grades/S36_GRADE.md suggestion 5. [dev]
+- 2026-10-03: AC boxes are unticked across DONE stories (S3-S23, S29 AC3, S35, S36); the tick policy is
+  the owner's open decision. [human]
 - 2026-10-03: new-project.ps1 still writes CRLF for a fresh stamp and .gitignore. [human]
 - 2026-10-01: R39 Copilot MCP parity BLOCKED on a consented human-attended measurement (C5a, C5b);
   `${DAD_HOME}` expansion UNMEASURED (T46.6). [human]
-- WAITS-FOR-HUMAN tasks: T37.4, T46.6, T46.13, T46.17, T51.3.
+- WAITS-FOR-HUMAN tasks: T37.4, T46.6, T46.13, T46.17, T51.3, T58.1, T65.2.
 
 ## Notes for the next session
-- TEST POLICY (owner, 2026-11-26; T46.25 makes it part of the kit): per TASK, dev and qa run only the
-  cases the change touches; the FULL suite (385 cases, about 16 minutes) is the regression check at the
-  story roll-up, at the story-level close and before a release. Do not brief dev or qa to run the full
-  suite on every task. Until T46.25 lands there is no `-Only` switch: use the scratch helper
-  `_tmp\run-cases.ps1 -Only "<regex>"` (it runs a filtered temp copy with -SkipBuild).
-- Every story close sweeps `_tmp\` files older than an hour, the owner's two documents and the scratch
-  helper included. Before a story close copy `_tmp\*` out; a current copy is in
-  D:\projects\DrDad-owner-files\_tmp-backup\. Restore after the close.
+- TEST POLICY (CLAUDE.md "Validation gate", owner's decision of 2026-11-26): per TASK, dev and qa run only
+  the cases the change touches - `.\test-kit.ps1 -SkipBuild -Only "<regex>"` (the new tasks name their
+  pattern; cases carry the story id). The FULL suite (390 cases, about 17 minutes) runs at the story
+  roll-up, at the story-level close and before a release; close-unit runs it there itself. Do not brief
+  dev or qa to run the full suite on a task. A change to the suite's own harness is the exception.
+- Every story close sweeps `_tmp\` files older than an hour, the owner's two documents included. Before a
+  story close copy `_tmp\*` out (a copy is in D:\projects\DrDad-owner-files\_tmp-backup\); restore after.
 - Outside the repo, in D:\projects\DrDad-owner-files\: the owner's prompt for 0.64.0
   (NEXT-RELEASE-PROMPT-motion-feel-2026-11-26.md), the decisions file beside it, the capture spike with its
-  measurements (motion-spike\ - reference for C8, not code to copy blindly), the S36 by-hand evidence
-  (S36-evidence\).
+  measurements (motion-spike\ - reference for C8, not code to copy blindly), the S36 by-hand evidence.
 - The 0.64.0 CHANGELOG entry must record the incident of 2026-11-24 with its numbers, from the owner's
-  prompt, unchanged. The first 0.64.0 story bumps VERSION and opens `## 0.64.0 - in progress`.
-- CHANGELOG is written as the release is built: S58 and T46.25 add their paragraphs under
-  `## 0.63.0 - in progress`; S57's last task sets the date.
-- Do not run two suite runs in the same tree at once, and do not edit kit files while a full run is
-  going. Send suite output to %TEMP%, never to `_tmp\`.
+  prompt, unchanged (T59.1).
+- CHANGELOG is written as the release is built: each story adds its paragraph under the open heading.
+- Do not run two suite runs in the same tree at once, filtered ones included, and do not edit kit files
+  while a full run is going. Send suite output to %TEMP%, never to `_tmp\`.
 - Agents: write script files with the Write tool, not bash heredocs (apostrophes break them); `python` on
   PATH is a Store stub; never run install.ps1 outside the sandbox seam; never run the real `ollama`.
 - The security-keyword check counts six words in DESIGN.md and STORIES.md (the waiver was confirmed at
   145 hits). New text there avoids them: say "the conversation", "the run", "whole word", "sign-off".
 - `doc-stats` reports a contract id cited in STORIES.md or TASKS.md that DESIGN.md does not pin (the
-  design has C1-C10): fixture ids in stories and tasks must be ids the design has, or be described
-  without writing the id.
+  design has C1-C10): fixture ids must be ids the design has, or be described without writing the id. It
+  also reads `T58.2-T58.6` in the Build order as an id: write ranges as "T58.2 to T58.6".
+- The stories S58, S61 and S63 still carry an "OPEN QUESTION" marker in their Dev notes; all three are
+  answered (TASKS.md Open questions, RESOLVED entry "the three open questions") and the tasks follow the
+  answers. Have `/stories` remove the markers when those stories are next touched.
 - docs/TASKS.md is large: Grep it or read by offset. Finished task bodies are in docs/archive/TASKS-S<n>.md.
 - This narrative was composed by the orchestrator at the handoff, not by librarian-agent; run
   `/audit status` at the end of the next build scope to replace it.
