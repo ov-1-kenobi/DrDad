@@ -104,7 +104,7 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `doc-stats.cmd -HumanGates`                    | every open task only a human can do, as one checklist (and the WIP limit: `- Human-gate WIP limit: N` in CLAUDE.md - an upgrade adds it at 10 when the project has none; write `off` instead of a number to decline) |
 | `grade-trends.cmd [-RecordRetro -Note "..."]`  | grade trends + suggestions recurring on 3+ cards; `-RecordRetro` is the last step of /retro |
 | `dad-doctor.cmd -PrunePermissions`             | list broad and one-off allow rules, ask, back up, remove (refuses when not at a console) |
-| `test-kit.cmd`                                 | run the kit's own test suite - the validation gate after any kit change |
+| `test-kit.cmd [-Only <regex>]`                 | run the kit's own test suite - the validation gate after any kit change; `-Only <regex>` runs just the cases whose name matches |
 | `dad proto-check -Title "<topic>"`             | the one check a `/proto` pass ends on: build, then `Fast test:` (else `Test:`), commit `proto: <topic>`. Green = build and tests ran; yellow = the tests exited clean with no test count, or the project has no test command; it still commits and says so; red = nothing committed |
 | `dad-guard.cmd -Check` / `-Ack`             | stop guard: would a turn be blocked for unverified code? / accept it anyway |
 | `scan-secrets.cmd [-Path x \| -Staged]`        | scan for credentials (also installed as each project's pre-commit hook) |

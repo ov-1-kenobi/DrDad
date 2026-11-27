@@ -53,18 +53,44 @@ plan mode to run these commands - execute their steps directly; if you land in p
   close if the suite exits non-zero, and also if it reports ZERO tests (a green run of nothing verifies
   nothing). It runs the full suite deliberately, NOT `-SkipBuild`: the skip drops the MCP-server cases,
   which are the ones a C# change is most likely to break.
+- Fast test: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "all \.ps1 parse|if-EXPRESSION|variable is READ|config JSON parses|ASCII-only|line endings are consistent|VERSION is semver|version banner matches|placeholder preserved in ALL|uninstall\.ps1 lists every|frontmatter|referenced by a command exists|name the Task tool|shadows a|command echo matches|every \.ps1 has a \.cmd wrapper|models\.json is valid|Modelfiles remain|default model matches the manifest"`
+  -> the kit's quick static checks, parsed by `Get-ClaudeCommand 'Fast test'`: close-unit runs this on
+  EVERY task close and refuses the close if a case fails or if the pattern selects nothing. 22 cases
+  in about 30 seconds through close-unit's own runner (measured 2026-11-26): PowerShell parse, the two parse-clean-but-broken
+  shapes (an if-expression across lines, a variable read but never assigned), config JSON, ASCII-only
+  text, line endings, VERSION / CHANGELOG / README banner, the dev-path placeholder, and the inventory
+  cases (uninstall lists, agent and command frontmatter, agents a command names, the Task tool, built-in
+  name clashes, install's command echo, `.cmd` wrappers, the model manifest). The pattern is a regex over
+  case NAMES (`-Only`, case-insensitive): renaming one of these cases takes it out of the Fast test
+  silently, so change the pattern in the same commit. It is one line on purpose - the parser reads the
+  command up to the closing backtick on the bullet's own line.
 
-## Validation gate (run after ANY change; don't say "done" until it passes)
-**Run the suite - that IS the gate:**
+## Validation gate (filtered per task, full at story close and release)
+**Per TASK - run the cases your change touches, by name:**
 ```
-.\test-kit.ps1              (or test-kit.cmd; -SkipBuild for a fast docs/scripts-only pass)
+.\test-kit.ps1 -SkipBuild -Only "<regex>"     (or test-kit.cmd; drop -SkipBuild when the C# server changed)
 ```
-It must print `0 failed`. It covers: PowerShell parse, config JSON, ASCII-only text, python helpers,
-the dev-path placeholder, inventory consistency (uninstall lists vs actual command/agent files, agent
-frontmatter names, agents referenced by commands existing, commands naming the Task tool, description
-frontmatter), the secret scanner's behavior + the kit being credential-clean, `new-project` /
-`upgrade-project` / `close-unit` behavior on fixtures, the `dotnet build`, the MCP server's advertised
-tool list, and `--reindex`. CI runs the same script on Windows (`.github/workflows/kit-ci.yml`).
+`-Only` takes a regex matched against case NAMES (case-insensitive) and runs just those; the line
+`-Only '<regex>': ran <n> of <total> case(s)` says how many, and a pattern that matches nothing exits 2.
+Find the cases by the story or task id in their names (`S47`, `T46\.23`), by the script's name
+(`close-unit`, `upgrade-project`, `doc-stats`) or by the feature word (`ratchet`, `Fast test`) -
+`Select-String -Path .\test-kit.ps1 -Pattern '^\s*Test-Case .*<word>'` lists them. They must print
+`0 failed`; don't say "done" until they do. close-unit adds the `Fast test:` above on every task close.
+
+**The FULL suite is the regression check** - `.\test-kit.ps1`, no `-Only`, no `-SkipBuild`. It must print
+`0 failed` at the story roll-up, at the story-level close (close-unit runs the `Test:` command itself) and
+before a release. CI runs the full suite on Windows (`.github/workflows/kit-ci.yml`), never a filtered
+one. It covers: PowerShell parse, config JSON, ASCII-only text, python helpers, the dev-path placeholder,
+inventory consistency (uninstall lists vs actual command/agent files, agent frontmatter names, agents
+referenced by commands existing, commands naming the Task tool, description frontmatter), the secret
+scanner's behavior + the kit being credential-clean, `new-project` / `upgrade-project` / `close-unit`
+behavior on fixtures, the `dotnet build`, the MCP server's advertised tool list, and `--reindex`.
+Never run two suite runs in this tree at once.
+
+The known cost: a filtered run misses a case that pins the changed behaviour under an unrelated name
+(seen 2026-11-25); the story-close run then catches it. A change to the suite's own harness (`Test-Case`, `Skip-Case`, the summary) is the exception -
+run the full suite once for it.
+
 Add a `Test-Case` for any bug you fix here - that is how this gate stays useful.
 
 ## Conventions (do NOT break these)
@@ -88,7 +114,9 @@ Add a `Test-Case` for any bug you fix here - that is how this gate stays useful.
 
 ## Working agreement
 - Confirm values against the design doc; cite it. Never invent - missing info is a question.
-- After each change: build + test. Don't say "done" until they pass. Keep changes small and scoped.
+- After each change: build + the cases the change touches (`test-kit.ps1 -Only`, see the validation gate).
+  Don't say "done" until they pass; the full suite runs at the story close and before a release. Keep
+  changes small and scoped.
 - **Git checkpoints:** the scaffold made an initial commit; every passing `/build`/`/spec` unit is
   committed. If a file gets mangled, restore it from git (`/audit recover <file>`) - NEVER
   hand-reconstruct a broken file from memory.

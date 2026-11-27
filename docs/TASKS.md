@@ -1099,7 +1099,7 @@ then S59, S60, S61, S62, S63, S64, S65 (0.64.0); S37 and the rest of S46 after t
 - **Depends on:** T46.23 (it edited test-kit.ps1 last in this story)
 - **Refs:** DESIGN R42, R45 (the close evidence and its grade cap); `grades/S35_EVIDENCE.md`; `doc-stats.ps1` near `$tickPattern`.
 
-### [ ] T46.25 - test-kit: `-Only <regex>` runs just the cases whose name matches; this repo's CLAUDE.md gets a `Fast test:` line and a validation gate that reads "filtered per task, full at story close and release"   (Story S46)
+### [x] T46.25 - test-kit: `-Only <regex>` runs just the cases whose name matches; this repo's CLAUDE.md gets a `Fast test:` line and a validation gate that reads "filtered per task, full at story close and release"   (Story S46)
 - **Goal:** a task-level change is checked by the cases that matter to it in a minute or two, and the full suite (385 cases, about 16 minutes on 2026-11-26) is the REGRESSION check at story roll-up, at the story-level close and before a release - by a switch the suite itself has, not by a scratch copy.
 - **Touches:** `test-kit.ps1` (the `param` line, `function Test-Case`, the summary; new cases directly after the last S36 case), `test-kit.cmd` only if it does not already pass its arguments through, `CLAUDE.md` of this repository (the Build section and "Validation gate"), `README.md` / `docs/GUIDE.md` / `CHEATSHEET.md` wherever running the suite is described, `CHANGELOG.md` (one paragraph under `## 0.63.0 - in progress`).
 - **Do:**

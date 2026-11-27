@@ -67,6 +67,31 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   printed and that no `npm install` reaches the log, not that the case fails when the skip is removed.
   The stub tools are `.cmd` files, so a call that does not go through PATH is not seen by the log.
 
+### Added - `test-kit.ps1 -Only <regex>` and a Fast test for this repository (T46.25)
+- `test-kit.ps1 -Only <regex>` (and `test-kit.cmd`, which passes its arguments on) runs just the cases
+  whose name matches the pattern, case-insensitive. A case that does not match is not run and is not a
+  pass, a fail or a skip. Before the summary one line says `-Only '<regex>': ran <n> of <total> case(s)`;
+  the summary line `== <p> passed, <f> failed, <s> skipped ==` is unchanged, so close-unit reads a filtered
+  run's count from it as before. A pattern that is not a regular expression exits 2 before the first
+  case; a pattern that matches no case exits 2 and prints no summary - a green run of nothing verifies
+  nothing. Without `-Only` the output and the exit code are what they were.
+- This repository's CLAUDE.md has a `- Fast test:` line, so close-unit now runs the kit's quick static
+  checks on every task close here (it ran the build only): PowerShell parse, the if-expression and
+  unassigned-variable checks, config JSON, ASCII-only text, line endings, VERSION and the README banner,
+  the dev-path placeholder and the inventory cases. Its validation gate now reads: per task the cases the
+  change touches, with `-Only`; the full suite at the story roll-up, at the story-level close and before a
+  release; CI always the full suite. By the owner's decision of 2026-11-26.
+- Five cases added, four of them child runs of the real suite: one case selected by its exact name, a pattern
+  that matches nothing, an invalid pattern, the same selection through `test-kit.cmd` from cmd.exe, and a
+  text check of the summary's shape, of close-unit's count on a filtered run and of CI's command line.
+- Measured (2026-11-26): the Fast test selects 22 of the 382 cases a `-SkipBuild` run reaches and takes
+  about 30 seconds through close-unit's own runner, about 19 of them in `kit text is ASCII-only`. 384 `Test-Case`
+  definitions (379 before); the full suite printed `== 390 passed, 0 failed, 1 skipped ==` (385 before)
+  and exited 0 in 16.7 minutes.
+- The known cost: a filtered run misses a case that pins the changed behaviour under an unrelated name;
+  the full run at the story close is what catches it. The pattern in the `Fast test:` line matches case
+  NAMES, so a renamed case drops out of it without a failure.
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new

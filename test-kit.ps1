@@ -5,25 +5,39 @@
 #
 #   test-kit.ps1              full suite
 #   test-kit.ps1 -SkipBuild   skip the dotnet build + MCP tests (fast doc/script-only pass)
+#   test-kit.ps1 -Only <regex>   run only the cases whose NAME matches (case-insensitive); the rest are
+#                                not run and not counted. For a task; the full suite is the regression check.
 #
 # A case that runs nothing calls `Skip-Case "<reason>"` (never a bare `return`, which counts as PASS);
 # `-NeedsBuild` turns that skip into a FAIL on a full run.
 #
-# Exit code 0 = all passed, 1 = at least one failure.
+# Exit code 0 = all passed, 1 = at least one failure, 2 = -Only is not a regex or matched no case.
 
 # CmdletBinding so a MISTYPED parameter is an ERROR. A script with a plain param() block is not an
 # ADVANCED function, so PowerShell silently drops unmatched arguments into $args instead of failing:
 # `-Path C:\x` on a script whose parameter is -ProjectDir ran against the DEFAULT (the current
 # directory). That is how a stray scaffold - CLAUDE.md, .mcp.json, docs\, git init - landed in the
 # wrong folder. These scripts are invoked by MODELS, which typo parameter names.
-[CmdletBinding()]
-param([switch]$SkipBuild)
+[CmdletBinding(PositionalBinding = $false)]
+param([switch]$SkipBuild, [string]$Only = "")
 $ErrorActionPreference = "Stop"
 $kit = $PSScriptRoot
 $script:pass = 0
 $script:fail = 0
 $script:skip = 0
 $script:failures = New-Object System.Collections.Generic.List[string]
+# T46.25: -Only <regex> runs just the cases whose name matches. A case that does not match is not a pass, a
+# fail or a skip - it is counted here and prints nothing. The pattern is checked ONCE, before the first case.
+$script:filteredOut = 0
+if ($Only) {
+  try { [void][regex]::new($Only) }
+  catch {
+    $onlyErr = $_.Exception
+    if ($onlyErr.InnerException) { $onlyErr = $onlyErr.InnerException }
+    Write-Host ("test-kit: -Only is not a valid regular expression: " + $onlyErr.Message) -ForegroundColor Red
+    exit 2
+  }
+}
 # assigned here because 17 cases above its old position (in the scripts section) read it and saw $null
 $haveGit = [bool](Get-Command git -ErrorAction SilentlyContinue)
 # 0.60.0: project pre-commit hooks (v2) and .mcp.json find the kit through DAD_HOME. On a dev machine that
@@ -42,6 +56,7 @@ $env:NoDefaultCurrentDirectoryInExePath = '1'
 $env:Path = (($env:Path -split ';') | Where-Object { $_ -ne '.' -and $_ -ne '' }) -join ';'
 
 function Test-Case([string]$name, [scriptblock]$body) {
+  if ($Only -and $name -notmatch $Only) { $script:filteredOut++; return }
   # Child processes (git, dotnet, the exe) write notices to stderr. If the suite's own stderr is being
   # captured/merged (CI, or a '2>&1' pipeline), PS 5.1 turns those into NativeCommandError records - which
   # ErrorActionPreference=Stop would treat as a test failure. Verdicts come from Assert, so relax it here.
@@ -2561,6 +2576,94 @@ Test-Case "S36: Assert-StubLogClean throws for a seeded forbidden call (naming t
     Set-Content -LiteralPath $log -Value (@($clean) + @('claude --version', 'node --version')) -Encoding ASCII
     try { Assert-StubLogClean $log } catch { throw "clean log: Assert-StubLogClean threw for the clean log plus 'claude --version' and 'node --version': $($_.Exception.Message)" }
   } finally { Remove-Sandbox $sb }
+}
+
+# T46.25: -Only <regex>. Each case below launches the REAL test-kit.ps1 as a child with -SkipBuild -Only.
+# The target is the existing case 'config JSON parses' (it reads four files and needs no tool). A filtered
+# child filters THESE cases out of itself - none of their names matches the pattern it is given - so there
+# is no recursion. The target's name is kept out of the names below for that reason.
+$onlyTarget = "config JSON parses"
+function Invoke-KitOnly([string]$pattern) {
+  $o = & "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "test-kit.ps1") -SkipBuild -Only $pattern 2>&1 | Out-String
+  return [pscustomobject]@{ Output = $o; Code = $LASTEXITCODE }
+}
+# What "the target ran, alone" looks like in a child's output. $label says which launch is being judged.
+function Assert-OnlyTargetRan([string]$out, $code, [string]$label) {
+  Assert ($code -eq 0) "${label}: exit $code, expected 0. Output: $out"
+  $passLines = @($out -split "`r?`n" | Where-Object { $_ -match '^\s*PASS\s' })
+  Assert ($passLines.Count -eq 1) "${label}: expected exactly one PASS line, found $($passLines.Count): $($passLines -join ' | ')"
+  Assert ($passLines[0].Trim() -eq ("PASS  " + $onlyTarget)) "${label}: the one PASS line is not the target's: '$($passLines[0])'"
+  Assert ($out -notmatch '(?m)^\s*(FAIL|SKIP)\s') "${label}: a FAIL or SKIP line is in the output of a run of one passing case: $out"
+  $m = [regex]::Match($out, "(?m)^-Only '(?<pat>[^\r\n]*)': ran 1 of (?<total>\d+) case\(s\)\s*$")
+  Assert $m.Success "${label}: no line reads -Only '<pattern>': ran 1 of <total> case(s). Output: $out"
+  Assert ($m.Groups["pat"].Value -eq [regex]::Escape($onlyTarget)) "${label}: the line names the pattern '$($m.Groups["pat"].Value)', not the one given"
+  # every Test-Case at the top level of this file is reached by a -SkipBuild run, so the total is at least that many
+  $topLevel = @(Select-String -Path (Join-Path $kit "test-kit.ps1") -Pattern '^Test-Case\s').Count
+  Assert ([int]$m.Groups["total"].Value -ge $topLevel) "${label}: the line says 1 of $($m.Groups["total"].Value), but this file has $topLevel top-level cases"
+  $sum = @([regex]::Matches($out, '(?m)^== (\d+) passed, (\d+) failed, (\d+) skipped ==\s*$'))
+  Assert ($sum.Count -eq 1) "${label}: expected exactly one summary line, found $($sum.Count). Output: $out"
+  Assert ($sum[0].Value.Trim() -eq "== 1 passed, 0 failed, 0 skipped ==") "${label}: the summary reads '$($sum[0].Value.Trim())'"
+  Assert ($sum[0].Index -gt $m.Index) "${label}: the 'ran 1 of' line is not BEFORE the summary"
+}
+
+Test-Case "T46.25 (a): -Only with one case's exact name runs that case alone - exit 0, one PASS line, 'ran 1 of <total> case(s)', summary 1 passed" {
+  $r = Invoke-KitOnly ([regex]::Escape($onlyTarget))
+  Assert-OnlyTargetRan $r.Output $r.Code "test-kit.ps1 -SkipBuild -Only <target>"
+}
+
+Test-Case "T46.25 (b): -Only with a pattern no case name matches exits 2 and says a green run of nothing verifies nothing" {
+  $r = Invoke-KitOnly "zzz-no-such-case-zzz"
+  Assert ($r.Code -eq 2) "exit $($r.Code), expected 2 (never 0). Output: $($r.Output)"
+  Assert ($r.Output.Contains("test-kit: -Only 'zzz-no-such-case-zzz' matched no case - a green run of nothing verifies nothing")) "the 'matched no case' message is missing: $($r.Output)"
+  Assert ($r.Output -notmatch '(?m)^\s*PASS\s') "a PASS line was printed by a run that matched nothing: $($r.Output)"
+  Assert ($r.Output -notmatch '\d+ passed') "a run that matched nothing printed a summary a reader (or close-unit) could count: $($r.Output)"
+}
+
+Test-Case "T46.25 (c): -Only with an invalid regular expression exits 2 before the first case and says so" {
+  $r = Invoke-KitOnly "("
+  Assert ($r.Code -eq 2) "exit $($r.Code), expected 2. Output: $($r.Output)"
+  Assert ($r.Output -match 'test-kit: -Only is not a valid regular expression: \S') "the 'not a valid regular expression' message (with the parser's reason) is missing: $($r.Output)"
+  Assert ($r.Output -notmatch '== DrDad test suite ==') "the suite started before the pattern was checked: $($r.Output)"
+  Assert ($r.Output -notmatch '(?m)^\s*(PASS|FAIL|SKIP)\s') "a case ran although the pattern is invalid: $($r.Output)"
+}
+
+Test-Case "T46.25 (d): test-kit.cmd passes its arguments on - from cmd.exe '-SkipBuild -Only <target>' gives the same result as (a)" {
+  # .\ form and the kit as the current folder: the suite runs in the strict shell (see the S47 AC4 case)
+  Push-Location $kit
+  try {
+    $o = (cmd /c (".\test-kit.cmd -SkipBuild -Only " + [char]34 + [regex]::Escape($onlyTarget) + [char]34) 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+  } finally { Pop-Location }
+  Assert-OnlyTargetRan $o $code "test-kit.cmd -SkipBuild -Only <target> from cmd.exe"
+}
+
+Test-Case "T46.25 (e): the summary line keeps its shape, close-unit's Get-TestCount reads a filtered run from it, and CI runs the suite with no -Only" {
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "test-kit.ps1"))
+  # the summary: ONE Write-Host at line start, in the shape close-unit counts from. Built from pieces so the
+  # pattern does not count itself.
+  $shape = '== $script:pass passed, $script:fail failed, $script:skip skipped =='
+  $sumRx = '(?m)^Write-Host "' + [regex]::Escape($shape) + '" -ForegroundColor '
+  $sums = @([regex]::Matches($src, $sumRx))
+  Assert ($sums.Count -eq 1) "expected exactly one summary Write-Host of the shape '$shape' at line start, found $($sums.Count)"
+  $ranRx = '(?m)^  Write-Host "-Only ''\$Only'': ran \$onlyRan of \$\(\$onlyRan \+ \$script:filteredOut\) case\(s\)"\s*$'
+  $ran = [regex]::Match($src, $ranRx)
+  Assert $ran.Success "the 'ran <n> of <total> case(s)' line is not written the way this case expects"
+  Assert ($ran.Index -lt $sums[0].Index) "the 'ran <n> of <total>' line is written AFTER the summary - close-unit takes the LAST count"
+  # close-unit's own counter (verify-lib.ps1), on a filtered run's output and on the new line alone
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "verify-lib.ps1"), [ref]$null, [ref]$null)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-TestCount' }, $true)
+  Assert ($null -ne $fn) "Get-TestCount is not defined in verify-lib.ps1"
+  . ([scriptblock]::Create($fn.Extent.Text))
+  $n = Get-TestCount "  PASS  a`r`n  PASS  b`r`n  PASS  c`r`n-Only 'x': ran 3 of 377 case(s)`r`n`r`n== 3 passed, 0 failed, 0 skipped ==`r`n"
+  Assert ($n -eq 3) "close-unit reads $n from a filtered run of 3 cases out of 377, expected 3"
+  $n = Get-TestCount "-Only 'x': ran 3 of 377 case(s)`r`n"
+  Assert ($n -eq -1) "close-unit reads a count ($n) from the 'ran <n> of <total>' line alone - it can be taken for the summary"
+  # CI is always the full run
+  $ci = @(Get-Content (Join-Path $kit ".github\workflows\kit-ci.yml"))
+  $runs = @($ci | Where-Object { $_ -match '^\s*run:.*test-kit' })
+  Assert ($runs.Count -ge 1) "kit-ci.yml has no 'run:' line that starts the suite"
+  Assert (@($ci | Where-Object { $_ -match '(?i)-Only\b' }).Count -eq 0) "kit-ci.yml names -Only - CI must run the full suite"
+  foreach ($l in $runs) { Assert ($l.Trim() -eq 'run: .\test-kit.ps1') "kit-ci.yml starts the suite with arguments: '$($l.Trim())'" }
 }
 
 Test-Case "install/uninstall drive models from the manifest" {
@@ -14498,6 +14601,14 @@ Test-Case "S52 AC1: nothing outside history says the old product name, except li
 }
 
 # ---------------------------------------------------------------- summary
+if ($Only) {
+  $onlyRan = $script:pass + $script:fail + $script:skip
+  if ($onlyRan -eq 0) {
+    Write-Host "test-kit: -Only '$Only' matched no case - a green run of nothing verifies nothing" -ForegroundColor Red
+    exit 2
+  }
+  Write-Host "-Only '$Only': ran $onlyRan of $($onlyRan + $script:filteredOut) case(s)"
+}
 Write-Host ""
 Write-Host "== $script:pass passed, $script:fail failed, $script:skip skipped ==" -ForegroundColor $(if ($script:fail) { "Red" } else { "Green" })
 if ($script:fail) {
