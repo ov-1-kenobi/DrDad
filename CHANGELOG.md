@@ -6,6 +6,7 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 In progress. Entries are added as each story closes (CLAUDE.md, Working agreement).
 
+- T46.29 (change-apply): the apply is refused, before the console check, while anything under docs/changes is already staged (each path named), so its undo never un-stages the owner's work; an undo whose `git reset` fails prints a WARNING with the exit code and its UNDONE line no longer claims a clean index; a design path with a space is held by a case.
 - T46.28 (change-apply): an ADDED R<n> or C<n> into a design with no item of its kind is the first item at the end of its ## Requirements or ## Contracts section instead of failing at step 5; a design with no such section heading is refused in the plan, before the console check, naming the section.
 - T46.27 (change-lib): a proposal fence closes on AT LEAST as many backticks as it opened with (trailing spaces allowed), as the design-side reader already did; a fence that never closes is refused as `unclosed fence at line N` instead of a misleading missing-section message.
 - T46.26 (S58 follow-ups): a models.json that is not valid JSON is one `ERROR: models.json is not valid JSON: ...` line, not a raw exception; dad doctor prints one WARN per agentModels table error; the S58 AC6 and AC12 cases build their own Cloud baseline (and AC12 asserts its exit code); install writes each pinned agent copy once.

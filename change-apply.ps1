@@ -85,6 +85,15 @@ function Get-ChangeApplyRefusals([string]$ProjectDir, [string]$Name, [string]$Da
     $ErrorActionPreference = $prevEap
     if ($dirty -ne "") { $causes += "$($plan.Proposal.Design) has uncommitted changes - commit or stash them, then run dad change-apply $Name again" }
   }
+  if ($isRepo) {
+    # T46.29: the undo resets the index for docs/changes, so the owner's own staged work there would be lost to it.
+    $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $staged = @(& git -c core.quotepath=false -C $ProjectDir diff --cached --name-only -- docs/changes 2>$null)
+    $ErrorActionPreference = $prevEap
+    foreach ($sp in $staged) {
+      if ("$sp".Trim() -ne "") { $causes += "$sp is staged in the index - commit or unstage it, then run dad change-apply $Name again" }
+    }
+  }
   return [pscustomobject]@{ Causes = $causes; Plan = $plan }
 }
 function Write-ChangeRefusals($Causes) {
@@ -142,6 +151,7 @@ function Write-ChangeStepFailed([string]$Step, [string]$Why) {
 # The ONE undo (C7 invariant i): takes back whichever of steps (5)-(11) ran, from the bytes kept before step (5).
 function Undo-ChangeApply($ProjectDir, [string]$Name, $plan, [byte[]]$designBytes, [byte[]]$propBytes, [string]$head0, [bool]$archiveExisted, [string]$archiveDir, [string]$archiveTo, [string]$exe) {
   $src = Join-Path $ProjectDir "docs\changes\$Name"
+  $resetFailed = $false
   try {
     if ((Test-Path -LiteralPath $archiveTo) -and -not (Test-Path -LiteralPath $src)) {
       Move-Item -LiteralPath $archiveTo -Destination $src -ErrorAction Stop
@@ -152,6 +162,10 @@ function Undo-ChangeApply($ProjectDir, [string]$Name, $plan, [byte[]]$designByte
     [System.IO.File]::WriteAllBytes($plan.ProposalPath, $propBytes)
     [System.IO.File]::WriteAllBytes($plan.DesignPath, $designBytes)
     & git -C $ProjectDir reset -q -- $plan.Proposal.Design docs/changes 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      $resetFailed = $true
+      Write-Host "WARNING: git reset of the index exited $LASTEXITCODE - the design or docs\changes may still be staged; look at git status" -ForegroundColor Red
+    }
     $head1 = (& git -C $ProjectDir rev-parse HEAD 2>$null | Out-String).Trim()
     if ($head1 -ne $head0) {
       Write-Host "WARNING: HEAD moved ($head0 -> $head1) although a later step failed; history is NOT rewritten - look at git log" -ForegroundColor Red
@@ -166,7 +180,11 @@ function Undo-ChangeApply($ProjectDir, [string]$Name, $plan, [byte[]]$designByte
   } else {
     Write-Host "WARN: local-tools.exe is not built; the search index was not refreshed after the undo" -ForegroundColor Yellow
   }
-  Write-Host "UNDONE: the design, the proposal and the folder are as they were; nothing was committed" -ForegroundColor Yellow
+  if ($resetFailed) {
+    Write-Host "UNDONE: the design, the proposal and the folder bytes are as they were; nothing was committed - but the index reset failed, so check git status" -ForegroundColor Yellow
+  } else {
+    Write-Host "UNDONE: the design, the proposal and the folder are as they were; nothing was committed" -ForegroundColor Yellow
+  }
   if ($script:ChangeFailedStep) { Write-Host "  the step that failed: $script:ChangeFailedStep" -ForegroundColor Yellow }
 }
 

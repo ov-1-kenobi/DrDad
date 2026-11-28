@@ -16959,6 +16959,66 @@ Test-Case "T46.28 (c): an ADDED R1 into a design with no ## Requirements heading
   } finally { Remove-Sandbox $sb; Remove-Sandbox $sb2 }
 }
 
+# T46.29: the apply never un-stages the owner's work under docs/changes; an undo whose index reset failed says so;
+# the uncommitted-design refusal holds for a design path with a space.
+Test-Case "T46.29 (a): a file staged under docs/changes before the apply is refused before the console check, named, and stays staged; nothing is written" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    [System.IO.File]::WriteAllText((Join-Path $p "docs\changes\notes.txt"), "owner's own work`n", (New-Object System.Text.UTF8Encoding($false)))
+    $null = Get-ChangeGit $p @('add', '--', 'docs/changes/notes.txt')
+    $snap = Get-ChangeSnapshot $p
+    $a = Invoke-ChangeApplyCmd $p "export-json"
+    Assert ($a.Code -ne 0 -and $a.Code -ne 3) "exit $($a.Code), expected not 0 and not 3:`n$($a.Out)"
+    Assert ($a.Out.Contains('docs/changes/notes.txt is staged in the index - commit or unstage it, then run dad change-apply export-json again')) "the staged file is not named:`n$($a.Out)"
+    Assert ($a.Out -match 'NOT changed') "no 'NOT changed':`n$($a.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "the refusal changed something"
+    Assert ((Get-ChangeGit $p @('diff', '--cached', '--name-only')) -ceq 'docs/changes/notes.txt') "notes.txt is not still staged:`n$(Get-ChangeGit $p @('status', '--porcelain'))"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.29 (b): an undo whose git reset fails reports it" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $lock = Join-Path $p ".git\index.lock"
+    [System.IO.File]::WriteAllText($lock, "", (New-Object System.Text.UTF8Encoding($false)))
+    try {
+      $dp = Join-Path $p "docs\DESIGN.md"; $pp = Join-Path $p $changeProposalRel
+      $cmd = ". '$kit\change-apply.ps1'; `$pl = [pscustomobject]@{ ProposalPath = '$pp'; DesignPath = '$dp'; Proposal = [pscustomobject]@{ Design = 'docs/DESIGN.md' } }; " +
+        "`$h = (git -C '$p' rev-parse HEAD).Trim(); Undo-ChangeApply '$p' 'export-json' `$pl ([System.IO.File]::ReadAllBytes('$dp')) ([System.IO.File]::ReadAllBytes('$pp')) `$h `$true (Join-Path '$p' 'docs\changes\archive') (Join-Path '$p' 'docs\changes\archive\x') (Join-Path '$p' 'none.exe')"
+      $o = (& powershell -NoProfile -Command $cmd 2>&1 | Out-String) -replace '\s+', ' '
+      Assert ($o -match 'WARNING: git reset of the index exited \d+ - the design or docs\\changes may still be staged; look at git status') "no reset WARNING:`n$o"
+      Assert ($o -notmatch 'UNDONE: the design, the proposal and the folder are as they were; nothing was committed') "the UNDONE line claims a clean index:`n$o"
+    } finally { Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue }
+    Assert (-not (Test-Path -LiteralPath $lock)) "the lock file is still there"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.29 (c): a design path with a space ('docs/My Design.md') with uncommitted changes is refused naming it, before the console check, byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $p = New-ChangeFixture $sb
+    $null = Get-ChangeGit $p @('mv', 'docs/DESIGN.md', 'docs/My Design.md')
+    $pp = Join-Path $p $changeProposalRel
+    [System.IO.File]::WriteAllText($pp, ([System.IO.File]::ReadAllText($pp).Replace('Design: docs/DESIGN.md', 'Design: docs/My Design.md')), $utf8)
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $null = Get-ChangeGit $p @('add', '-A')
+    $null = Get-ChangeGit $p @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'spaced')
+    $dp = Join-Path $p "docs\My Design.md"
+    [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp).Replace("## Contracts`n", "## Contracts `n")), $utf8)
+    $list = @(Get-ChildItem -LiteralPath (Join-Path $p "docs\changes") -Recurse -Force | ForEach-Object { $_.FullName.Substring($p.Length) }) -join ";"
+    $snap = (Get-ChangeFileB64 $p "docs\My Design.md") + "|" + (Get-ChangeFileB64 $p $changeProposalRel) + "|" + $list + "|" + (Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $a = Invoke-ChangeApplyCmd $p "export-json"
+    Assert ($a.Code -ne 0 -and $a.Code -ne 3) "exit $($a.Code), expected not 0 and not 3:`n$($a.Out)"
+    Assert ($a.Out.Contains('docs/My Design.md has uncommitted changes')) "the spaced design is not named as having uncommitted changes:`n$($a.Out)"
+    Assert ($a.Out -match 'NOT changed') "no 'NOT changed':`n$($a.Out)"
+    $list2 = @(Get-ChildItem -LiteralPath (Join-Path $p "docs\changes") -Recurse -Force | ForEach-Object { $_.FullName.Substring($p.Length) }) -join ";"
+    $snap2 = (Get-ChangeFileB64 $p "docs\My Design.md") + "|" + (Get-ChangeFileB64 $p $changeProposalRel) + "|" + $list2 + "|" + (Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    Assert ($snap2 -ceq $snap) "the refusal changed something"
+  } finally { Remove-Sandbox $sb }
+}
+
 
 # ---------------------------------------------------------------- summary
 if ($Only) {
