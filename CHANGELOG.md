@@ -6,6 +6,8 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 In progress. Entries are added as each story closes (CLAUDE.md, Working agreement).
 
+- T46.26 (S58 follow-ups): a models.json that is not valid JSON is one `ERROR: models.json is not valid JSON: ...` line, not a raw exception; dad doctor prints one WARN per agentModels table error; the S58 AC6 and AC12 cases build their own Cloud baseline (and AC12 asserts its exit code); install writes each pinned agent copy once.
+
 ### Changed - optional-tool test guards report SKIP (S35)
 - test-kit.ps1 on a machine without python, dotnet, ollama or the GitHub Copilot CLI harness: the cases
   that need the tool now print `SKIP <case> - <reason>` (for example `python is not installed`, or

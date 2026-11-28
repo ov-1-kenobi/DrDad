@@ -223,19 +223,14 @@ Get-ChildItem (Join-Path $root "global\commands") -File | ForEach-Object {
 }
 # Agents get the SAME placeholder rewrite as commands - librarian-agent invokes doc-stats.ps1 by absolute
 # path, and a plain copy would leave it pointing at the dev machine's folder.
-Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
-  Write-NoBom (Join-Path $claude "agents\$($_.Name)") (Convert-DevPath (Get-Content $_.FullName -Raw -Encoding UTF8) $root)
-}
 # S58/C10: the model pin. The kit's own agent names only; Cloud and Hybrid pin, Local adds nothing (and takes a stale pin out).
-# Reads $mode, not $Cloud ($Cloud is deliberately true for Hybrid).
+# Reads $mode, not $Cloud ($Cloud is deliberately true for Hybrid). The pinned text is computed first: ONE write per agent file.
 $pinned = 0
 Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
-  $ap = Join-Path $claude "agents\$($_.Name)"
-  $txt = [System.IO.File]::ReadAllText($ap, (New-Object System.Text.UTF8Encoding($false)))
   $pinId = ""
   if (($mode -eq 'Cloud' -or $mode -eq 'Hybrid') -and $pinPlan.Pins.Contains($_.BaseName)) { $pinId = $pinPlan.Pins[$_.BaseName]; $pinned++ }
-  $new = Set-AgentModelLine $txt $pinId
-  if ($new -ne $txt) { Write-NoBom $ap $new }
+  $new = Set-AgentModelLine (Convert-DevPath (Get-Content $_.FullName -Raw -Encoding UTF8) $root) $pinId
+  Write-NoBom (Join-Path $claude "agents\$($_.Name)") $new
 }
 Write-Host "  agent model pins: $pinned pinned (mode $mode)"
 Write-Host "  commands: /scaffold /research /document /design /taskmap /proto /spec /build /assets /tidy /stories /diagram /audit /grade /retro /corpus /assess   agents: requirements/architect/taskmap/dev/ui/ux/playtest/grade/scribe/hygiene/qa/doc-researcher/research/survey/security/librarian/corpus/codebase-analyst"

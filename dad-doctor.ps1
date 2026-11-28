@@ -429,7 +429,9 @@ try {
   $kitAgents = Join-Path $kit "global\agents"
   $plan = Get-AgentModelPlan (Join-Path $kit "models.json") $kitAgents
   if (@($plan.Errors).Count -gt 0) {
-    Say "WARN" "agent model pins" "$(@($plan.Errors)[0])" "fix agentModels in models.json, then re-run install.cmd"
+    foreach ($pe in @($plan.Errors)) {
+      Say "WARN" "agent model pins" "$pe" "fix agentModels in models.json, then re-run install.cmd"
+    }
   } else {
     $pinned = 0; $bad = @()
     foreach ($ka in @(Get-ChildItem $kitAgents -Filter *.md -ErrorAction SilentlyContinue)) {

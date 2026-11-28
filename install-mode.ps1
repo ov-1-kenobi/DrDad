@@ -53,7 +53,11 @@ function Resolve-InstallMode {
 # Reads only; never writes. A manifest without agentModels gives no pins and no error.
 function Get-AgentModelPlan([string]$ManifestPath, [string]$AgentsDir) {
   $pins = [ordered]@{}; $errors = @(); $warns = @()
-  $mf = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  try { $mf = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json }
+  catch {
+    $errors += "models.json is not valid JSON: $($_.Exception.Message)"
+    return [pscustomobject]@{ Pins = $pins; Errors = $errors; Warns = $warns }
+  }
   $have = @($mf.PSObject.Properties | ForEach-Object { $_.Name })
   if (($have -contains 'agentModels') -and $mf.agentModels) {
     foreach ($p in @($mf.agentModels.PSObject.Properties)) {

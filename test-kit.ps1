@@ -14799,16 +14799,15 @@ Test-Case "S58 AC5 [e2e]: a sandboxed -Cloud install writes ONE model: <cloud id
     $want = [string](@($mf.models | Where-Object { $_.alias -eq $p[1] })[0].cloud)
     Assert ($ids[$p[0]] -ceq $want) "S58 AC5: $($p[0]) pinned '$($ids[$p[0]])', want the cloud id of $($p[1]) ('$want')"
   }
-  $script:S58CloudIds = $ids
 }
 
 Test-Case "S58 AC6: a sandboxed -Hybrid install pins every agent exactly as -Cloud does" {
   $ids = Assert-S58Install 'Hybrid' 'S58 AC6'
-  # Both modes are checked against the manifest's ids inside Assert-S58Install; when case AC5 ran in this run, its
-  # lines are kept in the script-scope variable S58CloudIds and compared agent by agent.
-  if ($script:S58CloudIds) {
-    foreach ($k in $ids.Keys) { Assert ($ids[$k] -ceq $script:S58CloudIds[$k]) "S58 AC6: $k Hybrid '$($ids[$k])' differs from Cloud '$($script:S58CloudIds[$k])'" }
-  }
+  # Both modes are checked against the manifest's ids inside Assert-S58Install. This case builds its OWN Cloud baseline
+  # (a second sandboxed install, exit code asserted there) so it passes alone, whatever ran before it.
+  $cloudIds = Assert-S58Install 'Cloud' 'S58 AC6 (Cloud baseline)'
+  Assert ($cloudIds.Count -eq $ids.Count -and $ids.Count -gt 0) "S58 AC6: Cloud baseline holds $($cloudIds.Count) agents, Hybrid $($ids.Count)"
+  foreach ($k in $ids.Keys) { Assert ($ids[$k] -ceq $cloudIds[$k]) "S58 AC6: $k Hybrid '$($ids[$k])' differs from Cloud '$($cloudIds[$k])'" }
 }
 
 Test-Case "S58 AC7: a sandboxed -Local install leaves no model: line and the unpinned text in all 18 agent copies" {
@@ -14902,7 +14901,6 @@ Test-Case "S58 AC8 + AC9 + AC10: on one sandbox profile a mode change rewrites o
   } finally { Remove-Sandbox $sb }
   $repoAfter = Get-S58RepoHashes
   Assert-S58SameHashes $repoBefore $repoAfter 'S58 AC10 global\agents'
-  $script:S58CloudHashes = $c1
 }
 
 Test-Case "S58 AC12: a sandboxed -Cloud -CopilotCli install puts no model: line under .copilot and leaves the Claude copies as a plain -Cloud install does" {
@@ -14921,16 +14919,15 @@ Test-Case "S58 AC12: a sandboxed -Cloud -CopilotCli install puts no model: line 
       foreach ($line in @(Get-Content -LiteralPath $f.FullName)) { Assert (-not $line.StartsWith('model:')) "S58 AC12: $($f.FullName) holds a model: line" }
     }
     Assert-S58Pins $h $true 'S58 AC12 Claude copies'
-    if ($script:S58CloudHashes) { Assert-S58SameHashes $script:S58CloudHashes (Get-S58Hashes $h) 'S58 AC12 vs plain -Cloud' }
-    else {
-      $sb2 = New-Sandbox
-      try {
-        $h2 = Join-Path $sb2 "home"; $m2 = Join-Path $sb2 "machine"
-        New-Item -ItemType Directory -Force $h2 | Out-Null; New-Item -ItemType Directory -Force $m2 | Out-Null
-        $null = Invoke-SandboxInstall $h2 $m2 @('-Cloud')
-        Assert-S58SameHashes (Get-S58Hashes $h2) (Get-S58Hashes $h) 'S58 AC12 vs plain -Cloud'
-      } finally { Remove-Sandbox $sb2 }
-    }
+    # its OWN plain -Cloud baseline, every time: no hand-over from an earlier case
+    $sb2 = New-Sandbox
+    try {
+      $h2 = Join-Path $sb2 "home"; $m2 = Join-Path $sb2 "machine"
+      New-Item -ItemType Directory -Force $h2 | Out-Null; New-Item -ItemType Directory -Force $m2 | Out-Null
+      $o2 = Invoke-SandboxInstall $h2 $m2 @('-Cloud')
+      Assert ($script:LastInstallExit -eq 0) "S58 AC12 plain -Cloud baseline install exited $($script:LastInstallExit): $o2"
+      Assert-S58SameHashes (Get-S58Hashes $h2) (Get-S58Hashes $h) 'S58 AC12 vs plain -Cloud'
+    } finally { Remove-Sandbox $sb2 }
   } finally { Remove-Sandbox $sb }
 }
 
@@ -15055,13 +15052,14 @@ Test-Case "S58: a table error ends a -Local install too" {
 }
 
 # ---- T58.6: dad doctor's pin lines. Sandbox profile only (child USERPROFILE/HOME, PATH narrowed), same seam as S29 AC1/AC2.
-function Invoke-S58Doctor([string]$SandboxHome) {
+function Invoke-S58Doctor([string]$SandboxHome, [string]$KitRoot = $kit) {
   Assert ($SandboxHome.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "S58 doctor: profile is not under TEMP: $SandboxHome"
+  Assert ($KitRoot -eq $kit -or $KitRoot.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "S58 doctor: a kit copy must be under TEMP: $KitRoot"
   $origU = $env:USERPROFILE; $origH = $env:HOME; $origP = $env:PATH
   Push-Location $SandboxHome
   try {
     $env:USERPROFILE = $SandboxHome; $env:HOME = $SandboxHome; $env:PATH = Get-SandboxChildPath
-    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
+    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $KitRoot "dad-doctor.ps1") 2>&1 | Out-String)
   } finally { Pop-Location; $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP }
   return @($o -split "`r?`n")
 }
@@ -15145,6 +15143,66 @@ Test-Case "S58: uninstall needs nothing new" {
   $u = Get-Content (Join-Path $kit "uninstall.ps1") -Raw
   Assert (-not $u.Contains('agentModels')) "uninstall.ps1 holds 'agentModels'"
   Assert (-not ($u -match '(?m)model:')) "uninstall.ps1 holds model: handling"
+}
+
+# ---- T46.26: the S58 follow-ups (grades/S58_GRADE.md suggestions 2, 3 and 5).
+Test-Case "T46.26 (a): a models.json that is not valid JSON ends a sandboxed install with one ERROR line naming models.json, exit not 0, no file written" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $copy = New-S58KitCopy $sb $null
+    [System.IO.File]::WriteAllText((Join-Path $copy "models.json"), "{ this is : not json,", (New-Object System.Text.UTF8Encoding($false)))
+    $o = Invoke-SandboxInstall $h $m @('-Cloud') -KitRoot $copy
+    Assert ($script:LastInstallExit -ne 0) "T46.26 (a): the install exited 0 on a models.json that is not JSON: $o"
+    $errs = @($o -split "`r?`n" | Where-Object { $_.Contains('ERROR') })
+    Assert ($errs.Count -eq 1) "T46.26 (a): expected exactly one ERROR line, found $($errs.Count): $o"
+    Assert ($errs[0].Contains('models.json is not valid JSON')) "T46.26 (a): the ERROR line does not read 'models.json is not valid JSON': $($errs[0])"
+    Assert ($o -notmatch 'Exception|At line:|CategoryInfo') "T46.26 (a): a raw exception reached the output: $o"
+    Assert (-not $o.Contains('== 6) Install global commands + agents')) "T46.26 (a): the install reached step 6"
+    Assert (@(Get-ChildItem -LiteralPath $h -Recurse -Force -File -ErrorAction SilentlyContinue).Count -eq 0) "T46.26 (a): a file was written under the sandbox profile"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $h ".claude"))) "T46.26 (a): .claude was created under the sandbox profile"
+    Assert (@(Get-ChildItem -LiteralPath $m -Recurse -Force -ErrorAction SilentlyContinue).Count -eq 0) "T46.26 (a): something was written under the sandbox machine directory"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.26 (b): dad doctor names every agentModels table error, not only the first" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"
+    New-Item -ItemType Directory -Force $h | Out-Null
+    $copy = New-S58KitCopy $sb { param($mf) $mf.agentModels.'qa-agent' = 'no-such-alias-one'; $mf.agentModels.'survey-agent' = 'no-such-alias-two' }
+    foreach ($f in @('dad-doctor.ps1', 'docs-dir.ps1')) { Copy-Item -LiteralPath (Join-Path $kit $f) -Destination (Join-Path $copy $f) }
+    $l = Invoke-S58Doctor $h $copy
+    $w = @($l | Where-Object { $_.Contains('agent model pins') })
+    Assert ($w.Count -eq 2) "T46.26 (b): expected 2 'agent model pins' lines, found $($w.Count): $($w -join ' | ')"
+    Assert (@($w | Where-Object { $_.Contains('WARN') -and $_.Contains('qa-agent') -and $_.Contains('no-such-alias-one') }).Count -eq 1) "T46.26 (b): no WARN line names qa-agent: $($w -join ' | ')"
+    Assert (@($w | Where-Object { $_.Contains('WARN') -and $_.Contains('survey-agent') -and $_.Contains('no-such-alias-two') }).Count -eq 1) "T46.26 (b): no WARN line names survey-agent: $($w -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.26 (c): S58 AC6 and S58 AC12 pass when run alone" {
+  # The patterns are anchored: this case's own name holds the text 'S58 AC6', and an unanchored child would select it too.
+  foreach ($c in @(@('^S58 AC6:', 'S58 AC6'), @('^S58 AC12:', 'S58 AC12'))) {
+    $r = Invoke-KitOnly $c[0]
+    Assert ($r.Code -eq 0) "T46.26 (c): -Only '$($c[0])' exited $($r.Code): $($r.Output)"
+    Assert ($r.Output -match '(?m)^\s*PASS\s+' + [regex]::Escape($c[1])) "T46.26 (c): no PASS line for $($c[1]): $($r.Output)"
+    Assert ($r.Output -match '(?m)^== 1 passed, 0 failed, 0 skipped ==\s*$') "T46.26 (c): -Only '$($c[0])' did not print '== 1 passed, 0 failed, 0 skipped ==': $($r.Output)"
+  }
+}
+
+Test-Case "T46.26 (d): install.ps1 writes each pinned agent copy once" {
+  # A text check on step 6: the agent copy loop is the ONLY loop over global\agents there, and the only agent write in
+  # the section is one Write-NoBom (the commands loop writes under commands\).
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "install.ps1"))
+  $a = $src.IndexOf('== 6) Install global commands + agents'); $b = $src.IndexOf('== 7) Install settings')
+  Assert ($a -gt 0 -and $b -gt $a) "T46.26 (d): the step 6 section was not found in install.ps1"
+  $sec = $src.Substring($a, $b - $a)
+  $loops = @([regex]::Matches($sec, 'Get-ChildItem \(Join-Path \$root "global\\agents"\)'))
+  Assert ($loops.Count -eq 1) "T46.26 (d): $($loops.Count) loops over global\agents in step 6, want 1"
+  $writes = @($sec -split "`r?`n" | Where-Object { $_ -match '^\s*Write-NoBom\b' -and -not $_.Contains('commands\') })
+  Assert ($writes.Count -eq 1) "T46.26 (d): $($writes.Count) agent Write-NoBom calls in step 6, want 1: $($writes -join ' | ')"
+  Assert ($writes[0].Contains('agents\')) "T46.26 (d): the one Write-NoBom is not an agent copy: $($writes[0])"
 }
 
 # ---------------------------------------------------------------- S53: change proposals (T53.1)
