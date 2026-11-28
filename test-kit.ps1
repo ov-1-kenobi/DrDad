@@ -848,7 +848,7 @@ Test-Case "prose never names a model alias or roster count that is not real" {
   $badCount = @()
   foreach ($f in (Get-KitFiles @("*.md"))) {
     if ($f.Name -eq "CHANGELOG.md") { continue }        # history: correct when written, not now
-    foreach ($m in [regex]::Matches((Get-Content $f.FullName -Raw), '(?i)\b(\d{1,2})\s+(commands|agents)\b')) {
+    foreach ($m in [regex]::Matches((Get-Content $f.FullName -Raw), '(?i)\b(\d{1,2})\s+(?:slash\s+)?(commands|agents)\b')) {
       $n = [int]$m.Groups[1].Value
       $what = $m.Groups[2].Value.ToLower()
       $expected = if ($what -eq 'commands') { $realCommands } else { $realAgents }
@@ -17019,6 +17019,129 @@ Test-Case "T46.29 (c): a design path with a space ('docs/My Design.md') with unc
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S56: the /change command file (T56.1)
+# A command file is prose for a model: the suite holds its anchors, its skeleton (run through the real
+# validator) and the inventory - not that a model obeys it.
+# Each anchor is one sentence of the file (outside fenced blocks, whitespace collapsed) holding every Keys
+# string, case-sensitive. Seed = the LAST key replaced everywhere, so exactly that anchor must go missing.
+function Get-ChangeCommandAnchors() {
+  return @(
+    @{ Label = 'docs/changes/<name>/proposal.md'; Keys = @('docs/changes/<name>/proposal.md') },
+    @{ Label = 'lowercase kebab-case'; Keys = @('lowercase kebab-case') },
+    @{ Label = 'two to four words'; Keys = @('two to four words') },
+    @{ Label = 'name stated before anything is written'; Keys = @('name', 'before anything is written', 'State the name') },
+    @{ Label = 'existing folder: writes nothing and stops'; Keys = @('docs/changes/<name>/', 'stops', 'writes nothing') },
+    @{ Label = '### MODIFIED'; Keys = @('### MODIFIED') },
+    @{ Label = '### ADDED'; Keys = @('### ADDED') },
+    @{ Label = '### REMOVED'; Keys = @('### REMOVED') },
+    @{ Label = 'no RENAMED'; Keys = @('no RENAMED') },
+    @{ Label = 'MODIFIED carries the complete text'; Keys = @('MODIFIED', 'complete') },
+    @{ Label = 'next free'; Keys = @('next free') },
+    @{ Label = 'contract fence: four backticks, heading line'; Keys = @('four backticks', 'heading line') },
+    @{ Label = 'Reason:'; Keys = @('Reason:') },
+    @{ Label = 'Migration:'; Keys = @('Migration:') },
+    @{ Label = '/design for Goal, security, epics, architecture'; Keys = @('Goal', 'security', 'epics', 'architecture', '/design') },
+    @{ Label = 'dad change-impact'; Keys = @('dad change-impact') },
+    @{ Label = 'dad change-apply: owner, console'; Keys = @('dad change-apply', 'owner', 'console') }
+  )
+}
+function Get-ChangeCommandSentences([string]$Text) {
+  $noFences = [regex]::Replace($Text, '(?ms)^```.*?^```[ \t]*$', ' ')
+  $flat = [regex]::Replace($noFences, '\s+', ' ')
+  return @([regex]::Split($flat, '(?<=[.!?])\s+'))
+}
+function Get-ChangeCommandProblems([string]$Text) {
+  $sentences = Get-ChangeCommandSentences $Text
+  $problems = @()
+  foreach ($a in (Get-ChangeCommandAnchors)) {
+    $hit = $false
+    foreach ($s in $sentences) {
+      $all = $true
+      foreach ($k in $a.Keys) { if (-not $s.Contains($k)) { $all = $false; break } }
+      if ($all) { $hit = $true; break }
+    }
+    if (-not $hit) { $problems += $a.Label }
+  }
+  return $problems
+}
+function Get-ChangeCommandSkeleton([string]$Text) {
+  $lines = @($Text -split "`r?`n")
+  $i = 0
+  while ($i -lt $lines.Count -and -not ($lines[$i] -clike '*Proposal skeleton*')) { $i++ }
+  Assert ($i -lt $lines.Count) "change.md has no line holding 'Proposal skeleton'"
+  $i++
+  while ($i -lt $lines.Count -and $lines[$i].Trim() -eq '') { $i++ }
+  Assert ($i -lt $lines.Count -and $lines[$i] -ceq '```') "no fenced block directly under the 'Proposal skeleton' line"
+  $i++
+  $body = @()
+  while ($i -lt $lines.Count -and $lines[$i] -cne '```') { $body += $lines[$i]; $i++ }
+  Assert ($i -lt $lines.Count) "the skeleton block is never closed"
+  return $body
+}
+
+Test-Case "S56 AC1: change.md has its frontmatter, and a sandboxed install adds it to the profile's commands and a sandboxed uninstall takes it out" {
+  $f = Join-Path $kit "global\commands\change.md"
+  Assert (Test-Path -LiteralPath $f -PathType Leaf) "global\commands\change.md does not exist"
+  $head = @(Get-Content -LiteralPath $f -TotalCount 5)
+  Assert ($head[0] -ceq '---') "the first line is not the frontmatter fence"
+  Assert (@($head | Where-Object { $_ -clike 'description: *' }).Count -eq 1) "no description: line in the first five lines"
+  Assert (@($head | Where-Object { $_ -clike 'argument-hint: *' }).Count -eq 1) "no argument-hint: line in the first five lines"
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $null = Invoke-SandboxInstall $h $m @()
+    $inst = Join-Path $h ".claude\commands\change.md"
+    Assert (Test-Path -LiteralPath $inst -PathType Leaf) "the sandboxed install did not put change.md into $inst (exit $script:LastInstallExit)"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "uninstall.ps1") -ClaudeDir (Join-Path $h ".claude") 2>&1 | Out-Null
+    Assert (-not (Test-Path -LiteralPath $inst)) "the sandboxed uninstall left change.md behind"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S56 AC2: the anchors of change.md hold on the real file and each one is reported, alone, when it is taken out" {
+  $real = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\change.md"))
+  $p = @(Get-ChangeCommandProblems $real)
+  Assert ($p.Count -eq 0) "the real file misses: $($p -join '; ')"
+  foreach ($a in (Get-ChangeCommandAnchors)) {
+    $key = $a.Keys[$a.Keys.Count - 1]
+    Assert ($real.Contains($key)) "seed key '$key' of '$($a.Label)' is not in the file - the seed would change nothing"
+    $seeded = $real.Replace($key, 'XXXX')
+    $got = @(Get-ChangeCommandProblems $seeded)
+    Assert ($got.Count -eq 1 -and $got[0] -ceq $a.Label) "taking out '$key' reported [$($got -join '; ')], want only '$($a.Label)'"
+  }
+  # a wrapped sentence still counts (whitespace is collapsed first)
+  $wrapped = $real.Replace('lowercase kebab-case', "lowercase`r`n   kebab-case")
+  Assert (@(Get-ChangeCommandProblems $wrapped).Count -eq 0) "a line break inside an anchor was not collapsed"
+}
+
+Test-Case "S56 AC3 [e2e]: the skeleton in change.md, filled for the S53 fixture, passes dad change-impact (Base: written); its markers are the scripts' bytes" {
+  $text = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\change.md"))
+  $skel = @(Get-ChangeCommandSkeleton $text)
+  $begin = '<!-- change-impact:begin - written by dad change-impact; do not edit -->'
+  $end = '<!-- change-impact:end -->'
+  Assert ($skel -ccontains $begin) "the skeleton lacks the begin marker line, byte for byte (the line the scripts and the fixtures use)"
+  Assert ($skel -ccontains $end) "the skeleton lacks the end marker line"
+  Assert ($skel -ccontains 'Status: PROPOSED') "the skeleton lacks the line 'Status: PROPOSED' (change-apply refuses any other Status)"
+  $lib = [System.IO.File]::ReadAllText((Join-Path $kit "change-lib.ps1"))
+  Assert ($lib.Contains("'$end'")) "change-lib.ps1 no longer holds the end marker literal '$end'"
+  Assert ($lib.Contains("'<!-- change-impact:begin'")) "change-lib.ps1 no longer recognises the begin marker prefix"
+  $filled = @()
+  foreach ($l in $skel) {
+    if ($l -ceq '<operations>') { $filled += @('### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.') }
+    else { $filled += $l.Replace('<name>', 'export-json').Replace('<design path>', 'docs/DESIGN.md').Replace('<YYYY-MM-DD>', '2026-11-30').Replace('<why>', 'Two users need JSON.') }
+  }
+  Assert (-not (($filled -join "`n") -match '<(name|design path|YYYY-MM-DD|why|operations)>')) "a placeholder of the skeleton was not filled by the case: $($filled -join '|')"
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText((Join-Path $p $changeProposalRel), (($filled -join "`n") + "`n"), $utf8)
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 0) "dad change-impact exit $($r.Code), expected 0:`n$($r.Out)"
+    $out = [System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel))
+    Assert ($out.Contains('Base: 157297728351')) "no 'Base: 157297728351' written:`n$out"
+  } finally { Remove-Sandbox $sb }
+}
 
 # ---------------------------------------------------------------- summary
 if ($Only) {

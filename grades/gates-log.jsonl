@@ -835,3 +835,8 @@
 {"v":1,"ts":"2026-11-28T22:32:47.531Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T46.28","session":""}
 {"v":1,"ts":"2026-11-28T22:40:17.574Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 659, stories 65, tasks 242)","session":""}
 {"v":1,"ts":"2026-11-28T22:40:18.652Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T46.29","session":""}
+{"v":1,"ts":"2026-11-28T22:43:37.474Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T22:45:18.180Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T22:47:16.983Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T22:50:45.893Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 662, stories 65, tasks 242)","session":""}
+{"v":1,"ts":"2026-11-28T22:50:46.998Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T56.1","session":""}

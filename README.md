@@ -63,7 +63,7 @@ A few of the gates, each from a real incident:
   committed with the project (`grades\gates-log.jsonl`); `dad run-summary` reports what a run cost (time,
   files, findings, gate hits, tokens), each figure labelled with its source.
 
-17 slash commands and 18 sub-agents sit on top of these, but the gates are the point.
+18 slash commands and 18 sub-agents sit on top of these, but the gates are the point.
 
 ---
 

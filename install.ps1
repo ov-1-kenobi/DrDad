@@ -233,7 +233,7 @@ Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
   Write-NoBom (Join-Path $claude "agents\$($_.Name)") $new
 }
 Write-Host "  agent model pins: $pinned pinned (mode $mode)"
-Write-Host "  commands: /scaffold /research /document /design /taskmap /proto /spec /build /assets /tidy /stories /diagram /audit /grade /retro /corpus /assess   agents: requirements/architect/taskmap/dev/ui/ux/playtest/grade/scribe/hygiene/qa/doc-researcher/research/survey/security/librarian/corpus/codebase-analyst"
+Write-Host "  commands: /scaffold /research /document /design /taskmap /proto /spec /build /assets /tidy /stories /diagram /audit /grade /retro /corpus /assess /change   agents: requirements/architect/taskmap/dev/ui/ux/playtest/grade/scribe/hygiene/qa/doc-researcher/research/survey/security/librarian/corpus/codebase-analyst"
 
 $mode7 = switch ($mode) { 'Hybrid' { "HYBRID: Anthropic API + local 5080 tools" } 'Cloud' { "CLOUD: Anthropic API" } default { "LOCAL: Ollama redirect + offline flags" } }
 Write-Host "`n== 7) Install settings.json ($mode7) ==" -ForegroundColor Cyan
