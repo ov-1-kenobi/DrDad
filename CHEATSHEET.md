@@ -7,8 +7,7 @@ The commands, agents and gates are the same in all three modes. What differs is 
 (Hybrid).
 - **Cloud** - the default: `install.ps1` with no flag (`-Cloud` also works). The agent loop talks to
   Anthropic. The aliases map to Anthropic models: `fast` -> Haiku 5.5; `dev`, `gemma` -> Sonnet 5.5;
-  `coder`, `oss` -> Opus 5.5; `quality` -> Fable 5.2. Fable 5.2 is priced above Opus, and an organization
-  on zero data retention cannot use it - use `coder` (Opus 5.5) there.
+  `coder`, `oss`, `quality` -> Opus 5.5.
 - **Hybrid** - `install.ps1 -Hybrid`: the cloud loop plus the `local_generate` tool, which runs a local
   model on your GPU.
 - **Local** - `install.ps1 -Local`: the loop runs on Ollama on this machine. Everything that applies only to

@@ -2678,7 +2678,7 @@ Test-Case "S51 AC1: the manifest maps the aliases to the current Claude models, 
   # The owner's table of 2026-11-24 (DESIGN R9). An alias the table does not know fails too, so a new entry
   # cannot arrive without a decision about its cloud tier.
   $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
-  $want = [ordered]@{ quality = 'claude-fable-5-2'; coder = 'claude-opus-5-5'; oss = 'claude-opus-5-5'; dev = 'claude-sonnet-5-5'; gemma = 'claude-sonnet-5-5'; fast = 'claude-haiku-5-5' }
+  $want = [ordered]@{ quality = 'claude-opus-5-5'; coder = 'claude-opus-5-5'; oss = 'claude-opus-5-5'; dev = 'claude-sonnet-5-5'; gemma = 'claude-sonnet-5-5'; fast = 'claude-haiku-5-5' }
   $bad = @()
   foreach ($a in $want.Keys) {
     $e = @($mf.models | Where-Object { $_.alias -eq $a })
@@ -2715,7 +2715,7 @@ Test-Case "S51 AC1: the manifest maps the aliases to the current Claude models, 
     Assert ("$($j.env.ANTHROPIC_MODEL)" -ceq 'claude-sonnet-5-5') "a Cloud install wrote ANTHROPIC_MODEL '$($j.env.ANTHROPIC_MODEL)', expected claude-sonnet-5-5"
     Assert ("$($j.env.ANTHROPIC_SMALL_FAST_MODEL)" -ceq 'claude-haiku-5-5') "a Cloud install wrote ANTHROPIC_SMALL_FAST_MODEL '$($j.env.ANTHROPIC_SMALL_FAST_MODEL)', expected claude-haiku-5-5"
     Assert ($o -match 'DEFAULT = claude-sonnet-5-5\b') "the Cloud install's closing lines do not name claude-sonnet-5-5 as the default: $o"
-    Assert ($o -match 'quality -> claude-fable-5-2' -and $o -match 'coder\|oss -> claude-opus-5-5') "the Cloud install's closing lines do not list the tiers as the manifest has them (quality -> claude-fable-5-2, coder|oss -> claude-opus-5-5): $o"
+    Assert ($o -match '(?:coder|oss|quality)(?:\|(?:coder|oss|quality)){2} -> claude-opus-5-5' -and $o -notmatch 'claude-fable') "the Cloud install's closing lines do not list the tiers as the manifest has them (coder, oss and quality -> claude-opus-5-5, and no Fable id): $o"
   } finally { Remove-Sandbox $sb }
 }
 

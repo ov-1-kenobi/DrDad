@@ -7,6 +7,8 @@
 - Narrative sections below last refreshed (/audit status): 2026-11-26; units closed since: 1
 
 ## Done (recent, newest first)
+- 2026-11-27 The `quality` alias resolves to Opus 5.5 in Cloud and Hybrid (owner's decision; design
+  unlocked for it and re-locked). The agents R58 puts on `quality` will be pinned to Opus, not Fable.
 - 2026-11-26 T46.25 closed (fd44fc2): `test-kit.ps1 -Only <regex>`; this repo's CLAUDE.md has a
   `Fast test:` (22 cases, about 30 s, run by close-unit on every task close) and a validation gate that
   reads "filtered per task, full at story close and release". Full suite at that point: 390 passed,
@@ -47,11 +49,6 @@
   architect-agent. After S58 is installed the pins do this by themselves.
 
 ## Issues & blockers (dated; clear them when resolved)
-- 2026-11-27: R58 / C10 put architect, taskmap, grade, security and codebase-analyst on the `quality`
-  alias, which models.json resolves to Fable 5.2 in Cloud mode - so once S58 is installed every story
-  close would grade on Fable, against the owner's wish to stay off it. Needs the owner's decision BEFORE
-  T58.2 writes the table: move those agents to another alias (R58 names the groups, so that is a design
-  change) or change the `quality` alias's cloud id in models.json. [human]
 - 2026-11-26: four points the task map raised, in docs/TASKS.md Open questions (none blocks a task; each
   task says which way it went): the exit code for a mistyped `dad motion-check` parameter (tasks use 2);
   S63 AC9 says two waiting stories at a limit of 2 refuse, the script refuses only above the limit (the

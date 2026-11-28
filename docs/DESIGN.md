@@ -153,7 +153,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       Amended 2026-11-24 (human), S51: `coder`=qwen3.8-27b-cc (Qwen3.8 27B; it replaces Qwen3-Coder 30B, which
       the manifest records as retired so it can still be removed), and `quality` is the local recommendation
       for `/build`. In Cloud and Hybrid the aliases resolve to `fast`=claude-haiku-5-5, `dev` and
-      `gemma`=claude-sonnet-5-5, `coder` and `oss`=claude-opus-5-5, `quality`=claude-fable-5-2. The manifest
+      `gemma`=claude-sonnet-5-5, `coder`, `oss` and `quality`=claude-opus-5-5 (amended 2026-11-27 (human):
+      `quality` was claude-fable-5-2; the owner moved it to Opus 5.5 because of Fable's usage limits). The manifest
       (`models.json`, R21) is the source of truth for both lists; this line records the decision.
 - [x] R10: Ollama GPU tuning (flash attention, KV-cache quant, keep-alive) via `ollama-tuning.ps1`.
 - [x] R11: Optional voice loop (`voice.py` + `voice.cmd`, Python managed by uv - a standalone utility, NOT an
@@ -2718,7 +2719,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   `models` entry at the time of the install - the table itself holds aliases only; (v) apart from that
   one line, an installed copy is what the install wrote before this contract.
 - **Worked example.** `models.json` holds, among its `models`, `dev` with `"cloud": "claude-sonnet-5-5"`,
-  `quality` with `"cloud": "claude-fable-5-2"` and `fast` with `"cloud": "claude-haiku-5-5"`, and this
+  `quality` with `"cloud": "claude-opus-5-5"` and `fast` with `"cloud": "claude-haiku-5-5"`, and this
   excerpt of the table:
   ```
   "agentModels": {
@@ -2745,7 +2746,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   model: claude-sonnet-5-5
   ---
   ```
-  and the installed `architect-agent.md` carries `model: claude-fable-5-2`, `doc-researcher.md`
+  and the installed `architect-agent.md` carries `model: claude-opus-5-5`, `doc-researcher.md`
   `model: claude-haiku-5-5`. `install.ps1 -Hybrid` gives the same three lines. Running
   `install.ps1 -Cloud` again changes no byte. After `install.ps1 -Local` the installed `dev-agent.md`
   begins as the repository's file does - the five lines of the first block above, no `model:` line -

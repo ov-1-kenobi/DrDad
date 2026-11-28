@@ -256,9 +256,8 @@ changes.
 **Cloud (`install.ps1`, no flag; `-Cloud` also works):** the default mode.
 The base-URL redirect is dropped, so Claude Code uses
 its normal Anthropic auth. Aliases map to Anthropic models (`fast` -> Haiku 5.5; `dev`, `gemma` ->
-Sonnet 5.5; `coder`, `oss` -> Opus 5.5; `quality` -> Fable 5.2); switch tiers with `dad use-model <alias>`.
-Fable 5.2 is priced above Opus, and an organization on zero data retention cannot use it - use `coder`
-(Opus 5.5) there. Your GPU is **not** idle
+Sonnet 5.5; `coder`, `oss`, `quality` -> Opus 5.5); switch tiers with `dad use-model <alias>`.
+Your GPU is **not** idle
 here: the `local-tools` RAG (semantic search, corpus, `describe_image` UI review) still runs on Ollama if it
 is up, so cloud mode VERIFIES the embed/vision models are pulled (without Ollama, `search_datasheets`,
 indexing and `describe_image` fail, and only `dad docs-find` falls back to a literal scan).

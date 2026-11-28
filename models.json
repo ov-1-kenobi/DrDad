@@ -66,7 +66,7 @@
       "alias": "quality",
       "name": "qwen3-coder-next-cc",
       "from": "qwen3-coder-next:q4_K_M",
-      "cloud": "claude-fable-5-2",
+      "cloud": "claude-opus-5-5",
       "role": "Qwen3-Coder-Next 80B-A3B - most capable, and the local recommendation for /build; also /design contracts and /taskmap. Offloads to RAM (slow).",
       "approxVramGb": 45,
       "autoPull": false,

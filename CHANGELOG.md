@@ -92,6 +92,14 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   the full run at the story close is what catches it. The pattern in the `Fast test:` line matches case
   NAMES, so a renamed case drops out of it without a failure.
 
+### Changed - the `quality` alias resolves to Opus 5.5 in Cloud and Hybrid
+- `models.json`: the `quality` alias's `cloud` id is `claude-opus-5-5` (it was `claude-fable-5-2`), so
+  `dad use-model quality` selects Opus 5.5 in Cloud mode and the agents R58 puts on `quality` will be
+  pinned to it. By the owner's decision of 2026-11-27, because of Fable's usage limits. The Local model
+  behind the alias (`qwen3-coder-next-cc`) is unchanged. DESIGN R9 and C10's worked example, README and
+  CHEATSHEET say the same; the S51 case that holds the table expects it and asserts that a Cloud install's
+  closing lines name no Fable id. 36 cases matching the manifest, the tiers and the documents passed in a
+  filtered run.
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new
