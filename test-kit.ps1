@@ -622,7 +622,7 @@ Test-Case "a MISTYPED parameter is an error, not a silent default" {
   $missing = @()
   foreach ($f in (Get-KitFiles @("*.ps1"))) {
     $t = Get-Content $f.FullName -Raw
-    if ($f.Name -in @("harness-versions.ps1","install-mode.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
+    if ($f.Name -in @("harness-versions.ps1","install-mode.ps1","change-lib.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
     if ($t -notmatch '(?m)^\s*param\s*\(') { continue }
     # [Parameter(...)] on any parameter also makes a script advanced, which is equally sufficient
     if ($t -match '(?m)^\s*\[CmdletBinding' -or $t -match '\[Parameter\(') { continue }
@@ -1705,6 +1705,7 @@ Test-Case "every .ps1 has a .cmd wrapper" {
     if ($f.Name -eq "harness-versions.ps1") { continue }   # dot-sourced library (S17), not a runnable command
     if ($f.Name -eq "install-mode.ps1") { continue }   # dot-sourced library (S29), not a runnable command
     if ($f.Name -eq "verify-lib.ps1") { continue }   # dot-sourced library (S49), not a runnable command
+    if ($f.Name -eq "change-lib.ps1") { continue }   # dot-sourced library (S53), not a runnable command
     Assert (Test-Path (Join-Path $kit "$($f.BaseName).cmd")) "$($f.Name) has no .cmd wrapper"
   }
 }
@@ -15144,6 +15145,146 @@ Test-Case "S58: uninstall needs nothing new" {
   $u = Get-Content (Join-Path $kit "uninstall.ps1") -Raw
   Assert (-not $u.Contains('agentModels')) "uninstall.ps1 holds 'agentModels'"
   Assert (-not ($u -match '(?m)model:')) "uninstall.ps1 holds model: handling"
+}
+
+# ---------------------------------------------------------------- S53: change proposals (T53.1)
+# The fixture later S53 tasks reuse: <sandbox>\proj is a git repository holding a LOCKED design with R2 and R3,
+# a DONE story citing R2, an open task citing R3, and docs\changes\export-json\proposal.md with ONE MODIFIED R2.
+# The design lines carry no `| ` gutter (that is only how C7's example is drawn).
+function New-ChangeFixture([string]$sb) {
+  $p = Join-Path $sb "proj"
+  New-Item -ItemType Directory -Force "$p\docs\changes\export-json" | Out-Null
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $files = [ordered]@{
+    "docs\DESIGN.md" = @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts')
+    "docs\STORIES.md" = @('# Stories', '', '### Story S1: export a table   (R2)   <!-- Status: DONE closed:close-unit -->')
+    "docs\TASKS.md" = @('# Task map', '', '### [ ] T2.1 - import   (Story S2)', '- **Refs:** R3')
+    "docs\changes\export-json\proposal.md" = @('# Change: export-json', 'Status: PROPOSED', 'Design: docs/DESIGN.md', 'Created: 2026-11-30', '', '## Why', 'Two users need JSON.', '', '## What changes', '', '### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '## Impact', '<!-- change-impact:begin - written by dad change-impact; do not edit -->', '<!-- change-impact:end -->')
+    ".gitignore" = @('docs/.index/')
+  }
+  foreach ($k in $files.Keys) { [System.IO.File]::WriteAllText((Join-Path $p $k), (($files[$k] -join "`n") + "`n"), $utf8) }
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git init -q; git config core.autocrlf false
+  git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+  $ErrorActionPreference = $prev; Pop-Location
+  return $p
+}
+function Get-ChangeFileB64([string]$p, [string]$rel) { return [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes((Join-Path $p $rel))) }
+function Get-ChangeDocsB64([string]$p) { return ((@("docs\DESIGN.md", "docs\STORIES.md", "docs\TASKS.md") | ForEach-Object { Get-ChangeFileB64 $p $_ }) -join "|") }
+function Invoke-ChangeImpactCmd([string]$p, [string]$name) {
+  $out = (& cmd /c "`"$kit\dad.cmd`" change-impact $name -ProjectDir `"$p`" 2>&1" | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+$changeProposalRel = "docs\changes\export-json\proposal.md"
+
+Test-Case "S53 AC1: dad change-impact writes Base: and the five Impact lines, touches no other file, and a second run changes nothing" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $docs = Get-ChangeDocsB64 $p
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 0) "exit $($r.Code), expected 0:`n$($r.Out)"
+    $lines = @([System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel)) -split "`r?`n")
+    $h = [array]::IndexOf($lines, '### MODIFIED R2')
+    Assert ($h -ge 0) "the heading is gone"
+    Assert ($lines[$h + 1] -ceq 'Base: 157297728351') "line under the heading is '$($lines[$h + 1])', expected 'Base: 157297728351'"
+    $b = [array]::IndexOf($lines, '<!-- change-impact:begin - written by dad change-impact; do not edit -->')
+    $e = [array]::IndexOf($lines, '<!-- change-impact:end -->')
+    Assert ($b -ge 0 -and $e -gt $b) "markers missing or out of order"
+    $between = @($lines[($b + 1)..($e - 1)])
+    $want = @('Affected ids: R2 (modified)', 'Stories citing them: S1 (DONE) cites R2', 'Tasks citing them: none', 'DONE work to review: S1', 'No story covers: none')
+    Assert (($between -join "`n") -ceq ($want -join "`n")) "Impact lines are:`n$($between -join "`n")"
+    Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "DESIGN.md, STORIES.md or TASKS.md changed"
+    $once = Get-ChangeFileB64 $p $changeProposalRel
+    $r2 = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r2.Code -eq 0) "second run: exit $($r2.Code):`n$($r2.Out)"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $once) "a second run changed the proposal"
+    # the hash on its own: C7's two vectors
+    . (Join-Path $kit "change-lib.ps1")
+    Assert ((Get-ChangeBaseHash @('- [x] R2: **Export.** The tool exports CSV.')) -ceq '157297728351') "R2 vector"
+    Assert ((Get-ChangeBaseHash @('- [x] R3: **Import.** The tool imports CSV.')) -ceq '919208939e85') "R3 vector"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC8: a proposal naming an id the design lacks exits 1 naming it and every file stays byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $pp = Join-Path $p $changeProposalRel
+    $t = [System.IO.File]::ReadAllText($pp).Replace('### MODIFIED R2', '### MODIFIED R9').Replace('- [ ] R2: **Export.** The tool exports CSV and JSON.', '- [ ] R9: x')
+    [System.IO.File]::WriteAllText($pp, $t, (New-Object System.Text.UTF8Encoding($false)))
+    $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $changeProposalRel
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 1) "exit $($r.Code), expected 1:`n$($r.Out)"
+    Assert ($r.Out -match 'R9') "the output does not name R9:`n$($r.Out)"
+    Assert ($r.Out -match 'nothing was written') "the output does not say nothing was written:`n$($r.Out)"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "the proposal changed"
+    Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "a design document changed"
+    Assert (([System.IO.File]::ReadAllText($pp)) -notmatch 'Base:') "a Base: line was written"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC5 (change-impact): ADDED, REMOVED and a contract id are refused whole, naming the unsupported operation" {
+  $sb = New-Sandbox
+  try {
+    $variants = @(
+      @{ what = "ADDED R4";     edit = { param($t) $t.Replace("## Impact", "### ADDED R4`n- [ ] R4: **Encoding.** UTF-8.`n`n## Impact") } },
+      @{ what = "REMOVED R3";   edit = { param($t) $t.Replace("## Impact", "### REMOVED R3`nReason: gone.`nMigration: none.`n`n## Impact") } },
+      @{ what = "MODIFIED C1";  edit = { param($t) $t.Replace('### MODIFIED R2', '### MODIFIED C1') } }
+    )
+    foreach ($v in $variants) {
+      $p = New-ChangeFixture (Join-Path $sb ($v.what -replace ' ', '_'))
+      $pp = Join-Path $p $changeProposalRel
+      [System.IO.File]::WriteAllText($pp, (& $v.edit ([System.IO.File]::ReadAllText($pp))), (New-Object System.Text.UTF8Encoding($false)))
+      $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $changeProposalRel
+      $r = Invoke-ChangeImpactCmd $p "export-json"
+      Assert ($r.Code -ne 0) "$($v.what): exit $($r.Code), expected non-zero:`n$($r.Out)"
+      Assert ($r.Out -match ('unsupported operation: ' + [regex]::Escape($v.what))) "$($v.what): the output does not name the unsupported operation:`n$($r.Out)"
+      Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "$($v.what): the proposal changed"
+      Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "$($v.what): the design documents changed"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC7 (change-impact): a name that is not lowercase kebab-case is refused before any file is read" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $prop = Get-ChangeFileB64 $p $changeProposalRel
+    $r = Invoke-ChangeImpactCmd $p "Export-Json"
+    Assert ($r.Code -ne 0) "exit $($r.Code), expected non-zero:`n$($r.Out)"
+    Assert (($r.Out -replace '\s+', ' ') -match 'not a change name: lowercase kebab-case') "the output does not say the name is not lowercase kebab-case:`n$($r.Out)"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "the proposal changed"
+    # before any Test-Path: a bad name with a project that does not exist still gets the NAME message
+    $r2 = (& cmd /c "`"$kit\dad.cmd`" change-impact Bad_Name -ProjectDir `"$sb\nope`" 2>&1" | Out-String)
+    Assert ((($r2 -replace '\s+', ' ') -match 'not a change name') -and ($LASTEXITCODE -eq 2)) "bad name + missing project: exit $LASTEXITCODE`n$r2"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC6 (change-impact): the exit code arrives through dad.cmd from cmd.exe and from PowerShell" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $q = New-ChangeFixture (Join-Path $sb "bad")
+    $qp = Join-Path $q $changeProposalRel
+    [System.IO.File]::WriteAllText($qp, ([System.IO.File]::ReadAllText($qp).Replace('### MODIFIED R2', '### MODIFIED R9')), (New-Object System.Text.UTF8Encoding($false)))
+    $r = Invoke-ChangeImpactCmd $p "export-json";  Assert ($r.Code -eq 0) "cmd.exe, valid: exit $($r.Code):`n$($r.Out)"
+    $r = Invoke-ChangeImpactCmd $q "export-json";  Assert ($r.Code -eq 1) "cmd.exe, R9: exit $($r.Code):`n$($r.Out)"
+    $p2 = New-ChangeFixture (Join-Path $sb "ps")
+    & "$kit\dad.cmd" change-impact export-json -ProjectDir $p2 2>&1 | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "PowerShell, valid: exit $LASTEXITCODE"
+    & "$kit\dad.cmd" change-impact export-json -ProjectDir $q 2>&1 | Out-Null
+    Assert ($LASTEXITCODE -eq 1) "PowerShell, R9: exit $LASTEXITCODE"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC6: VERSION, the README banner and the first release heading of CHANGELOG.md say 0.63.0" {
+  $v = ([System.IO.File]::ReadAllText((Join-Path $kit "VERSION"))).Trim()
+  Assert ($v -ceq '0.63.0') "VERSION is '$v'"
+  Assert ((Get-Content (Join-Path $kit "README.md") -Raw) -match '\*\*Version 0\.63\.0\*\*') "README banner does not say **Version 0.63.0**"
+  $top = (Select-String -Path (Join-Path $kit "CHANGELOG.md") -Pattern '^##\s+(\d+\.\d+\.\d+)' | Select-Object -First 1)
+  Assert ($top.Matches[0].Groups[1].Value -ceq '0.63.0') "CHANGELOG top release heading is $($top.Matches[0].Groups[1].Value)"
 }
 
 # ---------------------------------------------------------------- summary

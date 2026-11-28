@@ -129,6 +129,18 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   S52 AC1 caught a T58.3 test helper spelling the previous placeholder name as a literal (now built by
   concatenation, as S52 asks); the second run exited 0 with 411 cases run and 0 failed.
 
+### Added - a LOCKED design is changed through a proposal (S53)
+- `dad change-impact <name>` checks `docs/changes/<name>/proposal.md` against the design it names (contract
+  C7). On a proposal holding MODIFIED requirements it writes `Base: <hash>` under each operation heading that
+  has none and rewrites the Impact block between the two markers: five lines, always in the same order, an
+  empty list written `none`. A fault (a missing proposal or design, an id the design lacks, a MODIFIED with
+  no text, a stale `Base:`, any ADDED, any REMOVED, any contract id) is printed with the id and the run
+  writes nothing and exits 1. A name that is not lowercase kebab-case exits 2 before any file is read. The
+  proposal is the only file it writes.
+- `change-lib.ps1` is the one home of the name check, the base hash, the item boundary finder, the proposal
+  parser and the Impact lines; `change-apply` (T53.2) and `doc-stats` will dot-source it.
+- This entry is completed by T53.3.
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new
