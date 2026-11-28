@@ -15756,6 +15756,17 @@ Test-Case "S54 AC6 (Base): a fenced '- [x] R2: decoy' above the real R2 does not
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S54 AC6 (inline code): a line that starts with inline code closing on the same line is no fence opener, so the R2 after it is found with the plain Base:" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $inline = '```x``` text'
+    Set-ChangeDesignLines $p @('# Design', 'Status: LOCKED', '', '## Requirements', $inline, '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts') "`n"
+    $got = Get-ChangeR2Base $p
+    Assert ($got -ceq 'Base: 157297728351') "line under the heading is '$got', expected 'Base: 157297728351'"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "S54 AC7: a multi-line requirement hashes over its continuation lines without the trailing blank line, identically for LF, CRLF and trailing spaces" {
   $sb = New-Sandbox
   try {
@@ -15930,6 +15941,96 @@ Test-Case "S54 AC9 (apply): an ADDED R7 stands after the last requirement with i
     Assert ($got.Count -ge $want.Count) "too few lines:`n$($got -join "`n")"
     Assert ((@($got[0..($want.Count - 1)]) -join "`n") -ceq ($want -join "`n")) "lines from R2 on are:`n$((@($got[0..($want.Count - 1)])) -join "`n")"
     Assert ((Get-ChangeGit $p @('log', '-1', '--format=%s')) -ceq 'change export-json: R2 modified, R7 added, R3 removed') "the subject is '$(Get-ChangeGit $p @('log', '-1', '--format=%s'))'"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+# ---------------------------------------------------------------- S54 AC11: the Impact block's forms (C7 "Format")
+function Set-ChangeCommitted([string]$p) {
+  Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git add -A; git -c user.name=t -c user.email=t@t commit -q -m ac11
+  $ErrorActionPreference = $prev; Pop-Location
+}
+function Set-ChangeText([string]$p, [string]$rel, [string[]]$lines) {
+  [System.IO.File]::WriteAllText((Join-Path $p $rel), (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+}
+# The Impact block (the lines between the two markers) of the fixture's proposal.
+function Get-ChangeImpactBlock([string]$p) {
+  $lines = @([System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel)) -split "`r?`n")
+  $b = [array]::IndexOf($lines, '<!-- change-impact:begin - written by dad change-impact; do not edit -->')
+  $e = [array]::IndexOf($lines, '<!-- change-impact:end -->')
+  if ($b -lt 0 -or $e -le $b) { return @() }
+  if ($e -eq $b + 1) { return @() }
+  return @($lines[($b + 1)..($e - 1)])
+}
+$changeAc11Design = @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '- [x] R10: **Ten.** The tenth.', '- [x] R20: **Twenty.** The twentieth.', '', '## Contracts')
+
+Test-Case "S54 AC11 (change-impact): R2, R3, R10, R20 with headings in the order R10, R3, R2 give the five exact lines, by number, one entry per unit and id, R20 does not cite R2" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    Set-ChangeText $p "docs\DESIGN.md" $changeAc11Design
+    Set-ChangeText $p "docs\STORIES.md" @('# Stories', '', '### Story S1: export a table   (R2, R3)   <!-- Status: DONE closed:close-unit -->', '', '### Story S2: twenty   (R20)')
+    Set-ChangeText $p "docs\TASKS.md" @('# Task map', '', '### [ ] T2.1 - nothing   (Story S2)', '- **Refs:** none')
+    Set-ChangeProposal $p "export-json" @('### MODIFIED R10', '- [ ] R10: **Ten.** The tenth, changed.', '', '### MODIFIED R3', '- [ ] R3: **Import.** changed.', '', '### MODIFIED R2', '- [ ] R2: **Export.** changed.')
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 0) "exit $($r.Code), expected 0:`n$($r.Out)"
+    $want = @('Affected ids: R2 (modified), R3 (modified), R10 (modified)', 'Stories citing them: S1 (DONE) cites R2, S1 (DONE) cites R3', 'Tasks citing them: none', 'DONE work to review: S1', 'No story covers: none')
+    $got = Get-ChangeImpactBlock $p
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "Impact lines are:`n$($got -join "`n")"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S54 AC11 (change-impact): 'No story covers' is none when a story heading cites the ADDED R4, and lists only the uncited one of two ADDED ids" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture (Join-Path $sb "one")
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    Set-ChangeText $p "docs\STORIES.md" @('# Stories', '', '### Story S1: export a table   (R2, R4)   <!-- Status: DONE closed:close-unit -->')
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 0) "one: exit $($r.Code):`n$($r.Out)"
+    $got = Get-ChangeImpactBlock $p
+    Assert ($got.Count -eq 5) "one: $($got.Count) Impact lines, expected 5"
+    Assert ($got[4] -ceq 'No story covers: none') "one: last line is '$($got[4])'"
+    $q = New-ChangeFixture (Join-Path $sb "two")
+    Set-ChangeProposal $q "export-json" @('### ADDED R7', '- [ ] R7: **Seven.** seven.', '', '### ADDED R8', '- [ ] R8: **Eight.** eight.')
+    Set-ChangeText $q "docs\STORIES.md" @('# Stories', '', '### Story S3: seven   (R7)')
+    $r = Invoke-ChangeImpactCmd $q "export-json"
+    Assert ($r.Code -eq 0) "two: exit $($r.Code):`n$($r.Out)"
+    $got = Get-ChangeImpactBlock $q
+    Assert ($got.Count -eq 5) "two: $($got.Count) Impact lines, expected 5"
+    Assert ($got[0] -ceq 'Affected ids: R7 (added), R8 (added)') "two: first line is '$($got[0])'"
+    Assert ($got[1] -ceq 'Stories citing them: S3 (open) cites R7') "two: second line is '$($got[1])'"
+    Assert ($got[4] -ceq 'No story covers: R8') "two: last line is '$($got[4])'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S54 AC11 (apply): an ADDED item stands directly after the last requirement, with no blank line between, in a design with a blank line after it and in one without" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    foreach ($mode in @("blank-after", "no-blank-after")) {
+      $p = New-ChangeFixture (Join-Path $sb $mode)
+      $d = @($changeAc11Design)
+      if ($mode -ceq "no-blank-after") { $d = @($d | Where-Object { $_ -ne '' }); $d = @($d[0], $d[1], '') + @($d[2..($d.Count - 1)]) }
+      Set-ChangeText $p "docs\DESIGN.md" $d
+      Set-ChangeProposal $p "export-json" @('### ADDED R4', '- [ ] R4: **Encoding.** Every export is UTF-8 without a BOM.')
+      Set-ChangeCommitted $p
+      $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "$mode change-impact: exit $($r.Code):`n$($r.Out)"
+      $s = Invoke-ChangeApplySeam $p "export-json"; Assert ($s.Code -eq 0) "$mode seam: exit $($s.Code):`n$($s.Out)"
+      $got = Get-ChangeLinesFrom $p '- [x] R20: **Twenty.** The twentieth.'
+      Assert ($got.Count -ge 5) "$mode too few lines from R20 on:`n$($got -join "`n")"
+      Assert ($got[1] -ceq '- [ ] R4: **Encoding.** Every export is UTF-8 without a BOM.') "$mode the line after R20 is '$($got[1])'"
+      Assert ($got[2] -ceq "      Added $today (human), change export-json.") "$mode the stamp is '$($got[2])'"
+      Assert (($got[3] -ceq '') -and ($got[4] -ceq '## Contracts')) "$mode after the stamp: '$($got[3])' '$($got[4])'"
+    }
   } finally {
     if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
     Remove-Sandbox $sb

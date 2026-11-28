@@ -33,7 +33,8 @@ function Get-ChangeFenceMask([string[]]$DesignLines) {
   for ($i = 0; $i -lt $lines.Count; $i++) {
     $l = [string]$lines[$i]
     if ($open -eq 0) {
-      if ($l -match '^\s*(`{3,})') { $open = $Matches[1].Length; $mask[$i] = $true }
+      # CommonMark: the info string of a backtick fence may not contain a backtick (```x``` text is inline code).
+      if ($l -match '^\s*(`{3,})[^`]*$') { $open = $Matches[1].Length; $mask[$i] = $true }
     } else {
       $mask[$i] = $true
       if ($l -match '^\s*(`{3,})\s*$' -and $Matches[1].Length -ge $open) { $open = 0 }
@@ -250,7 +251,7 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
         elseif (-not (Test-ChangeTextOwnId $op.Text $id)) { $faults += "${id}: the text must begin with the item line of $id" }
       }
     }
-    $ops += [pscustomobject]@{ Operation = $op.Operation; Id = $op.Id; HeadingIndex = $op.HeadingIndex; BaseIndex = $op.BaseIndex; Base = $op.Base; Text = $op.Text; Item = $item; Hash = $hash }
+    $ops += [pscustomobject]@{ Operation = $op.Operation; Id = $op.Id; HeadingIndex = $op.HeadingIndex; BaseIndex = $op.BaseIndex; Base = $op.Base; Text = $op.Text; Reason = $op.Reason; Migration = $op.Migration; Item = $item; Hash = $hash }
   }
   $plan.Operations = $ops
   $plan.Faults = $faults

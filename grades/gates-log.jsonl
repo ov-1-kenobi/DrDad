@@ -805,3 +805,6 @@
 {"v":1,"ts":"2026-11-28T08:09:22.967Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T54.4","session":""}
 {"v":1,"ts":"2026-11-28T08:38:57.368Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 624, stories 65, tasks 238)","session":""}
 {"v":1,"ts":"2026-11-28T08:39:00.434Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T54.5","session":""}
+{"v":1,"ts":"2026-11-28T08:39:06.925Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T09:07:15.359Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 628, stories 65, tasks 238)","session":""}
+{"v":1,"ts":"2026-11-28T09:07:17.942Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S54","session":""}

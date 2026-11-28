@@ -74,6 +74,8 @@ function Get-ChangeApplyRefusals([string]$ProjectDir, [string]$Name, [string]$Da
   }
   if ($null -ne $plan.Proposal) {
     if ($plan.Proposal.Status -cne 'PROPOSED') { $causes += "the proposal's Status: is '$($plan.Proposal.Status)', not PROPOSED" }
+    # Kept as a guard: for a requirement id the plan fault ("appears under two operations") fires first and the -match
+    # below skips this cause; it fires only for a CONTRACT id (the plan raises no duplicate fault for those until T55.1).
     $ids = @($plan.Operations | ForEach-Object { $_.Id })
     if (@($ids | Sort-Object -Unique).Count -ne $ids.Count -and -not (@($plan.Faults) -match 'appears under two operations')) { $causes += "one id is under two operations" }
   }
@@ -190,12 +192,8 @@ function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [st
     foreach ($op in $ordered) {
       $new = @()
       if ($op.Operation -ceq 'REMOVED') {
-        $reason = ""; $migration = ""
-        foreach ($tl in @($op.Text)) {
-          if ($reason -eq "" -and $tl -cmatch '^Reason: (.*\S.*)$') { $reason = $Matches[1].Trim() }
-          elseif ($migration -eq "" -and $tl -cmatch '^Migration: (.*\S.*)$') { $migration = $Matches[1].Trim() }
-        }
-        $new = @("- $($op.Id): REMOVED $date (human), change ${Name}: $reason Migration: $migration")
+        # Reason and Migration come from the plan (parsed once, in change-lib.ps1).
+        $new = @("- $($op.Id): REMOVED $date (human), change ${Name}: $($op.Reason) Migration: $($op.Migration)")
       } else {
         $text = @(@($op.Text) | Where-Object { -not (Test-ChangeStampLine $_) })
         $indent = ""

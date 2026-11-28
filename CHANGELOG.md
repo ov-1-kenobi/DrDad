@@ -174,6 +174,19 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   check and the refused commit; both failed against the previous apply first, which left the design
   changed). The filtered run `-Only "S53|S54"` of a build run ran 31 of 443 cases and printed
   `31 passed, 0 failed, 0 skipped`; under `-SkipBuild` the apply cases SKIP.
+- Found by qa on T54.5 and fixed before the close: the apply's one commit had no pathspec, so a file the
+  owner had staged elsewhere went into the change commit. It now commits the design and `docs/changes` only,
+  and anything else staged stays staged (a 16th S54 case; it failed against the previous apply). The build
+  run of the S53, S54 and static cases then printed `37 passed, 0 failed, 0 skipped`.
+- Full suite at the story roll-up (2026-11-28): exit 0, 443 cases run, 0 failed.
+- From the S54 grade (iteration 1, B; iteration 2, A), fixed before the story close: AC11's forms of the
+  Impact block had no case - three now hold them (ids ordered by number, R2 before R10, which a text sort
+  fails; R20 does not cite R2; both `No story covers:` forms; an ADDED item with no blank line before it,
+  with and without a blank line after the last requirement); a line that STARTS with inline code (three
+  backticks closed on the same line) no longer opens a fence that hides every later requirement; and
+  `Reason:` / `Migration:` are parsed once, in the library. 20 `Test-Case` definitions now carry S54 in the
+  name; a build run of `-Only "S53|S54"` ran 36 of 448 cases and printed `36 passed, 0 failed, 0 skipped`.
+  The story-level close runs the full suite again.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 
