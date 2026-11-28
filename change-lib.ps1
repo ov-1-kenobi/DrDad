@@ -23,19 +23,42 @@ function Get-ChangeBaseHash([string[]]$Lines) {
   return $hex.Substring(0, 12)
 }
 
+# Marks which lines are INSIDE a fenced code block (the opening and closing fence lines count as inside).
+# A fence opens at optional whitespace + 3 or more backticks (an info word may follow) and closes at the next
+# line of optional whitespace + at least as many backticks and nothing else. Returns a bool[] the size of the input.
+function Get-ChangeFenceMask([string[]]$DesignLines) {
+  $lines = @($DesignLines)
+  $mask = New-Object 'bool[]' $lines.Count
+  $open = 0   # length of the opening fence; 0 = not inside a block
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $l = [string]$lines[$i]
+    if ($open -eq 0) {
+      if ($l -match '^\s*(`{3,})') { $open = $Matches[1].Length; $mask[$i] = $true }
+    } else {
+      $mask[$i] = $true
+      if ($l -match '^\s*(`{3,})\s*$' -and $Matches[1].Length -ge $open) { $open = 0 }
+    }
+  }
+  return ,$mask
+}
+
 # C7 "Item boundaries" for a REQUIREMENT id R<n>. Returns @{ Start; End } (0-based line indexes) or $null.
+# A line inside a fenced code block never starts an item and never ends one.
 function Find-ChangeItem([string[]]$DesignLines, [string]$Id) {
   $lines = @($DesignLines)
   if ($Id -cnotmatch '^R\d+$') { return $null }
+  $fenced = Get-ChangeFenceMask $lines
   $startRx = '^\s*[-*]\s*(\[[ x]\]\s*)?' + [regex]::Escape($Id) + '\s*:'
   $anyRx = '^\s*[-*]\s*(\[[ x]\]\s*)?R\d+\s*:'
   $start = -1
   for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($fenced[$i]) { continue }
     if ($lines[$i] -match $startRx) { $start = $i; break }
   }
   if ($start -lt 0) { return $null }
   $end = $lines.Count - 1
   for ($j = $start + 1; $j -lt $lines.Count; $j++) {
+    if ($fenced[$j]) { continue }
     if (($lines[$j] -match $anyRx) -or ($lines[$j] -match '^## ')) { $end = $j - 1; break }
   }
   while ($end -gt $start -and [string]::IsNullOrWhiteSpace($lines[$end])) { $end-- }

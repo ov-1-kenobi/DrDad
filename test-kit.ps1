@@ -15731,6 +15731,71 @@ Test-Case "S54 AC9 (change-impact): an ADDED id nobody cites is listed under 'No
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S54: item boundaries (T54.2)
+# Writes the fixture's design from the given lines with the given line ending ("`n" or "`r`n").
+function Set-ChangeDesignLines([string]$p, [string[]]$lines, [string]$eol) {
+  [System.IO.File]::WriteAllText((Join-Path $p "docs\DESIGN.md"), (($lines -join $eol) + $eol), (New-Object System.Text.UTF8Encoding($false)))
+}
+# The Base: line under '### MODIFIED R2' of the fixture's proposal after change-impact, or the failure text.
+function Get-ChangeR2Base([string]$p) {
+  $r = Invoke-ChangeImpactCmd $p "export-json"
+  if ($r.Code -ne 0) { return "exit $($r.Code): $($r.Out)" }
+  $ls = @([System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel)) -split "`r?`n")
+  $h = [array]::IndexOf($ls, '### MODIFIED R2')
+  return $ls[$h + 1]
+}
+
+Test-Case "S54 AC6 (Base): a fenced '- [x] R2: decoy' above the real R2 does not change the Base:" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $fence = '```'
+    Set-ChangeDesignLines $p @('# Design', 'Status: LOCKED', '', '## Requirements', 'Example:', $fence, '- [x] R2: decoy', $fence, '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts') "`n"
+    $got = Get-ChangeR2Base $p
+    Assert ($got -ceq 'Base: 157297728351') "line under the heading is '$got', expected 'Base: 157297728351' (the hash of the real line)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S54 AC7: a multi-line requirement hashes over its continuation lines without the trailing blank line, identically for LF, CRLF and trailing spaces" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $item = @('- [x] R2: **Export.** The tool exports CSV.', '      It writes one file per table.', '      The header row is always written.')
+    # the case's own hash: SHA-256 of the three lines joined with LF, first 12 hex characters
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes(($item -join "`n"))
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hex = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") }) -join "") } finally { $sha.Dispose() }
+    $want = 'Base: ' + $hex.Substring(0, 12)
+    Assert ($want -cne 'Base: 157297728351') "the multi-line hash equals the one-line hash"
+    $head = @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R3: **Import.** The tool imports CSV.')
+    Set-ChangeDesignLines $p ($head + $item + @('', '## Contracts')) "`n"
+    $got = Get-ChangeR2Base $p
+    Assert ($got -ceq $want) "LF: '$got', expected '$want'"
+    Set-ChangeDesignLines $p ($head + $item + @('', '', '## Contracts')) "`n"
+    $got = Get-ChangeR2Base $p
+    Assert ($got -ceq $want) "one more blank line: '$got', expected '$want'"
+    Set-ChangeDesignLines $p ($head + $item + @('', '## Contracts')) "`r`n"
+    $got = Get-ChangeR2Base $p
+    Assert ($got -ceq $want) "CRLF: '$got', expected '$want'"
+    $spaced = @($item[0], ($item[1] + '  '), $item[2])
+    Set-ChangeDesignLines $p ($head + $spaced + @('', '## Contracts')) "`n"
+    $got = Get-ChangeR2Base $p
+    Assert ($got -ceq $want) "trailing spaces: '$got', expected '$want'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S54 AC7 (fence helper): a four-backtick fence holding a three-backtick fence is ONE block; a fenced heading does not end an item" {
+  . (Join-Path $kit "change-lib.ps1")
+  $b3 = '```'; $b4 = '````'
+  $lines = @('text', $b4, $b3, 'inner', $b3, 'still inside', $b4, 'outside', ('  ' + $b3 + 'ps1'), 'x', ('  ' + $b3), 'after')
+  $m = Get-ChangeFenceMask $lines
+  $got = (@($m | ForEach-Object { if ($_) { '1' } else { '0' } })) -join ''
+  Assert ($got -ceq '011111101110') "the inner three-backtick fence closed the four-backtick block: mask $got"
+  $d = @('## Requirements', '- [x] R2: a', $b3, '## Fake', '- [x] R9: fake', $b3, '      tail', '', '## Contracts')
+  $it = Find-ChangeItem $d 'R2'
+  Assert ($it.Start -eq 1 -and $it.End -eq 6) "item is $($it.Start)..$($it.End), expected 1..6"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
