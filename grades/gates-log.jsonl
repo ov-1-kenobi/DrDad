@@ -764,3 +764,5 @@
 {"v":1,"ts":"2026-11-28T04:45:14.329Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 1 code file(s) and nothing has verified them - models.json Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass -File \u0027D:\\Tools\\DrDad\\close-unit.ps1\u0027 -Id \u003ctask id\u003e","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
 {"v":1,"ts":"2026-11-28T04:46:20.944Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 574, stories 65, tasks 238)","session":""}
 {"v":1,"ts":"2026-11-28T04:46:22.051Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T58.2","session":""}
+{"v":1,"ts":"2026-11-28T04:51:45.110Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 578, stories 65, tasks 238)","session":""}
+{"v":1,"ts":"2026-11-28T04:51:46.234Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T58.3","session":""}

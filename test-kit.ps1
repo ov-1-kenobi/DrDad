@@ -14692,6 +14692,120 @@ Test-Case "S58 AC4 (static): no repository agent file carries a model: pin or a 
   }
 }
 
+# ---- T58.3: sandboxed installs write C10's model: line. Get-S58Installed: per *.md under <home>\.claude\agents.
+. (Join-Path $kit "install-mode.ps1")
+function Get-S58Installed([string]$SandboxHome) {
+  $dir = Join-Path $SandboxHome ".claude\agents"
+  $res = @()
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter *.md -File -ErrorAction SilentlyContinue | Sort-Object Name)) {
+    $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $res += [pscustomobject]@{
+      Name = $f.BaseName; File = $f.Name
+      Text = [System.Text.Encoding]::UTF8.GetString($bytes)
+      Base64 = [Convert]::ToBase64String($bytes)
+      Sha256 = ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '')
+      Bytes = $bytes
+    }
+  }
+  return $res
+}
+
+# The text install.ps1 wrote before S58: the repository file as UTF-8 text, the dev-path placeholder (either name) -> the kit root.
+function Get-S58ExpectedUnpinned([string]$RepoFile) {
+  $t = [System.IO.File]::ReadAllText($RepoFile, (New-Object System.Text.UTF8Encoding($false)))
+  $either = [regex]::Escape('C:\Projects\Claude\MCP\DrDad') + '|' + [regex]::Escape('C:\Projects\Claude\MCP\DAD-kit')
+  return [regex]::Replace($t, $either, $kit.Replace('$', '$$'))
+}
+
+# Shared check for a sandboxed install: -Cloud/-Hybrid -> pinned, -Local -> none. Returns the per-agent model ids found.
+function Assert-S58Install([string]$Mode, [string]$Label) {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $o = Invoke-SandboxInstall $h $m @("-$Mode")
+    Assert ($script:LastInstallExit -eq 0) "$Label : -$Mode install exited $($script:LastInstallExit): $o"
+    $mf = Get-S58Manifest
+    $repo = @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File | Sort-Object Name)
+    Assert ($repo.Count -eq 18) "$Label : expected 18 repository agent files, found $($repo.Count)"
+    $inst = @(Get-S58Installed $h)
+    foreach ($r in $repo) { Assert (@($inst | Where-Object { $_.File -eq $r.Name }).Count -eq 1) "$Label : $($r.Name) was not installed" }
+    $ids = [ordered]@{}
+    foreach ($r in $repo) {
+      $i = @($inst | Where-Object { $_.File -eq $r.Name })[0]
+      $n = [regex]::Matches($i.Text, '(?m)^model:').Count
+      $expected = Get-S58ExpectedUnpinned $r.FullName
+      Assert (-not ($i.Bytes.Length -ge 3 -and $i.Bytes[0] -eq 0xEF -and $i.Bytes[1] -eq 0xBB -and $i.Bytes[2] -eq 0xBF)) "$Label : $($i.File) starts with a BOM"
+      Assert (@($i.Bytes | Where-Object { $_ -gt 0x7F }).Count -eq 0) "$Label : $($i.File) holds a byte above 0x7F"
+      if ($Mode -eq 'Local') {
+        Assert ($n -eq 0) "$Label : $($i.File) holds $n line(s) beginning model: in Local"
+        Assert ($i.Text -ceq $expected) "$Label : $($i.File) differs from the unpinned text in Local"
+        $ids[$r.BaseName] = ''
+      } else {
+        $alias = [string]$mf.agentModels.($r.BaseName)
+        $id = [string](@($mf.models | Where-Object { $_.alias -eq $alias })[0].cloud)
+        Assert ($id) "$Label : no cloud id for $($r.BaseName) -> $alias in the manifest"
+        Assert ($n -eq 1) "$Label : $($i.File) holds $n lines beginning model: (want exactly 1)"
+        $lines = @($i.Text -split "`r?`n")
+        $close = [Array]::IndexOf($lines, '---', 1)
+        Assert ($close -gt 1) "$Label : $($i.File) has no closing ---"
+        Assert ($lines[$close - 1] -ceq "model: $id") "$Label : $($i.File) line above the closing --- is '$($lines[$close - 1])', want 'model: $id'"
+        Assert ($lines[$close - 2].StartsWith('tools:')) "$Label : $($i.File) the line above the model line is not tools: ('$($lines[$close - 2])')"
+        $stripped = [regex]::Replace($i.Text, '(?m)^model: [^\r\n]*\r?\n', '', 1)
+        Assert ($stripped -ceq $expected) "$Label : $($i.File) minus its model line differs from the unpinned text"
+        $ids[$r.BaseName] = $id
+      }
+    }
+    $want = if ($Mode -eq 'Local') { "agent model pins: 0 pinned (mode Local)" } else { "agent model pins: 18 pinned (mode $Mode)" }
+    Assert ($o.Contains($want)) "$Label : output lacks '$want'"
+    return $ids
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S58 AC5 [e2e]: a sandboxed -Cloud install writes ONE model: <cloud id> line, last in the frontmatter, into all 18 agent copies" {
+  $ids = Assert-S58Install 'Cloud' 'S58 AC5'
+  $mf = Get-S58Manifest
+  foreach ($p in @(@('dev-agent','dev'), @('architect-agent','quality'), @('scribe-agent','oss'), @('doc-researcher','fast'))) {
+    $want = [string](@($mf.models | Where-Object { $_.alias -eq $p[1] })[0].cloud)
+    Assert ($ids[$p[0]] -ceq $want) "S58 AC5: $($p[0]) pinned '$($ids[$p[0]])', want the cloud id of $($p[1]) ('$want')"
+  }
+  $script:S58CloudIds = $ids
+}
+
+Test-Case "S58 AC6: a sandboxed -Hybrid install pins every agent exactly as -Cloud does" {
+  $ids = Assert-S58Install 'Hybrid' 'S58 AC6'
+  # Both modes are checked against the manifest's ids inside Assert-S58Install; when case AC5 ran in this run, its
+  # lines are kept in the script-scope variable S58CloudIds and compared agent by agent.
+  if ($script:S58CloudIds) {
+    foreach ($k in $ids.Keys) { Assert ($ids[$k] -ceq $script:S58CloudIds[$k]) "S58 AC6: $k Hybrid '$($ids[$k])' differs from Cloud '$($script:S58CloudIds[$k])'" }
+  }
+}
+
+Test-Case "S58 AC7: a sandboxed -Local install leaves no model: line and the unpinned text in all 18 agent copies" {
+  $null = Assert-S58Install 'Local' 'S58 AC7'
+}
+
+Test-Case "S58: Set-AgentModelLine / Get-AgentModelLine follow C10's rule (LF, CRLF, duplicates, empty id, idempotent)" {
+  $lf = "---`nname: x`ndescription: y`ntools: z`n---`nbody`nmodel: not-frontmatter`n"
+  $r = Set-AgentModelLine $lf 'claude-test-1'
+  Assert ($r -ceq "---`nname: x`ndescription: y`ntools: z`nmodel: claude-test-1`n---`nbody`nmodel: not-frontmatter`n") "LF text: got $($r | ConvertTo-Json)"
+  Assert ((@($r -split "`n"))[4] -ceq 'model: claude-test-1') "the id is not line 5"
+  $crlf = $lf -replace "`n", "`r`n"
+  $rc = Set-AgentModelLine $crlf 'claude-test-1'
+  Assert ($rc -ceq (($r) -replace "`n", "`r`n")) "CRLF text: got $($rc | ConvertTo-Json)"
+  $dup = "---`nname: x`nmodel: old`ntools: z`nmodel: older`n---`nbody`n"
+  $rd = Set-AgentModelLine $dup 'new-id'
+  Assert ($rd -ceq "---`nname: x`ntools: z`nmodel: new-id`n---`nbody`n") "duplicates: got $($rd | ConvertTo-Json)"
+  Assert ([regex]::Matches($rd, '(?m)^model:').Count -eq 1) "duplicates: not exactly one model: line"
+  $re = Set-AgentModelLine $dup ''
+  Assert ($re -ceq "---`nname: x`ntools: z`n---`nbody`n") "empty id: got $($re | ConvertTo-Json)"
+  Assert ((Set-AgentModelLine $rd 'new-id') -ceq $rd) "a second call with the same id changed the text"
+  Assert ((Get-AgentModelLine $rd) -ceq 'new-id') "Get-AgentModelLine did not read the id back"
+  Assert ((Get-AgentModelLine $lf) -ceq '') "Get-AgentModelLine read the body line as the frontmatter's"
+  Assert ((Set-AgentModelLine "no frontmatter`n" 'x') -ceq "no frontmatter`n") "a text without frontmatter changed"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

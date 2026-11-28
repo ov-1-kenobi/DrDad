@@ -46,3 +46,60 @@ function Resolve-InstallMode {
   }
   [pscustomobject]@{ Mode = $mode; Reason = $reason; ReasonText = $text; Conflict = $null; Warn = $warn }
 }
+
+# ---- S58 / contract C10: the per-agent model pin. Functions only, no work at load.
+
+# Reads the manifest's agentModels table and returns ONE object: Pins (ordered map agent -> cloud id), Errors, Warns.
+# Reads only; never writes. A manifest without agentModels gives no pins and no error.
+function Get-AgentModelPlan([string]$ManifestPath, [string]$AgentsDir) {
+  $pins = [ordered]@{}; $errors = @(); $warns = @()
+  $mf = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  $have = @($mf.PSObject.Properties | ForEach-Object { $_.Name })
+  if (($have -contains 'agentModels') -and $mf.agentModels) {
+    foreach ($p in @($mf.agentModels.PSObject.Properties)) {
+      $agent = $p.Name; $alias = [string]$p.Value
+      $entry = @($mf.models | Where-Object { $_.alias -eq $alias })
+      if ($entry.Count -eq 0) { $errors += "agentModels: '$agent' -> '$alias' is not the alias of a models entry"; continue }
+      $cloud = ""
+      if ($entry[0].PSObject.Properties.Name -contains 'cloud') { $cloud = [string]$entry[0].cloud }
+      if (-not $cloud.Trim()) { $errors += "agentModels: '$agent' -> '$alias' has no cloud id"; continue }
+      if (-not (Test-Path -LiteralPath (Join-Path $AgentsDir "$agent.md") -PathType Leaf)) {
+        $warns += "agentModels: '$agent' has no file under global\agents - no pin written for it"; continue
+      }
+      $pins[$agent] = $cloud.Trim()
+    }
+  }
+  [pscustomobject]@{ Pins = $pins; Errors = $errors; Warns = $warns }
+}
+
+# Returns $Text with the frontmatter's model: line set by C10's rule: every frontmatter line beginning with
+# 'model:' is taken out; a non-empty $ModelId goes in as the LAST frontmatter line, in the line ending found.
+function Set-AgentModelLine([string]$Text, [string]$ModelId) {
+  if (-not $Text) { return $Text }
+  $segs = @([regex]::Split($Text, '(?<=\n)') | Where-Object { $_ -ne '' })
+  $strip = { param($s) $s.TrimEnd("`r", "`n") }
+  if ($segs.Count -lt 2 -or (& $strip $segs[0]) -ne '---') { return $Text }
+  $close = -1
+  for ($i = 1; $i -lt $segs.Count; $i++) { if ((& $strip $segs[$i]) -eq '---') { $close = $i; break } }
+  if ($close -lt 0) { return $Text }
+  $front = @()
+  for ($i = 1; $i -lt $close; $i++) { if (-not ($segs[$i].StartsWith('model:'))) { $front += $segs[$i] } }
+  $prev = if ($front.Count -gt 0) { $front[$front.Count - 1] } else { $segs[0] }
+  $eol = if ($prev.EndsWith("`r`n")) { "`r`n" } else { "`n" }
+  if ($ModelId) { $front += "model: $ModelId$eol" }
+  $out = @($segs[0]) + $front + @($segs[$close..($segs.Count - 1)])
+  return ($out -join '')
+}
+
+# The id on the frontmatter's model: line, or ''.
+function Get-AgentModelLine([string]$Text) {
+  if (-not $Text) { return '' }
+  $segs = @([regex]::Split($Text, '(?<=\n)') | Where-Object { $_ -ne '' })
+  if ($segs.Count -lt 2 -or $segs[0].TrimEnd("`r", "`n") -ne '---') { return '' }
+  for ($i = 1; $i -lt $segs.Count; $i++) {
+    $l = $segs[$i].TrimEnd("`r", "`n")
+    if ($l -eq '---') { break }
+    if ($l.StartsWith('model:')) { return $l.Substring(6).Trim() }
+  }
+  return ''
+}

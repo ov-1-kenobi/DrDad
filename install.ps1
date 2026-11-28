@@ -40,6 +40,14 @@ $Cloud  = [switch]($mode -ne 'Local')
 # -Hybrid runs the cloud AGENT LOOP (base-URL dropped) like -Cloud, and additionally lights up the local GPU
 # tools. $cloudLoop = "the agent talks to Anthropic, not Ollama" and drives the settings.json edit + labels.
 $cloudLoop = $Cloud -or $Hybrid
+# S58/C10: validate models.json's agentModels table at the START of every install, in every mode. An error ends the
+# install here, before the sandbox directory, settings, hooks or agent files are touched.
+$pinPlan = Get-AgentModelPlan (Join-Path $root "models.json") (Join-Path $root "global\agents")
+foreach ($w in $pinPlan.Warns) { Write-Host "  [warn] $w" -ForegroundColor Yellow }
+if ($pinPlan.Errors.Count -gt 0) {
+  foreach ($e in $pinPlan.Errors) { Write-Host "ERROR: $e" -ForegroundColor Red }
+  exit 1
+}
 # S29/C6 invariant (v) test seam (R35b): env-var ONLY (no parameter, no switch). Inert unless non-empty. When set, every
 # machine-wide write below (USER Path, DAD_HOME, ~/.bashrc, Ollama tuning/pulls/builds, npm, VS Code extension) is
 # redirected under this directory or skipped, so a full run touches only the sandbox profile + this directory.
@@ -218,6 +226,18 @@ Get-ChildItem (Join-Path $root "global\commands") -File | ForEach-Object {
 Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
   Write-NoBom (Join-Path $claude "agents\$($_.Name)") (Convert-DevPath (Get-Content $_.FullName -Raw -Encoding UTF8) $root)
 }
+# S58/C10: the model pin. The kit's own agent names only; Cloud and Hybrid pin, Local adds nothing (and takes a stale pin out).
+# Reads $mode, not $Cloud ($Cloud is deliberately true for Hybrid).
+$pinned = 0
+Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
+  $ap = Join-Path $claude "agents\$($_.Name)"
+  $txt = [System.IO.File]::ReadAllText($ap, (New-Object System.Text.UTF8Encoding($false)))
+  $pid2 = ""
+  if (($mode -eq 'Cloud' -or $mode -eq 'Hybrid') -and $pinPlan.Pins.Contains($_.BaseName)) { $pid2 = $pinPlan.Pins[$_.BaseName]; $pinned++ }
+  $new = Set-AgentModelLine $txt $pid2
+  if ($new -ne $txt) { Write-NoBom $ap $new }
+}
+Write-Host "  agent model pins: $pinned pinned (mode $mode)"
 Write-Host "  commands: /scaffold /research /document /design /taskmap /proto /spec /build /assets /tidy /stories /diagram /audit /grade /retro /corpus /assess   agents: requirements/architect/taskmap/dev/ui/ux/playtest/grade/scribe/hygiene/qa/doc-researcher/research/survey/security/librarian/corpus/codebase-analyst"
 
 $mode7 = switch ($mode) { 'Hybrid' { "HYBRID: Anthropic API + local 5080 tools" } 'Cloud' { "CLOUD: Anthropic API" } default { "LOCAL: Ollama redirect + offline flags" } }
