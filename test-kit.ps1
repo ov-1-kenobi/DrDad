@@ -16634,6 +16634,110 @@ Test-Case "S55 AC4: an ADDED C4 goes directly after C3's closing fence with its 
   }
 }
 
+# ---------------------------------------------------------------- S55: requirement and contract operations in ONE proposal (T55.4)
+# The proposal mixed-one: MODIFIED R2 (the example's text) and MODIFIED C1b (the json-lines fence).
+function Get-S55MixedOps {
+  $f4 = ('`' * 4); $f3 = ('`' * 3)
+  return @('### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '### MODIFIED C1b', $f4, '#### C1b: JSON shape', '- **Status: DECIDED 2026-11-20 (human).**', '- **Decision:** one object per line.', '- **Format:**', "  $f3", '  {"id": 1}', "  $f3", $f4)
+}
+function New-S55MixedFixture([string]$sb) {
+  $p = New-ChangeFixture $sb -Contracts
+  New-Item -ItemType Directory -Force (Join-Path $p "docs\changes\mixed-one") | Out-Null
+  Set-ChangeProposal $p "mixed-one" (Get-S55MixedOps)
+  $r = Invoke-ChangeImpactCmd $p "mixed-one"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+  return $p
+}
+function Get-S55MixedState([string]$p) {
+  return ((Get-ChangeFileB64 $p "docs\DESIGN.md") + "|" + (Get-ChangeFileB64 $p "docs\changes\mixed-one\proposal.md") + "|" + (@(Get-ChildItem -LiteralPath (Join-Path $p "docs\changes") -Recurse -Force | ForEach-Object { $_.FullName.Substring($p.Length) }) -join ";") + "|" + (Get-ChangeGit $p @('rev-list', '--count', 'HEAD')))
+}
+
+Test-Case "S55 AC6 (mixed): MODIFIED R2 and MODIFIED C1b in ONE proposal are applied in ONE commit, R2 with its Amended line and C1b with its Amended bullet" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-S55MixedFixture $sb
+    $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $s = Invoke-ChangeApplySeam $p "mixed-one"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    $d = Get-S55DesignLines $p
+    $r2 = [array]::IndexOf($d, '- [ ] R2: **Export.** The tool exports CSV and JSON.')
+    Assert ($r2 -gt 0) "the new R2 line is missing"
+    Assert ($d[$r2 + 1] -ceq "      Amended $today (human), change mixed-one.") "R2's continuation line is '$($d[$r2 + 1])'"
+    $b = [array]::IndexOf($d, '#### C1b: JSON shape')
+    Assert ($b -gt 0) "C1b is missing"
+    Assert ($d[$b + 1] -ceq "- Amended $today (human), change mixed-one.") "C1b's stamp bullet is '$($d[$b + 1])'"
+    Assert ($d -contains '- **Decision:** one object per line.') "C1b's new Decision line is missing"
+    Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq ($count0 + 1)) "not exactly one new commit"
+    $subj = Get-ChangeGit $p @('log', '-1', '--format=%s')
+    Assert ($subj -ceq "change mixed-one: R2 modified, C1b modified") "commit subject: '$subj'"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S55 AC6 (neither): with C1b stale the whole proposal is refused by name, through dad.cmd and through the seam, and R2 is not changed either" {
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-S55MixedFixture $sb
+    $dp = Join-Path $p "docs\DESIGN.md"
+    [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp).Replace('one array of objects.', 'one array of rows.')), (New-Object System.Text.UTF8Encoding($false)))
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m "edit C1b"
+    $ErrorActionPreference = $prev; Pop-Location
+    $state = Get-S55MixedState $p
+    $r = Invoke-ChangeApplyCmd $p "mixed-one"
+    Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "dad.cmd: exit $($r.Code), expected refused (not 0, not 3):`n$($r.Out)"
+    Assert ($r.Out -match 'C1b is stale') "dad.cmd: the output does not name C1b as stale:`n$($r.Out)"
+    Assert ($r.Out -match 'NOT changed') "dad.cmd: no 'NOT changed':`n$($r.Out)"
+    Assert ((Get-S55MixedState $p) -ceq $state) "dad.cmd: the design, the proposal, the folder or the commit count changed"
+    $s = Invoke-ChangeApplySeam $p "mixed-one"
+    Assert ($s.Code -ne 0) "seam: exit 0, expected non-zero:`n$($s.Out)"
+    Assert (($s.Out -replace '\s+', ' ') -match 'C1b is stale') "seam: the output does not name C1b as stale:`n$($s.Out)"
+    Assert ((Get-S55MixedState $p) -ceq $state) "seam: the design, the proposal, the folder or the commit count changed"
+    Assert (-not ([System.IO.File]::ReadAllText($dp).Contains('Amended'))) "R2 or C1b got a stamp"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S55 AC5 (apply): a MODIFIED R2 changes the real R2 and leaves the fenced '### C5: not a contract' and '- [x] R2: not a requirement' lines of C3 byte-identical" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb -Contracts
+    $before = Get-S55DesignLines $p
+    $c3b = [array]::IndexOf($before, '### C3: Notes')
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    $d = Get-S55DesignLines $p
+    Assert ($d -contains '- [ ] R2: **Export.** The tool exports CSV and JSON.') "the real R2 was not changed"
+    Assert (-not ($d -contains '- [x] R2: **Export.** The tool exports CSV.')) "the old R2 line is still there"
+    $c3 = [array]::IndexOf($d, '### C3: Notes')
+    Assert ($c3 -gt 0) "C3 is gone"
+    Assert (($d[$c3..($d.Count - 1)] -join "`n") -ceq ($before[$c3b..($before.Count - 1)] -join "`n")) "C3's lines (with the fenced decoys) changed"
+    Assert (@($d | Where-Object { $_ -ceq '### C5: not a contract' }).Count -eq 1) "the fenced '### C5:' line is not there exactly once"
+    Assert (@($d | Where-Object { $_ -ceq '- [x] R2: not a requirement' }).Count -eq 1) "the fenced '- [x] R2:' line is not there exactly once"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

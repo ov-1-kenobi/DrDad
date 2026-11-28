@@ -188,6 +188,27 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   name; a build run of `-Only "S53|S54"` ran 36 of 448 cases and printed `36 passed, 0 failed, 0 skipped`.
   The story-level close runs the full suite again.
 
+### Added - contracts and lettered sub-contracts go through the same proposal (S55)
+- Contracts in `dad change-impact` (T55.1): a proposal may name `C<n>` and `C<n><letter>` ids. A contract's
+  text goes in ONE fence of four backticks (three suffice for a text with no fence) with its own heading line
+  included; the item is the contract's lines up to the next heading of its level or higher, a whole `### C1`
+  takes its sub-contracts with it, and `Base:` hashes those lines. A fenced `### C5:` or `- [x] R2:` line
+  never starts an item. An id under or of a tombstone, a lettered id with no parent, and a proposal naming
+  both C1 and its own C1b are refused by name.
+- The apply (T55.2, T55.3): C7's second worked example is written as specified - a MODIFIED contract gets
+  ONE `Amended` stamp bullet under its heading (a whole `### C1` stamps the parent only), a REMOVED one keeps
+  its heading over one line and, for a whole `### C1`, names its sub-contracts (`, with C1a, C1b`), and an
+  ADDED `C<n>` goes after the last `### C` item while an ADDED `C<n><letter>` goes directly after its parent.
+- One proposal, both kinds, all or nothing (T55.4): the S53 scope fence is gone. Step (5) orders every
+  operation REMOVED, then MODIFIED, then ADDED whatever its kind, and the commit subject lists the ids in
+  heading order (`change mixed-one: R2 modified, C1b modified`). A stale contract `Base:` is refused by
+  name before anything is written, so the requirement of the same proposal is not changed either; the
+  fenced decoys stay byte-identical.
+- Measured for S55: 15 `Test-Case` definitions with S55 in the name (found with `Select-String`). The build
+  run of `-Only "S53|S54|S55|..."` plus the static cases ran 67 of 463 cases and printed
+  `67 passed, 0 failed, 0 skipped`; under `-SkipBuild` the filter `-Only "S55"` ran 15 of 454 and printed
+  `8 passed, 0 failed, 7 skipped` (the apply cases skip). The story close measures the full suite.
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new

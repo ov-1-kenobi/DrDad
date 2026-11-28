@@ -815,3 +815,11 @@
 {"v":1,"ts":"2026-11-28T09:27:14.211Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T55.2","session":""}
 {"v":1,"ts":"2026-11-28T09:34:40.495Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 640, stories 65, tasks 238)","session":""}
 {"v":1,"ts":"2026-11-28T09:34:41.869Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T55.3","session":""}
+{"v":1,"ts":"2026-11-28T09:43:32.346Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T55.4 not closed: retro due - 10 recurring grader suggestion(s), 5 story closes since the last retro","session":""}
+{"v":1,"ts":"2026-11-28T21:08:27.053Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T21:08:32.211Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T21:08:36.118Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T21:23:50.244Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"story S55 not closed: tests failed (exit 1)","session":""}
+{"v":1,"ts":"2026-11-28T21:23:53.676Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T21:42:42.848Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 643, stories 65, tasks 238)","session":""}
+{"v":1,"ts":"2026-11-28T21:42:46.055Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T55.4","session":""}
