@@ -155,6 +155,26 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   `-SkipBuild` (a filtered run printed `15 passed, 0 failed, 3 skipped`) and pass in a build run (3 of 3).
   Full suite at the story roll-up (2026-11-28): exit 0, 425 cases run, 0 failed.
 
+### Added - ADDED and REMOVED requirements, every refusal before the question, and an all-or-nothing apply (S54)
+- ADDED and REMOVED requirements (T54.1 to T54.3): `dad change-impact` validates them against the design with
+  every validity rule of contract C7 (an id that exists, an id never reused after a tombstone, no text, no
+  Reason or Migration, one id twice) and keeps a stale `Base:` in place and names it. Items are cut at fenced
+  code blocks, so a fenced line never starts or ends one (T54.2). The apply writes C7's worked example: a
+  REMOVED requirement leaves a one-line tombstone, MODIFIED and ADDED each get one stamp line, and the one
+  commit subject lists the ids in heading order.
+- Refusals before the console check (T54.4): `dad change-apply` now refuses, naming every cause, a stale
+  `Base:`, an ADDED id that is taken, an archive folder that already exists and an uncommitted design - all
+  through ONE function that the script body and `Invoke-ChangeApplySteps` share.
+- The undo (T54.5): a failure at any step after the owner's yes (a failed lock check, a refused commit, a
+  missing `local-tools.exe`, a failed reindex, a throw) puts the design, the proposal and the archive folder
+  back byte for byte, the design LOCKED, the proposal `Status: PROPOSED` in `docs/changes/<name>/`, nothing
+  staged and no commit. One function does it, prints `UNDONE: ...` and the step that failed, reindexes once
+  more (a failure there is a WARN) and says so loudly, without rewriting history, if HEAD moved.
+- Measured for S54: 15 `Test-Case` definitions with S54 in the name (13 before T54.5, 2 added by it, the lock
+  check and the refused commit; both failed against the previous apply first, which left the design
+  changed). The filtered run `-Only "S53|S54"` of a build run ran 31 of 443 cases and printed
+  `31 passed, 0 failed, 0 skipped`; under `-SkipBuild` the apply cases SKIP.
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new

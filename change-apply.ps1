@@ -111,7 +111,69 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
   $lock = Get-ChangeDesignLock $plan.DesignLines
   $archiveDir = Join-Path $ProjectDir "docs\changes\archive"
   $archiveTo = Join-Path $archiveDir "$date-$Name"
-  $rollback = "the roll-back of a failed step is T54.5 (not built yet); look at git status and git diff"
+  $exe = Join-Path $PSScriptRoot "local-tools\bin\Release\net8.0\local-tools.exe"
+
+  # What the undo needs, taken BEFORE step (5): the bytes of both files, HEAD, and whether the archive folder was there.
+  $designBytes = [System.IO.File]::ReadAllBytes($plan.DesignPath)
+  $propBytes = [System.IO.File]::ReadAllBytes($plan.ProposalPath)
+  $head0 = (& git -C $ProjectDir rev-parse HEAD 2>$null | Out-String).Trim()
+  $archiveExisted = Test-Path -LiteralPath $archiveDir
+  $script:ChangeFailedStep = ""
+  $code = 1
+  try {
+    $r = @(Invoke-ChangeApplyWrites $ProjectDir $Name $plan $date $archiveDir $archiveTo $exe)
+    $code = [int]$r[$r.Count - 1]
+  } catch {
+    Write-ChangeStepFailed "(5)-(11) the apply" $_.Exception.Message
+    $code = 1
+  }
+  if ($code -ne 0) {
+    Undo-ChangeApply $ProjectDir $Name $plan $designBytes $propBytes $head0 $archiveExisted $archiveDir $archiveTo $exe
+    return 1
+  }
+  return 0
+}
+
+function Write-ChangeStepFailed([string]$Step, [string]$Why) {
+  $script:ChangeFailedStep = "$Step - $Why"
+  Write-Host "FAILED at step $Step - $Why" -ForegroundColor Red
+}
+
+# The ONE undo (C7 invariant i): takes back whichever of steps (5)-(11) ran, from the bytes kept before step (5).
+function Undo-ChangeApply($ProjectDir, [string]$Name, $plan, [byte[]]$designBytes, [byte[]]$propBytes, [string]$head0, [bool]$archiveExisted, [string]$archiveDir, [string]$archiveTo, [string]$exe) {
+  $src = Join-Path $ProjectDir "docs\changes\$Name"
+  try {
+    if ((Test-Path -LiteralPath $archiveTo) -and -not (Test-Path -LiteralPath $src)) {
+      Move-Item -LiteralPath $archiveTo -Destination $src -ErrorAction Stop
+    }
+    if (-not $archiveExisted -and (Test-Path -LiteralPath $archiveDir) -and @(Get-ChildItem -LiteralPath $archiveDir -Force).Count -eq 0) {
+      Remove-Item -LiteralPath $archiveDir -Force -ErrorAction Stop
+    }
+    [System.IO.File]::WriteAllBytes($plan.ProposalPath, $propBytes)
+    [System.IO.File]::WriteAllBytes($plan.DesignPath, $designBytes)
+    & git -C $ProjectDir reset -q -- $plan.Proposal.Design docs/changes 2>&1 | Out-Null
+    $head1 = (& git -C $ProjectDir rev-parse HEAD 2>$null | Out-String).Trim()
+    if ($head1 -ne $head0) {
+      Write-Host "WARNING: HEAD moved ($head0 -> $head1) although a later step failed; history is NOT rewritten - look at git log" -ForegroundColor Red
+    }
+  } catch {
+    Write-Host "UNDO FAILED: $($_.Exception.Message) - restore the design and docs\changes by hand from git" -ForegroundColor Red
+    return
+  }
+  if (Test-Path -LiteralPath $exe) {
+    & $exe --reindex (Join-Path $ProjectDir "docs") | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host "WARN: the reindex after the undo exited $LASTEXITCODE; the search index may be out of date" -ForegroundColor Yellow }
+  } else {
+    Write-Host "WARN: local-tools.exe is not built; the search index was not refreshed after the undo" -ForegroundColor Yellow
+  }
+  Write-Host "UNDONE: the design, the proposal and the folder are as they were; nothing was committed" -ForegroundColor Yellow
+  if ($script:ChangeFailedStep) { Write-Host "  the step that failed: $script:ChangeFailedStep" -ForegroundColor Yellow }
+}
+
+# Steps (5)-(11). Returns 0, or 1 after naming the failed step; the caller undoes.
+function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [string]$date, [string]$archiveDir, [string]$archiveTo, [string]$exe) {
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $lock = Get-ChangeDesignLock $plan.DesignLines
 
   # (5) WRITE THE DESIGN
   try {
@@ -171,7 +233,7 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
     }
     [System.IO.File]::WriteAllText($plan.DesignPath, ($lines -join $eol), $utf8)
   } catch {
-    Write-Host "FAILED at step (5) write the design: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(5) write the design" $_.Exception.Message
     return 1
   }
   Write-Host "(5) wrote the design: $($plan.Operations.Count) item(s) written, stamped '$date (human), change $Name.'" -ForegroundColor Cyan
@@ -181,7 +243,7 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
   $lcCode = $LASTEXITCODE
   Write-Host $lc.TrimEnd()
   if ($lcCode -ne 0) {
-    Write-Host "FAILED at step (6) lock check (exit $lcCode) - the design stays as step (5) wrote it, Status: DRAFT; $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(6) lock check" "exit $lcCode"
     return 1
   }
   Write-Host "(6) lock check passed" -ForegroundColor Cyan
@@ -191,7 +253,7 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
     $lines[$lock.Index] = $origStatus
     [System.IO.File]::WriteAllText($plan.DesignPath, ($lines -join $eol), $utf8)
   } catch {
-    Write-Host "FAILED at step (7) re-lock: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(7) re-lock" $_.Exception.Message
     return 1
   }
   Write-Host "(7) re-locked: '$origStatus'" -ForegroundColor Cyan
@@ -207,7 +269,7 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
     $pLines[$sIdx] = "Status: APPLIED $date (human)"
     [System.IO.File]::WriteAllText($plan.ProposalPath, ($pLines -join $pEol), $utf8)
   } catch {
-    Write-Host "FAILED at step (8) proposal status: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(8) proposal status" $_.Exception.Message
     return 1
   }
   Write-Host "(8) proposal Status: APPLIED $date (human)" -ForegroundColor Cyan
@@ -217,20 +279,19 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
     New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
     Move-Item -LiteralPath (Join-Path $ProjectDir "docs\changes\$Name") -Destination $archiveTo -ErrorAction Stop
   } catch {
-    Write-Host "FAILED at step (9) archive: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(9) archive" $_.Exception.Message
     return 1
   }
   Write-Host "(9) moved docs\changes\$Name to docs\changes\archive\$date-$Name" -ForegroundColor Cyan
 
   # (10) REINDEX, after the move (the call close-unit makes in its step 3). Never 2>&1 on the exe in PS 5.1.
-  $exe = Join-Path $PSScriptRoot "local-tools\bin\Release\net8.0\local-tools.exe"
   if (-not (Test-Path -LiteralPath $exe)) {
-    Write-Host "FAILED at step (10) reindex: local-tools.exe is not built ($exe) - $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(10) reindex" "local-tools.exe is not built ($exe)"
     return 1
   }
   & $exe --reindex (Join-Path $ProjectDir "docs") | Out-Null
   if ($LASTEXITCODE -ne 0) {
-    Write-Host "FAILED at step (10) reindex (exit $LASTEXITCODE) - $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(10) reindex" "exit $LASTEXITCODE"
     return 1
   }
   Write-Host "(10) reindexed docs" -ForegroundColor Cyan
@@ -240,11 +301,12 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
   & git -C $ProjectDir add -A -- $plan.Proposal.Design docs/changes | Out-Null
   $addCode = $LASTEXITCODE
   if ($addCode -eq 0) {
-    & git -C $ProjectDir -c "user.name=DrDad" -c "user.email=drdad@local" commit -q -m "change ${Name}: $what" | Out-Null
+    # a pathspec commit: only the design and docs/changes go in; anything else the owner had staged stays staged
+    & git -C $ProjectDir -c "user.name=DrDad" -c "user.email=drdad@local" commit -q -m "change ${Name}: $what" -- $plan.Proposal.Design docs/changes | Out-Null
     $addCode = $LASTEXITCODE
   }
   if ($addCode -ne 0) {
-    Write-Host "FAILED at step (11) commit (git exit $addCode) - $rollback" -ForegroundColor Red
+    Write-ChangeStepFailed "(11) commit" "git exit $addCode"
     return 1
   }
   Write-Host "(11) committed: change ${Name}: $what" -ForegroundColor Cyan

@@ -15481,11 +15481,13 @@ Test-Case "S53: a failed lock check stops the apply before the archive and the c
     & git -C $p add -A 2>$null; & git -C $p -c user.name=t -c user.email=t@t commit -q -m ledger 2>$null
     $ErrorActionPreference = $prev
     $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $designB0 = Get-ChangeFileB64 $p "docs\DESIGN.md"
     $s = Invoke-ChangeApplySeam $p "export-json"
     Assert ($s.Code -ne 0) "seam: exit $($s.Code), expected non-zero:`n$($s.Out)"
     Assert ($s.Out -match 'DO NOT LOCK') "the output has no DO NOT LOCK:`n$($s.Out)"
     Assert (-not (Test-Path (Join-Path $p "docs\changes\archive"))) "docs\changes\archive exists"
     Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq $count0) "a commit was made"
+    Assert ((Get-ChangeFileB64 $p "docs\DESIGN.md") -ceq $designB0) "the design is not byte-identical after the failed lock check (T54.5: the undo puts it back)"
   } finally {
     if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
     Remove-Sandbox $sb
@@ -15809,6 +15811,30 @@ function Get-ChangeExampleWant([string]$id4, [string]$today) {
 }
 $changeReqRx = '^\s*[-*]\s*(\[[ x]\]\s*)?R\d+\s*:'
 
+Test-Case "S54: the apply's commit holds the design and docs/changes only - a file the owner had staged stays staged and out of it" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    [System.IO.File]::WriteAllText((Join-Path $p "other.txt"), "owner's own work`n", (New-Object System.Text.UTF8Encoding($false)))
+    $null = Get-ChangeGit $p @('add', '--', 'other.txt')
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    $names = @((Get-ChangeGit $p @('show', '--name-only', '--no-renames', '--format=', 'HEAD')) -split "`r?`n")
+    Assert (-not ($names -contains 'other.txt')) "the change commit took the owner's staged other.txt (lists: $($names -join ', '))"
+    Assert ($names -contains 'docs/DESIGN.md') "the change commit does not list docs/DESIGN.md (lists: $($names -join ', '))"
+    Assert ((Get-ChangeGit $p @('status', '--porcelain')) -ceq 'A  other.txt') "other.txt is not still staged:`n$(Get-ChangeGit $p @('status', '--porcelain'))"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
 Test-Case "S54 AC2 [e2e]: C7's example through dad.cmd change-impact and the apply seam gives the five result lines, one commit, requirement count 2 -> 3, and a 4-space continuation gets a 4-space stamp" {
   if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
   $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
@@ -16054,6 +16080,81 @@ Test-Case "S54 AC4 (a)-(h): each refusal names its cause before the console chec
     if ((Get-ChangeSnapshot $p) -cne $snap) { $bad += "(h) something changed" }
     Assert ($bad.Count -eq 0) ("refusal rows failed:`n" + ($bad -join "`n"))
   } finally { Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- S54: the undo (T54.5)
+# After a failure past the answer: the design and the proposal are byte-identical, the design says Status: LOCKED, the
+# proposal is Status: PROPOSED in docs\changes\export-json\, no archive folder, no new commit, a clean tree.
+function Assert-ChangeUndone([string]$p, [string]$designB, [string]$propB, [int]$count0, [string]$out) {
+  Assert ((Get-ChangeFileB64 $p "docs\DESIGN.md") -ceq $designB) "the design is not byte-identical:`n$out"
+  $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+  Assert ($d[1] -ceq 'Status: LOCKED') "the design's Status line is '$($d[1])'"
+  Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $propB) "the proposal is not byte-identical:`n$out"
+  Assert (([System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel))) -match '(?m)^Status: PROPOSED\r?$') "the proposal does not say Status: PROPOSED"
+  Assert (-not (Test-Path (Join-Path $p "docs\changes\archive"))) "docs\changes\archive exists"
+  Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq $count0) "the commit count changed"
+  Assert ((Get-ChangeGit $p @('status', '--porcelain')) -ceq '') "git status --porcelain is not empty:`n$(Get-ChangeGit $p @('status', '--porcelain'))"
+  Assert ($out.Contains('UNDONE: the design, the proposal and the folder are as they were; nothing was committed')) "no UNDONE line:`n$out"
+}
+
+Test-Case "S54 AC5 (lock check): a failed lock check after the answer puts the design, the proposal and the folder back, LOCKED, with no commit" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $dp = Join-Path $p "docs\DESIGN.md"
+    [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp) + "A cited source [S001].`n"), $utf8)
+    $ledger = @("# Sources", "", "| id | tier | fetched | title | url | published | tiered |", "|---|---|---|---|---|---|---|", "| S001 | unknown | $today | the spec | https://example.org/a | $today | |")
+    [System.IO.File]::WriteAllText((Join-Path $p "docs\SOURCES.md"), (($ledger -join "`n") + "`n"), $utf8)
+    Get-ChangeGit $p @('add', '-A') | Out-Null
+    Get-ChangeGit $p @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'ledger') | Out-Null
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    Get-ChangeGit $p @('add', '-A') | Out-Null
+    Get-ChangeGit $p @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'impact') | Out-Null
+    $designB = Get-ChangeFileB64 $p "docs\DESIGN.md"; $propB = Get-ChangeFileB64 $p $changeProposalRel
+    $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -ne 0) "seam: exit $($s.Code), expected non-zero:`n$($s.Out)"
+    Assert ($s.Out -match 'DO NOT LOCK') "the output has no DO NOT LOCK:`n$($s.Out)"
+    Assert-ChangeUndone $p $designB $propB $count0 $s.Out
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S54 AC5 (commit refused): a pre-commit hook that refuses step (11) takes back the Status rewrite and the move; no commit, nothing staged" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    Get-ChangeGit $p @('add', '-A') | Out-Null
+    Get-ChangeGit $p @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'impact') | Out-Null
+    # LF, ASCII, no extension; written after the fixture's own commits and inside the FIXTURE's .git only
+    [System.IO.File]::WriteAllText((Join-Path $p ".git\hooks\pre-commit"), "#!/bin/sh`nexit 1`n", (New-Object System.Text.UTF8Encoding($false)))
+    $designB = Get-ChangeFileB64 $p "docs\DESIGN.md"; $propB = Get-ChangeFileB64 $p $changeProposalRel
+    $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -ne 0) "seam: exit $($s.Code), expected non-zero:`n$($s.Out)"
+    Assert ($s.Out -match 'FAILED at step \(11\)') "it did not fail at the LAST step:`n$($s.Out)"
+    Assert-ChangeUndone $p $designB $propB $count0 $s.Out
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
 }
 
 # ---------------------------------------------------------------- summary
