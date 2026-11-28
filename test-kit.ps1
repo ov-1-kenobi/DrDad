@@ -15324,12 +15324,10 @@ Test-Case "S53 AC2: dad change-apply with input that is not a console exits 3, s
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S53 AC5 (change-apply): ADDED, REMOVED and a contract id are refused before the console check, naming the unsupported operation" {
+Test-Case "S53 AC5 (change-apply): a contract id is refused before the console check, naming the unsupported operation (ADDED and REMOVED requirements are applied since T54.3)" {
   $sb = New-Sandbox
   try {
     $variants = @(
-      @{ what = "ADDED R4";     edit = { param($t) $t.Replace("## Impact", "### ADDED R4`n- [ ] R4: **Encoding.** UTF-8.`n`n## Impact") } },
-      @{ what = "REMOVED R3";   edit = { param($t) $t.Replace("## Impact", "### REMOVED R3`nReason: gone.`nMigration: none.`n`n## Impact") } },
       @{ what = "MODIFIED C1";  edit = { param($t) $t.Replace('### MODIFIED R2', '### MODIFIED C1') } }
     )
     foreach ($v in $variants) {
@@ -15794,6 +15792,196 @@ Test-Case "S54 AC7 (fence helper): a four-backtick fence holding a three-backtic
   $d = @('## Requirements', '- [x] R2: a', $b3, '## Fake', '- [x] R9: fake', $b3, '      tail', '', '## Contracts')
   $it = Find-ChangeItem $d 'R2'
   Assert ($it.Start -eq 1 -and $it.End -eq 6) "item is $($it.Start)..$($it.End), expected 1..6"
+}
+
+# ---------------------------------------------------------------- S54: the apply writes C7's example (T54.3)
+# Runs the body with the test-only embedding (no Ollama); the cases below apply through the seam in a sandbox only.
+function Get-ChangeLinesFrom([string]$p, [string]$firstLine) {
+  $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+  $i = [array]::IndexOf($d, $firstLine)
+  if ($i -lt 0) { return @() }
+  return @($d[$i..($d.Count - 1)])
+}
+function Get-ChangeExampleWant([string]$id4, [string]$today) {
+  return @('- [ ] R2: **Export.** The tool exports CSV and JSON.', "      Amended $today (human), change export-json.",
+    "- R3: REMOVED $today (human), change export-json: importing moved to a separate tool. Migration: use csv2db.",
+    "- [ ] ${id4}: **Encoding.** Every export is UTF-8 without a BOM.", "      Added $today (human), change export-json.", '', '## Contracts')
+}
+$changeReqRx = '^\s*[-*]\s*(\[[ x]\]\s*)?R\d+\s*:'
+
+Test-Case "S54 AC2 [e2e]: C7's example through dad.cmd change-impact and the apply seam gives the five result lines, one commit, requirement count 2 -> 3, and a 4-space continuation gets a 4-space stamp" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $snap = Get-ChangeSnapshot $p
+    $statusBefore = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")[1]
+    $reqBefore = @(@([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n") | Where-Object { $_ -match $changeReqRx }).Count
+    $r = Invoke-ChangeApplyCmd $p "export-json"
+    Assert ($r.Code -eq 3) "the real entry point: exit $($r.Code), expected 3:`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "the real entry point changed something"
+    $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    $got = Get-ChangeLinesFrom $p '- [ ] R2: **Export.** The tool exports CSV and JSON.'
+    $want = Get-ChangeExampleWant 'R4' $today
+    Assert ($got.Count -ge $want.Count) "the design has too few lines from R2 on:`n$($got -join "`n")"
+    Assert ((@($got[0..($want.Count - 1)]) -join "`n") -ceq ($want -join "`n")) "lines from R2 on are:`n$((@($got[0..($want.Count - 1)])) -join "`n")`nwanted:`n$($want -join "`n")"
+    $dAfter = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    Assert ($reqBefore -eq 2) "requirement count before is $reqBefore"
+    Assert (@($dAfter | Where-Object { $_ -match $changeReqRx }).Count -eq 3) "requirement count after is not 3"
+    Assert ($dAfter[1] -ceq $statusBefore) "the Status: line changed: '$($dAfter[1])'"
+    $arc = Join-Path $p "docs\changes\archive\$today-export-json\proposal.md"
+    Assert (Test-Path $arc) "the archived proposal is missing"
+    Assert (([System.IO.File]::ReadAllText($arc)) -match "(?m)^Status: APPLIED $today \(human\)\r?$") "the archived proposal is not APPLIED"
+    Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq ($count0 + 1)) "not exactly one new commit"
+    Assert ((Get-ChangeGit $p @('log', '-1', '--format=%s')) -ceq 'change export-json: R2 modified, R4 added, R3 removed') "the subject is '$(Get-ChangeGit $p @('log', '-1', '--format=%s'))'"
+    Assert ((Get-ChangeGit $p @('log', '-1', '--format=%an <%ae>')) -ceq 'DrDad <drdad@local>') "the author is wrong"
+    $nonBlank = @(($s.Out -split "`r?`n") | Where-Object { $_.Trim() -ne '' })
+    Assert ($nonBlank[$nonBlank.Count - 1].Contains('/change follow-up export-json')) "the last line is '$($nonBlank[$nonBlank.Count - 1])'"
+    # the other branch of the indent rule: a second line indented FOUR spaces gets a stamp at four spaces
+    $q = New-ChangeFixture (Join-Path $sb "four")
+    Set-ChangeProposal $q "export-json" @('### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '    It writes one file per table.')
+    $r = Invoke-ChangeImpactCmd $q "export-json"; Assert ($r.Code -eq 0) "four: change-impact exit $($r.Code)"
+    $s = Invoke-ChangeApplySeam $q "export-json"; Assert ($s.Code -eq 0) "four: seam exit $($s.Code):`n$($s.Out)"
+    $g4 = Get-ChangeLinesFrom $q '- [ ] R2: **Export.** The tool exports CSV and JSON.'
+    Assert ($g4[1] -ceq '    It writes one file per table.') "four: second line is '$($g4[1])'"
+    Assert ($g4[2] -ceq "    Amended $today (human), change export-json.") "four: the stamp is '$($g4[2])'"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S54 AC6 (apply): with a fenced '- [x] R2: decoy' above the real R2 the apply changes the real R2 and leaves the three fenced lines byte-identical" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    $fence = '```'
+    Set-ChangeDesignLines $p @('# Design', 'Status: LOCKED', '', '## Requirements', 'Example:', $fence, '- [x] R2: decoy', $fence, '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts') "`n"
+    Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m decoy
+    $ErrorActionPreference = $prev; Pop-Location
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $s = Invoke-ChangeApplySeam $p "export-json"; Assert ($s.Code -eq 0) "seam: exit $($s.Code):`n$($s.Out)"
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    Assert (($d[5] -ceq $fence) -and ($d[6] -ceq '- [x] R2: decoy') -and ($d[7] -ceq $fence)) "the fenced lines changed: '$($d[5])' '$($d[6])' '$($d[7])'"
+    Assert ($d[8] -ceq '- [ ] R2: **Export.** The tool exports CSV and JSON.') "the real R2 is '$($d[8])'"
+    Assert ($d[9] -match '^      Amended ') "the line after the real R2 is '$($d[9])'"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S54 AC9 (apply): an ADDED R7 stands after the last requirement with its Added line, and the subject lists R7" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" ($changeExampleOps | ForEach-Object { $_ -replace 'R4', 'R7' })
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $s = Invoke-ChangeApplySeam $p "export-json"; Assert ($s.Code -eq 0) "seam: exit $($s.Code):`n$($s.Out)"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $got = Get-ChangeLinesFrom $p '- [ ] R2: **Export.** The tool exports CSV and JSON.'
+    $want = Get-ChangeExampleWant 'R7' $today
+    Assert ($got.Count -ge $want.Count) "too few lines:`n$($got -join "`n")"
+    Assert ((@($got[0..($want.Count - 1)]) -join "`n") -ceq ($want -join "`n")) "lines from R2 on are:`n$((@($got[0..($want.Count - 1)])) -join "`n")"
+    Assert ((Get-ChangeGit $p @('log', '-1', '--format=%s')) -ceq 'change export-json: R2 modified, R7 added, R3 removed') "the subject is '$(Get-ChangeGit $p @('log', '-1', '--format=%s'))'"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S54 AC10: a second change to R2 hashes the earlier stamp into Base:, strips the stamp lines it carries, keeps a hand-written line and leaves exactly one stamp" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact (1): exit $($r.Code):`n$($r.Out)"
+    $s = Invoke-ChangeApplySeam $p "export-json"; Assert ($s.Code -eq 0) "seam (1): exit $($s.Code):`n$($s.Out)"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    New-Item -ItemType Directory -Force (Join-Path $p "docs\changes\export-xml") | Out-Null
+    $newR2 = '- [ ] R2: **Export.** The tool exports CSV, JSON and XML.'
+    $stampOld = "      Amended $today (human), change export-json."
+    Set-ChangeProposal $p "export-xml" @('### MODIFIED R2', $newR2, $stampOld, '      Reviewed by the owner, see notes.')
+    $r = Invoke-ChangeImpactCmd $p "export-xml"; Assert ($r.Code -eq 0) "change-impact (2): exit $($r.Code):`n$($r.Out)"
+    $two = @('- [ ] R2: **Export.** The tool exports CSV and JSON.', $stampOld)
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes(($two -join "`n"))
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hex = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") }) -join "") } finally { $sha.Dispose() }
+    $one = [System.Text.Encoding]::UTF8.GetBytes($two[0])
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hexOne = (($sha.ComputeHash($one) | ForEach-Object { $_.ToString("x2") }) -join "") } finally { $sha.Dispose() }
+    $pl = @([System.IO.File]::ReadAllText((Join-Path $p "docs\changes\export-xml\proposal.md")) -split "`r?`n")
+    $h = [array]::IndexOf($pl, '### MODIFIED R2')
+    Assert ($pl[$h + 1] -ceq ('Base: ' + $hex.Substring(0, 12))) "Base: is '$($pl[$h + 1])', expected 'Base: $($hex.Substring(0, 12))' (hash of the two lines)"
+    Assert ($pl[$h + 1] -cne ('Base: ' + $hexOne.Substring(0, 12))) "Base: is the hash of the first line alone"
+    $s = Invoke-ChangeApplySeam $p "export-xml"; Assert ($s.Code -eq 0) "seam (2): exit $($s.Code):`n$($s.Out)"
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $i = [array]::IndexOf($d, $newR2)
+    Assert ($i -ge 0) "the new R2 line is missing:`n$($d -join "`n")"
+    Assert ($d[$i + 1] -ceq '      Reviewed by the owner, see notes.') "line 2 of R2 is '$($d[$i + 1])'"
+    Assert ($d[$i + 2] -ceq "      Amended $today (human), change export-xml.") "line 3 of R2 is '$($d[$i + 2])'"
+    # R2's own lines (R4's 'Added ... change export-json.' stamp is a different item's and rightly stays)
+    $r2Lines = @($d[$i..($i + 3)])
+    Assert (@($r2Lines | Where-Object { $_ -match 'change export-json\.' }).Count -eq 0) "an R2 line still holds 'change export-json.'"
+    Assert (@($d | Where-Object { $_ -match 'Amended .*change export-' }).Count -eq 1) "there is not exactly one Amended stamp in the design"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S54: a CRLF design stays CRLF through an apply" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    Set-ChangeDesignLines $p @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts') "`r`n"
+    Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m crlf
+    $ErrorActionPreference = $prev; Pop-Location
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $s = Invoke-ChangeApplySeam $p "export-json"; Assert ($s.Code -eq 0) "seam: exit $($s.Code):`n$($s.Out)"
+    $raw = [System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md"))
+    Assert (($raw.Replace("`r`n", "")).IndexOfAny([char[]]@("`r", "`n")) -lt 0) "a line of the design does not end in CRLF"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $got = Get-ChangeLinesFrom $p '- [ ] R2: **Export.** The tool exports CSV and JSON.'
+    $want = Get-ChangeExampleWant 'R4' $today
+    Assert ($got.Count -ge $want.Count) "too few lines:`n$($got -join "`n")"
+    Assert ((@($got[0..($want.Count - 1)]) -join "`n") -ceq ($want -join "`n")) "lines from R2 on are:`n$((@($got[0..($want.Count - 1)])) -join "`n")"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
 }
 
 # ---------------------------------------------------------------- summary

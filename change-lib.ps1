@@ -142,6 +142,32 @@ function Get-ChangeIdKind([string]$Id) {
   return ""
 }
 
+# C7 "Stamp lines": true for a line of the exact shape the apply writes - optional leading whitespace, an optional
+# "- ", Amended or Added, a date, " (human), change ", a change name and a full stop.
+function Test-ChangeStampLine([string]$Line) {
+  return ($Line -cmatch '^\s*(- )?(Amended|Added) \d{4}-\d{2}-\d{2} \(human\), change [a-z0-9]+(-[a-z0-9]+)*\.\s*$')
+}
+
+# The index of the last line that is not blank of the LAST requirement item in the file (by position; a fenced line
+# is not an item), or -1 when the file has no requirement item.
+function Get-ChangeLastItemEnd([string[]]$DesignLines) {
+  $lines = @($DesignLines)
+  $fenced = Get-ChangeFenceMask $lines
+  $last = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($fenced[$i]) { continue }
+    if ($lines[$i] -match '^\s*[-*]\s*(\[[ x]\]\s*)?R\d+\s*:') { $last = $i }
+  }
+  if ($last -lt 0) { return -1 }
+  $end = $lines.Count - 1
+  for ($j = $last + 1; $j -lt $lines.Count; $j++) {
+    if ($fenced[$j]) { continue }
+    if ($lines[$j] -match '^## ') { $end = $j - 1; break }
+  }
+  while ($end -gt $last -and [string]::IsNullOrWhiteSpace($lines[$end])) { $end-- }
+  return $end
+}
+
 # R50 tombstone test, keyed by the id's kind: is the item's FIRST line the one-line mark a REMOVED left?
 function Test-ChangeTombstone([string]$FirstLine, [string]$Id) {
   if ((Get-ChangeIdKind $Id) -ceq "requirement") {
@@ -162,8 +188,7 @@ function Test-ChangeTextOwnId([string[]]$Text, [string]$Id) {
 
 # The plan both scripts use: operations with the item's place in the design and its recomputed hash, FAULTS
 # (a proposal that is invalid) and STALE (a Base: that no longer matches; kept apart, change-impact keeps the line).
-# -ForApply: change-apply does not yet apply ADDED or REMOVED (T54.3), so it keeps the scope fence for them,
-# and a stale Base: is a fault there.
+# -ForApply: a stale Base: is a fault there (T54.4).
 function Get-ChangePlan([string]$ProjectDir, [string]$Name, [switch]$ForApply) {
   $faults = @()
   $stale = @()
@@ -193,8 +218,6 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name, [switch]$ForApply) {
     $id = $op.Id; $verb = $op.Operation
     if ((Get-ChangeIdKind $id) -cne "requirement") {
       $faults += "unsupported operation: $verb $id - contract ids are not supported yet (contracts: T55.1)"
-    } elseif ($ForApply -and $verb -cne "MODIFIED") {
-      $faults += "unsupported operation: $verb $id - this version applies MODIFIED requirements only"
     } else {
       if (@($prop.Operations | Where-Object { $_.Id -ceq $id }).Count -gt 1 -and (@($ops | Where-Object { $_.Id -ceq $id }).Count -eq 0)) {
         $faults += "$id appears under two operations - one id, one operation"

@@ -93,26 +93,60 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
     $lock = Get-ChangeDesignLock $lines
     $origStatus = $lines[$lock.Index]
     $lines[$lock.Index] = ([regex]'LOCKED').Replace($origStatus, 'DRAFT', 1)
-    foreach ($op in @($plan.Operations | Sort-Object { $_.Item.Start } -Descending)) {
-      $text = @($op.Text)
-      $indent = ""
-      if ($text.Count -ge 2 -and -not [string]::IsNullOrWhiteSpace($text[1])) {
-        $indent = [regex]::Match($text[1], '^\s*').Value
+    # REMOVED, then MODIFIED, then ADDED (heading order within each kind); every item is found again on the
+    # CURRENT lines, so an earlier replacement cannot shift a later one.
+    $ordered = @()
+    foreach ($kind in @('REMOVED', 'MODIFIED', 'ADDED')) { $ordered += @($plan.Operations | Where-Object { $_.Operation -ceq $kind }) }
+    foreach ($op in $ordered) {
+      $new = @()
+      if ($op.Operation -ceq 'REMOVED') {
+        $reason = ""; $migration = ""
+        foreach ($tl in @($op.Text)) {
+          if ($reason -eq "" -and $tl -cmatch '^Reason: (.*\S.*)$') { $reason = $Matches[1].Trim() }
+          elseif ($migration -eq "" -and $tl -cmatch '^Migration: (.*\S.*)$') { $migration = $Matches[1].Trim() }
+        }
+        $new = @("- $($op.Id): REMOVED $date (human), change ${Name}: $reason Migration: $migration")
       } else {
-        $indent = " " * ([regex]::Match($text[0], '^\s*[-*]\s*(\[[ x]\]\s*)?').Value.Length)
+        $text = @(@($op.Text) | Where-Object { -not (Test-ChangeStampLine $_) })
+        $indent = ""
+        if ($text.Count -ge 2 -and -not [string]::IsNullOrWhiteSpace($text[1])) {
+          $indent = [regex]::Match($text[1], '^\s*').Value
+        } else {
+          $indent = " " * ([regex]::Match($text[0], '^\s*[-*]\s*(\[[ x]\]\s*)?').Value.Length)
+        }
+        $word = "Amended"; if ($op.Operation -ceq 'ADDED') { $word = "Added" }
+        $new = @($text) + @("${indent}$word $date (human), change $Name.")
       }
-      $stamp = "${indent}Amended $date (human), change $Name."
-      $new = @($text) + @($stamp)
-      $before = @(); if ($op.Item.Start -gt 0) { $before = @($lines[0..($op.Item.Start - 1)]) }
-      $after = @(); if ($op.Item.End + 1 -lt $lines.Count) { $after = @($lines[($op.Item.End + 1)..($lines.Count - 1)]) }
+      if ($op.Operation -ceq 'ADDED') {
+        $at = Get-ChangeLastItemEnd $lines
+        if ($at -lt 0) { throw "$($op.Id): the design has no requirement item to insert after" }
+        $start = $at + 1; $endIdx = $at
+      } else {
+        $item = Find-ChangeItem $lines $op.Id
+        if ($null -eq $item) { throw "$($op.Id) is no longer in the design" }
+        $start = $item.Start; $endIdx = $item.End
+      }
+      $before = @(); if ($start -gt 0) { $before = @($lines[0..($start - 1)]) }
+      $after = @(); if ($endIdx + 1 -lt $lines.Count) { $after = @($lines[($endIdx + 1)..($lines.Count - 1)]) }
       $lines = @($before) + $new + @($after)
+    }
+    # Blank lines, as a LAST pass: when the first line after an item that is not blank is a heading, exactly one blank line between.
+    foreach ($op in $ordered) {
+      $item = Find-ChangeItem $lines $op.Id
+      if ($null -eq $item) { continue }
+      $k = $item.End + 1
+      while ($k -lt $lines.Count -and [string]::IsNullOrWhiteSpace($lines[$k])) { $k++ }
+      if ($k -lt $lines.Count -and $lines[$k] -match '^#+(\s|$)') {
+        $b = @($lines[0..$item.End]) + @('') + @($lines[$k..($lines.Count - 1)])
+        $lines = $b
+      }
     }
     [System.IO.File]::WriteAllText($plan.DesignPath, ($lines -join $eol), $utf8)
   } catch {
     Write-Host "FAILED at step (5) write the design: $($_.Exception.Message) - $rollback" -ForegroundColor Red
     return 1
   }
-  Write-Host "(5) wrote the design: $($plan.Operations.Count) item(s) replaced, stamped 'Amended $date (human), change $Name.'" -ForegroundColor Cyan
+  Write-Host "(5) wrote the design: $($plan.Operations.Count) item(s) written, stamped '$date (human), change $Name.'" -ForegroundColor Cyan
 
   # (6) LOCK CHECK - the script's own rule, not a copy
   $lc = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "source-stats.ps1") -ProjectDir $ProjectDir -LockCheck 2>&1 | Out-String)
