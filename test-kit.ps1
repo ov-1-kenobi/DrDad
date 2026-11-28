@@ -15537,6 +15537,80 @@ Test-Case "S53: a design that is not LOCKED is refused before the console check 
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S53: only the header Status: line (column 0) decides LOCKED: a DRAFT header with an indented 'Status: LOCKED' example is refused; a LOCKED header with an indented 'Status: DRAFT' example applies and leaves the example byte-identical" {
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    # half 1: DRAFT header + indented LOCKED example further down -> refused (no build needed: it stops before the console)
+    $p = New-ChangeFixture (Join-Path $sb "draft")
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "draft: change-impact: exit $($r.Code):`n$($r.Out)"
+    $dp = Join-Path $p "docs\DESIGN.md"
+    $t = [System.IO.File]::ReadAllText($dp).Replace('Status: LOCKED', 'Status: DRAFT') + "`n  Status: LOCKED`n"
+    [System.IO.File]::WriteAllText($dp, $t, $utf8)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & git -C $p -c user.name=t -c user.email=t@t commit -q -am draft 2>$null
+    $ErrorActionPreference = $prev
+    $snap = Get-ChangeSnapshot $p
+    $r = Invoke-ChangeApplyCmd $p "export-json"
+    Assert ($r.Code -ne 0 -and $r.Code -ne 3) "draft header: exit $($r.Code), expected non-zero and not 3:`n$($r.Out)"
+    foreach ($w in @('NOT changed', 'not LOCKED', 'Status: DRAFT')) { Assert ($r.Out.Contains($w)) "draft header: the output lacks '$w':`n$($r.Out)" }
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "draft header: something changed"
+    # half 2: LOCKED header + indented DRAFT example -> applies, example untouched (needs the built server for the reindex step)
+    if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p2 = New-ChangeFixture (Join-Path $sb "locked")
+    $r = Invoke-ChangeImpactCmd $p2 "export-json"; Assert ($r.Code -eq 0) "locked: change-impact: exit $($r.Code):`n$($r.Out)"
+    $dp2 = Join-Path $p2 "docs\DESIGN.md"
+    [System.IO.File]::WriteAllText($dp2, ([System.IO.File]::ReadAllText($dp2) + "`n  Status: DRAFT`n"), $utf8)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & git -C $p2 -c user.name=t -c user.email=t@t commit -q -am example 2>$null
+    $ErrorActionPreference = $prev
+    $s = Invoke-ChangeApplySeam $p2 "export-json"
+    Assert ($s.Code -eq 0) "locked header: seam exit $($s.Code), expected 0:`n$($s.Out)"
+    $d = @([System.IO.File]::ReadAllText($dp2) -split "`r?`n")
+    Assert ($d[1] -ceq 'Status: LOCKED') "the header line is '$($d[1])'"
+    Assert (@($d | Where-Object { $_ -ceq '  Status: DRAFT' }).Count -eq 1) "the indented example line changed:`n$($d -join "`n")"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S53: the stamp takes the indent of the proposal text's second line when it has one" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $pp = Join-Path $p $changeProposalRel
+    $old = '- [ ] R2: **Export.** The tool exports CSV and JSON.'
+    $pt = [System.IO.File]::ReadAllText($pp)
+    Assert ($pt.Contains($old)) "the fixture proposal lacks the R2 line"
+    [System.IO.File]::WriteAllText($pp, $pt.Replace($old, $old + "`n    Second line, indented four."), $utf8)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & git -C $p -c user.name=t -c user.email=t@t commit -q -am twoline 2>$null
+    $ErrorActionPreference = $prev
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $i = [array]::IndexOf($d, '    Second line, indented four.')
+    Assert ($i -ge 0) "the second line is not in the design:`n$($d -join "`n")"
+    Assert ($d[$i + 1] -ceq "    Amended $today (human), change export-json.") "the stamp line is '$($d[$i + 1])', expected the second line's 4-space indent"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

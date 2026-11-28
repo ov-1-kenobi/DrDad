@@ -20,15 +20,18 @@ param(
 . (Join-Path $PSScriptRoot "change-lib.ps1")
 
 # R51 / C7 "Order" step 2: the design must be LOCKED. ONE small function; the body and the seam both call it.
-# Index is the first line matching ^\s*Status:\s*LOCKED\b (-1 when none); Reads is what the first Status: line says.
+# The design's header Status: line is the FIRST line that starts at column 0 with Status: - an indented example
+# further down is never it. Index is that line's index when it reads LOCKED (-1 when it does not, or none exists);
+# Reads is what that line says. The decision and the line flipped/restored are the SAME line.
 function Get-ChangeDesignLock([string[]]$DesignLines) {
   $idx = -1; $reads = "no Status: line"
   $lines = @($DesignLines)
   for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($lines[$i] -match '^\s*Status:') { $reads = $lines[$i].TrimEnd(); break }
-  }
-  for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($lines[$i] -match '^\s*Status:\s*LOCKED\b') { $idx = $i; break }
+    if ($lines[$i] -match '^Status:') {
+      $reads = $lines[$i].TrimEnd()
+      if ($lines[$i] -match '^Status:\s*LOCKED\b') { $idx = $i }
+      break
+    }
   }
   return [pscustomobject]@{ Index = $idx; Reads = $reads }
 }

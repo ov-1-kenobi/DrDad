@@ -788,3 +788,9 @@
 {"v":1,"ts":"2026-11-28T06:28:50.546Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T53.2","session":""}
 {"v":1,"ts":"2026-11-28T06:57:41.725Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 606, stories 65, tasks 238)","session":""}
 {"v":1,"ts":"2026-11-28T06:57:44.739Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T53.3","session":""}
+{"v":1,"ts":"2026-11-28T06:57:50.354Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T07:21:23.128Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 608, stories 65, tasks 238)","session":""}
+{"v":1,"ts":"2026-11-28T07:21:23.430Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"S53 INCOMPLETE: story S53 : grade card cites missing file DESIGN.md - run /grade S53","session":""}
+{"v":1,"ts":"2026-11-28T07:21:31.678Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T07:39:41.292Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 608, stories 65, tasks 238)","session":""}
+{"v":1,"ts":"2026-11-28T07:39:42.959Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S53","session":""}

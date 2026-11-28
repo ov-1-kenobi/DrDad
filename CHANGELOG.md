@@ -151,7 +151,9 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   names itself; the roll-back of a failed step is T54.5. This version applies MODIFIED requirements only.
 - Measured for T53.3: 3 cases added (14 `Test-Case` definitions with S53 in the name, 11 before); the
   filtered run of the S53 and static cases ran 35 of 417 and printed `35 passed, 0 failed, 0 skipped`
-  (3 failed against the stub first). The story close runs the full suite.
+  (3 failed against the stub first). qa then held the three apply cases to the Acceptance: they SKIP under
+  `-SkipBuild` (a filtered run printed `15 passed, 0 failed, 3 skipped`) and pass in a build run (3 of 3).
+  Full suite at the story roll-up (2026-11-28): exit 0, 425 cases run, 0 failed.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 
