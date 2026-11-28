@@ -17170,12 +17170,14 @@ function Get-ChangeDocMissing {
   $missing
 }
 
-Test-Case "S56 AC4 (documents): README + GUIDE together, and CHEATSHEET alone, name /change, dad change-impact, dad change-apply and docs/changes/" {
+Test-Case "S56 AC4 (documents): README, GUIDE and CHEATSHEET each name /change, dad change-impact, dad change-apply and docs/changes/" {
   $readme = Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8
   $guide = Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8
   $cheat = Get-Content (Join-Path $kit "CHEATSHEET.md") -Raw -Encoding UTF8
-  $m = @(Get-ChangeDocMissing ($readme + "`n" + $guide))
-  Assert ($m.Count -eq 0) ("neither README.md nor docs/GUIDE.md names: " + ($m -join ' | '))
+  $m = @(Get-ChangeDocMissing $readme)
+  Assert ($m.Count -eq 0) ("README.md does not name: " + ($m -join ' | '))
+  $m = @(Get-ChangeDocMissing $guide)
+  Assert ($m.Count -eq 0) ("docs/GUIDE.md does not name: " + ($m -join ' | '))
   $m = @(Get-ChangeDocMissing $cheat)
   Assert ($m.Count -eq 0) ("CHEATSHEET.md does not name: " + ($m -join ' | '))
 
