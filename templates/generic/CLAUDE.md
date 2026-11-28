@@ -15,12 +15,13 @@ If I haven't said which, ASK first. DESIGN's `Status:` header is the source of t
   as a succinct block. Stories are managed ATOMICALLY - the whole story lands or none of it; never
   overwrite/delete parts of other stories; keep numbering and ordering sequential and sensible.
 - `/taskmap` - shard STORIES.md into `docs/TASKS.md` (bite-sized tasks + deps), reindexed. Optional.
+- `/change <summary>` - change a LOCKED design through a proposal under `docs/changes/<name>/`; the design stays LOCKED, `dad change-impact` validates it, the owner applies it with `dad change-apply` at a console.
 - `/spec` - implement the LOCKED design faithfully (works a task/story); gaps -> questions.
 - `/build [scope]` - per TASK: dev -> qa -> `close-unit.ps1` (which verifies the build, ticks, commits);
   per STORY: grade -> hygiene. Gated on DESIGN LOCKED and on CLAUDE.md having real build/test commands.
 Docs: DESIGN.md/TEDD.md = contract (lockable) | STORIES.md = story backlog | TASKS.md = task map.
 Lock scope: only DESIGN carries `Status:`; `/design` and `/proto` flip DRAFT <-> LOCKED on your confirmation.
-STORIES.md and TASKS.md stay editable even while DESIGN is LOCKED. Never edit DESIGN prose when LOCKED; never `/spec` a DRAFT DESIGN.
+STORIES.md and TASKS.md stay editable even while DESIGN is LOCKED. Never edit DESIGN prose when LOCKED - a change goes through `/change`; never `/spec` a DRAFT DESIGN.
 Flow: /scaffold (DRAFT DESIGN) -> /design -> /stories -> (optional) /taskmap -> lock DESIGN -> /spec or /build.
 **Invoking agents:** anything named `*-agent` (scribe-agent, taskmap-agent, dev-agent, librarian-agent, ...)
 is a SUBAGENT - launch it with the **Task tool**, subagent_type = the agent's exact name. Agents are NOT

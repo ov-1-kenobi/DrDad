@@ -214,6 +214,27 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   `67 passed, 0 failed, 0 skipped`; under `-SkipBuild` the filter `-Only "S55"` ran 15 of 454 and printed
   `8 passed, 0 failed, 7 skipped` (the apply cases skip). The story close measures the full suite.
 
+### Added - `/change`: the way into a LOCKED design, named where a model would otherwise unlock or stop (S56)
+- The command (T56.1): `global/commands/change.md`, `/change <summary>`, writes a proposal under
+  `docs/changes/<name>/` with a skeleton that passes `dad change-impact`; the design stays LOCKED, and the
+  owner applies the proposal with `dad change-apply` at a console. Re-run `install.cmd` to get it.
+- Usage and documents (T56.2): `dad` with no arguments lists `dad change-impact` and `dad change-apply`;
+  README, GUIDE and CHEATSHEET name `/change`, both commands and `docs/changes/`.
+- Four pointers (T56.3): `/design` on a LOCKED design names `/change` before it offers to unlock; the gap
+  text of `/spec` and of `/build` names it; the kit's own CLAUDE.md names it in its mode list and beside
+  "never edit DESIGN prose when LOCKED".
+- The template line and its delivery (T56.4): `templates/generic/CLAUDE.md` has the same `/change <summary>`
+  list line between `/taskmap` and `/spec`, and names `/change` in the never-edit line. It is the only
+  `templates\*\CLAUDE.md`, so no other template needed the line. `upgrade-project.ps1` is unchanged: `## Modes`
+  is a kit-owned section it replaces whole from the generic template, so an existing project gets the line
+  through that refresh, a second upgrade changes nothing, LF stays LF and CRLF stays CRLF, and a hand edit
+  of the section is overwritten as before.
+- Measured for S56: 11 `Test-Case` definitions with S56 in the name (found with `grep -c '^Test-Case "S56'`),
+  five of them added by T56.4 (the template walk with its seeds, and AC7 a-d). The filtered run
+  `-Only "S56|S50|upgrade-project|new-project|ASCII-only|line endings|placeholder preserved"` ran 31 of 481
+  cases and printed `31 passed, 0 failed, 0 skipped`; `-Only "S56|S50|S27|upgrade|new-project|template"` ran
+  40 of 481 and printed `40 passed, 0 failed, 0 skipped`. The story close measures the full suite.
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new

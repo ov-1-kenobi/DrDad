@@ -17264,6 +17264,143 @@ Test-Case "S56 AC6: /design names /change before unlock, /spec and /build name i
   & $one (Get-ChangePointerProblems $d $s $b $ml) 'CLAUDE.md: no list line'
 }
 
+# S56 AC5 / AC7 (T56.4): the templates' mode lists and their delivery to an existing project.
+# The mode section: from a line starting '## Modes' to the next '## ' line (or the end). A template "carries
+# its own mode list" when that section holds at least one list line naming a slash command ('- `/...').
+function Get-TemplateModeSection([string]$Text) {
+  $lines = @($Text -split "`r?`n")
+  $s = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].StartsWith('## Modes')) { $s = $i; break } }
+  if ($s -lt 0) { return $null }
+  $sec = @()
+  for ($i = $s + 1; $i -lt $lines.Count -and -not $lines[$i].StartsWith('## '); $i++) { $sec += $lines[$i] }
+  return ,$sec
+}
+function Test-TemplateHasModeList([string]$Text) {
+  $sec = Get-TemplateModeSection $Text
+  if ($null -eq $sec) { return $false }
+  return (@($sec | Where-Object { $_ -match '^- `/' }).Count -gt 0)
+}
+function Get-TemplateChangeProblems([string]$Name, [string]$Text) {
+  $w = '/change(?![A-Za-z])'
+  $p = @()
+  if (Test-TemplateHasModeList $Text) {
+    $sec = Get-TemplateModeSection $Text
+    if (@($sec | Where-Object { $_.StartsWith('- ') -and $_ -match $w }).Count -eq 0) { $p += "${Name}: has a mode list and no '- ' line of it names /change" }
+  } else {
+    if (@($Text -split "`r?`n" | Where-Object { $_ -match $w }).Count -gt 0) { $p += "${Name}: has no mode list but a line names /change" }
+  }
+  $p
+}
+function Get-S56ModesText([string]$p) {
+  $t = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+  $m = [regex]::Match($t, '(?ms)^## Modes.*?(?=^## |\z)')
+  return $m.Value
+}
+# A fixture: the generic template with the /change list line taken out, a project section of its own at the end.
+function New-S56Project([string]$sb, [string]$name, [string]$eol, [bool]$handEdit) {
+  $p = Join-Path $sb $name; New-Item -ItemType Directory -Force $p | Out-Null
+  $t = [System.IO.File]::ReadAllText((Join-Path $kit "templates\generic\CLAUDE.md")) -replace "`r`n", "`n"
+  $t2 = [regex]::Replace($t, '(?m)^- `/change <summary>`[^\n]*\n', '')
+  if ($t2 -eq $t) { throw "fixture error: the template has no /change list line to remove" }
+  $t2 = $t2.Replace('Never edit DESIGN prose when LOCKED - a change goes through `/change`;', 'Never edit DESIGN prose when LOCKED;')
+  if ($handEdit) { $t2 = $t2.Replace("`n- ``/spec`` -", "`n- my own note`n- ``/spec`` -") }
+  $t2 = $t2.TrimEnd("`n") + "`n`n## My section`n- mine`n"
+  Write-S27File "$p\CLAUDE.md" ($t2.Replace("`n", $eol))
+  return $p
+}
+
+Test-Case "S56 AC5: every template with its own mode list names /change in it, one without a mode list holds no /change line, and a project scaffolded from the generic template names it" {
+  $files = @(Get-ChildItem -Path (Join-Path $kit "templates") -Directory | ForEach-Object { Join-Path $_.FullName "CLAUDE.md" } | Where-Object { Test-Path $_ })
+  $withList = 0; $bad = @()
+  foreach ($f in $files) {
+    $text = [System.IO.File]::ReadAllText($f)
+    if (Test-TemplateHasModeList $text) { $withList++ }
+    $bad += @(Get-TemplateChangeProblems (Split-Path (Split-Path $f) -Leaf) $text)
+  }
+  Assert ($withList -gt 0) "the walk of templates\*\CLAUDE.md found no template with a mode list - a walk over nothing checks nothing"
+  Assert ($bad.Count -eq 0) ("template problems: " + ($bad -join '; '))
+  # seeds on texts
+  $gen = [System.IO.File]::ReadAllText((Join-Path $kit "templates\generic\CLAUDE.md"))
+  $noLine = [regex]::Replace($gen, '(?m)^- `/change <summary>`[^\r\n]*\r?\n', '')
+  Assert ($noLine -ne $gen) "seed: the generic template has no /change list line"
+  $r = @(Get-TemplateChangeProblems 'seedA' $noLine)
+  Assert ($r.Count -eq 1 -and $r[0].StartsWith('seedA: has a mode list')) "a mode list with no /change line must be reported by name, got [$($r -join '; ')]"
+  $r = @(Get-TemplateChangeProblems 'seedB' "# T`n## Stack`n- x`n- ``/change`` stray`n")
+  Assert ($r.Count -eq 1 -and $r[0].StartsWith('seedB: has no mode list')) "a stray /change line without a mode list must be reported, got [$($r -join '; ')]"
+  Assert (@(Get-TemplateChangeProblems 'seedC' "# T`n## Modes`nprose only, no list`n").Count -eq 0) "a Modes section with no '- ``/' list line carries no mode list and needs no /change"
+  # (ii) a scaffolded project
+  $sb = New-Sandbox
+  try {
+    $np = Join-Path $sb "scaffolded"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $np 2>&1 | Out-Null
+    Assert (Test-Path "$np\CLAUDE.md") "new-project made no CLAUDE.md"
+    $sec = Get-TemplateModeSection ([System.IO.File]::ReadAllText("$np\CLAUDE.md"))
+    Assert ($null -ne $sec) "the scaffolded CLAUDE.md has no ## Modes section"
+    Assert (@($sec | Where-Object { $_.StartsWith('- ') -and $_ -match '/change(?![A-Za-z])' }).Count -ge 1) "the scaffolded project's ## Modes list does not name /change"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S56 AC7 (a): an upgrade gives an existing project's ## Modes list the /change line" {
+  $sb = New-Sandbox
+  try {
+    $p = New-S56Project $sb "a" "`n" $false
+    Assert ((Get-S56ModesText $p) -notmatch '/change') "fixture error: the project's Modes section already names /change"
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    Assert ($r.Out -match "CLAUDE\.md: refreshed '## Modes") "the upgrade does not report refreshing '## Modes':`n$($r.Out)"
+    $sec = Get-TemplateModeSection (Get-S56ModesText $p)
+    Assert (@($sec | Where-Object { $_.StartsWith('- ') -and $_ -match '/change(?![A-Za-z])' }).Count -ge 1) "after the upgrade the Modes list does not name /change:`n$(Get-S56ModesText $p)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S56 AC7 (b): a second upgrade leaves CLAUDE.md byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $p = New-S56Project $sb "b" "`n" $false
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $before = Get-S50Bytes $p
+    $r2 = Invoke-S50Upgrade $p
+    Assert ($r2.Code -eq 0) "the second upgrade failed: exit $($r2.Code). Output: $($r2.Out)"
+    Assert ((Get-S50Bytes $p) -eq $before) "a second upgrade changed CLAUDE.md"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S56 AC7 (c): an LF CLAUDE.md stays LF and a CRLF one stays CRLF after the /change line is delivered" {
+  $sb = New-Sandbox
+  try {
+    $p = New-S56Project $sb "lf" "`n" $false
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(lf) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ($raw -match '(?m)^- `/change <summary>`') "(lf) the /change line was not delivered"
+    Assert (-not $raw.Contains("`r")) "(lf) CR found in an LF project's CLAUDE.md"
+    $p = New-S56Project $sb "crlf" "`r`n" $false
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "(crlf) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ($raw -match '(?m)^- `/change <summary>`') "(crlf) the /change line was not delivered"
+    $crlf = ([regex]::Matches($raw, "`r`n")).Count; $lf = ([regex]::Matches($raw, "`n")).Count
+    Assert ($crlf -gt 0 -and $crlf -eq $lf) "(crlf) every line must end CRLF: $crlf CRLF against $lf LF"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S56 AC7 (d): a hand-edited ## Modes section is replaced whole by the template's, a section of the project's own stays" {
+  $sb = New-Sandbox
+  try {
+    $p = New-S56Project $sb "d" "`n" $true
+    Assert ((Get-S56ModesText $p).Contains("- my own note")) "fixture error: the hand edit is not in the Modes section"
+    $r = Invoke-S50Upgrade $p
+    Assert ($r.Code -eq 0) "upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $m = Get-S56ModesText $p
+    Assert ($m -match '(?m)^- `/change <summary>`') "the /change line is missing from the refreshed section:`n$m"
+    Assert (-not $m.Contains("my own note")) "the hand-added line survived the refresh:`n$m"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ($raw.Contains("## My section`n- mine`n")) "the project's own '## My section' was not kept:`n$raw"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
