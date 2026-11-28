@@ -422,6 +422,34 @@ $iAgt = (Get-ChildItem (Join-Path $claudeDir "agents")   -Filter *.md -ErrorActi
 if ($iCmd -eq $cmdCount -and $iAgt -eq $agtCount) { Say "OK" "commands/agents installed" "$iCmd / $iAgt (match the kit)" }
 else { Say "WARN" "commands/agents installed" "$iCmd/$iAgt vs kit $cmdCount/$agtCount" "re-run install.cmd to sync them" }
 
+# S58 / C10: the installed agents' model: pins against models.json agentModels and the mode read back above. Read-only.
+try {
+  . (Join-Path $kit "install-mode.ps1")
+  $pinMode = if ($hybridMode) { "Hybrid" } elseif ($cloudMode) { "Cloud" } else { "Local" }
+  $kitAgents = Join-Path $kit "global\agents"
+  $plan = Get-AgentModelPlan (Join-Path $kit "models.json") $kitAgents
+  if (@($plan.Errors).Count -gt 0) {
+    Say "WARN" "agent model pins" "$(@($plan.Errors)[0])" "fix agentModels in models.json, then re-run install.cmd"
+  } else {
+    $pinned = 0; $bad = @()
+    foreach ($ka in @(Get-ChildItem $kitAgents -Filter *.md -ErrorAction SilentlyContinue)) {
+      $ip = Join-Path (Join-Path $claudeDir "agents") $ka.Name
+      if (-not (Test-Path -LiteralPath $ip -PathType Leaf)) { continue }
+      $name = $ka.BaseName
+      $actual = Get-AgentModelLine ([System.IO.File]::ReadAllText($ip, (New-Object System.Text.UTF8Encoding($false))))
+      $expected = ""
+      if ($pinMode -ne "Local" -and $plan.Pins.Contains($name)) { $expected = [string]$plan.Pins[$name] }
+      if ($actual) { $pinned++ }
+      if ($actual -ne $expected) {
+        $a = if ($actual) { $actual } else { "none" }; $e = if ($expected) { $expected } else { "none" }
+        $bad += "${name}: has '$a', expected '$e'"
+      }
+    }
+    Say "OK" "agent model pins" "$pinned agent(s) pinned - mode $pinMode (models.json agentModels)"
+    if ($bad.Count -gt 0) { Say "WARN" "agent pin mismatch" ($bad -join "; ") "re-run install.cmd" }
+  }
+} catch { Say "WARN" "agent model pins" "could not be checked: $($_.Exception.Message)" }
+
 # ---------------------------------------------------------------- optional: a project
 # If no -ProjectDir was given but we are standing INSIDE a DAD project, check it anyway. The whole point of
 # these checks (a stale .mcp.json or git hook after the kit or project was MOVED) is to catch a break nobody

@@ -15026,6 +15026,100 @@ Test-Case "S58: a table error ends a -Local install too" {
   Assert-S58Refused $r @('qa-agent', 'sonnet') 'S58 -Local table error'
 }
 
+# ---- T58.6: dad doctor's pin lines. Sandbox profile only (child USERPROFILE/HOME, PATH narrowed), same seam as S29 AC1/AC2.
+function Invoke-S58Doctor([string]$SandboxHome) {
+  Assert ($SandboxHome.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "S58 doctor: profile is not under TEMP: $SandboxHome"
+  $origU = $env:USERPROFILE; $origH = $env:HOME; $origP = $env:PATH
+  Push-Location $SandboxHome
+  try {
+    $env:USERPROFILE = $SandboxHome; $env:HOME = $SandboxHome; $env:PATH = Get-SandboxChildPath
+    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
+  } finally { Pop-Location; $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP }
+  return @($o -split "`r?`n")
+}
+function Assert-S58DoctorLines([string[]]$Lines, [string]$Label, [string[]]$PinsHold, [string[]]$MismatchNames) {
+  $pin = @($Lines | Where-Object { $_.Contains('agent model pins') })
+  Assert ($pin.Count -eq 1) "$Label : expected exactly 1 'agent model pins' line, found $($pin.Count): $($pin -join ' | ')"
+  foreach ($w in $PinsHold) { Assert ($pin[0].Contains($w)) "$Label : the pins line does not hold '$w': $($pin[0])" }
+  $mm = @($Lines | Where-Object { $_.Contains('agent pin mismatch') })
+  if ($MismatchNames.Count -eq 0) { Assert ($mm.Count -eq 0) "$Label : unexpected mismatch line: $($mm -join ' | ')" }
+  else {
+    Assert ($mm.Count -eq 1) "$Label : expected 1 'agent pin mismatch' line, found $($mm.Count)"
+    foreach ($n in $MismatchNames) { Assert ($mm[0].Contains($n)) "$Label : the mismatch line does not name '$n': $($mm[0])" }
+    Assert ($mm[0].Contains('re-run install.cmd') -or ($Lines -join "`n").Contains('re-run install.cmd')) "$Label : no 're-run install.cmd' fix"
+  }
+}
+$script:S58DocSb = $null
+function Invoke-S58DoctorCases([scriptblock]$Body) {
+  $sb = New-Sandbox
+  try {
+    $hc = Join-Path $sb "cloud"; $mc = Join-Path $sb "machine-c"; $hl = Join-Path $sb "local"; $ml = Join-Path $sb "machine-l"
+    foreach ($d in @($hc, $mc, $hl, $ml)) { New-Item -ItemType Directory -Force $d | Out-Null }
+    $null = Invoke-SandboxInstall $hc $mc @('-Cloud')
+    Assert ($script:LastInstallExit -eq 0) "S58 doctor: -Cloud install exited $($script:LastInstallExit)"
+    $null = Invoke-SandboxInstall $hl $ml @('-Local')
+    Assert ($script:LastInstallExit -eq 0) "S58 doctor: -Local install exited $($script:LastInstallExit)"
+    & $Body $hc $hl
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "S58 AC13 (Cloud): dad doctor prints one pins line with 18 and Cloud, and no mismatch" {
+  Invoke-S58DoctorCases { param($hc, $hl)
+    $l = Invoke-S58Doctor $hc
+    Assert-S58DoctorLines $l 'S58 AC13 Cloud' @('18', 'Cloud') @()
+  }
+}
+Test-Case "S58 AC13 (Local): dad doctor prints one pins line with 0 agent(s) and Local, and no mismatch" {
+  Invoke-S58DoctorCases { param($hc, $hl)
+    $l = Invoke-S58Doctor $hl
+    Assert-S58DoctorLines $l 'S58 AC13 Local' @('0 agent(s)', 'Local') @()
+  }
+}
+Test-Case "S58 AC13 (mismatch): a changed, a deleted and a Local-added pin each give a WARN naming the agent" {
+  Invoke-S58DoctorCases { param($hc, $hl)
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $qa = Join-Path $hc ".claude\agents\qa-agent.md"; $dev = Join-Path $hc ".claude\agents\dev-agent.md"
+    $qaOrig = [System.IO.File]::ReadAllText($qa, $enc)
+    [System.IO.File]::WriteAllText($qa, (Set-AgentModelLine $qaOrig 'some-other-id'), $enc)
+    $l = Invoke-S58Doctor $hc
+    Assert-S58DoctorLines $l 'S58 AC13 changed pin' @('agent model pins') @('qa-agent')
+    Assert ((@($l | Where-Object { $_.Contains('agent pin mismatch') })[0]).Contains('some-other-id')) "S58 AC13: the mismatch line does not show the actual id"
+    [System.IO.File]::WriteAllText($qa, $qaOrig, $enc)
+    $devOrig = [System.IO.File]::ReadAllText($dev, $enc)
+    [System.IO.File]::WriteAllText($dev, (Set-AgentModelLine $devOrig ''), $enc)
+    $l = Invoke-S58Doctor $hc
+    Assert-S58DoctorLines $l 'S58 AC13 deleted pin' @('17') @('dev-agent')
+    $ux = Join-Path $hl ".claude\agents\ux-agent.md"
+    $uxOrig = [System.IO.File]::ReadAllText($ux, $enc)
+    [System.IO.File]::WriteAllText($ux, (Set-AgentModelLine $uxOrig 'x'), $enc)
+    $l = Invoke-S58Doctor $hl
+    Assert-S58DoctorLines $l 'S58 AC13 Local-added pin' @('1 agent(s)', 'Local') @('ux-agent')
+  }
+}
+Test-Case "S58 AC14 (use-model): use-model neither reads the table nor touches an agent file" {
+  $src = Get-Content (Join-Path $kit "use-model.ps1") -Raw
+  Assert (-not $src.Contains('agentModels')) "use-model.ps1 holds 'agentModels'"
+  Assert (-not ($src -match 'agents[\\/]')) "use-model.ps1 holds a path under an agents folder"
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $o = Invoke-SandboxInstall $h $m @('-Cloud')
+    Assert ($script:LastInstallExit -eq 0) "S58 use-model: -Cloud install exited $($script:LastInstallExit)"
+    $before = @(Get-S58Installed $h | ForEach-Object { "$($_.File)=$($_.Sha256)" })
+    Assert ($before.Count -eq 18) "S58 use-model: expected 18 installed agents, found $($before.Count)"
+    $orig = $env:USERPROFILE
+    try { $env:USERPROFILE = $h; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "use-model.ps1") quality | Out-Null }
+    finally { $env:USERPROFILE = $orig }
+    $after = @(Get-S58Installed $h | ForEach-Object { "$($_.File)=$($_.Sha256)" })
+    Assert (($before -join ';') -ceq ($after -join ';')) "S58 use-model: an installed agent file changed after use-model quality"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "S58: uninstall needs nothing new" {
+  $u = Get-Content (Join-Path $kit "uninstall.ps1") -Raw
+  Assert (-not $u.Contains('agentModels')) "uninstall.ps1 holds 'agentModels'"
+  Assert (-not ($u -match '(?m)model:')) "uninstall.ps1 holds model: handling"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
