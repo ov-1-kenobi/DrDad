@@ -17,6 +17,10 @@ A no-flag re-run keeps an installed Local or Hybrid mode; `-Cloud` forces Cloud.
 mode when it is Cloud or Hybrid (a `mode:` line and a `backend` row); in Local it prints neither and shows
 the `ANTHROPIC_BASE_URL` row with the Ollama address instead. `dad use-model <alias>` switches tier in any
 mode.
+Agent pins: each agent runs on the model the `agentModels` table of `models.json` gives it; the installer
+writes it as a `model:` line into the installed agent files in Cloud and Hybrid. Local has no pins - every
+agent runs on the conversation's model. `dad doctor` reports them, `use-model` does not change them, and
+after editing the table re-run `install.cmd`.
 
 ## Modes / commands
 | Command            | Does                                                        | Model           | When                          |

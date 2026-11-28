@@ -100,6 +100,33 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   CHEATSHEET say the same; the S51 case that holds the table expects it and asserts that a Cloud install's
   closing lines name no Fable id. 36 cases matching the manifest, the tiers and the documents passed in a
   filtered run.
+
+### Added - a model pinned per agent, set by the installer (S58)
+- The table: `models.json` has an `agentModels` object, one entry per agent (18 agents -> an alias of the
+  same file). The installer reads it; `dad doctor` and the suite read it too. The repository's
+  `global\agents\` files carry no model line and a static case holds that.
+- The line: for each agent the installer writes ONE `model: <cloud id>` line, last in the frontmatter, into
+  the installed copy under `%USERPROFILE%\.claude\agents\`. The id is the alias's `cloud` id (for example
+  `quality` -> `claude-opus-5-5`).
+- Modes: Cloud and Hybrid pin all 18 agents. Local has no pins - every agent runs on the conversation's
+  model, and an install in Local removes the lines a Cloud or Hybrid install wrote. A mode change rewrites
+  or removes the pins; a repeat install changes no byte.
+- Validation at the start of every install, before anything is written: an `agentModels` value that is not
+  an alias, a model id where an alias belongs, or an alias with no cloud id is an ERROR that ends the install
+  with nothing changed (also in Local); a key without an agent file is a WARN, the install goes on and no
+  copy is made for it.
+- `dad doctor`: an OK line `agent model pins` (the count and the mode), and one WARN `agent pin mismatch`
+  that names every agent whose installed pin differs from the table, was deleted, or was added in Local.
+- Untouched: `use-model` neither reads the table nor changes an agent file; the Copilot CLI copies under
+  `.copilot` get no `model:` line; uninstall needed nothing new.
+- The real run (T58.1, owner, 2026-11-27): Claude Code 2.1.321, conversation on `claude-sonnet-5-5`, the
+  agent answered on `claude-haiku-5-5`, read from the run's transcript JSON (the agent's own
+  `subagents\agent-*.jsonl` under `%USERPROFILE%\.claude\projects\`, its `"model"` field;
+  CLAUDE_CODE_SUBAGENT_MODEL not set): YES. So a `model:` line in an agent file decides which model answers.
+- Measured (2026-11-28): 21 `Test-Case` definitions named `S58` (20 from T58.2 to T58.6, 1 from T58.7, the
+  documents case); `test-kit.ps1 -SkipBuild -Only "S58"` ran 21 of 403 cases, 21 passed, 0 failed, 0 skipped.
+  Full-suite numbers of the story-level run: TO BE ADDED at the roll-up (passed / failed / skipped).
+
 ## 0.62.0 - 2026-11-25  "truth pass"
 
 Recommendation 1 of the external review of 2026-11-24, plus the owner's decisions of the same day. No new

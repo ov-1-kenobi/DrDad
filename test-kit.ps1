@@ -4000,6 +4000,33 @@ Test-Case "S49 AC1: README and GUIDE recommend /proto for small jobs, say what i
   Assert ($r.Count -eq 0) ("seed: a path that merely ends in /proto or /design is not the command and must not qualify, got: [" + ($r -join '; ') + "]")
 }
 
+Test-Case "S58 AC14 (documents): README + GUIDE, and CHEATSHEET alone, hold agentModels, models.json and 'Local has no pins'" {
+  # Literal, case-sensitive, whitespace collapsed first (the shape of T46.18). 'Local' and 'pins' in two
+  # different sentences is not the statement a reader needs, so the whole sentence is the literal.
+  $names = @('agentModels', 'models.json', 'Local has no pins')
+  $missingIn = {
+    param([string]$Text)
+    $flat = $Text -replace '\s+', ' '
+    @($names | Where-Object { -not $flat.Contains($_) })
+  }
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8
+  $guide  = Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8
+  $cheat  = Get-Content (Join-Path $kit "CHEATSHEET.md") -Raw -Encoding UTF8
+  $m = @(& $missingIn ($readme + "`n" + $guide))
+  Assert ($m.Count -eq 0) ("README.md and docs/GUIDE.md together lack: " + ($m -join ' | '))
+  $m = @(& $missingIn $cheat)
+  Assert ($m.Count -eq 0) ("CHEATSHEET.md lacks: " + ($m -join ' | '))
+
+  # Seeds
+  $seed = ($names -join "`n")
+  $m = @(& $missingIn $seed)
+  Assert ($m.Count -eq 0) ("seed: a text holding all three must pass, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingIn ($seed.Replace('agentModels', 'the table')))
+  Assert (($m.Count -eq 1) -and ($m[0] -eq 'agentModels')) ("seed: a text without agentModels must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingIn ($seed.Replace('Local has no pins', 'Local is the mode. Nothing here pins a model.')))
+  Assert (($m.Count -eq 1) -and ($m[0] -eq 'Local has no pins')) ("seed: 'Local' and 'pins' in different sentences must not count, got: [" + ($m -join ' | ') + "]")
+}
+
 Test-Case "T46.18: README or GUIDE names every command and gate that releases 0.60.0 and 0.61.0 added" {
   # The cheatsheet got its rows with the releases; the README and the guide did not, so a reader of either
   # could not find 11 of these 13 names (audit of 2026-11-10, finding 3). Literal, case-sensitive matches on
@@ -14714,7 +14741,8 @@ function Get-S58Installed([string]$SandboxHome) {
 # The text install.ps1 wrote before S58: the repository file as UTF-8 text, the dev-path placeholder (either name) -> the kit root.
 function Get-S58ExpectedUnpinned([string]$RepoFile) {
   $t = [System.IO.File]::ReadAllText($RepoFile, (New-Object System.Text.UTF8Encoding($false)))
-  $either = [regex]::Escape('C:\Projects\Claude\MCP\DrDad') + '|' + [regex]::Escape('C:\Projects\Claude\MCP\DAD-kit')
+  # The previous placeholder name is built by concatenation, as S52 AC1 asks of every line that is not marked.
+  $either = [regex]::Escape('C:\Projects\Claude\MCP\DrDad') + '|' + [regex]::Escape('C:\Projects\Claude\MCP\' + 'DAD' + '-kit')
   return [regex]::Replace($t, $either, $kit.Replace('$', '$$'))
 }
 

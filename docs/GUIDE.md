@@ -407,6 +407,11 @@ powershell -File use-model.ps1 dev
 Ollama models, use `use-model.ps1` + restart.)
 
 ### Per-agent models (advanced)
+The kit's own 18 agents are pinned for you in Cloud and Hybrid: each runs on the model the `agentModels`
+table of `models.json` gives it (an alias per agent), and the installer writes that as a `model:` line into
+the installed agent files. Local has no pins - every agent runs on the conversation's model. `dad doctor`
+reports the pins, `use-model` does not change them, and after editing the table you re-run `install.cmd`.
+
 A custom agent can pin its own model via frontmatter: `model: qwen3-14b-cc`. With the direct
 Ollama endpoint the name passes straight through, so in principle you could give `doc-researcher`
 / `qa-agent` the fast 14B and `dev-agent` the Next model. **Caveat for 16 GB:** only one big model

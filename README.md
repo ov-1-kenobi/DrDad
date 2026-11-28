@@ -17,7 +17,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 340 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 400 checks and must print
   `0 failed`; `test-kit.ps1 -Only <regex>` runs just the cases whose name matches), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;
@@ -257,6 +257,10 @@ changes.
 The base-URL redirect is dropped, so Claude Code uses
 its normal Anthropic auth. Aliases map to Anthropic models (`fast` -> Haiku 5.5; `dev`, `gemma` ->
 Sonnet 5.5; `coder`, `oss`, `quality` -> Opus 5.5); switch tiers with `dad use-model <alias>`.
+Each agent also runs on the model the `agentModels` table of `models.json` gives it (an alias per agent):
+the installer writes that as a `model:` line into the installed agent files in Cloud and Hybrid. Local has no
+pins - every agent runs on the conversation's model. `dad doctor` reports the pins, `use-model` does not
+change them, and after editing the table you re-run `install.cmd`.
 Your GPU is **not** idle
 here: the `local-tools` RAG (semantic search, corpus, `describe_image` UI review) still runs on Ollama if it
 is up, so cloud mode VERIFIES the embed/vision models are pulled (without Ollama, `search_datasheets`,
