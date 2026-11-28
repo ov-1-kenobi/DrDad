@@ -88,7 +88,8 @@ function Find-ChangeItem([string[]]$DesignLines, [string]$Id) {
 }
 
 # C7 "Format", the fence of a PROPOSAL: it OPENS with a line that is three or more backticks and nothing else, and is
-# CLOSED by the NEXT line that is exactly that many backticks (so a four-backtick fence may hold three-backtick ones).
+# CLOSED by the NEXT line that is at least that many backticks and nothing else (trailing whitespace allowed), so a
+# four-backtick fence may hold three-backtick ones. A fence that never closes runs to the end of the file.
 # Backticks only: tildes open nothing. Returns Mask (bool[], the fence lines themselves count as inside), Opener (the
 # line index a fence opens at, else -1) and Closer (the line index that closes it, -1 while open). An opener with no
 # closer is listed in Unclosed.
@@ -106,7 +107,7 @@ function Get-ChangeProposalFences([string[]]$Lines) {
       if ($t -cmatch '^(`{3,})$') { $open = $Matches[1].Length; $openAt = $i; $mask[$i] = $true; $opener[$i] = $i }
     } else {
       $mask[$i] = $true
-      if ($t -cmatch '^(`{3,})$' -and $Matches[1].Length -eq $open) { $closer[$openAt] = $i; $open = 0; $openAt = -1 }
+      if ($t -cmatch '^(`{3,})$' -and $Matches[1].Length -ge $open) { $closer[$openAt] = $i; $open = 0; $openAt = -1 }
     }
   }
   if ($open -ne 0) { $unclosed += $openAt }
@@ -177,7 +178,7 @@ function Read-ChangeProposal([string]$Path) {
           } else {
             $close = $fences.Closer[$fenceAt]
             if ($close -lt 0) {
-              $contentFault = "$opId has a fence that is never closed - the closing line is exactly as many backticks as the opening one"
+              $contentFault = "$opId has a fence that is never closed - the closing line is at least as many backticks as the opening one"
               $text = @()
             } else {
               $stray = ""
@@ -215,7 +216,7 @@ function Read-ChangeProposal([string]$Path) {
   return [pscustomobject]@{
     Path = $Path; Eol = $eol; Lines = $lines; Status = $status; Design = $design
     HasWhatChanges = ($whatIdx -ge 0); Operations = $ops; OtherHeadings = $other
-    MarkerBegin = $begin; MarkerEnd = $end
+    MarkerBegin = $begin; MarkerEnd = $end; UnclosedFences = @($fences.Unclosed)
   }
 }
 
@@ -318,7 +319,9 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
     else { $plan.DesignLines = @(([System.IO.File]::ReadAllText($plan.DesignPath)) -split "`r?`n") }
   }
   if ($prop.MarkerBegin -lt 0 -or $prop.MarkerEnd -lt 0) { $faults += "the proposal has no pair of change-impact markers under ## Impact" }
-  if (-not $prop.HasWhatChanges) { $faults += "the proposal has no ## What changes section" }
+  # T46.27: an unclosed fence is named by its line; it is the cause of a hidden ## What changes, so that message is not added.
+  foreach ($u in @($prop.UnclosedFences)) { $faults += "unclosed fence at line $([int]$u + 1)" }
+  if (-not $prop.HasWhatChanges -and @($prop.UnclosedFences).Count -eq 0) { $faults += "the proposal has no ## What changes section" }
   foreach ($h in $prop.OtherHeadings) { $faults += "unrecognised level-3 heading under ## What changes: $h" }
   if ($prop.HasWhatChanges -and $prop.Operations.Count -eq 0 -and $prop.OtherHeadings.Count -eq 0) { $faults += "the proposal has no operation under ## What changes" }
   $designOk = ($plan.DesignPath -ne "" -and (Test-Path -LiteralPath $plan.DesignPath -PathType Leaf))

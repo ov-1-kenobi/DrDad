@@ -1137,7 +1137,7 @@ then S59, S60, S61, S62, S63, S64, S65 (0.64.0); S37 and the rest of S46 after t
 - **Refs:** grades/S58_GRADE.md Suggestions 2, 3 and 5; Open questions, OWNER QUEUE item 6 and its RESOLVED answer of 2026-11-28 ("REVERSED: fix S58 grade suggestions 2, 3 and 5 now, as one follow-up task before S56"); DESIGN R58 and C10 (unchanged by this task); moved here from the T46.20 addendum (items 29-32).
 - **Context:** never run `install.ps1` outside the `DAD_INSTALL_SANDBOX` seam; never run the real `ollama`. PowerShell 5.1 (no ternary, `?.`, `??`, `&&`); ASCII only. Never run two suite runs in this tree at once.
 
-### [ ] T46.27 - change-lib: a proposal fence closes on at least as many backticks (trailing whitespace allowed); an unclosed fence is the fault `unclosed fence at line N`   (Story S46)
+### [x] T46.27 - change-lib: a proposal fence closes on at least as many backticks (trailing whitespace allowed); an unclosed fence is the fault `unclosed fence at line N`   (Story S46)
 - **Goal:** the proposal-side fence reader follows the same closing rule as the design-side one, and a proposal with a fence that never closes is refused by naming that fence, not by a misleading missing-section message.
 - **Touches:** `change-lib.ps1` (`Get-ChangeProposalFences` near line 95 and its comment near line 90; `Read-ChangeProposal`; the contract content fault near line 180; `Get-ChangePlan` near line 320), `test-kit.ps1` (new cases directly after the last S55 case), `CHANGELOG.md`.
 - **Do:**

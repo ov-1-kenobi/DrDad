@@ -16834,6 +16834,51 @@ Test-Case "S55 AC5 (apply): a MODIFIED R2 changes the real R2 and leaves the fen
   }
 }
 
+# T46.27: the proposal fence closes on AT LEAST as many backticks (trailing whitespace allowed); an unclosed fence is named by its line.
+function Assert-T4627Valid([string]$label, [string[]]$ops) {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb -Contracts
+    Set-S55Proposal $p $ops
+    $r = Invoke-ChangeImpactCmd $p "json-lines"
+    Assert ($r.Code -eq 0) "${label}: exit $($r.Code), expected 0:`n$($r.Out)"
+    $ls = @([System.IO.File]::ReadAllText((Join-Path $p $s55Rel)) -split "`r?`n")
+    $h = [array]::IndexOf($ls, '### MODIFIED C2')
+    Assert ($h -ge 0) "${label}: the heading is gone"
+    $want = 'Base: ' + (Get-S55Hash $s55C2)
+    Assert ($ls[$h + 1] -ceq $want) "${label}: line under the heading is '$($ls[$h + 1])', expected '$want'"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.27 (a): a contract fence opened with four backticks and closed with five is ONE block" {
+  Assert-T4627Valid "four open, five close" @('### MODIFIED C2', ('`' * 4), '### C2: Import file', '- **Decision:** CSV only.', ('`' * 5))
+}
+Test-Case "T46.27 (b): a closing fence with trailing spaces closes the fence" {
+  Assert-T4627Valid "trailing spaces" @('### MODIFIED C2', ('`' * 4), '### C2: Import file', '- **Decision:** CSV only.', (('`' * 4) + '   '))
+}
+Test-Case "T46.27 (c): a three-backtick fence inside a four-backtick fence still does not close it" {
+  $f3 = ('`' * 3)
+  Assert-T4627Valid "three inside four" @('### MODIFIED C2', ('`' * 4), '### C2: Import file', '- **Decision:** CSV only.', $f3, 'sample', $f3, ('`' * 4))
+  # had the first three-backtick line closed the fence, 'sample' would be a line outside it and the proposal would be refused
+}
+Test-Case "T46.27 (d): an unclosed fence in ## Why is refused as 'unclosed fence at line N' with the right N, without the missing-section message, and every file stays byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $f3 = ('`' * 3)
+    $lines = @('# Change: export-json', 'Status: PROPOSED', 'Design: docs/DESIGN.md', 'Created: 2026-11-30', '', '## Why', 'Two users need JSON.', $f3, 'a sample that never ends', '', '## What changes', '', '### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '## Impact', '<!-- change-impact:begin - written by dad change-impact; do not edit -->', '<!-- change-impact:end -->')
+    $abs = Join-Path $p $changeProposalRel
+    [System.IO.File]::WriteAllText($abs, (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $changeProposalRel
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 1) "exit $($r.Code), expected 1:`n$($r.Out)"
+    Assert ($r.Out -match 'unclosed fence at line 8\b') "no 'unclosed fence at line 8':`n$($r.Out)"
+    Assert ($r.Out -notmatch 'no ## What changes section') "the missing-section message is there:`n$($r.Out)"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "the proposal changed"
+    Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "a design document changed"
+  } finally { Remove-Sandbox $sb }
+}
+
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
