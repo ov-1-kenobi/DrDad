@@ -1310,7 +1310,7 @@ then S59, S60, S61, S62, S63, S64, S65 (0.64.0); S37 and the rest of S46 after t
 ### [x] T56.4 - the generic template's mode list names `/change`, and `upgrade-project` delivers the line to an existing project (LF stays LF, CRLF stays CRLF); CHANGELOG paragraph for S56   (Story S56)
 - archived: docs/archive/TASKS-S56.md (commit 0bdc4d6)
 
-### [ ] T57.1 - `docs\changes\archive\` is not indexed: `local-tools\Rag.cs` leaves it out, and the index the apply makes does not hold the applied proposal   (Story S57)
+### [x] T57.1 - `docs\changes\archive\` is not indexed: `local-tools\Rag.cs` leaves it out, and the index the apply makes does not hold the applied proposal   (Story S57)
 - **Goal:** a search returns the amended design and the active proposals, never a proposal that was already applied. Story S57 AC5.
 - **Touches:** `local-tools\Rag.cs`, `test-kit.ps1`; `docs/GUIDE.md` only if it states which folders the index leaves out.
 - **Do:**

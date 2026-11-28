@@ -15525,6 +15525,62 @@ Test-Case "S53 AC3 + AC4 [e2e]: the seam writes the amended R2 with ONE stamp, k
   }
 }
 
+Test-Case "S57 AC5 (reindex): docs\changes\archive\ is not indexed, an active docs\changes\<name>\ is, and docs\archive\ stays out" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $d = Join-Path $sb "docs"
+    New-Item -ItemType Directory -Force "$d\changes\archive\2026-12-01-x", "$d\changes\y", "$d\archive" | Out-Null
+    "# Design`nStatus: DRAFT`n`nzulu design marker" | Set-Content "$d\DESIGN.md" -Encoding UTF8
+    "# Change: x`nxray applied marker" | Set-Content "$d\changes\archive\2026-12-01-x\proposal.md" -Encoding UTF8
+    "# Change: y`nyankee active marker" | Set-Content "$d\changes\y\proposal.md" -Encoding UTF8
+    "oscar old marker" | Set-Content "$d\archive\old.md" -Encoding UTF8
+    $o = (& $exe --reindex $d | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "reindex failed: $o"
+    # chunks.json keeps only the file NAME in Source (every proposal is "proposal.md"), so the distinct marker words tell the files apart
+    $all = @([System.IO.File]::ReadAllText("$d\.index\chunks.json") | ConvertFrom-Json)
+    $txt = (($all | ForEach-Object { [string]$_.Text }) -join "`n")
+    Assert ($txt -match 'zulu design marker') "the design is not indexed: $txt"
+    Assert ($txt -match 'yankee active marker') "the active proposal changes\y\proposal.md is not indexed: $txt"
+    Assert ($txt -notmatch 'xray applied marker') "an applied proposal under changes\archive\ is indexed: $txt"
+    Assert ($txt -notmatch 'oscar old marker') "docs\archive\ is indexed: $txt"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S57 AC5 (the apply's own index): the index the apply makes lists the design and not the applied proposal, with no further reindex" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    Assert (Test-Path (Join-Path $p "docs\changes\archive\$today-export-json\proposal.md")) "the applied proposal is not archived"
+    $ci = Join-Path $p "docs\.index\chunks.json"
+    Assert (Test-Path $ci) "the apply made no index: $ci"
+    $all = @([System.IO.File]::ReadAllText($ci) | ConvertFrom-Json)
+    $txt = (($all | ForEach-Object { [string]$_.Text }) -join "`n")
+    # Source holds only the file name, so tell the files apart by text: the design carries the Amended stamp, the proposal the "## Why" words
+    Assert (@($all | Where-Object { $_.Source -eq 'DESIGN.md' }).Count -gt 0 -and $txt -match 'Amended \d{4}-\d{2}-\d{2} \(human\), change export-json') "the apply's index does not hold the amended design"
+    Assert ($txt -notmatch 'Two users need JSON') "the apply's index holds the applied proposal"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
 Test-Case "S53: a failed lock check stops the apply before the archive and the commit" {
   if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
   $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"

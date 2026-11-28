@@ -366,7 +366,11 @@ public static class Rag
                                 // 0.61.0: <root>\archive\ holds what was moved OUT of the working docs (closed
                                 // tasks, superseded security rows, design history). It is kept and committed,
                                 // but a search should return the live contract, not what it replaced.
-                                && !f.StartsWith(Path.Combine(root, "archive") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)));
+                                && !f.StartsWith(Path.Combine(root, "archive") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                                // 0.63.0, C7: <root>\changes\archive\ holds the proposals that were already applied
+                                // (the apply moves the folder BEFORE it reindexes). A search should return the amended
+                                // design and the ACTIVE changes\<name>\ proposals, never one that is already applied.
+                                && !f.StartsWith(Path.Combine(root, "changes", "archive") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)));
             }
             catch (Exception e) when (e is UnauthorizedAccessException or IOException) { }
         }

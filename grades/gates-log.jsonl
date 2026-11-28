@@ -851,3 +851,7 @@
 {"v":1,"ts":"2026-11-28T23:28:03.731Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
 {"v":1,"ts":"2026-11-28T23:49:17.635Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 670, stories 65, tasks 242)","session":""}
 {"v":1,"ts":"2026-11-28T23:49:19.749Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S56","session":""}
+{"v":1,"ts":"2026-11-28T23:49:24.697Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T23:54:15.344Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 1 code file(s) and nothing has verified them - local-tools\\Rag.cs Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass -File \u0027D:\\Tools\\DrDad\\close-unit.ps1\u0027 -Id \u003cta","session":"d3cb912a-ac58-42a2-800c-2b0587b30c18"}
+{"v":1,"ts":"2026-11-28T23:59:32.209Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 672, stories 65, tasks 242)","session":""}
+{"v":1,"ts":"2026-11-28T23:59:33.230Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T57.1","session":""}
