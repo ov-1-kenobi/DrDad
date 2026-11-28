@@ -24,8 +24,9 @@ if (-not (Test-Path -LiteralPath $ProjectDir)) { Write-Host "ERROR: -ProjectDir 
 $proj = (Resolve-Path -LiteralPath $ProjectDir).Path
 
 $plan = Get-ChangePlan $proj $Name
-if (@($plan.Faults).Count -gt 0) {
+if (@($plan.Faults).Count -gt 0 -or @($plan.Stale).Count -gt 0) {
   foreach ($f in $plan.Faults) { Write-Host "  FAULT: $f" -ForegroundColor Red }
+  foreach ($s in $plan.Stale) { Write-Host "  STALE: $s - rebase by hand: re-read the item, rewrite the proposal's text, delete the old Base: line, run dad change-impact again" -ForegroundColor Red }
   Write-Host "nothing was written" -ForegroundColor Yellow
   exit 1
 }

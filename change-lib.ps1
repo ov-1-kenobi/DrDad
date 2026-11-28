@@ -84,7 +84,14 @@ function Read-ChangeProposal([string]$Path) {
         if ($textFrom -lt $body.Count) { $text = @($body[$textFrom..($body.Count - 1)]) }
         while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[0])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[1..($text.Count - 1)]) } }
         while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[$text.Count - 1])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[0..($text.Count - 2)]) } }
-        $ops += [pscustomobject]@{ Operation = $opName; Id = $opId; HeadingIndex = $i; BaseIndex = $baseIndex; Base = $base; BaseMalformed = $baseBad; Text = $text }
+        $reason = ""; $migration = ""
+        if ($opName -ceq 'REMOVED') {
+          foreach ($tl in $text) {
+            if ($reason -eq "" -and $tl -cmatch '^Reason: (.*\S.*)$') { $reason = $Matches[1].Trim() }
+            elseif ($migration -eq "" -and $tl -cmatch '^Migration: (.*\S.*)$') { $migration = $Matches[1].Trim() }
+          }
+        }
+        $ops += [pscustomobject]@{ Operation = $opName; Id = $opId; HeadingIndex = $i; BaseIndex = $baseIndex; Base = $base; BaseMalformed = $baseBad; Text = $text; Reason = $reason; Migration = $migration }
         $i = $j
         continue
       }
@@ -105,12 +112,41 @@ function Read-ChangeProposal([string]$Path) {
   }
 }
 
-# The plan both scripts use: operations with the item's place in the design and its recomputed hash, and FAULTS.
-function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
+# The kind of an id: "requirement" (R<n>), "contract" (C<n>, T55.1) or "" when it is neither.
+function Get-ChangeIdKind([string]$Id) {
+  if ($Id -cmatch '^R\d+$') { return "requirement" }
+  if ($Id -cmatch '^C\d+[a-z]?$') { return "contract" }
+  return ""
+}
+
+# R50 tombstone test, keyed by the id's kind: is the item's FIRST line the one-line mark a REMOVED left?
+function Test-ChangeTombstone([string]$FirstLine, [string]$Id) {
+  if ((Get-ChangeIdKind $Id) -ceq "requirement") {
+    return ($FirstLine -cmatch ('^\s*[-*]\s*' + [regex]::Escape($Id) + '\s*:\s*REMOVED \d{4}-\d{2}-\d{2} \(human\), change '))
+  }
+  return $false
+}
+
+# R50 own-id rule, keyed by the id's kind: the first non-blank line of the text is the item line of THIS id.
+function Test-ChangeTextOwnId([string[]]$Text, [string]$Id) {
+  $first = ""
+  foreach ($t in @($Text)) { if (-not [string]::IsNullOrWhiteSpace($t)) { $first = $t; break } }
+  if ((Get-ChangeIdKind $Id) -ceq "requirement") {
+    return ($first -cmatch ('^\s*[-*]\s*(\[[ x]\]\s*)?' + [regex]::Escape($Id) + '\s*:'))
+  }
+  return $false
+}
+
+# The plan both scripts use: operations with the item's place in the design and its recomputed hash, FAULTS
+# (a proposal that is invalid) and STALE (a Base: that no longer matches; kept apart, change-impact keeps the line).
+# -ForApply: change-apply does not yet apply ADDED or REMOVED (T54.3), so it keeps the scope fence for them,
+# and a stale Base: is a fault there.
+function Get-ChangePlan([string]$ProjectDir, [string]$Name, [switch]$ForApply) {
   $faults = @()
+  $stale = @()
   $rel = "docs\changes\$Name\proposal.md"
   $propPath = Join-Path $ProjectDir $rel
-  $plan = [pscustomobject]@{ Name = $Name; ProposalPath = $propPath; Proposal = $null; DesignPath = ""; DesignLines = @(); Operations = @(); Faults = @() }
+  $plan = [pscustomobject]@{ Name = $Name; ProposalPath = $propPath; Proposal = $null; DesignPath = ""; DesignLines = @(); Operations = @(); Faults = @(); Stale = @() }
   if (-not (Test-Path -LiteralPath $propPath -PathType Leaf)) {
     $plan.Faults = @("the proposal does not exist: $rel")
     return $plan
@@ -131,25 +167,49 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
   $ops = @()
   foreach ($op in $prop.Operations) {
     $item = $null; $hash = ""
-    $fenced = ($op.Operation -ne "MODIFIED" -or $op.Id -cnotmatch '^R\d+$')
-    if ($fenced) {
-      $faults += "unsupported operation: $($op.Operation) $($op.Id) - this version applies MODIFIED requirements only"
+    $id = $op.Id; $verb = $op.Operation
+    if ((Get-ChangeIdKind $id) -cne "requirement") {
+      $faults += "unsupported operation: $verb $id - contract ids are not supported yet (contracts: T55.1)"
+    } elseif ($ForApply -and $verb -cne "MODIFIED") {
+      $faults += "unsupported operation: $verb $id - this version applies MODIFIED requirements only"
     } else {
+      if (@($prop.Operations | Where-Object { $_.Id -ceq $id }).Count -gt 1 -and (@($ops | Where-Object { $_.Id -ceq $id }).Count -eq 0)) {
+        $faults += "$id appears under two operations - one id, one operation"
+      }
+      $tomb = $false
       if ($designOk) {
-        $item = Find-ChangeItem $plan.DesignLines $op.Id
-        if ($null -eq $item) { $faults += "$($op.Id) is not in $($prop.Design) - a MODIFIED needs an item that exists" }
-        else {
+        $item = Find-ChangeItem $plan.DesignLines $id
+        if ($null -ne $item) { $tomb = (Test-ChangeTombstone $plan.DesignLines[$item.Start] $id) }
+        if ($verb -ceq "ADDED") {
+          if ($null -ne $item -and $tomb) { $faults += "$id was removed; an id is never reused" }
+          elseif ($null -ne $item) { $faults += "$id is already in use in $($prop.Design) - an ADDED needs a free id" }
+          $item = $null
+        } elseif ($null -eq $item) {
+          $faults += "$id is not in $($prop.Design) - a $verb needs an item that exists"
+        } elseif ($tomb) {
+          $faults += "$id was removed; a tombstone is neither modified nor removed"
+        } else {
           $hash = Get-ChangeBaseHash @($plan.DesignLines[$item.Start..$item.End])
-          if ($op.BaseMalformed) { $faults += "$($op.Id) has a Base: line that is not 12 lower-case hex digits" }
-          elseif ($op.Base -ne "" -and $op.Base -cne $hash) { $faults += "$($op.Id) has a stale Base: $($op.Base) - the design's item now hashes to $hash; rebase by hand (delete the Base: line, rewrite the text from the current item)" }
+          if ($op.BaseMalformed) { $faults += "$id has a Base: line that is not 12 lower-case hex digits" }
+          elseif ($op.Base -ne "" -and $op.Base -cne $hash) {
+            $line = "$id is stale: Base $($op.Base) no longer matches the design ($hash)"
+            if ($ForApply) { $faults += $line } else { $stale += $line }
+          }
         }
       }
-      if ($op.Text.Count -eq 0) { $faults += "$($op.Id) has no text - a MODIFIED carries the complete new text of the item" }
+      if ($verb -ceq "REMOVED") {
+        if ($op.Reason -eq "") { $faults += "$id has no Reason: - a REMOVED carries a Reason: line" }
+        if ($op.Migration -eq "") { $faults += "$id has no Migration: - a REMOVED carries a Migration: line" }
+      } else {
+        if ($op.Text.Count -eq 0) { $faults += "$id has no text - a $verb carries the complete text of the item" }
+        elseif (-not (Test-ChangeTextOwnId $op.Text $id)) { $faults += "${id}: the text must begin with the item line of $id" }
+      }
     }
     $ops += [pscustomobject]@{ Operation = $op.Operation; Id = $op.Id; HeadingIndex = $op.HeadingIndex; BaseIndex = $op.BaseIndex; Base = $op.Base; Text = $op.Text; Item = $item; Hash = $hash }
   }
   $plan.Operations = $ops
   $plan.Faults = $faults
+  $plan.Stale = $stale
   return $plan
 }
 

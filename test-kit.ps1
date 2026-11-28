@@ -15225,12 +15225,10 @@ Test-Case "S53 AC8: a proposal naming an id the design lacks exits 1 naming it a
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S53 AC5 (change-impact): ADDED, REMOVED and a contract id are refused whole, naming the unsupported operation" {
+Test-Case "S53 AC5 (change-impact): a contract id is refused whole, naming the unsupported operation" {
   $sb = New-Sandbox
   try {
     $variants = @(
-      @{ what = "ADDED R4";     edit = { param($t) $t.Replace("## Impact", "### ADDED R4`n- [ ] R4: **Encoding.** UTF-8.`n`n## Impact") } },
-      @{ what = "REMOVED R3";   edit = { param($t) $t.Replace("## Impact", "### REMOVED R3`nReason: gone.`nMigration: none.`n`n## Impact") } },
       @{ what = "MODIFIED C1";  edit = { param($t) $t.Replace('### MODIFIED R2', '### MODIFIED C1') } }
     )
     foreach ($v in $variants) {
@@ -15609,6 +15607,128 @@ Test-Case "S53: the stamp takes the indent of the proposal text's second line wh
     if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
     Remove-Sandbox $sb
   }
+}
+
+# ---------------------------------------------------------------- S54: ADDED, REMOVED and every validity rule (T54.1)
+# Writes the proposal of the fixture again with the given operation lines under ## What changes.
+function Set-ChangeProposal([string]$p, [string]$name, [string[]]$operationLines) {
+  $lines = @(('# Change: ' + $name), 'Status: PROPOSED', 'Design: docs/DESIGN.md', 'Created: 2026-11-30', '', '## Why', 'Two users need JSON.', '', '## What changes', '') +
+    @($operationLines) + @('', '## Impact', '<!-- change-impact:begin - written by dad change-impact; do not edit -->', '<!-- change-impact:end -->')
+  [System.IO.File]::WriteAllText((Join-Path $p "docs\changes\$name\proposal.md"), (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+}
+# C7's worked example: heading order MODIFIED, ADDED, REMOVED, a blank line between operations.
+$changeExampleOps = @('### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '### ADDED R4', '- [ ] R4: **Encoding.** Every export is UTF-8 without a BOM.', '', '### REMOVED R3', 'Reason: importing moved to a separate tool.', 'Migration: use csv2db.')
+function Set-ChangeTombstone([string]$p) {
+  $dp = Join-Path $p "docs\DESIGN.md"
+  $t = [System.IO.File]::ReadAllText($dp).Replace("- [x] R3: **Import.** The tool imports CSV.`n", "- [x] R3: **Import.** The tool imports CSV.`n- R5: REMOVED 2026-11-01 (human), change old-one: gone. Migration: none.`n")
+  [System.IO.File]::WriteAllText($dp, $t, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+Test-Case "S54 AC1: dad change-impact on C7's example writes the two Base: lines and exactly the five Impact lines" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    $docs = Get-ChangeDocsB64 $p
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 0) "exit $($r.Code), expected 0:`n$($r.Out)"
+    $lines = @([System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel)) -split "`r?`n")
+    $m = [array]::IndexOf($lines, '### MODIFIED R2'); $a = [array]::IndexOf($lines, '### ADDED R4'); $d = [array]::IndexOf($lines, '### REMOVED R3')
+    Assert ($m -ge 0 -and $a -ge 0 -and $d -ge 0) "a heading is gone"
+    Assert ($lines[$m + 1] -ceq 'Base: 157297728351') "under MODIFIED R2: '$($lines[$m + 1])'"
+    Assert ($lines[$d + 1] -ceq 'Base: 919208939e85') "under REMOVED R3: '$($lines[$d + 1])'"
+    Assert ($lines[$a + 1] -cnotmatch '^Base:') "a Base: line appeared under ADDED R4"
+    Assert (@($lines | Where-Object { $_ -match '^Base:' }).Count -eq 2) "there are not exactly two Base: lines"
+    $b = [array]::IndexOf($lines, '<!-- change-impact:begin - written by dad change-impact; do not edit -->')
+    $e = [array]::IndexOf($lines, '<!-- change-impact:end -->')
+    $between = @($lines[($b + 1)..($e - 1)])
+    $want = @('Affected ids: R2 (modified), R3 (removed), R4 (added)', 'Stories citing them: S1 (DONE) cites R2', 'Tasks citing them: T2.1 (open) cites R3', 'DONE work to review: S1', 'No story covers: R4')
+    Assert (($between -join "`n") -ceq ($want -join "`n")) "Impact lines are:`n$($between -join "`n")"
+    Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "DESIGN.md, STORIES.md or TASKS.md changed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S54 AC3: sixteen invalid proposals each exit 1 naming the fault, and every file stays byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $r2ok = '- [ ] R2: **Export.** The tool exports CSV and JSON.'
+    $rm = @('Reason: a.', 'Migration: b.')
+    $table = @(
+      @{ n = 'modified-r9'; tomb = $false; ops = @('### MODIFIED R9', '- [ ] R9: x'); want = 'R9 is not in' },
+      @{ n = 'removed-r9'; tomb = $false; ops = (@('### REMOVED R9') + $rm); want = 'R9 is not in' },
+      @{ n = 'added-r2'; tomb = $false; ops = @('### ADDED R2', '- [ ] R2: **Export.** again.'); want = 'R2 is already in use' },
+      @{ n = 'added-r5-tomb'; tomb = $true; ops = @('### ADDED R5', '- [ ] R5: back.'); want = 'R5 was removed; an id is never reused' },
+      @{ n = 'modified-no-text'; tomb = $false; ops = @('### MODIFIED R2'); want = 'R2 has no text' },
+      @{ n = 'added-no-text'; tomb = $false; ops = @('### ADDED R4'); want = 'R4 has no text' },
+      @{ n = 'removed-no-reason'; tomb = $false; ops = @('### REMOVED R3', 'Migration: b.'); want = 'R3 has no Reason:' },
+      @{ n = 'removed-no-migration'; tomb = $false; ops = @('### REMOVED R3', 'Reason: a.'); want = 'R3 has no Migration:' },
+      @{ n = 'two-operations'; tomb = $false; ops = (@('### MODIFIED R2', $r2ok, '', '### REMOVED R2') + $rm); want = 'R2 appears under two operations' },
+      @{ n = 'renamed'; tomb = $false; ops = @('### RENAMED R2', $r2ok); want = '### RENAMED R2' },
+      @{ n = 'lower-case'; tomb = $false; ops = @('### Modified R2', $r2ok); want = '### Modified R2' },
+      @{ n = 'two-spaces'; tomb = $false; ops = @('### MODIFIED  R2', $r2ok); want = '### MODIFIED  R2' },
+      @{ n = 'other-id-text'; tomb = $false; ops = @('### MODIFIED R2', '- [ ] R5: **Export.** The tool exports CSV and JSON.'); want = 'R2: the text must begin with the item line of R2' },
+      @{ n = 'added-other-id-text'; tomb = $false; ops = @('### ADDED R4', '- [ ] R2: **Encoding.** Every export is UTF-8 without a BOM.'); want = 'R4: the text must begin with the item line of R4' },
+      @{ n = 'modified-tomb'; tomb = $true; ops = @('### MODIFIED R5', '- [ ] R5: back again.'); want = 'R5 was removed; a tombstone is neither modified nor removed' },
+      @{ n = 'removed-tomb'; tomb = $true; ops = (@('### REMOVED R5') + $rm); want = 'R5 was removed; a tombstone is neither modified nor removed' }
+    )
+    Assert ($table.Count -eq 16) "the table holds $($table.Count) proposals, expected 16"
+    foreach ($v in $table) {
+      $p = New-ChangeFixture (Join-Path $sb $v.n)
+      if ($v.tomb) { Set-ChangeTombstone $p }
+      Set-ChangeProposal $p "export-json" $v.ops
+      $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $changeProposalRel
+      $r = Invoke-ChangeImpactCmd $p "export-json"
+      Assert ($r.Code -eq 1) "$($v.n): exit $($r.Code), expected 1:`n$($r.Out)"
+      Assert ((($r.Out -replace '\s+', ' ')) -match [regex]::Escape(($v.want -replace '\s+', ' '))) "$($v.n): the output does not hold '$($v.want)':`n$($r.Out)"
+      Assert ($r.Out -match 'nothing was written') "$($v.n): no 'nothing was written':`n$($r.Out)"
+      Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "$($v.n): the proposal changed"
+      Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "$($v.n): a design document changed"
+      $txt = [System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel))
+      Assert (($txt -notmatch '(?m)^Base:') -and ($txt -notmatch 'Affected ids')) "$($v.n): a Base: or Impact line appeared"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S54 AC8: a stale Base: is kept, named, exits 1 and changes nothing; a rebase by hand then passes (with and without .git)" {
+  $sb = New-Sandbox
+  try {
+    foreach ($mode in @("git", "nogit")) {
+      $p = New-ChangeFixture (Join-Path $sb $mode)
+      if ($mode -ceq "nogit") { Remove-Item -LiteralPath (Join-Path $p ".git") -Recurse -Force }
+      $r = Invoke-ChangeImpactCmd $p "export-json"
+      Assert ($r.Code -eq 0) "$mode first run: exit $($r.Code):`n$($r.Out)"
+      $dp = Join-Path $p "docs\DESIGN.md"
+      [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp).Replace('exports CSV.', 'exports CSV, TSV.')), (New-Object System.Text.UTF8Encoding($false)))
+      $prop = Get-ChangeFileB64 $p $changeProposalRel; $docs = Get-ChangeDocsB64 $p
+      $r = Invoke-ChangeImpactCmd $p "export-json"
+      Assert ($r.Code -eq 1) "$mode stale run: exit $($r.Code), expected 1:`n$($r.Out)"
+      Assert ($r.Out -match 'R2 is stale: Base 157297728351 no longer matches the design \([0-9a-f]{12}\)') "$mode stale run: R2 is not named stale:`n$($r.Out)"
+      Assert ($r.Out -match 'nothing was written') "$mode stale run: no 'nothing was written'"
+      Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "$mode stale run: the proposal changed"
+      Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "$mode stale run: a design document changed"
+      Assert ([System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel)).Contains("Base: 157297728351")) "$mode stale run: the Base: line was not kept"
+      # the rebase by hand: new text, old Base: line deleted
+      Set-ChangeProposal $p "export-json" @('### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV, TSV and JSON.')
+      $r = Invoke-ChangeImpactCmd $p "export-json"
+      Assert ($r.Code -eq 0) "$mode rebased run: exit $($r.Code):`n$($r.Out)"
+      $txt = [System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel))
+      Assert ($txt -match '(?m)^Base: [0-9a-f]{12}$') "$mode rebased run: no Base: line"
+      Assert (-not $txt.Contains("Base: 157297728351")) "$mode rebased run: the old Base: is still there"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S54 AC9 (change-impact): an ADDED id nobody cites is listed under 'No story covers', and it need not be the next free id" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" ($changeExampleOps | ForEach-Object { $_ -replace 'R4', 'R7' })
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 0) "exit $($r.Code), expected 0:`n$($r.Out)"
+    $txt = [System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel))
+    Assert ($txt.Contains('Affected ids: R2 (modified), R3 (removed), R7 (added)')) "Affected ids line is wrong:`n$txt"
+    Assert ($txt.Contains('No story covers: R7')) "'No story covers: R7' is missing:`n$txt"
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- summary

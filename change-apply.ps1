@@ -54,7 +54,7 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
     Write-Host "NOT changed: '$Name' is not a change name: lowercase kebab-case (a-z, 0-9, single hyphens)" -ForegroundColor Red
     return 1
   }
-  $plan = Get-ChangePlan $ProjectDir $Name
+  $plan = Get-ChangePlan $ProjectDir $Name -ForApply
   if (@($plan.Faults).Count -gt 0) {
     foreach ($f in $plan.Faults) { Write-Host "  FAULT: $f" -ForegroundColor Red }
     Write-Host "NOT changed: docs\changes\$Name\proposal.md cannot be applied" -ForegroundColor Red
@@ -213,7 +213,7 @@ if (-not $isRepo) {
   exit 1
 }
 # (2b) the proposal's faults (the scope fence included)
-$plan = Get-ChangePlan $proj $Name
+$plan = Get-ChangePlan $proj $Name -ForApply
 if (@($plan.Faults).Count -gt 0) {
   foreach ($f in $plan.Faults) { Write-Host "  FAULT: $f" -ForegroundColor Red }
   Write-Host "NOT changed: docs\changes\$Name\proposal.md cannot be applied" -ForegroundColor Red
