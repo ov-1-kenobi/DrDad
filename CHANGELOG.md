@@ -125,7 +125,9 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   CLAUDE_CODE_SUBAGENT_MODEL not set): YES. So a `model:` line in an agent file decides which model answers.
 - Measured (2026-11-28): 21 `Test-Case` definitions named `S58` (20 from T58.2 to T58.6, 1 from T58.7, the
   documents case); `test-kit.ps1 -SkipBuild -Only "S58"` ran 21 of 403 cases, 21 passed, 0 failed, 0 skipped.
-  Full-suite numbers of the story-level run: TO BE ADDED at the roll-up (passed / failed / skipped).
+  Full suite at the roll-up (2026-11-28): the first run was refused at 410 passed, 1 failed, 1 skipped -
+  S52 AC1 caught a T58.3 test helper spelling the previous placeholder name as a literal (now built by
+  concatenation, as S52 asks); the second run exited 0 with 411 cases run and 0 failed.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 

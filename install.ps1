@@ -232,9 +232,9 @@ $pinned = 0
 Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
   $ap = Join-Path $claude "agents\$($_.Name)"
   $txt = [System.IO.File]::ReadAllText($ap, (New-Object System.Text.UTF8Encoding($false)))
-  $pid2 = ""
-  if (($mode -eq 'Cloud' -or $mode -eq 'Hybrid') -and $pinPlan.Pins.Contains($_.BaseName)) { $pid2 = $pinPlan.Pins[$_.BaseName]; $pinned++ }
-  $new = Set-AgentModelLine $txt $pid2
+  $pinId = ""
+  if (($mode -eq 'Cloud' -or $mode -eq 'Hybrid') -and $pinPlan.Pins.Contains($_.BaseName)) { $pinId = $pinPlan.Pins[$_.BaseName]; $pinned++ }
+  $new = Set-AgentModelLine $txt $pinId
   if ($new -ne $txt) { Write-NoBom $ap $new }
 }
 Write-Host "  agent model pins: $pinned pinned (mode $mode)"

@@ -14980,7 +14980,6 @@ function Invoke-S58TableRun([string]$FirstFlag, [string]$Flag, [scriptblock[]]$E
         Out = $o; Exit = $script:LastInstallExit; Home = $h
         SameFiles = (($before.Count -eq $after.Count) -and (@(0..($before.Count - 1) | Where-Object { $before[$_].File -ne $after[$_].File -or $before[$_].Base64 -ne $after[$_].Base64 }).Count -eq 0))
         SameSettings = ($setBefore -ceq [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($settings)))
-        SameKitAgents = $null
         Installed = $after
       }
       Assert-S58SameHashes $kitBefore (Get-S58CopyAgentHashes $copy) 'S58 AC11 (g) kit copy global\agents'
@@ -15077,7 +15076,6 @@ function Assert-S58DoctorLines([string[]]$Lines, [string]$Label, [string[]]$Pins
     Assert ($mm[0].Contains('re-run install.cmd') -or ($Lines -join "`n").Contains('re-run install.cmd')) "$Label : no 're-run install.cmd' fix"
   }
 }
-$script:S58DocSb = $null
 function Invoke-S58DoctorCases([scriptblock]$Body) {
   $sb = New-Sandbox
   try {
