@@ -16449,16 +16449,98 @@ Test-Case "S55 (item boundaries): C1 runs over its sub-contracts, C1a stops at C
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S55 AC1 (apply refusal): the apply refuses a contract proposal before the console check, saying contract operations are not applied yet, and changes nothing" {
+# ---------------------------------------------------------------- S55: the apply writes contracts (T55.2)
+Test-Case "S55 AC1 [e2e]: change-impact then the apply writes C7's second worked example - C1b stamped under its heading, C1c at the end of C1, C2 a tombstone, one blank line after each of the three - in ONE commit" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb -Contracts
+    Set-S55Proposal $p (Get-S55JsonLinesOps)
+    $r = Invoke-ChangeImpactCmd $p "json-lines"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $snap = Get-ChangeSnapshot $p
+    $r = Invoke-ChangeApplyCmd $p "json-lines"
+    Assert ($r.Code -eq 3) "the real entry point: exit $($r.Code), expected 3:`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "the real entry point changed something"
+    $before = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $c3b = [array]::IndexOf($before, '### C3: Notes')
+    $statusB = @($before | Where-Object { $_ -match '^Status:' })[0]
+    $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $s = Invoke-ChangeApplySeam $p "json-lines"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    $f3 = ('`' * 3)
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $a = [array]::IndexOf($d, '### C1: Export file'); $c3 = [array]::IndexOf($d, '### C3: Notes')
+    Assert ($a -ge 0 -and $c3 -gt $a) "C1 or C3 is gone"
+    $want = @('### C1: Export file', '- **Decision:** one file per table.', '#### C1a: CSV dialect', '- **Decision:** comma, CRLF.', '#### C1b: JSON shape', "- Amended $today (human), change json-lines.", '- **Status: DECIDED 2026-11-20 (human).**', '- **Decision:** one object per line.', '- **Format:**', "  $f3", '  {"id": 1}', "  $f3", '', '#### C1c: Line ending', "- Added $today (human), change json-lines.", '- **Decision:** LF.', '', '### C2: Import file', "- REMOVED $today (human), change json-lines: importing moved to a separate tool. Migration: use csv2db.", '')
+    $got = @($d[$a..($c3 - 1)])
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "the contracts are:`n$($got -join "`n")`nwanted:`n$($want -join "`n")"
+    Assert (($d[$c3..($d.Count - 1)] -join "`n") -ceq ($before[$c3b..($before.Count - 1)] -join "`n")) "C3's lines changed"
+    Assert (@($d | Where-Object { $_ -match '^Status:' })[0] -ceq $statusB) "the design's Status: line changed"
+    Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq ($count0 + 1)) "not exactly one new commit"
+    Assert ((Get-ChangeGit $p @('log', '-1', '--format=%s')) -ceq "change json-lines: C1b modified, C1c added, C2 removed") "commit subject: '$(Get-ChangeGit $p @('log', '-1', '--format=%s'))'"
+    Assert ((Get-ChangeGit $p @('log', '-1', '--format=%an <%ae>')) -ceq "DrDad <drdad@local>") "commit author"
+    $arch = Join-Path $p "docs\changes\archive\$today-json-lines\proposal.md"
+    Assert (Test-Path $arch) "the archive folder is missing"
+    Assert ([System.IO.File]::ReadAllText($arch) -match "(?m)^Status: APPLIED $today \(human\)\s*$") "the archived proposal is not APPLIED"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S55 AC8: a second MODIFIED of C1b hashes the stamp of the first, and leaves exactly ONE stamp bullet under its heading and one blank line before C1c" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb -Contracts
+    Set-S55Proposal $p (Get-S55JsonLinesOps)
+    $r = Invoke-ChangeImpactCmd $p "json-lines"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $s = Invoke-ChangeApplySeam $p "json-lines"; Assert ($s.Code -eq 0) "first apply: exit $($s.Code):`n$($s.Out)"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $f3 = ('`' * 3); $f4 = ('`' * 4)
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $b0 = [array]::IndexOf($d, '#### C1b: JSON shape'); $c0 = [array]::IndexOf($d, '#### C1c: Line ending')
+    $c1b = @($d[$b0..($c0 - 1)]); while ($c1b[$c1b.Count - 1].Trim() -eq '') { $c1b = @($c1b[0..($c1b.Count - 2)]) }
+    New-Item -ItemType Directory -Force (Join-Path $p "docs\changes\json-pretty") | Out-Null
+    Set-ChangeProposal $p "json-pretty" @('### MODIFIED C1b', $f4, '#### C1b: JSON shape', "- Amended $today (human), change json-lines.", '- **Status: DECIDED 2026-11-20 (human).**', '- **Decision:** one pretty object per line.', '- **Format:**', "  $f3", '  {"id": 1}', "  $f3", $f4)
+    $r = Invoke-ChangeImpactCmd $p "json-pretty"; Assert ($r.Code -eq 0) "second change-impact: exit $($r.Code):`n$($r.Out)"
+    $pl = @([System.IO.File]::ReadAllText((Join-Path $p "docs\changes\json-pretty\proposal.md")) -split "`r?`n")
+    $m = [array]::IndexOf($pl, '### MODIFIED C1b')
+    Assert ($pl[$m + 1] -ceq ("Base: " + (Get-S55Hash $c1b))) "Base is '$($pl[$m + 1])', expected the hash of C1b as it stands"
+    $s = Invoke-ChangeApplySeam $p "json-pretty"; Assert ($s.Code -eq 0) "second apply: exit $($s.Code):`n$($s.Out)"
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $b = [array]::IndexOf($d, '#### C1b: JSON shape'); $c = [array]::IndexOf($d, '#### C1c: Line ending')
+    Assert ($b -ge 0 -and $c -gt $b) "C1b or C1c is gone"
+    $stamps = @($d[$b..($c - 1)] | Where-Object { $_ -match '^\s*(- )?(Amended|Added) ' })
+    Assert ($stamps.Count -eq 1) "C1b holds $($stamps.Count) stamp line(s)"
+    Assert ($d[$b + 1] -ceq "- Amended $today (human), change json-pretty.") "under the heading: '$($d[$b + 1])'"
+    Assert ($d[$c - 1] -ceq '' -and $d[$c - 2] -cne '') "not exactly one blank line before C1c"
+    Assert ($d -contains '- **Decision:** one pretty object per line.') "the new Decision line is missing"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S55 AC1 (apply refusal): a REMOVED of a whole ### C1 that has sub-contracts is refused before the console check, 'not applied by this version yet', and changes nothing" {
   $sb = New-Sandbox
   try {
     $p = New-ChangeFixture $sb -Contracts
-    Set-S55Proposal $p (Get-S55JsonLinesOps)
+    Set-S55Proposal $p @('### REMOVED C1', 'Reason: a.', 'Migration: b.')
     $r = Invoke-ChangeImpactCmd $p "json-lines"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
     $snap = Get-ChangeSnapshot $p; $prop = Get-ChangeFileB64 $p $s55Rel
     $r = Invoke-ChangeApplyCmd $p "json-lines"
     Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "exit $($r.Code), expected non-zero and not 3:`n$($r.Out)"
-    Assert ($r.Out -match 'contract operations are not applied by this version yet') "the cause is not named:`n$($r.Out)"
+    Assert ($r.Out -match 'not applied by this version yet') "the cause is not named:`n$($r.Out)"
     Assert ($r.Out -match 'NOT changed') "no 'NOT changed':`n$($r.Out)"
     Assert ((Get-ChangeSnapshot $p) -ceq $snap) "something changed"
     Assert ((Get-ChangeFileB64 $p $s55Rel) -ceq $prop) "the json-lines proposal changed"

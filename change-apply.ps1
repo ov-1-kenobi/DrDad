@@ -76,8 +76,14 @@ function Get-ChangeApplyRefusals([string]$ProjectDir, [string]$Name, [string]$Da
     if ($plan.Proposal.Status -cne 'PROPOSED') { $causes += "the proposal's Status: is '$($plan.Proposal.Status)', not PROPOSED" }
     # T55.1: the plan raises "appears under two operations" for every id, contract ids included, so this guard is
     # unreachable by design: the -match below always skips it. Kept as a documented guard, not as a live cause.
-    # Until T55.2 the apply writes no contract in part: any contract id in the plan is one more cause.
-    if (@($plan.Operations | Where-Object { (Get-ChangeIdKind $_.Id) -ceq 'contract' }).Count -gt 0) { $causes += "contract operations are not applied by this version yet" }
+    # T55.2 applies the lettered contracts and the MODIFIED / REMOVED of a '### C<n>' with no sub-contracts; what T55.3
+    # builds (a '### C<n>' that HAS sub-contracts, an ADDED C<n>) is one more cause each.
+    foreach ($op in @($plan.Operations | Where-Object { (Get-ChangeIdKind $_.Id) -ceq 'contract' })) {
+      $whole = ($op.Id -cmatch '^C\d+$')
+      if (-not $whole) { continue }
+      $hasSubs = ($op.Operation -cne 'ADDED' -and @(Get-ChangeSubContractIds $plan.DesignLines $op.Id).Count -gt 0)
+      if ($op.Operation -ceq 'ADDED' -or $hasSubs) { $causes += "$($op.Id): a $($op.Operation) of a whole contract is not applied by this version yet" }
+    }
     $ids = @($plan.Operations | ForEach-Object { $_.Id })
     if (@($ids | Sort-Object -Unique).Count -ne $ids.Count -and -not (@($plan.Faults) -match 'appears under two operations')) { $causes += "one id is under two operations" }
   }
@@ -174,6 +180,20 @@ function Undo-ChangeApply($ProjectDir, [string]$Name, $plan, [byte[]]$designByte
   if ($script:ChangeFailedStep) { Write-Host "  the step that failed: $script:ChangeFailedStep" -ForegroundColor Yellow }
 }
 
+# T55.2: the lines a CONTRACT operation writes (C7 "What apply writes, CONTRACTS"). MODIFIED / ADDED: the fence's
+# content with every stamp line out, and ONE column-0 stamp bullet directly under the heading (the first line);
+# REMOVED: the heading line stays (taken from the design) over ONE bullet that does not repeat the id.
+function Get-ChangeContractNewLines($op, [string]$Heading, [string]$Name, [string]$date) {
+  if ($op.Operation -ceq 'REMOVED') {
+    return @($Heading,"- REMOVED $date (human), change ${Name}: $($op.Reason) Migration: $($op.Migration)")
+  }
+  $text = @(@($op.Text) | Where-Object { -not (Test-ChangeStampLine $_) })
+  $word = "Amended"; if ($op.Operation -ceq 'ADDED') { $word = "Added" }
+  $out = @($text[0], "- $word $date (human), change ${Name}.")
+  if ($text.Count -gt 1) { $out += @($text[1..($text.Count - 1)]) }
+  return $out
+}
+
 # Steps (5)-(11). Returns 0, or 1 after naming the failed step; the caller undoes.
 function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [string]$date, [string]$archiveDir, [string]$archiveTo, [string]$exe) {
   $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -193,7 +213,16 @@ function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [st
     foreach ($kind in @('REMOVED', 'MODIFIED', 'ADDED')) { $ordered += @($plan.Operations | Where-Object { $_.Operation -ceq $kind }) }
     foreach ($op in $ordered) {
       $new = @()
-      if ($op.Operation -ceq 'REMOVED') {
+      $isContract = ((Get-ChangeIdKind $op.Id) -ceq 'contract')
+      if ($isContract) {
+        $heading = ""
+        if ($op.Operation -ceq 'REMOVED') {
+          $cur = Find-ChangeItem $lines $op.Id
+          if ($null -eq $cur) { throw "$($op.Id) is no longer in the design" }
+          $heading = $lines[$cur.Start]
+        }
+        $new = @(Get-ChangeContractNewLines $op $heading $Name $date)
+      } elseif ($op.Operation -ceq 'REMOVED') {
         # Reason and Migration come from the plan (parsed once, in change-lib.ps1).
         $new = @("- $($op.Id): REMOVED $date (human), change ${Name}: $($op.Reason) Migration: $($op.Migration)")
       } else {
@@ -207,7 +236,13 @@ function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [st
         $word = "Amended"; if ($op.Operation -ceq 'ADDED') { $word = "Added" }
         $new = @($text) + @("${indent}$word $date (human), change $Name.")
       }
-      if ($op.Operation -ceq 'ADDED') {
+      if ($isContract -and $op.Operation -ceq 'ADDED') {
+        # C7: an ADDED C<n><letter> goes DIRECTLY after the parent's last line that is not blank, no blank before it.
+        $par = $op.Id.Substring(0, $op.Id.Length - 1)
+        $pItem = Find-ChangeItem $lines $par
+        if ($null -eq $pItem) { throw "${par}: the parent of $($op.Id) is no longer in the design" }
+        $start = $pItem.End + 1; $endIdx = $pItem.End
+      } elseif ($op.Operation -ceq 'ADDED') {
         $at = Get-ChangeLastItemEnd $lines
         if ($at -lt 0) { throw "$($op.Id): the design has no requirement item to insert after" }
         $start = $at + 1; $endIdx = $at
