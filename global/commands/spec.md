@@ -19,7 +19,7 @@ Rules:
   `<!-- Status: DONE -->` in STORIES.md or a task box in TASKS.md is progress-tracking, not a design edit.
 - If its header isn't `Status: LOCKED`, OFFER to set it to `LOCKED` (on my OK, flip the header + reindex),
   or suggest `/proto` if the design isn't ready. Do not implement against a DRAFT without locking first.
-- Don't invent or "improve" the design. Ambiguity/gaps are QUESTIONS for me, not your decisions.
+- Don't invent or "improve" the design. Ambiguity/gaps are QUESTIONS for me, not your decisions. When the answer to a gap changes a requirement or a contract of the LOCKED design, the way in is `/change <summary>` - not an edit of the design and not an unlock.
 
 Target: **$ARGUMENTS**  (empty = the next ready task, or unbuilt story if no task map)
 
@@ -32,7 +32,7 @@ otherwise the next unbuilt story in `docs/STORIES.md`.
    (The docs are indexed - search for the specific fact instead of reading whole files; keeps context lean.)
 2. Implement it in the project's language/stack, using the placeholder convention from CLAUDE.md.
 3. Build with CLAUDE.md's build command; fix errors.
-4. List gaps as numbered questions; stop on blocking gaps.
+4. List gaps as numbered questions; stop on blocking gaps. A gap whose answer changes a requirement or a contract of the LOCKED design is a `/change <summary>` proposal, not an edit and not an unlock.
 5. If CLAUDE.md defines human-verification steps (editor wiring, hardware flash, manual smoke),
    produce that checklist; otherwise say "no manual steps."
 6. Run the tests (CLAUDE.md's test command). On PASS, **close out by RUNNING the script** (it ticks the

@@ -20,7 +20,7 @@ vision model transcribes it to text - and use that as design input.)
    `## Open questions` that this design depends on, say so before proceeding.
 1. **Open the design doc** - `/scaffold` created it as `Status: DRAFT` (path in CLAUDE.md; `DESIGN.md` for a
    general project, `TEDD.md` for an experience). Use it.
-   - If it is `LOCKED`, OFFER to unlock to `DRAFT` and, on my OK, flip the header + reindex before editing.
+   - If it is `LOCKED`, a change to a requirement or a contract goes through `/change <summary>` (a proposal under `docs/changes/<name>/`; the design stays LOCKED) - say so first. Only for what a proposal cannot reach (the Goal, the security decisions, the epics, the solution architecture), OFFER to unlock to `DRAFT` and, on my OK, flip the header + reindex before editing.
    - If it is missing (older project), ASK general vs experience, create it `Status: DRAFT` from
      `templates/_common/docs/`, then reindex.
 2. **Solution architecture - decide the STACK NOW, before anything downstream depends on it:**

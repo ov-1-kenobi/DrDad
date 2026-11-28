@@ -119,7 +119,8 @@ its dependencies satisfied, STOP and report the blocked tasks.
      **Exit 0 means the contract EXISTS and the claim is wrong** - it prints the heading and line number.
      Send dev-agent back with that location and tell it to `search_datasheets` for the contract instead of
      concluding it is absent. Only if this exits non-zero is it a real gap, and then STOP: pinning a
-     contract belongs to `/design`, not this loop.
+     contract belongs to `/design`, not this loop. A CHANGE to an existing requirement or contract is
+     not that gap: it is a `/change <summary>` proposal (the design stays LOCKED), and `/build` goes on meanwhile.
      A real run halted on "the contracts C6 and C7 are not present in DESIGN.md - a critical gap"; both
      were there, at lines 299 and 334, and it had also invented the contents of C5. A fabricated blocker
      costs a whole session, and whether a heading exists is a grep, not a judgement.

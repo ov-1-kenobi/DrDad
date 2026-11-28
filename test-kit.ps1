@@ -17193,6 +17193,77 @@ Test-Case "S56 AC4 (documents): README + GUIDE together, and CHEATSHEET alone, n
   Assert ($m.Count -eq 1 -and $m[0] -ceq 'dad change-impact') ("seed: a newline is whitespace, 'change-' + newline + 'impact' is not the name 'dad change-impact' - got: [" + ($m -join ' | ') + "]")
 }
 
+# S56 AC6 (T56.3): three of R49's five more places. One string per problem; whitespace is not collapsed
+# (the anchors are looked up per line / per item), '/change' is a whole word ('docs/changes/' does not count).
+function Get-ChangePointerProblems {
+  param([string]$Design, [string]$Spec, [string]$Build, [string]$Claude)
+  $w = '/change(?![A-Za-z])'
+  $p = @()
+  # (i) design.md: the bullet with LOCKED and 'OFFER to unlock' names /change, before its first 'unlock'
+  $bullet = @($Design -split "`r?`n" | Where-Object { $_ -match '^\s*- ' -and $_.Contains('LOCKED') -and $_ -match 'OFFER to unlock' })
+  if ($bullet.Count -eq 0) { $p += 'design.md: no bullet holds LOCKED and OFFER to unlock' }
+  else {
+    $m = [regex]::Match($bullet[0], $w)
+    $u = $bullet[0].IndexOf('unlock', [StringComparison]::OrdinalIgnoreCase)
+    if (-not $m.Success) { $p += 'design.md: the LOCKED bullet does not name /change' }
+    elseif ($m.Index -ge $u) { $p += 'design.md: /change comes after unlock in the LOCKED bullet' }
+  }
+  # (ii) spec.md: a paragraph or list item holding the word gap / gaps names /change
+  $items = @($Spec -split "(?m)`r?`n\s*`r?`n|`r?`n(?=- |\d+\. )")
+  $hit = @($items | Where-Object { $_ -match '(?i)\bgaps?\b' -and $_ -match $w })
+  if ($hit.Count -eq 0) { $p += 'spec.md: no paragraph or item with gap names /change' }
+  # (iii) build.md: /change within the passage that holds 'real gap'
+  $i = $Build.IndexOf('real gap')
+  if ($i -lt 0) { $p += "build.md: no passage holds 'real gap'" }
+  else {
+    $len = [Math]::Min(500, $Build.Length - $i)
+    if ($Build.Substring($i, $len) -notmatch $w) { $p += "build.md: the 'real gap' passage does not name /change" }
+  }
+  # (iv) CLAUDE.md: the mode list and the Never-edit line
+  $s = $Claude.IndexOf('## Modes / flow')
+  if ($s -lt 0) { $p += 'CLAUDE.md: no ## Modes / flow section' }
+  else {
+    $rest = $Claude.Substring($s + 3)
+    $e = $rest.IndexOf("`n## ")
+    $sec = if ($e -ge 0) { $rest.Substring(0, $e) } else { $rest }
+    $lines = @($sec -split "`r?`n")
+    if (@($lines | Where-Object { $_.StartsWith('- ') -and $_ -match $w }).Count -eq 0) { $p += 'CLAUDE.md: no list line of the mode section names /change' }
+    $nv = @($lines | Where-Object { $_.Contains('Never edit DESIGN prose when LOCKED') })
+    if ($nv.Count -eq 0 -or -not ($nv[0] -match $w)) { $p += 'CLAUDE.md: the Never-edit-DESIGN-prose line does not name /change' }
+  }
+  $p
+}
+
+Test-Case "S56 AC6: /design names /change before unlock, /spec and /build name it at their gap text, the kit's own CLAUDE.md names it in the mode list and beside never-edit-when-LOCKED" {
+  $d = [IO.File]::ReadAllText((Join-Path $kit "global\commands\design.md"))
+  $s = [IO.File]::ReadAllText((Join-Path $kit "global\commands\spec.md"))
+  $b = [IO.File]::ReadAllText((Join-Path $kit "global\commands\build.md"))
+  $c = [IO.File]::ReadAllText((Join-Path $kit "CLAUDE.md"))
+  $got = @(Get-ChangePointerProblems $d $s $b $c)
+  Assert ($got.Count -eq 0) ("the real files miss: " + ($got -join '; '))
+  # seeds: each anchor taken out in turn reports exactly its own problem
+  $strip = { param($t) [regex]::Replace($t, '/change(?![A-Za-z])', 'XXXX') }
+  $one = { param($r, $label) Assert (@($r).Count -eq 1 -and @($r)[0].StartsWith($label)) "want only '$label', got [$(@($r) -join '; ')]" }
+  & $one (Get-ChangePointerProblems (& $strip $d) $s $b $c) 'design.md: the LOCKED bullet does not name'
+  # /change AFTER unlock: move it to the end of the bullet
+  $lines = $d -split "`n"
+  $k = 0; while ($k -lt $lines.Count -and -not ($lines[$k] -match '^\s*- ' -and $lines[$k].Contains('LOCKED') -and $lines[$k] -match 'OFFER to unlock')) { $k++ }
+  Assert ($k -lt $lines.Count) "seed: bullet not found"
+  $lines[$k] = ($lines[$k] -replace '/change(?![A-Za-z])', 'XXXX').TrimEnd("`r") + " /change`r"
+  & $one (Get-ChangePointerProblems ($lines -join "`n") $s $b $c) 'design.md: /change comes after unlock'
+  & $one (Get-ChangePointerProblems $d (& $strip $s) $b $c) 'spec.md: no paragraph or item with gap'
+  & $one (Get-ChangePointerProblems $d $s (& $strip $b) $c) "build.md: the 'real gap' passage"
+  $cs = & $strip $c
+  $r = @(Get-ChangePointerProblems $d $s $b $cs)
+  Assert ($r.Count -eq 2) "CLAUDE.md without /change must report both its anchors, got [$($r -join '; ')]"
+  $nv = $c.Replace('a change goes through `/change`; never', 'never')
+  Assert ($nv -ne $c) "seed: the Never-edit sentence is not in CLAUDE.md"
+  & $one (Get-ChangePointerProblems $d $s $b $nv) 'CLAUDE.md: the Never-edit'
+  $ml = [regex]::Replace($c, '(?m)^- `/change <summary>`[^\r\n]*\r?\n', '')
+  Assert ($ml -ne $c) "seed: the mode-list line is not in CLAUDE.md"
+  & $one (Get-ChangePointerProblems $d $s $b $ml) 'CLAUDE.md: no list line'
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
