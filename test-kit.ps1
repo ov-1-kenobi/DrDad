@@ -14905,6 +14905,127 @@ Test-Case "S58 AC12: a sandboxed -Cloud -CopilotCli install puts no model: line 
   } finally { Remove-Sandbox $sb }
 }
 
+# ---- T58.5: the table is validated at the START of every install (C10). Cases run against a kit COPY under %TEMP%
+# whose models.json is altered; the repository's models.json is never written.
+function Set-S58Manifest([string]$Copy, [scriptblock]$EditManifest) {
+  $p = Join-Path $Copy "models.json"
+  $mf = [System.IO.File]::ReadAllText($p) | ConvertFrom-Json
+  & $EditManifest $mf
+  [System.IO.File]::WriteAllText($p, (($mf | ConvertTo-Json -Depth 20) + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+}
+function New-S58KitCopy([string]$sb, [scriptblock]$EditManifest) {
+  $copy = Join-Path $sb "kit"
+  New-Item -ItemType Directory -Force (Join-Path $copy "global") | Out-Null
+  foreach ($f in @('install.ps1', 'install-mode.ps1', 'harness-versions.ps1', 'models.json', 'settings.json', 'copilot-hooks.json', 'VERSION')) { Copy-Item -LiteralPath (Join-Path $kit $f) -Destination (Join-Path $copy $f) }
+  foreach ($d in @('commands', 'agents')) { Copy-Item -LiteralPath (Join-Path $kit "global\$d") -Destination (Join-Path $copy "global\$d") -Recurse }
+  if ($EditManifest) { Set-S58Manifest $copy $EditManifest }
+  return $copy
+}
+function Get-S58CopyAgentHashes([string]$Copy) {
+  $h = [ordered]@{}
+  foreach ($f in @(Get-ChildItem (Join-Path $Copy "global\agents") -Filter *.md -File | Sort-Object Name)) { $h[$f.Name] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash }
+  return $h
+}
+# One sandbox profile, one kit copy. A good install of the unaltered copy ($FirstFlag) pins the profile; then each
+# $Edit alters the copy's table and installs again with $Flag. Returns one result per edit.
+function Invoke-S58TableRun([string]$FirstFlag, [string]$Flag, [scriptblock[]]$Edits) {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $copy = New-S58KitCopy $sb $null
+    $o0 = Invoke-SandboxInstall $h $m @($FirstFlag) -KitRoot $copy
+    Assert ($script:LastInstallExit -eq 0) "S58 AC11: the good $FirstFlag install of the copy exited $($script:LastInstallExit): $o0"
+    $settings = Join-Path $h ".claude\settings.json"
+    $before = @(Get-S58Installed $h)
+    $setBefore = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($settings))
+    $kitBefore = Get-S58CopyAgentHashes $copy
+    $res = @()
+    foreach ($e in $Edits) {
+      Set-S58Manifest $copy $e
+      $o = Invoke-SandboxInstall $h $m @($Flag) -KitRoot $copy
+      $after = @(Get-S58Installed $h)
+      $pinProblem = ""
+      if ($script:LastInstallExit -eq 0) { try { Assert-S58Pins $h ($Flag -ne '-Local') 'pins' } catch { $pinProblem = "$($_.Exception.Message)" } }
+      $res += [pscustomobject]@{
+        PinProblem = $pinProblem
+        Out = $o; Exit = $script:LastInstallExit; Home = $h
+        SameFiles = (($before.Count -eq $after.Count) -and (@(0..($before.Count - 1) | Where-Object { $before[$_].File -ne $after[$_].File -or $before[$_].Base64 -ne $after[$_].Base64 }).Count -eq 0))
+        SameSettings = ($setBefore -ceq [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($settings)))
+        SameKitAgents = $null
+        Installed = $after
+      }
+      Assert-S58SameHashes $kitBefore (Get-S58CopyAgentHashes $copy) 'S58 AC11 (g) kit copy global\agents'
+    }
+    return $res
+  } finally { Remove-Sandbox $sb }
+}
+function Assert-S58Refused($R, [string[]]$Names, [string]$Label) {
+  Assert ($R.Exit -ne 0) "$Label : the install exited 0, want non-zero: $($R.Out)"
+  Assert ($R.Out.Contains('ERROR')) "$Label : the output holds no ERROR: $($R.Out)"
+  foreach ($n in $Names) { Assert ($R.Out.Contains($n)) "$Label : the output does not name '$n': $($R.Out)" }
+  Assert (-not $R.Out.Contains('== 6) Install global commands + agents')) "$Label : the install reached step 6"
+  Assert $R.SameFiles "$Label : an installed agent file changed"
+  Assert $R.SameSettings "$Label : settings.json changed"
+}
+$script:S58DevCloud = [string](@((Get-S58Manifest).models | Where-Object { $_.alias -eq 'dev' })[0].cloud)
+
+Test-Case "S58 AC11 (a): an agentModels alias that is not a models alias ends the install with an ERROR and changes nothing" {
+  $r = @(Invoke-S58TableRun '-Cloud' '-Cloud' @({ param($mf) $mf.agentModels.'qa-agent' = 'sonnet' }))[0]
+  Assert-S58Refused $r @('qa-agent', 'sonnet') 'S58 AC11 (a)'
+}
+Test-Case "S58 AC11 (b): a model id in place of an alias ends the install with an ERROR and changes nothing" {
+  $id = $script:S58DevCloud
+  Assert ($id) "S58 AC11 (b): no cloud id for dev in the manifest"
+  $r = @(Invoke-S58TableRun '-Cloud' '-Cloud' @({ param($mf) $mf.agentModels.'qa-agent' = $script:S58DevCloud }))[0]
+  Assert-S58Refused $r @('qa-agent', $id) 'S58 AC11 (b)'
+}
+Test-Case "S58 AC11 (c): an alias with no cloud id (key removed, then empty) names its five agents and changes nothing" {
+  $rs = @(Invoke-S58TableRun '-Cloud' '-Cloud' @(
+    { param($mf) $oss = @($mf.models | Where-Object { $_.alias -eq 'oss' })[0]; $oss.PSObject.Properties.Remove('cloud') },
+    { param($mf) $oss = @($mf.models | Where-Object { $_.alias -eq 'oss' })[0]; if ($oss.PSObject.Properties.Name -contains 'cloud') { $oss.cloud = '' } else { $oss | Add-Member -NotePropertyName cloud -NotePropertyValue '' } }))
+  Assert ($rs.Count -eq 2) "S58 AC11 (c): $($rs.Count) runs, want 2"
+  $five = @('scribe-agent', 'requirements-agent', 'librarian-agent', 'research-agent', 'corpus-agent')
+  for ($i = 0; $i -lt 2; $i++) {
+    $lbl = "S58 AC11 (c) run $($i + 1)"
+    Assert-S58Refused $rs[$i] (@('oss') + $five) $lbl
+    foreach ($a in $five) { Assert (@($rs[$i].Out -split "`r?`n" | Where-Object { $_.Contains('ERROR') -and $_.Contains("'$a'") }).Count -eq 1) "$lbl : not exactly one ERROR line for $a" }
+  }
+}
+Test-Case "S58 AC11 (d): a key without an agent file is a WARN, the install goes on, no ghost copy, the 18 real ones are pinned" {
+  $r = @(Invoke-S58TableRun '-Cloud' '-Cloud' @({ param($mf) $mf.agentModels | Add-Member -NotePropertyName 'ghost-agent' -NotePropertyValue 'dev' }))[0]
+  Assert ($r.Exit -eq 0) "S58 AC11 (d): exit $($r.Exit): $($r.Out)"
+  Assert (@($r.Out -split "`r?`n" | Where-Object { $_ -match '(?i)warn' -and $_.Contains('ghost-agent') }).Count -ge 1) "S58 AC11 (d): no warn line naming ghost-agent: $($r.Out)"
+  Assert (-not (Test-Path (Join-Path $r.Home ".claude\agents\ghost-agent.md"))) "S58 AC11 (d): ghost-agent.md was installed"
+  Assert (-not $r.PinProblem) "S58 AC11 (d): $($r.PinProblem)"
+}
+Test-Case "S58 AC11 (e): an agent taken out of the table has no pin in -Cloud, -Hybrid or -Local; the other 17 follow the mode" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $copy = New-S58KitCopy $sb { param($mf) $mf.agentModels.PSObject.Properties.Remove('survey-agent') }
+    foreach ($mode in @('Cloud', 'Hybrid', 'Local')) {
+      $o = Invoke-SandboxInstall $h $m @("-$mode") -KitRoot $copy
+      Assert ($script:LastInstallExit -eq 0) "S58 AC11 (e) -$mode exit $($script:LastInstallExit): $o"
+      $inst = @(Get-S58Installed $h)
+      Assert ($inst.Count -eq 18) "S58 AC11 (e) -$mode : $($inst.Count) copies, want 18"
+      $pinned = 0
+      foreach ($i in $inst) {
+        $n = [regex]::Matches($i.Text, '(?m)^model:').Count
+        if ($i.Name -eq 'survey-agent') { Assert ($n -eq 0) "S58 AC11 (e) -$mode : survey-agent holds $n model: line(s)" }
+        elseif ($mode -eq 'Local') { Assert ($n -eq 0) "S58 AC11 (e) -$mode : $($i.Name) holds $n model: line(s)" }
+        else { Assert ($n -eq 1) "S58 AC11 (e) -$mode : $($i.Name) holds $n model: lines, want 1"; $pinned++ }
+      }
+      if ($mode -ne 'Local') { Assert ($pinned -eq 17) "S58 AC11 (e) -$mode : $pinned pinned, want 17" }
+    }
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "S58: a table error ends a -Local install too" {
+  $r = @(Invoke-S58TableRun '-Local' '-Local' @({ param($mf) $mf.agentModels.'qa-agent' = 'sonnet' }))[0]
+  Assert-S58Refused $r @('qa-agent', 'sonnet') 'S58 -Local table error'
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
