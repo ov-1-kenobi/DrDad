@@ -2672,7 +2672,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   a file or by a standing answer; a blocking form of either finding.
 
 ### C10: R58 agent model pins - the table in models.json, what install writes, per mode
-- **Status: DECIDED 2026-11-26 (human).** Not yet implemented.
+- **Status: DECIDED 2026-11-26 (human).** Implemented by S58 (closed 2026-11-28, 306af4e).
 - **Decision:** `models.json` holds ONE table, agent -> alias. `install.ps1`, after it has copied the
   agent files from `global\agents\` into the Claude Code profile (`%USERPROFILE%\.claude\agents\`),
   writes one `model: <cloud id>` line into the frontmatter of every installed copy the table names
