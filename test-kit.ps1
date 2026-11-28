@@ -14600,6 +14600,98 @@ Test-Case "S52 AC1: nothing outside history says the old product name, except li
   Assert ($unlisted.Count -eq 0) "$($unlisted.Count) line(s) name the previous product name under a '$mark' marker but are not on this case's list of allowed lines:`n$($unlisted -join "`n")"
 }
 
+# ---------------------------------------------------------------- S58: per-agent model table (models.json agentModels)
+function Get-S58Manifest([string]$KitRoot = $kit) {
+  return (Get-Content (Join-Path $KitRoot "models.json") -Raw | ConvertFrom-Json)
+}
+
+# One string per problem: an agent file without a key, a key without a file, a file whose name: differs from its name.
+function Get-S58TableProblems($Table, [string[]]$AgentNames) {
+  $problems = @()
+  $keys = @($Table.PSObject.Properties.Name)
+  foreach ($a in $AgentNames) {
+    if ($keys -notcontains $a) { $problems += "agent '$a' has a file in global\agents but no key in agentModels" }
+  }
+  foreach ($k in $keys) {
+    if ($AgentNames -notcontains $k) { $problems += "agentModels key '$k' has no file in global\agents" }
+  }
+  return $problems
+}
+
+Test-Case "S58 AC2: models.json agentModels is R58's 18-pair table of aliases, no BOM" {
+  $path = Join-Path $kit "models.json"
+  $bytes = [System.IO.File]::ReadAllBytes($path)
+  Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "models.json starts with a UTF-8 BOM"
+  $mf = Get-S58Manifest
+  Assert ($null -ne $mf.agentModels -and $mf.agentModels -isnot [string]) "agentModels is missing or not an object"
+  Assert (($mf.PSObject.Properties.Name -contains '_agentModelsComment') -and ($mf._agentModelsComment -is [string]) -and $mf._agentModelsComment.Trim()) "_agentModelsComment is missing, not a string or empty"
+  $want = [ordered]@{
+    'architect-agent' = 'quality'; 'taskmap-agent' = 'quality'; 'grade-agent' = 'quality'; 'security-agent' = 'quality'; 'codebase-analyst' = 'quality'
+    'scribe-agent' = 'oss'; 'requirements-agent' = 'oss'; 'librarian-agent' = 'oss'; 'research-agent' = 'oss'; 'corpus-agent' = 'oss'
+    'dev-agent' = 'dev'; 'qa-agent' = 'dev'; 'ui-agent' = 'dev'; 'ux-agent' = 'dev'; 'playtest-agent' = 'dev'; 'hygiene-agent' = 'dev'; 'survey-agent' = 'dev'
+    'doc-researcher' = 'fast'
+  }
+  $got = $mf.agentModels
+  $gotKeys = @($got.PSObject.Properties.Name)
+  Assert ($gotKeys.Count -eq 18) "agentModels has $($gotKeys.Count) keys, R58 pins 18"
+  foreach ($k in $want.Keys) {
+    Assert ($gotKeys -contains $k) "agentModels lacks '$k'"
+    Assert ($got.$k -eq $want[$k]) "agentModels.$k is '$($got.$k)', R58 pins '$($want[$k])'"
+  }
+  foreach ($k in $gotKeys) { Assert ($want.Contains($k)) "agentModels has '$k', which R58 does not list" }
+  Assert (@($want.Values | Where-Object { $_ -eq 'quality' }).Count -eq 5) "expected five on quality"
+  Assert (@($want.Values | Where-Object { $_ -eq 'oss' }).Count -eq 5) "expected five on oss"
+  Assert (@($want.Values | Where-Object { $_ -eq 'dev' }).Count -eq 7) "expected seven on dev"
+  foreach ($k in $gotKeys) {
+    $v = [string]$got.$k
+    $entry = @($mf.models | Where-Object { $_.alias -eq $v })
+    Assert ($entry.Count -eq 1) "agentModels.$k = '$v' is not the alias of a models entry"
+    Assert (($entry[0].cloud -is [string]) -and $entry[0].cloud.Trim()) "models entry '$v' has no cloud id"
+    Assert (-not $v.StartsWith('claude-')) "agentModels.$k = '$v' is a model id, not an alias"
+  }
+}
+
+Test-Case "S58 AC3: every agent file has an agentModels key and every key a file (seeded drift is named)" {
+  $files = @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File)
+  Assert ($files.Count -gt 0) "no agent files found under global\agents"
+  $names = @($files | ForEach-Object { $_.BaseName })
+  foreach ($f in $files) {
+    $m = [regex]::Match((Get-Content $f.FullName -Raw), '(?m)^name:\s*(\S+)\s*$')
+    Assert ($m.Success -and $m.Groups[1].Value -eq $f.BaseName) "$($f.Name): its name: line is not '$($f.BaseName)'"
+  }
+  $mf = Get-S58Manifest
+  $real = @(Get-S58TableProblems $mf.agentModels $names)
+  Assert ($real.Count -eq 0) "the real table has $($real.Count) problem(s):`n$($real -join "`n")"
+  # seeded: one key removed
+  $copy = Get-Content (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+  $copy.agentModels.PSObject.Properties.Remove('dev-agent')
+  $p1 = @(Get-S58TableProblems $copy.agentModels $names)
+  Assert (($p1.Count -eq 1) -and ($p1[0] -like "*dev-agent*")) "a table without dev-agent should report exactly dev-agent; got: $($p1 -join '; ')"
+  # seeded: a ghost key
+  $copy2 = Get-Content (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+  $copy2.agentModels | Add-Member -NotePropertyName 'ghost-agent' -NotePropertyValue 'dev'
+  $p2 = @(Get-S58TableProblems $copy2.agentModels $names)
+  Assert (($p2.Count -eq 1) -and ($p2[0] -like "*ghost-agent*")) "a table with ghost-agent should report exactly ghost-agent; got: $($p2 -join '; ')"
+}
+
+Test-Case "S58 AC4 (static): no repository agent file carries a model: pin or a cloud model id" {
+  $mf = Get-S58Manifest
+  $ids = @($mf.models | ForEach-Object { $_.cloud } | Where-Object { $_ } | Select-Object -Unique)
+  Assert ($ids.Count -gt 0) "the manifest lists no cloud ids"
+  $files = @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File)
+  Assert ($files.Count -gt 0) "no agent files found under global\agents"
+  foreach ($f in $files) {
+    $lines = @(Get-Content $f.FullName)
+    Assert ($lines.Count -gt 2 -and $lines[0] -eq '---') "$($f.Name): does not open with a --- frontmatter line"
+    $end = -1
+    for ($i = 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -eq '---') { $end = $i; break } }
+    Assert ($end -gt 0) "$($f.Name): frontmatter is never closed"
+    for ($i = 1; $i -lt $end; $i++) { Assert (-not $lines[$i].StartsWith('model:')) "$($f.Name): frontmatter line $($i + 1) begins with model:" }
+    $text = Get-Content $f.FullName -Raw
+    foreach ($id in $ids) { Assert (-not $text.Contains($id)) "$($f.Name): holds the cloud id '$id'" }
+  }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

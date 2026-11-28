@@ -21,6 +21,27 @@
   "smallFastModel": "gemma3:4b",
   "_cloudComment": "install.ps1 -Cloud wires Claude Code at Anthropic's API instead of Ollama: each alias resolves to its 'cloud' id below, ANTHROPIC_SMALL_FAST_MODEL becomes cloudSmallFast, and the base-URL redirect is dropped (its absence IS the mode - use-model and dad-doctor read it back).",
   "cloudSmallFast": "claude-haiku-5-5",
+  "_agentModelsComment": "Which model each agent runs on, by ALIAS of a 'models' entry below (never a model id). install.ps1 -Cloud / -Hybrid writes one 'model: <cloud id>' line into each INSTALLED agent copy (none for -Local, and never into global\\agents\\ itself); dad doctor compares the installed copies with this table. use-model and sync-models do not read it.",
+  "agentModels": {
+    "architect-agent": "quality",
+    "taskmap-agent": "quality",
+    "grade-agent": "quality",
+    "security-agent": "quality",
+    "codebase-analyst": "quality",
+    "scribe-agent": "oss",
+    "requirements-agent": "oss",
+    "librarian-agent": "oss",
+    "research-agent": "oss",
+    "corpus-agent": "oss",
+    "dev-agent": "dev",
+    "qa-agent": "dev",
+    "ui-agent": "dev",
+    "ux-agent": "dev",
+    "playtest-agent": "dev",
+    "hygiene-agent": "dev",
+    "survey-agent": "dev",
+    "doc-researcher": "fast"
+  },
   "models": [
     {
       "alias": "dev",

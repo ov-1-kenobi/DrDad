@@ -1653,7 +1653,7 @@ then S59, S60, S61, S62, S63, S64, S65 (0.64.0); S37 and the rest of S46 after t
 - **Refs:** Story S58 Behavior bullet 1, AC1 and Dev notes; DESIGN R58, R37c, contract C10 ("Edge cases"); `docs/TASKS.md` Open questions, the RESOLVED entry "a model pinned per agent, set by the installer" (the documented precedence: the per-call override, then the agent file, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the conversation's model).
 - **Context:** what the documents of Claude Code say (read 2026-11-26): the agent file's `model:` field takes an alias of Claude Code's own or a full model id. If the environment variable `CLAUDE_CODE_SUBAGENT_MODEL` is set on this machine, note its value in the result - by the documented precedence the agent file should still win. An agent must not try to settle this by asking a subagent "which model are you": a model's own answer about its name is not evidence. Keep every credential out of the result line.
 
-### [ ] T58.2 - `models.json` gains the `agentModels` table (18 agents -> alias) and `_agentModelsComment`; static checks hold it against R58 and against `global\agents\`   (Story S58)
+### [x] T58.2 - `models.json` gains the `agentModels` table (18 agents -> alias) and `_agentModelsComment`; static checks hold it against R58 and against `global\agents\`   (Story S58)
 - **Goal:** the ONE table exists and cannot drift: 18 keys, aliases only, every agent file has a key and every key a file, and no repository agent file carries a pin. Story S58 AC2, AC3, AC4.
 - **Touches:** `models.json`, `test-kit.ps1`. Read and NOT changed: `global\agents\*.md`, `sync-models.ps1`, `use-model.ps1`, `uninstall.ps1`.
 - **Do:**
