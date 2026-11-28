@@ -74,8 +74,10 @@ function Get-ChangeApplyRefusals([string]$ProjectDir, [string]$Name, [string]$Da
   }
   if ($null -ne $plan.Proposal) {
     if ($plan.Proposal.Status -cne 'PROPOSED') { $causes += "the proposal's Status: is '$($plan.Proposal.Status)', not PROPOSED" }
-    # Kept as a guard: for a requirement id the plan fault ("appears under two operations") fires first and the -match
-    # below skips this cause; it fires only for a CONTRACT id (the plan raises no duplicate fault for those until T55.1).
+    # T55.1: the plan raises "appears under two operations" for every id, contract ids included, so this guard is
+    # unreachable by design: the -match below always skips it. Kept as a documented guard, not as a live cause.
+    # Until T55.2 the apply writes no contract in part: any contract id in the plan is one more cause.
+    if (@($plan.Operations | Where-Object { (Get-ChangeIdKind $_.Id) -ceq 'contract' }).Count -gt 0) { $causes += "contract operations are not applied by this version yet" }
     $ids = @($plan.Operations | ForEach-Object { $_.Id })
     if (@($ids | Sort-Object -Unique).Count -ne $ids.Count -and -not (@($plan.Faults) -match 'appears under two operations')) { $causes += "one id is under two operations" }
   }

@@ -47,8 +47,29 @@ function Get-ChangeFenceMask([string[]]$DesignLines) {
 # A line inside a fenced code block never starts an item and never ends one.
 function Find-ChangeItem([string[]]$DesignLines, [string]$Id) {
   $lines = @($DesignLines)
-  if ($Id -cnotmatch '^R\d+$') { return $null }
+  $kind = Get-ChangeIdKind $Id
+  if ($kind -ceq "") { return $null }
   $fenced = Get-ChangeFenceMask $lines
+  if ($kind -ceq "contract") {
+    # T55.1: C<n> starts at a line starting '### C<n>:' and runs to the line before the next '# ', '## ' or '### '
+    # heading; C<n><letter> starts at '#### C<n><letter>:' and also stops at '#### '. Exact id: the colon ends it.
+    $hashes = '###'; $stopRx = '^#{1,3} '
+    if ($Id -cmatch '^C\d+[a-z]$') { $hashes = '####'; $stopRx = '^#{1,4} ' }
+    $cStart = '^' + $hashes + ' ' + [regex]::Escape($Id) + ':'
+    $s = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+      if ($fenced[$i]) { continue }
+      if ($lines[$i] -cmatch $cStart) { $s = $i; break }
+    }
+    if ($s -lt 0) { return $null }
+    $e = $lines.Count - 1
+    for ($j = $s + 1; $j -lt $lines.Count; $j++) {
+      if ($fenced[$j]) { continue }
+      if ($lines[$j] -match $stopRx) { $e = $j - 1; break }
+    }
+    while ($e -gt $s -and [string]::IsNullOrWhiteSpace($lines[$e])) { $e-- }
+    return @{ Start = $s; End = $e }
+  }
   $startRx = '^\s*[-*]\s*(\[[ x]\]\s*)?' + [regex]::Escape($Id) + '\s*:'
   $anyRx = '^\s*[-*]\s*(\[[ x]\]\s*)?R\d+\s*:'
   $start = -1
@@ -66,22 +87,50 @@ function Find-ChangeItem([string[]]$DesignLines, [string]$Id) {
   return @{ Start = $start; End = $end }
 }
 
+# C7 "Format", the fence of a PROPOSAL: it OPENS with a line that is three or more backticks and nothing else, and is
+# CLOSED by the NEXT line that is exactly that many backticks (so a four-backtick fence may hold three-backtick ones).
+# Backticks only: tildes open nothing. Returns Mask (bool[], the fence lines themselves count as inside), Opener (the
+# line index a fence opens at, else -1) and Closer (the line index that closes it, -1 while open). An opener with no
+# closer is listed in Unclosed.
+function Get-ChangeProposalFences([string[]]$Lines) {
+  $ls = @($Lines)
+  $mask = New-Object 'bool[]' $ls.Count
+  $opener = New-Object 'int[]' $ls.Count
+  $closer = New-Object 'int[]' $ls.Count
+  for ($k = 0; $k -lt $ls.Count; $k++) { $opener[$k] = -1; $closer[$k] = -1 }
+  $unclosed = @()
+  $open = 0; $openAt = -1
+  for ($i = 0; $i -lt $ls.Count; $i++) {
+    $t = ([string]$ls[$i]).TrimEnd()
+    if ($open -eq 0) {
+      if ($t -cmatch '^(`{3,})$') { $open = $Matches[1].Length; $openAt = $i; $mask[$i] = $true; $opener[$i] = $i }
+    } else {
+      $mask[$i] = $true
+      if ($t -cmatch '^(`{3,})$' -and $Matches[1].Length -eq $open) { $closer[$openAt] = $i; $open = 0; $openAt = -1 }
+    }
+  }
+  if ($open -ne 0) { $unclosed += $openAt }
+  return [pscustomobject]@{ Mask = $mask; Opener = $opener; Closer = $closer; Unclosed = $unclosed }
+}
+
 # C7 "Format": reads a proposal, never writes. Line indexes are 0-based into .Lines.
 function Read-ChangeProposal([string]$Path) {
   $raw = [System.IO.File]::ReadAllText($Path)
   $eol = "`n"
   if ($raw.Contains("`r`n")) { $eol = "`r`n" }
   $lines = @($raw -split "`r?`n")
+  $fences = Get-ChangeProposalFences $lines
+  $pm = $fences.Mask
   $status = ""; $design = ""
   foreach ($l in $lines) {
     if ($status -eq "" -and $l -match '^Status:\s*(.*)$') { $status = $Matches[1].Trim() }
     if ($design -eq "" -and $l -match '^Design:\s*(\S.*)$') { $design = $Matches[1].Trim() }
   }
   $whatIdx = -1
-  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].TrimEnd() -ceq '## What changes') { $whatIdx = $i; break } }
+  for ($i = 0; $i -lt $lines.Count; $i++) { if (-not $pm[$i] -and $lines[$i].TrimEnd() -ceq '## What changes') { $whatIdx = $i; break } }
   $whatEnd = $lines.Count
   if ($whatIdx -ge 0) {
-    for ($i = $whatIdx + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^## ') { $whatEnd = $i; break } }
+    for ($i = $whatIdx + 1; $i -lt $lines.Count; $i++) { if (-not $pm[$i] -and $lines[$i] -match '^## ') { $whatEnd = $i; break } }
   }
   $ops = @()
   $other = @()
@@ -89,10 +138,10 @@ function Read-ChangeProposal([string]$Path) {
     $i = $whatIdx + 1
     while ($i -lt $whatEnd) {
       $l = $lines[$i]
-      if ($l -cmatch '^### (MODIFIED|ADDED|REMOVED) ([RC]\d+[a-z]?)$') {
+      if (-not $pm[$i] -and $l -cmatch '^### (MODIFIED|ADDED|REMOVED) ([RC]\d+[a-z]?)$') {
         $opName = $Matches[1]; $opId = $Matches[2]
         $j = $i + 1
-        while ($j -lt $whatEnd -and $lines[$j] -notmatch '^###? ') { $j++ }
+        while ($j -lt $whatEnd -and ($pm[$j] -or $lines[$j] -notmatch '^###? ')) { $j++ }
         $body = @()
         if ($j - 1 -ge $i + 1) { $body = @($lines[($i + 1)..($j - 1)]) }
         $baseIndex = -1; $base = ""; $baseBad = $false
@@ -106,8 +155,36 @@ function Read-ChangeProposal([string]$Path) {
         }
         $text = @()
         if ($textFrom -lt $body.Count) { $text = @($body[$textFrom..($body.Count - 1)]) }
-        while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[0])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[1..($text.Count - 1)]) } }
-        while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[$text.Count - 1])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[0..($text.Count - 2)]) } }
+        $contentFault = ""
+        if ((Get-ChangeIdKind $opId) -ceq "contract" -and $opName -cne 'REMOVED') {
+          # T55.1: the text of a contract is the CONTENT of the ONE fence under the heading (after the optional Base:).
+          $first = -1
+          for ($k = 0; $k -lt $text.Count; $k++) { if (-not [string]::IsNullOrWhiteSpace($text[$k])) { $first = $k; break } }
+          $fenceAt = -1
+          if ($first -ge 0) { $abs = $i + 1 + $textFrom + $first; if ($fences.Opener[$abs] -ge 0) { $fenceAt = $abs } }
+          if ($fenceAt -lt 0) {
+            $contentFault = "$opId has no fenced text - the text of a contract is ONE fenced block under the heading, its own heading line included (a line of four backticks, the text, four backticks)"
+            $text = @()
+          } else {
+            $close = $fences.Closer[$fenceAt]
+            if ($close -lt 0) {
+              $contentFault = "$opId has a fence that is never closed - the closing line is exactly as many backticks as the opening one"
+              $text = @()
+            } else {
+              $stray = ""
+              for ($k = $close + 1; $k -lt $j; $k++) { if (-not [string]::IsNullOrWhiteSpace($lines[$k])) { $stray = $lines[$k].TrimEnd(); break } }
+              $content = @()
+              if ($close - 1 -ge $fenceAt + 1) { $content = @($lines[($fenceAt + 1)..($close - 1)]) }
+              while ($content.Count -gt 0 -and [string]::IsNullOrWhiteSpace($content[0])) { if ($content.Count -eq 1) { $content = @() } else { $content = @($content[1..($content.Count - 1)]) } }
+              while ($content.Count -gt 0 -and [string]::IsNullOrWhiteSpace($content[$content.Count - 1])) { if ($content.Count -eq 1) { $content = @() } else { $content = @($content[0..($content.Count - 2)]) } }
+              $text = $content
+              if ($stray -ne "") { $contentFault = "$opId has a line outside its fence: '$stray' - nothing but blank lines may follow the fence"; $text = @() }
+            }
+          }
+        } else {
+          while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[0])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[1..($text.Count - 1)]) } }
+          while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[$text.Count - 1])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[0..($text.Count - 2)]) } }
+        }
         $reason = ""; $migration = ""
         if ($opName -ceq 'REMOVED') {
           foreach ($tl in $text) {
@@ -115,11 +192,11 @@ function Read-ChangeProposal([string]$Path) {
             elseif ($migration -eq "" -and $tl -cmatch '^Migration: (.*\S.*)$') { $migration = $Matches[1].Trim() }
           }
         }
-        $ops += [pscustomobject]@{ Operation = $opName; Id = $opId; HeadingIndex = $i; BaseIndex = $baseIndex; Base = $base; BaseMalformed = $baseBad; Text = $text; Reason = $reason; Migration = $migration }
+        $ops += [pscustomobject]@{ Operation = $opName; Id = $opId; HeadingIndex = $i; BaseIndex = $baseIndex; Base = $base; BaseMalformed = $baseBad; Text = $text; Reason = $reason; Migration = $migration; ContentFault = $contentFault }
         $i = $j
         continue
       }
-      if ($l -match '^### ') { $other += $l.TrimEnd() }
+      if (-not $pm[$i] -and $l -match '^### ') { $other += $l.TrimEnd() }
       $i++
     }
   }
@@ -170,11 +247,32 @@ function Get-ChangeLastItemEnd([string[]]$DesignLines) {
 }
 
 # R50 tombstone test, keyed by the id's kind: is the item's FIRST line the one-line mark a REMOVED left?
-function Test-ChangeTombstone([string]$FirstLine, [string]$Id) {
+function Test-ChangeTombstone([string[]]$ItemLines, [string]$Id) {
+  $il = @($ItemLines)
+  if ($il.Count -eq 0) { return $false }
   if ((Get-ChangeIdKind $Id) -ceq "requirement") {
-    return ($FirstLine -cmatch ('^\s*[-*]\s*' + [regex]::Escape($Id) + '\s*:\s*REMOVED \d{4}-\d{2}-\d{2} \(human\), change '))
+    return ($il[0] -cmatch ('^\s*[-*]\s*' + [regex]::Escape($Id) + '\s*:\s*REMOVED \d{4}-\d{2}-\d{2} \(human\), change '))
+  }
+  if ((Get-ChangeIdKind $Id) -ceq "contract") {
+    # C7: the heading over exactly ONE line (its body), which is a column-0 '- REMOVED <date> (human), change '.
+    return ($il.Count -eq 2 -and $il[1] -cmatch '^- REMOVED \d{4}-\d{2}-\d{2} \(human\), change ')
   }
   return $false
+}
+
+# T55.1: the sub-contract ids ('C1a', 'C1b', ...) a '### C<n>' item holds, in file order. A fenced line is no heading.
+function Get-ChangeSubContractIds([string[]]$DesignLines, [string]$Id) {
+  $lines = @($DesignLines)
+  if ($Id -cnotmatch '^C\d+$') { return @() }
+  $item = Find-ChangeItem $lines $Id
+  if ($null -eq $item) { return @() }
+  $fenced = Get-ChangeFenceMask $lines
+  $ids = @()
+  for ($i = $item.Start + 1; $i -le $item.End; $i++) {
+    if ($fenced[$i]) { continue }
+    if ($lines[$i] -cmatch ('^#### (' + [regex]::Escape($Id) + '[a-z]):')) { $ids += $Matches[1] }
+  }
+  return $ids
 }
 
 # R50 own-id rule, keyed by the id's kind: the first non-blank line of the text is the item line of THIS id.
@@ -183,6 +281,11 @@ function Test-ChangeTextOwnId([string[]]$Text, [string]$Id) {
   foreach ($t in @($Text)) { if (-not [string]::IsNullOrWhiteSpace($t)) { $first = $t; break } }
   if ((Get-ChangeIdKind $Id) -ceq "requirement") {
     return ($first -cmatch ('^\s*[-*]\s*(\[[ x]\]\s*)?' + [regex]::Escape($Id) + '\s*:'))
+  }
+  if ((Get-ChangeIdKind $Id) -ceq "contract") {
+    # the heading of THIS id at its own level: '### C<n>:' or '#### C<n><letter>:' (exact id, exact level)
+    $hashes = '###'; if ($Id -cmatch '^C\d+[a-z]$') { $hashes = '####' }
+    return ($first -cmatch ('^' + $hashes + ' ' + [regex]::Escape($Id) + ':'))
   }
   return $false
 }
@@ -214,22 +317,34 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
   if ($prop.HasWhatChanges -and $prop.Operations.Count -eq 0 -and $prop.OtherHeadings.Count -eq 0) { $faults += "the proposal has no operation under ## What changes" }
   $designOk = ($plan.DesignPath -ne "" -and (Test-Path -LiteralPath $plan.DesignPath -PathType Leaf))
   $ops = @()
+  # T55.1: a proposal that names a contract AND one of its own sub-contracts, in any two operations, is invalid.
+  $cids = @($prop.Operations | ForEach-Object { $_.Id } | Where-Object { $_ -cmatch '^C\d+[a-z]?$' } | Sort-Object -Unique)
+  foreach ($parent in @($cids | Where-Object { $_ -cmatch '^C\d+$' })) {
+    foreach ($sub in @($cids | Where-Object { $_ -cmatch ('^' + $parent + '[a-z]$') })) {
+      $faults += "$parent and ${sub}: a proposal cannot name a contract and one of its own sub-contracts"
+    }
+  }
   foreach ($op in $prop.Operations) {
     $item = $null; $hash = ""
     $id = $op.Id; $verb = $op.Operation
-    if ((Get-ChangeIdKind $id) -cne "requirement") {
-      $faults += "unsupported operation: $verb $id - contract ids are not supported yet (contracts: T55.1)"
-    } else {
+    if ($true) {
       if (@($prop.Operations | Where-Object { $_.Id -ceq $id }).Count -gt 1 -and (@($ops | Where-Object { $_.Id -ceq $id }).Count -eq 0)) {
         $faults += "$id appears under two operations - one id, one operation"
       }
       $tomb = $false
       if ($designOk) {
         $item = Find-ChangeItem $plan.DesignLines $id
-        if ($null -ne $item) { $tomb = (Test-ChangeTombstone $plan.DesignLines[$item.Start] $id) }
+        if ($null -ne $item) { $tomb = (Test-ChangeTombstone @($plan.DesignLines[$item.Start..$item.End]) $id) }
         if ($verb -ceq "ADDED") {
           if ($null -ne $item -and $tomb) { $faults += "$id was removed; an id is never reused" }
           elseif ($null -ne $item) { $faults += "$id is already in use in $($prop.Design) - an ADDED needs a free id" }
+          elseif ($id -cmatch '^(C\d+)[a-z]$') {
+            # a lettered id needs a parent C<n> that exists and is not a tombstone
+            $par = $Matches[1]
+            $pItem = Find-ChangeItem $plan.DesignLines $par
+            if ($null -eq $pItem) { $faults += "${id}: the parent $par does not exist in $($prop.Design) - an ADDED lettered id needs its parent" }
+            elseif (Test-ChangeTombstone @($plan.DesignLines[$pItem.Start..$pItem.End]) $par) { $faults += "${id}: $par was removed; no lettered id under a removed $par is ever free" }
+          }
           $item = $null
         } elseif ($null -eq $item) {
           $faults += "$id is not in $($prop.Design) - a $verb needs an item that exists"
@@ -247,8 +362,10 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
         if ($op.Reason -eq "") { $faults += "$id has no Reason: - a REMOVED carries a Reason: line" }
         if ($op.Migration -eq "") { $faults += "$id has no Migration: - a REMOVED carries a Migration: line" }
       } else {
-        if ($op.Text.Count -eq 0) { $faults += "$id has no text - a $verb carries the complete text of the item" }
-        elseif (-not (Test-ChangeTextOwnId $op.Text $id)) { $faults += "${id}: the text must begin with the item line of $id" }
+        $what = "item line"; if ((Get-ChangeIdKind $id) -ceq "contract") { $what = "heading" }
+        if ($op.ContentFault -ne "") { $faults += $op.ContentFault }
+        elseif ($op.Text.Count -eq 0) { $faults += "$id has no text - a $verb carries the complete text of the item" }
+        elseif (-not (Test-ChangeTextOwnId $op.Text $id)) { $faults += "${id}: the text must begin with the $what of $id" }
       }
     }
     $ops += [pscustomobject]@{ Operation = $op.Operation; Id = $op.Id; HeadingIndex = $op.HeadingIndex; BaseIndex = $op.BaseIndex; Base = $op.Base; Text = $op.Text; Reason = $op.Reason; Migration = $op.Migration; Item = $item; Hash = $hash }

@@ -15151,12 +15151,18 @@ Test-Case "S58: uninstall needs nothing new" {
 # The fixture later S53 tasks reuse: <sandbox>\proj is a git repository holding a LOCKED design with R2 and R3,
 # a DONE story citing R2, an open task citing R3, and docs\changes\export-json\proposal.md with ONE MODIFIED R2.
 # The design lines carry no `| ` gutter (that is only how C7's example is drawn).
-function New-ChangeFixture([string]$sb) {
+function New-ChangeFixture([string]$sb, [switch]$Contracts) {
   $p = Join-Path $sb "proj"
   New-Item -ItemType Directory -Force "$p\docs\changes\export-json" | Out-Null
   $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $fx3 = '```'
+  $contractLines = @()
+  if ($Contracts) {
+    # T55.1: C1 holds C1a and C1b, C2 is followed by ONE blank line, C3's fence holds a decoy '### C5:' and a decoy R2.
+    $contractLines = @('### C1: Export file', '- **Decision:** one file per table.', '#### C1a: CSV dialect', '- **Decision:** comma, CRLF.', '#### C1b: JSON shape', '- **Status: DECIDED 2026-11-20 (human).**', '- **Decision:** one array of objects.', '### C2: Import file', '- **Decision:** CSV only.', '', '### C3: Notes', '- **Decision:** see the sample.', $fx3, '### C5: not a contract', '- [x] R2: not a requirement', $fx3)
+  }
   $files = [ordered]@{
-    "docs\DESIGN.md" = @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts')
+    "docs\DESIGN.md" = (@('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts') + $contractLines)
     "docs\STORIES.md" = @('# Stories', '', '### Story S1: export a table   (R2)   <!-- Status: DONE closed:close-unit -->')
     "docs\TASKS.md" = @('# Task map', '', '### [ ] T2.1 - import   (Story S2)', '- **Refs:** R3')
     "docs\changes\export-json\proposal.md" = @('# Change: export-json', 'Status: PROPOSED', 'Design: docs/DESIGN.md', 'Created: 2026-11-30', '', '## Why', 'Two users need JSON.', '', '## What changes', '', '### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '## Impact', '<!-- change-impact:begin - written by dad change-impact; do not edit -->', '<!-- change-impact:end -->')
@@ -15225,7 +15231,7 @@ Test-Case "S53 AC8: a proposal naming an id the design lacks exits 1 naming it a
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S53 AC5 (change-impact): a contract id is refused whole, naming the unsupported operation" {
+Test-Case "S53 AC5 (change-impact): a contract id the design lacks is refused for its real fault (T55.1: no longer unsupported)" {
   $sb = New-Sandbox
   try {
     $variants = @(
@@ -15238,7 +15244,7 @@ Test-Case "S53 AC5 (change-impact): a contract id is refused whole, naming the u
       $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $changeProposalRel
       $r = Invoke-ChangeImpactCmd $p "export-json"
       Assert ($r.Code -ne 0) "$($v.what): exit $($r.Code), expected non-zero:`n$($r.Out)"
-      Assert ($r.Out -match ('unsupported operation: ' + [regex]::Escape($v.what))) "$($v.what): the output does not name the unsupported operation:`n$($r.Out)"
+      Assert ($r.Out -match 'C1 is not in docs/DESIGN.md') "$($v.what): the output does not name the real fault (C1 is not in the design):`n$($r.Out)"; Assert ($r.Out -notmatch 'unsupported') "$($v.what): still refused as unsupported:`n$($r.Out)"
       Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "$($v.what): the proposal changed"
       Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "$($v.what): the design documents changed"
     }
@@ -15324,7 +15330,7 @@ Test-Case "S53 AC2: dad change-apply with input that is not a console exits 3, s
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S53 AC5 (change-apply): a contract id is refused before the console check, naming the unsupported operation (ADDED and REMOVED requirements are applied since T54.3)" {
+Test-Case "S53 AC5 (change-apply): a contract id the design lacks is refused before the console check for its real fault (ADDED and REMOVED requirements are applied since T54.3)" {
   $sb = New-Sandbox
   try {
     $variants = @(
@@ -15337,7 +15343,7 @@ Test-Case "S53 AC5 (change-apply): a contract id is refused before the console c
       $snap = Get-ChangeSnapshot $p
       $r = Invoke-ChangeApplyCmd $p "export-json"
       Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "$($v.what): exit $($r.Code), expected non-zero and not 3:`n$($r.Out)"
-      Assert ($r.Out -match ('unsupported operation: ' + [regex]::Escape($v.what))) "$($v.what): the output does not name the unsupported operation:`n$($r.Out)"
+      Assert ($r.Out -match 'C1 is not in docs/DESIGN.md') "$($v.what): the output does not name the real fault (C1 is not in the design):`n$($r.Out)"; Assert ($r.Out -notmatch 'unsupported') "$($v.what): still refused as unsupported:`n$($r.Out)"
       Assert ($r.Out -match 'NOT changed') "$($v.what): no 'NOT changed':`n$($r.Out)"
       Assert ((Get-ChangeSnapshot $p) -ceq $snap) "$($v.what): something changed"
     }
@@ -16256,6 +16262,207 @@ Test-Case "S54 AC5 (commit refused): a pre-commit hook that refuses step (11) ta
     if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
     Remove-Sandbox $sb
   }
+}
+
+# ---------------------------------------------------------------- S55: contracts in change-impact (T55.1)
+# The case's OWN hash routine: it never calls Get-ChangeBaseHash for an expected value.
+function Get-S55Hash([string[]]$ls) {
+  $t = (@($ls | ForEach-Object { ([string]$_).TrimEnd() }) -join "`n")
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try { $h = $sha.ComputeHash((New-Object System.Text.UTF8Encoding($false)).GetBytes($t)) } finally { $sha.Dispose() }
+  return ((($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12))
+}
+# C7's second worked example, as the proposal lines under ## What changes (no `| ` gutter).
+function Get-S55JsonLinesOps {
+  $f4 = ('`' * 4); $f3 = ('`' * 3)
+  return @('### MODIFIED C1b', $f4, '#### C1b: JSON shape', '- **Status: DECIDED 2026-11-20 (human).**', '- **Decision:** one object per line.', '- **Format:**', "  $f3", '  {"id": 1}', "  $f3", $f4, '', '### ADDED C1c', $f4, '#### C1c: Line ending', '- **Decision:** LF.', $f4, '', '### REMOVED C2', 'Reason: importing moved to a separate tool.', 'Migration: use csv2db.')
+}
+# A proposal named json-lines with the given operation lines, in the fixture's docs\changes.
+function Set-S55Proposal([string]$p, [string[]]$ops) {
+  New-Item -ItemType Directory -Force (Join-Path $p "docs\changes\json-lines") | Out-Null
+  Set-ChangeProposal $p "json-lines" $ops
+}
+$s55Rel = "docs\changes\json-lines\proposal.md"
+$s55C1b = @('#### C1b: JSON shape', '- **Status: DECIDED 2026-11-20 (human).**', '- **Decision:** one array of objects.')
+$s55C2 = @('### C2: Import file', '- **Decision:** CSV only.')
+$s55C1 = @('### C1: Export file', '- **Decision:** one file per table.', '#### C1a: CSV dialect', '- **Decision:** comma, CRLF.') + $s55C1b
+# A contract fixture whose design has C1 and/or C2 replaced by a tombstone in C7's exact shape.
+function New-S55TombFixture([string]$sb, [string]$tomb) {
+  $p = New-ChangeFixture $sb -Contracts
+  $f3 = ('`' * 3)
+  $head = @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts')
+  if ($tomb -ceq "C1") { $c1 = @('### C1: Export file', '- REMOVED 2026-11-01 (human), change old-one, with C1a, C1b: gone. Migration: none.') } else { $c1 = $s55C1 }
+  if ($tomb -ceq "C2") { $c2 = @('### C2: Import file', '- REMOVED 2026-11-01 (human), change old-one: gone. Migration: none.') } else { $c2 = $s55C2 }
+  Set-ChangeDesignLines $p ($head + $c1 + $c2 + @('', '### C3: Notes', '- **Decision:** see the sample.', $f3, '### C5: not a contract', '- [x] R2: not a requirement', $f3)) "`n"
+  return $p
+}
+# Runs dad change-impact json-lines on a proposal that must be refused: exit 1, every wanted text named, nothing written.
+function Assert-S55Refused([string]$p, [string]$label, [string[]]$ops, [string[]]$want) {
+  Set-S55Proposal $p $ops
+  $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $s55Rel
+  $r = Invoke-ChangeImpactCmd $p "json-lines"
+  Assert ($r.Code -eq 1) "${label}: exit $($r.Code), expected 1:`n$($r.Out)"
+  $flat = ($r.Out -replace '\s+', ' ')
+  foreach ($w in $want) { Assert ($flat.Contains($w)) "${label}: the output does not hold '$w':`n$($r.Out)" }
+  Assert ($r.Out -match 'nothing was written') "${label}: no 'nothing was written':`n$($r.Out)"
+  Assert ((Get-ChangeFileB64 $p $s55Rel) -ceq $prop) "${label}: the proposal changed"
+  Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "${label}: a design document changed"
+}
+
+Test-Case "S55 AC1 (Base): dad change-impact json-lines validates C7's second example, writes the hash of C1b's three lines and of C2's two, and extra blank lines change neither" {
+  $sb = New-Sandbox
+  try {
+    $wantB = Get-S55Hash $s55C1b; $wantR = Get-S55Hash $s55C2
+    foreach ($mode in @("plain", "blank-after-C1b", "blank-after-C2")) {
+      $p = New-ChangeFixture (Join-Path $sb $mode) -Contracts
+      $dp = Join-Path $p "docs\DESIGN.md"
+      $d = [System.IO.File]::ReadAllText($dp)
+      if ($mode -ceq "blank-after-C1b") { $d = $d.Replace("one array of objects.`n### C2", "one array of objects.`n`n`n### C2") }
+      if ($mode -ceq "blank-after-C2") { $d = $d.Replace("CSV only.`n`n### C3", "CSV only.`n`n`n`n### C3") }
+      [System.IO.File]::WriteAllText($dp, $d, (New-Object System.Text.UTF8Encoding($false)))
+      Set-S55Proposal $p (Get-S55JsonLinesOps)
+      $docs = Get-ChangeDocsB64 $p
+      $r = Invoke-ChangeImpactCmd $p "json-lines"
+      Assert ($r.Code -eq 0) "${mode}: exit $($r.Code), expected 0:`n$($r.Out)"
+      $ls = @([System.IO.File]::ReadAllText((Join-Path $p $s55Rel)) -split "`r?`n")
+      $m = [array]::IndexOf($ls, '### MODIFIED C1b'); $rm = [array]::IndexOf($ls, '### REMOVED C2'); $ad = [array]::IndexOf($ls, '### ADDED C1c')
+      Assert ($m -ge 0 -and $rm -ge 0 -and $ad -ge 0) "${mode}: a heading is gone"
+      Assert ($ls[$m + 1] -ceq "Base: $wantB") "${mode}: under MODIFIED C1b: '$($ls[$m + 1])', expected 'Base: $wantB'"
+      Assert ($ls[$rm + 1] -ceq "Base: $wantR") "${mode}: under REMOVED C2: '$($ls[$rm + 1])', expected 'Base: $wantR'"
+      Assert (@($ls | Where-Object { $_ -match '^Base:' }).Count -eq 2) "${mode}: there are not exactly two Base: lines"
+      Assert ($ls[$ad + 1] -ceq ('`' * 4)) "${mode}: a Base: line appeared under ADDED C1c"
+      $b = [array]::IndexOf($ls, '<!-- change-impact:begin - written by dad change-impact; do not edit -->')
+      Assert ($ls[$b + 1] -ceq 'Affected ids: C1b (modified), C1c (added), C2 (removed)') "${mode}: Affected ids reads '$($ls[$b + 1])'"
+      Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "${mode}: a design document changed"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 AC2 (Base): a whole ### C1 hashes over its sub-contracts; a three-backtick fence is enough for a text with no fence; an unfenced contract text is refused quoting its heading" {
+  $sb = New-Sandbox
+  try {
+    $f4 = ('`' * 4); $f3 = ('`' * 3)
+    $p = New-ChangeFixture (Join-Path $sb "whole") -Contracts
+    Set-S55Proposal $p (@('### MODIFIED C1', $f4) + $s55C1 + @($f4))
+    $r = Invoke-ChangeImpactCmd $p "json-lines"
+    Assert ($r.Code -eq 0) "MODIFIED C1: exit $($r.Code), expected 0:`n$($r.Out)"
+    $ls = @([System.IO.File]::ReadAllText((Join-Path $p $s55Rel)) -split "`r?`n")
+    $m = [array]::IndexOf($ls, '### MODIFIED C1')
+    Assert ($s55C1.Count -eq 7) "the case's C1 is $($s55C1.Count) lines, expected 7"
+    Assert ($ls[$m + 1] -ceq ("Base: " + (Get-S55Hash $s55C1))) "MODIFIED C1: '$($ls[$m + 1])', expected the hash of the seven lines"
+    $q = New-ChangeFixture (Join-Path $sb "three") -Contracts
+    Set-S55Proposal $q @('### MODIFIED C2', $f3, '### C2: Import file', '- **Decision:** CSV or TSV.', $f3)
+    $r = Invoke-ChangeImpactCmd $q "json-lines"
+    Assert ($r.Code -eq 0) "three-backtick MODIFIED C2: exit $($r.Code), expected 0:`n$($r.Out)"
+    $u = New-ChangeFixture (Join-Path $sb "bare") -Contracts
+    Assert-S55Refused $u "unfenced C1" (@('### MODIFIED C1') + $s55C1) @('### C1: Export file')
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 AC7: a proposal naming C1 and its own sub-contract C1b is refused, both ids named, nothing written" {
+  $sb = New-Sandbox
+  try {
+    $f4 = ('`' * 4)
+    $p = New-ChangeFixture $sb -Contracts
+    Assert-S55Refused $p "C1 and C1b" (@('### MODIFIED C1', $f4) + $s55C1 + @($f4, '', '### MODIFIED C1b', $f4) + $s55C1b + @($f4)) @('C1 and C1b', 'cannot name a contract and one of its own sub-contracts')
+    $q = New-ChangeFixture (Join-Path $sb "reverse") -Contracts
+    Assert-S55Refused $q "C1b and C1 (other order, REMOVED C1)" (@('### MODIFIED C1b', $f4) + $s55C1b + @($f4, '', '### REMOVED C1', 'Reason: a.', 'Migration: b.')) @('C1 and C1b')
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 AC3/AC4 (validity): an ADDED under or of a tombstone, an ADDED lettered id with no parent, a fence that begins with another id's heading, and a MODIFIED or REMOVED tombstone are each refused naming the id; an ADDED C6 is valid although C4 is free" {
+  $sb = New-Sandbox
+  try {
+    $f4 = ('`' * 4)
+    $a = New-S55TombFixture (Join-Path $sb "tomb1") "C1"
+    Assert-S55Refused $a "ADDED C1 (tombstone)" @('### ADDED C1', $f4, '### C1: Export file', '- **Decision:** again.', $f4) @('C1 was removed; an id is never reused')
+    Assert-S55Refused $a "ADDED C1a (under a tombstone)" @('### ADDED C1a', $f4, '#### C1a: CSV dialect', '- **Decision:** again.', $f4) @('C1a', 'no lettered id under a removed C1 is ever free')
+    Assert-S55Refused $a "ADDED C1d (under a tombstone)" @('### ADDED C1d', $f4, '#### C1d: New', '- **Decision:** x.', $f4) @('C1d', 'no lettered id under a removed C1 is ever free')
+    $b = New-S55TombFixture (Join-Path $sb "tomb2") "C2"
+    Assert-S55Refused $b "ADDED C2 (tombstone)" @('### ADDED C2', $f4, '### C2: Import file', '- **Decision:** again.', $f4) @('C2 was removed; an id is never reused')
+    Assert-S55Refused $b "ADDED C2a (under a tombstone)" @('### ADDED C2a', $f4, '#### C2a: Dialect', '- **Decision:** x.', $f4) @('C2a', 'no lettered id under a removed C2 is ever free')
+    Assert-S55Refused $b "MODIFIED C2 (tombstone)" @('### MODIFIED C2', $f4, '### C2: Import file', '- **Decision:** back.', $f4) @('C2 was removed; a tombstone is neither modified nor removed')
+    Assert-S55Refused $b "REMOVED C2 (tombstone)" @('### REMOVED C2', 'Reason: a.', 'Migration: b.') @('C2 was removed; a tombstone is neither modified nor removed')
+    $c = New-ChangeFixture (Join-Path $sb "plain") -Contracts
+    Assert-S55Refused $c "ADDED C9a (no C9)" @('### ADDED C9a', $f4, '#### C9a: Orphan', '- **Decision:** x.', $f4) @('C9a', 'the parent C9 does not exist')
+    Assert-S55Refused $c "MODIFIED C1b with C1a's heading" (@('### MODIFIED C1b', $f4, '#### C1a: CSV dialect', '- **Decision:** comma.', $f4)) @('C1b: the text must begin with the heading of C1b')
+    Assert-S55Refused $c "ADDED C1c at the wrong level" @('### ADDED C1c', $f4, '### C1c: Line ending', '- **Decision:** LF.', $f4) @('C1c: the text must begin with the heading of C1c')
+    Assert-S55Refused $c "MODIFIED C1b with C1's heading" @('### MODIFIED C1b', $f4, '### C1: Export file', '- **Decision:** x.', $f4) @('C1b: the text must begin with the heading of C1b')
+    Assert-S55Refused $c "ADDED C1 (exists)" @('### ADDED C1', $f4, '### C1: Export file', '- **Decision:** x.', $f4) @('C1 is already in use')
+    $d = New-ChangeFixture (Join-Path $sb "six") -Contracts
+    Set-S55Proposal $d @('### ADDED C6', $f4, '### C6: Later', '- **Decision:** later.', $f4)
+    $r = Invoke-ChangeImpactCmd $d "json-lines"
+    Assert ($r.Code -eq 0) "ADDED C6 (C4 is free): exit $($r.Code), expected 0:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 (proposal fences): a contract text with no fence, a fence never closed, a line outside the fence, an empty fence and a tilde fence are each refused; a fenced line is never an operation heading" {
+  $sb = New-Sandbox
+  try {
+    $f4 = ('`' * 4); $f3 = ('`' * 3)
+    $p = New-ChangeFixture $sb -Contracts
+    Assert-S55Refused $p "no fence" @('### MODIFIED C2', '- **Decision:** x.') @('C2 has no fenced text')
+    Assert-S55Refused $p "never closed" @('### MODIFIED C2', $f4, '### C2: Import file', '- **Decision:** x.', $f3) @('C2 has a fence that is never closed')
+    Assert-S55Refused $p "outside the fence" @('### MODIFIED C2', $f4, '### C2: Import file', $f4, 'a stray line') @('C2 has a line outside its fence')
+    Assert-S55Refused $p "empty fence" @('### MODIFIED C2', $f4, $f4) @('C2 has no text')
+    Assert-S55Refused $p "tilde fence" @('### MODIFIED C2', '~~~~', '### C2: Import file', '~~~~') @('C2 has no fenced text')
+    # a fenced '### ADDED C7' line inside another operation's fence is text, not an operation
+    $q = New-ChangeFixture (Join-Path $sb "inner") -Contracts
+    Set-S55Proposal $q @('### MODIFIED C2', $f4, '### C2: Import file', $f3, '### ADDED C7', $f3, $f4)
+    $r = Invoke-ChangeImpactCmd $q "json-lines"
+    Assert ($r.Code -eq 0) "a fenced operation heading: exit $($r.Code), expected 0:`n$($r.Out)"
+    $txt = [System.IO.File]::ReadAllText((Join-Path $q $s55Rel))
+    Assert ($txt.Contains('Affected ids: C2 (modified)') -and -not $txt.Contains('C7 (added)')) "the fenced heading counted as an operation:`n$txt"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 AC5 (change-impact): C5 exists only inside C3's fence, so a MODIFIED C5 is refused; the fenced R2 line is not the item, so R2 still gets Base: 157297728351" {
+  $sb = New-Sandbox
+  try {
+    $f4 = ('`' * 4)
+    $p = New-ChangeFixture $sb -Contracts
+    Assert-S55Refused $p "MODIFIED C5" @('### MODIFIED C5', $f4, '### C5: not a contract', '- x', $f4) @('C5 is not in')
+    $q = New-ChangeFixture (Join-Path $sb "r2") -Contracts
+    $got = Get-ChangeR2Base $q
+    Assert ($got -ceq 'Base: 157297728351') "R2: '$got', expected 'Base: 157297728351'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 (item boundaries): C1 runs over its sub-contracts, C1a stops at C1b, C2 stops before the blank line, C3 runs to its closing fence, C1 is not C10, a fenced heading is nothing" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb -Contracts
+    . (Join-Path $kit "change-lib.ps1")
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $i1 = Find-ChangeItem $d 'C1'; $ia = Find-ChangeItem $d 'C1a'; $ib = Find-ChangeItem $d 'C1b'; $i2 = Find-ChangeItem $d 'C2'; $i3 = Find-ChangeItem $d 'C3'
+    Assert (($i1.End - $i1.Start + 1) -eq 7) "C1 is $($i1.End - $i1.Start + 1) lines, expected 7"
+    Assert (($ia.End - $ia.Start + 1) -eq 2) "C1a is $($ia.End - $ia.Start + 1) lines, expected 2"
+    Assert (($ib.End - $ib.Start + 1) -eq 3) "C1b is $($ib.End - $ib.Start + 1) lines, expected 3"
+    Assert (($i2.End - $i2.Start + 1) -eq 2) "C2 is $($i2.End - $i2.Start + 1) lines, expected 2"
+    Assert ($d[$i3.End] -ceq ('`' * 3)) "C3 does not end at its closing fence: '$($d[$i3.End])'"
+    foreach ($none in @('C5', 'C10', 'C1c', 'C4')) { Assert ($null -eq (Find-ChangeItem $d $none)) "$none was found" }
+    Assert ((@(Get-ChangeSubContractIds $d 'C1') -join ',') -ceq 'C1a,C1b') "sub-contracts of C1: '$(@(Get-ChangeSubContractIds $d 'C1') -join ',')'"
+    Assert (@(Get-ChangeSubContractIds $d 'C2').Count -eq 0) "C2 has sub-contracts"
+    Assert (-not (Test-ChangeTombstone @($d[$i2.Start..$i2.End]) 'C2')) "a plain C2 reads as a tombstone"
+    Assert (Test-ChangeTombstone @('### C2: Import file', '- REMOVED 2026-11-01 (human), change old-one: gone. Migration: none.') 'C2') "C7's tombstone shape is not recognised"
+    Assert (-not (Test-ChangeTombstone @('### C2: Import file', '- REMOVED 2026-11-01 (human), change old-one: gone.', 'more') 'C2')) "a two-line body reads as a tombstone"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 AC1 (apply refusal): the apply refuses a contract proposal before the console check, saying contract operations are not applied yet, and changes nothing" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb -Contracts
+    Set-S55Proposal $p (Get-S55JsonLinesOps)
+    $r = Invoke-ChangeImpactCmd $p "json-lines"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $snap = Get-ChangeSnapshot $p; $prop = Get-ChangeFileB64 $p $s55Rel
+    $r = Invoke-ChangeApplyCmd $p "json-lines"
+    Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "exit $($r.Code), expected non-zero and not 3:`n$($r.Out)"
+    Assert ($r.Out -match 'contract operations are not applied by this version yet') "the cause is not named:`n$($r.Out)"
+    Assert ($r.Out -match 'NOT changed') "no 'NOT changed':`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "something changed"
+    Assert ((Get-ChangeFileB64 $p $s55Rel) -ceq $prop) "the json-lines proposal changed"
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- summary
