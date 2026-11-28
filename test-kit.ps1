@@ -15287,6 +15287,123 @@ Test-Case "S53 AC6: VERSION, the README banner and the first release heading of 
   Assert ($top.Matches[0].Groups[1].Value -ceq '0.63.0') "CHANGELOG top release heading is $($top.Matches[0].Groups[1].Value)"
 }
 
+# ---------------------------------------------------------------- S53: dad change-apply up to the question (T53.2)
+# "Nothing changed": the design, the proposal, the listing of docs\changes and the commit count are the same.
+function Get-ChangeSnapshot([string]$p) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $n = (& git -C $p rev-list --count HEAD 2>$null | Out-String).Trim()
+  $ErrorActionPreference = $prev
+  $list = @(Get-ChildItem -LiteralPath (Join-Path $p "docs\changes") -Recurse -Force | ForEach-Object { $_.FullName.Substring($p.Length) }) -join ";"
+  return ((Get-ChangeFileB64 $p "docs\DESIGN.md") + "|" + (Get-ChangeFileB64 $p $changeProposalRel) + "|" + $list + "|" + $n)
+}
+# Input is redirected by piping 'y' in, as for source-tier (0.61.0 #17, T46.23 (a)); no case reaches Read-Host.
+function Invoke-ChangeApplyCmd([string]$p, [string]$name) {
+  $out = ('y' | & cmd /c "`"$kit\dad.cmd`" change-apply $name -ProjectDir `"$p`" 2>&1" | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = ($out -replace '\s+', ' ') }
+}
+
+Test-Case "S53 AC2: dad change-apply with input that is not a console exits 3, says NOT changed, changes nothing; its param() is exactly Name and ProjectDir and no `$env: read exists" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $snap = Get-ChangeSnapshot $p
+    $r = Invoke-ChangeApplyCmd $p "export-json"
+    Assert ($r.Code -eq 3) "cmd.exe: exit $($r.Code), expected 3:`n$($r.Out)"
+    Assert ($r.Out -match 'NOT changed') "cmd.exe: no 'NOT changed':`n$($r.Out)"
+    Assert ($r.Out.Contains('dad change-apply export-json')) "cmd.exe: does not say how to run it:`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "cmd.exe: something changed"
+    $o = ('y' | & "$kit\dad.cmd" change-apply export-json -ProjectDir $p 2>&1 | Out-String) -replace '\s+', ' '
+    Assert ($LASTEXITCODE -eq 3) "PowerShell: exit $LASTEXITCODE, expected 3:`n$o"
+    Assert (($o -match 'NOT changed') -and $o.Contains('dad change-apply export-json')) "PowerShell: wrong text:`n$o"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "PowerShell: something changed"
+    $script = Join-Path $kit "change-apply.ps1"
+    $tok = $null; $errs = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tok, [ref]$errs)
+    $names = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+    Assert (($names -join ',') -ceq 'Name,ProjectDir') "param() declares '$($names -join ',')', expected Name,ProjectDir"
+    Assert (-not ([System.IO.File]::ReadAllText($script) -match '(?i)\$env:')) "change-apply.ps1 reads an environment variable"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC5 (change-apply): ADDED, REMOVED and a contract id are refused before the console check, naming the unsupported operation" {
+  $sb = New-Sandbox
+  try {
+    $variants = @(
+      @{ what = "ADDED R4";     edit = { param($t) $t.Replace("## Impact", "### ADDED R4`n- [ ] R4: **Encoding.** UTF-8.`n`n## Impact") } },
+      @{ what = "REMOVED R3";   edit = { param($t) $t.Replace("## Impact", "### REMOVED R3`nReason: gone.`nMigration: none.`n`n## Impact") } },
+      @{ what = "MODIFIED C1";  edit = { param($t) $t.Replace('### MODIFIED R2', '### MODIFIED C1') } }
+    )
+    foreach ($v in $variants) {
+      $p = New-ChangeFixture (Join-Path $sb ($v.what -replace ' ', '_'))
+      $pp = Join-Path $p $changeProposalRel
+      [System.IO.File]::WriteAllText($pp, (& $v.edit ([System.IO.File]::ReadAllText($pp))), (New-Object System.Text.UTF8Encoding($false)))
+      $snap = Get-ChangeSnapshot $p
+      $r = Invoke-ChangeApplyCmd $p "export-json"
+      Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "$($v.what): exit $($r.Code), expected non-zero and not 3:`n$($r.Out)"
+      Assert ($r.Out -match ('unsupported operation: ' + [regex]::Escape($v.what))) "$($v.what): the output does not name the unsupported operation:`n$($r.Out)"
+      Assert ($r.Out -match 'NOT changed') "$($v.what): no 'NOT changed':`n$($r.Out)"
+      Assert ((Get-ChangeSnapshot $p) -ceq $snap) "$($v.what): something changed"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC7 (change-apply): a bad name, a project that is not a git repository and a MODIFIED with no Base: are each refused before the console check, naming the cause" {
+  $sb = New-Sandbox
+  try {
+    # (1) the name
+    $p = New-ChangeFixture (Join-Path $sb "name")
+    $snap = Get-ChangeSnapshot $p
+    $r = Invoke-ChangeApplyCmd $p "Export-Json"
+    Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "bad name: exit $($r.Code):`n$($r.Out)"
+    Assert ($r.Out -match 'not a change name: lowercase kebab-case') "bad name: cause not named:`n$($r.Out)"
+    Assert ($r.Out -match 'NOT changed') "bad name: no 'NOT changed':`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "bad name: something changed"
+    # (2a) no .git
+    $g = New-ChangeFixture (Join-Path $sb "nogit")
+    $r = Invoke-ChangeImpactCmd $g "export-json"; Assert ($r.Code -eq 0) "nogit: change-impact exit $($r.Code):`n$($r.Out)"
+    Get-ChildItem -LiteralPath (Join-Path $g ".git") -Recurse -Force | ForEach-Object { $_.Attributes = 'Normal' }
+    Remove-Item -LiteralPath (Join-Path $g ".git") -Recurse -Force
+    $before = (Get-ChangeFileB64 $g "docs\DESIGN.md") + "|" + (Get-ChangeFileB64 $g $changeProposalRel)
+    $r = Invoke-ChangeApplyCmd $g "export-json"
+    Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "no .git: exit $($r.Code):`n$($r.Out)"
+    Assert ($r.Out -match 'is not a git repository') "no .git: cause not named:`n$($r.Out)"
+    Assert ($r.Out -match 'NOT changed') "no .git: no 'NOT changed':`n$($r.Out)"
+    Assert (((Get-ChangeFileB64 $g "docs\DESIGN.md") + "|" + (Get-ChangeFileB64 $g $changeProposalRel)) -ceq $before) "no .git: something changed"
+    # (2c) no Base: (the fixture proposal has none until dad change-impact writes it)
+    $b = New-ChangeFixture (Join-Path $sb "nobase")
+    $snap = Get-ChangeSnapshot $b
+    $r = Invoke-ChangeApplyCmd $b "export-json"
+    Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "no Base: exit $($r.Code):`n$($r.Out)"
+    Assert (($r.Out -match 'R2 has no Base: line') -and $r.Out.Contains('dad change-impact export-json')) "no Base: cause not named:`n$($r.Out)"
+    Assert ($r.Out -match 'NOT changed') "no Base: no 'NOT changed':`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $b) -ceq $snap) "no Base: something changed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC6 (change-apply): exit 3 (valid proposal) and 1 (an id the design lacks) arrive through dad.cmd from cmd.exe and from PowerShell" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code)"
+    $q = New-ChangeFixture (Join-Path $sb "bad")
+    $qp = Join-Path $q $changeProposalRel
+    [System.IO.File]::WriteAllText($qp, ([System.IO.File]::ReadAllText($qp).Replace('### MODIFIED R2', '### MODIFIED R9')), (New-Object System.Text.UTF8Encoding($false)))
+    $r = Invoke-ChangeApplyCmd $p "export-json"; Assert ($r.Code -eq 3) "cmd.exe, valid: exit $($r.Code):`n$($r.Out)"
+    $r = Invoke-ChangeApplyCmd $q "export-json"; Assert ($r.Code -eq 1) "cmd.exe, R9: exit $($r.Code):`n$($r.Out)"
+    'y' | & "$kit\dad.cmd" change-apply export-json -ProjectDir $p 2>&1 | Out-Null
+    Assert ($LASTEXITCODE -eq 3) "PowerShell, valid: exit $LASTEXITCODE"
+    'y' | & "$kit\dad.cmd" change-apply export-json -ProjectDir $q 2>&1 | Out-Null
+    Assert ($LASTEXITCODE -eq 1) "PowerShell, R9: exit $LASTEXITCODE"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S53 AC2 (dot-source): dot-sourcing change-apply.ps1 defines Invoke-ChangeApplySteps and runs nothing" {
+  $o = (& powershell -NoProfile -Command ". '$kit\change-apply.ps1'; if (Get-Command Invoke-ChangeApplySteps -ErrorAction SilentlyContinue) { exit 0 } else { exit 9 }" 2>&1 | Out-String)
+  Assert ($LASTEXITCODE -eq 0) "child exit $LASTEXITCODE (9 = the function is not defined):`n$o"
+  Assert ($o -notmatch 'NOT changed|not a change name|FAULT') "the body ran:`n$o"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
