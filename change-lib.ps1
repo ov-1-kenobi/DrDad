@@ -188,8 +188,8 @@ function Test-ChangeTextOwnId([string[]]$Text, [string]$Id) {
 
 # The plan both scripts use: operations with the item's place in the design and its recomputed hash, FAULTS
 # (a proposal that is invalid) and STALE (a Base: that no longer matches; kept apart, change-impact keeps the line).
-# -ForApply: a stale Base: is a fault there (T54.4).
-function Get-ChangePlan([string]$ProjectDir, [string]$Name, [switch]$ForApply) {
+# change-apply reads Stale for its own cause and wording (T54.4).
+function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
   $faults = @()
   $stale = @()
   $rel = "docs\changes\$Name\proposal.md"
@@ -238,8 +238,7 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name, [switch]$ForApply) {
           $hash = Get-ChangeBaseHash @($plan.DesignLines[$item.Start..$item.End])
           if ($op.BaseMalformed) { $faults += "$id has a Base: line that is not 12 lower-case hex digits" }
           elseif ($op.Base -ne "" -and $op.Base -cne $hash) {
-            $line = "$id is stale: Base $($op.Base) no longer matches the design ($hash)"
-            if ($ForApply) { $faults += $line } else { $stale += $line }
+            $stale += "$id is stale: Base $($op.Base) no longer matches the design ($hash)"
           }
         }
       }

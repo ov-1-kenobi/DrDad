@@ -15984,6 +15984,78 @@ Test-Case "S54: a CRLF design stays CRLF through an apply" {
   }
 }
 
+# ---------------------------------------------------------------- S54: every refusal before the console check (T54.4)
+# One table, one case: each row builds its own fixture (C7's example after a good change-impact run unless it says
+# otherwise), makes ONE cause true, runs dad.cmd change-apply with piped input and asserts: exit not 0 and not 3, the
+# cause named, design + proposal + docs\changes listing + commit count unchanged. A row that fails says which.
+Test-Case "S54 AC4 (a)-(h): each refusal names its cause before the console check (exit not 0 and not 3) and leaves everything byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $commit = { param($p, $msg) Get-ChangeGit $p @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-am', $msg) | Out-Null }
+    $rows = @(
+      @{ id = 'a'; want = @('R2 appears under two operations'); prep = {
+        param($p) Set-ChangeProposal $p "export-json" @('### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '### REMOVED R2', 'Reason: x.', 'Migration: y.') } ; impact = $false },
+      @{ id = 'b'; want = @('R2 is stale', 'rebase the proposal'); prep = {
+        param($p) $dp = Join-Path $p "docs\DESIGN.md"
+        [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp).Replace('exports CSV.', 'exports CSV, TSV.')), (New-Object System.Text.UTF8Encoding($false)))
+        & $commit $p 'edit' } },
+      @{ id = 'c'; want = @('R4 is already in use'); prep = {
+        param($p) $dp = Join-Path $p "docs\DESIGN.md"
+        [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp).Replace("imports CSV.`n", "imports CSV.`n- [ ] R4: taken.`n")), (New-Object System.Text.UTF8Encoding($false)))
+        & $commit $p 'edit' } },
+      @{ id = 'd'; want = @('R3 has no Base: line', 'dad change-impact export-json'); prep = {
+        param($p) $pp = Join-Path $p $changeProposalRel
+        $ls = @([System.IO.File]::ReadAllText($pp) -split "`n"); $h = [array]::IndexOf($ls, '### REMOVED R3')
+        $keep = @(); for ($i = 0; $i -lt $ls.Count; $i++) { if ($i -ne $h + 1) { $keep += $ls[$i] } }
+        [System.IO.File]::WriteAllText($pp, ($keep -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        & $commit $p 'edit' } },
+      @{ id = 'e'; want = @(('docs\changes\archive\' + $today + '-export-json'), 'already exists'); keepFile = 'docs\changes\archive\' + $today + '-export-json\keep.txt'; prep = {
+        param($p) $d = Join-Path $p ("docs\changes\archive\" + $today + "-export-json"); New-Item -ItemType Directory -Force $d | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $d "keep.txt"), "keep`n", (New-Object System.Text.UTF8Encoding($false)))
+        Get-ChangeGit $p @('add', '-A') | Out-Null; & $commit $p 'archive' } },
+      @{ id = 'f'; want = @('uncommitted changes'); prep = {
+        param($p) $dp = Join-Path $p "docs\DESIGN.md"
+        [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp).Replace("## Contracts`n", "## Contracts `n")), (New-Object System.Text.UTF8Encoding($false))) } },
+      @{ id = 'g'; want = @('is not a git repository'); prep = {
+        param($p) Get-ChildItem -LiteralPath (Join-Path $p ".git") -Recurse -Force | ForEach-Object { $_.Attributes = 'Normal' }
+        Remove-Item -LiteralPath (Join-Path $p ".git") -Recurse -Force } }
+    )
+    $bad = @()
+    foreach ($row in $rows) {
+      $p = New-ChangeFixture (Join-Path $sb $row.id)
+      if ($row.impact -eq $false) { Set-ChangeProposal $p "export-json" @() } else {
+        Set-ChangeProposal $p "export-json" $changeExampleOps
+        $ri = Invoke-ChangeImpactCmd $p "export-json"; if ($ri.Code -ne 0) { $bad += "($($row.id)) change-impact exit $($ri.Code): $($ri.Out)"; continue }
+      }
+      & $row.prep $p
+      $keepB = ""; if ($row.keepFile) { $keepB = Get-ChangeFileB64 $p $row.keepFile }
+      $snap = Get-ChangeSnapshot $p
+      $r = Invoke-ChangeApplyCmd $p "export-json"
+      if (($r.Code -eq 0) -or ($r.Code -eq 3)) { $bad += "($($row.id)) exit $($r.Code), expected non-zero and not 3: $($r.Out)" }
+      foreach ($w in $row.want) { if (-not $r.Out.Contains($w)) { $bad += "($($row.id)) the output lacks '$w': $($r.Out)" } }
+      if ($r.Out -notmatch 'NOT changed') { $bad += "($($row.id)) no 'NOT changed': $($r.Out)" }
+      if ((Get-ChangeSnapshot $p) -cne $snap) { $bad += "($($row.id)) design, proposal, folder listing or commit count changed" }
+      if ($row.keepFile -and ((Get-ChangeFileB64 $p $row.keepFile) -cne $keepB)) { $bad += "($($row.id)) the archive folder's file changed" }
+    }
+    # (h) the names, for both scripts, with the valid docs\changes\export-json present
+    $p = New-ChangeFixture (Join-Path $sb "h")
+    $r0 = Invoke-ChangeImpactCmd $p "export-json"; if ($r0.Code -ne 0) { $bad += "(h) change-impact exit $($r0.Code): $($r0.Out)" }
+    $snap = Get-ChangeSnapshot $p
+    foreach ($nm in @('Export-Json', 'export_json', 'export--json')) {
+      $ri = Invoke-ChangeImpactCmd $p $nm
+      $ra = Invoke-ChangeApplyCmd $p $nm
+      foreach ($pair in @(@('change-impact', $ri), @('change-apply', $ra))) {
+        $x = $pair[1]; $o = ($x.Out -replace '\s+', ' ')
+        if (($x.Code -eq 0) -or ($x.Code -eq 3)) { $bad += "(h) $($pair[0]) $nm : exit $($x.Code): $o" }
+        if ($o -notmatch 'not a change name: lowercase kebab-case') { $bad += "(h) $($pair[0]) $nm : not refused as a bad name: $o" }
+      }
+    }
+    if ((Get-ChangeSnapshot $p) -cne $snap) { $bad += "(h) something changed" }
+    Assert ($bad.Count -eq 0) ("refusal rows failed:`n" + ($bad -join "`n"))
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

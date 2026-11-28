@@ -36,7 +36,60 @@ function Get-ChangeDesignLock([string[]]$DesignLines) {
   return [pscustomobject]@{ Index = $idx; Reads = $reads }
 }
 function Get-ChangeNotLockedMessage([string]$DesignName, $Lock) {
-  return "NOT changed: $DesignName is not LOCKED (its Status: line reads '$($Lock.Reads)') - a DRAFT design is edited through /design"
+  return "$DesignName is not LOCKED (its Status: line reads '$($Lock.Reads)') - a DRAFT design is edited through /design"
+}
+
+# C7 "Order" step 2, ONE function: every refusal that does not depend on the owner's answer. The script body calls
+# it before the console check, Invoke-ChangeApplyCore calls it again first (so a refused proposal never gets past
+# either door). Returns Causes (every one that applies, plain sentences; empty = none) and the Plan (null when the
+# name is bad or the proposal is missing). Writes nothing.
+function Get-ChangeApplyRefusals([string]$ProjectDir, [string]$Name, [string]$Date) {
+  $causes = @()
+  if (-not (Test-ChangeName $Name)) {
+    return [pscustomobject]@{ Causes = @("'$Name' is not a change name: lowercase kebab-case (a-z, 0-9, single hyphens)"); Plan = $null }
+  }
+  $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $isRepo = $false
+  try {
+    $gitOut = & git -C $ProjectDir rev-parse --is-inside-work-tree 2>&1
+    if ($LASTEXITCODE -eq 0 -and (($gitOut | Out-String).Trim() -ceq 'true')) { $isRepo = $true }
+  } catch { $isRepo = $false }
+  $ErrorActionPreference = $prevEap
+  if (-not $isRepo) { $causes += "$ProjectDir is not a git repository - dad change-apply makes one commit and has no -NoCommit" }
+  $plan = Get-ChangePlan $ProjectDir $Name
+  foreach ($f in @($plan.Faults)) { $causes += $f }
+  $designOk = ($plan.DesignPath -ne "" -and (Test-Path -LiteralPath $plan.DesignPath -PathType Leaf))
+  if ($designOk) {
+    $lock = Get-ChangeDesignLock $plan.DesignLines
+    if ($lock.Index -lt 0) { $causes += (Get-ChangeNotLockedMessage $plan.Proposal.Design $lock) }
+  }
+  foreach ($op in $plan.Operations) {
+    if ($op.BaseIndex -lt 0 -and ($op.Operation -ceq 'MODIFIED' -or $op.Operation -ceq 'REMOVED')) {
+      $causes += "$($op.Id) has no Base: line - run dad change-impact $Name first"
+    }
+  }
+  foreach ($s in @($plan.Stale)) {
+    $sid = ([regex]::Match($s, '^(\S+)')).Groups[1].Value
+    $causes += "$sid is stale: the design changed after the proposal was written - rebase the proposal (rewrite its text, delete the Base: line, run dad change-impact $Name)"
+  }
+  if ($null -ne $plan.Proposal) {
+    if ($plan.Proposal.Status -cne 'PROPOSED') { $causes += "the proposal's Status: is '$($plan.Proposal.Status)', not PROPOSED" }
+    $ids = @($plan.Operations | ForEach-Object { $_.Id })
+    if (@($ids | Sort-Object -Unique).Count -ne $ids.Count -and -not (@($plan.Faults) -match 'appears under two operations')) { $causes += "one id is under two operations" }
+  }
+  $archiveTo = Join-Path $ProjectDir "docs\changes\archive\$Date-$Name"
+  if (Test-Path -LiteralPath $archiveTo) { $causes += "the folder docs\changes\archive\$Date-$Name already exists - an archive is never overwritten" }
+  if ($isRepo -and $designOk) {
+    $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $dirty = (& git -C $ProjectDir status --porcelain -- $plan.DesignPath 2>$null | Out-String).Trim()
+    $ErrorActionPreference = $prevEap
+    if ($dirty -ne "") { $causes += "$($plan.Proposal.Design) has uncommitted changes - commit or stash them, then run dad change-apply $Name again" }
+  }
+  return [pscustomobject]@{ Causes = $causes; Plan = $plan }
+}
+function Write-ChangeRefusals($Causes) {
+  Write-Host "NOT changed:" -ForegroundColor Red
+  foreach ($c in @($Causes)) { Write-Host "  $c" -ForegroundColor Red }
 }
 
 # Everything after the owner's yes (C7 "Order" steps 5-11). RETURNS an exit code, never calls exit. Core does the
@@ -50,39 +103,14 @@ function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
   $ErrorActionPreference = "Continue"
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   $date = Get-Date -Format 'yyyy-MM-dd'
-  if (-not (Test-ChangeName $Name)) {
-    Write-Host "NOT changed: '$Name' is not a change name: lowercase kebab-case (a-z, 0-9, single hyphens)" -ForegroundColor Red
-    return 1
-  }
-  $plan = Get-ChangePlan $ProjectDir $Name -ForApply
-  if (@($plan.Faults).Count -gt 0) {
-    foreach ($f in $plan.Faults) { Write-Host "  FAULT: $f" -ForegroundColor Red }
-    Write-Host "NOT changed: docs\changes\$Name\proposal.md cannot be applied" -ForegroundColor Red
-    return 1
-  }
-  foreach ($op in $plan.Operations) {
-    if ($op.BaseIndex -lt 0 -and ($op.Operation -ceq 'MODIFIED' -or $op.Operation -ceq 'REMOVED')) {
-      Write-Host "NOT changed: $($op.Id) has no Base: line - run dad change-impact $Name first" -ForegroundColor Red
-      return 1
-    }
-  }
+  # The refusals the script body made before the console check, from the SAME function: a guard here, since a
+  # proposal the body refused never reaches the seam by that door.
+  $ref = Get-ChangeApplyRefusals $ProjectDir $Name $date
+  if (@($ref.Causes).Count -gt 0) { Write-ChangeRefusals $ref.Causes; return 1 }
+  $plan = $ref.Plan
   $lock = Get-ChangeDesignLock $plan.DesignLines
-  if ($lock.Index -lt 0) { Write-Host (Get-ChangeNotLockedMessage $plan.Proposal.Design $lock) -ForegroundColor Red; return 1 }
-  $ids = @($plan.Operations | ForEach-Object { $_.Id })
-  if (@($ids | Sort-Object -Unique).Count -ne $ids.Count) {
-    Write-Host "NOT changed: one id is under two operations" -ForegroundColor Red
-    return 1
-  }
-  if ($plan.Proposal.Status -cne 'PROPOSED') {
-    Write-Host "NOT changed: the proposal's Status: is '$($plan.Proposal.Status)', not PROPOSED" -ForegroundColor Red
-    return 1
-  }
   $archiveDir = Join-Path $ProjectDir "docs\changes\archive"
   $archiveTo = Join-Path $archiveDir "$date-$Name"
-  if (Test-Path -LiteralPath $archiveTo) {
-    Write-Host "NOT changed: $archiveTo already exists" -ForegroundColor Red
-    return 1
-  }
   $rollback = "the roll-back of a failed step is T54.5 (not built yet); look at git status and git diff"
 
   # (5) WRITE THE DESIGN
@@ -235,37 +263,11 @@ if (-not (Test-ChangeName $Name)) {
 # (2a) the project, and git
 if (-not (Test-Path -LiteralPath $ProjectDir)) { Write-Host "NOT changed: -ProjectDir does not exist: $ProjectDir" -ForegroundColor Red; exit 2 }
 $proj = (Resolve-Path -LiteralPath $ProjectDir).Path
-$isRepo = $false
-$prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-try {
-  $gitOut = & git -C $proj rev-parse --is-inside-work-tree 2>&1
-  if ($LASTEXITCODE -eq 0 -and (($gitOut | Out-String).Trim() -ceq 'true')) { $isRepo = $true }
-} catch { $isRepo = $false }
-$ErrorActionPreference = $prevEap
-if (-not $isRepo) {
-  Write-Host "NOT changed: $proj is not a git repository - dad change-apply makes one commit and has no -NoCommit" -ForegroundColor Red
-  exit 1
-}
-# (2b) the proposal's faults (the scope fence included)
-$plan = Get-ChangePlan $proj $Name -ForApply
-if (@($plan.Faults).Count -gt 0) {
-  foreach ($f in $plan.Faults) { Write-Host "  FAULT: $f" -ForegroundColor Red }
-  Write-Host "NOT changed: docs\changes\$Name\proposal.md cannot be applied" -ForegroundColor Red
-  exit 1
-}
-# (2c) a MODIFIED or REMOVED with no Base: line
-foreach ($op in $plan.Operations) {
-  if ($op.BaseIndex -lt 0 -and ($op.Operation -ceq 'MODIFIED' -or $op.Operation -ceq 'REMOVED')) {
-    Write-Host "NOT changed: $($op.Id) has no Base: line - run dad change-impact $Name first" -ForegroundColor Red
-    exit 1
-  }
-}
-# (2d) the design must be LOCKED (R51; a DRAFT design is edited through /design)
-$lockState = Get-ChangeDesignLock $plan.DesignLines
-if ($lockState.Index -lt 0) {
-  Write-Host (Get-ChangeNotLockedMessage $plan.Proposal.Design $lockState) -ForegroundColor Red
-  exit 1
-}
+# (2b) every other refusal, one function: git, the proposal's faults, the lock, Base:, a stale Base:, Status:,
+# the archive folder, an uncommitted design - ALL causes listed, then exit 1
+$ref = Get-ChangeApplyRefusals $proj $Name (Get-Date -Format 'yyyy-MM-dd')
+if (@($ref.Causes).Count -gt 0) { Write-ChangeRefusals $ref.Causes; exit 1 }
+$plan = $ref.Plan
 
 # (3) the console check, as in source-tier.ps1
 $designName = $plan.Proposal.Design
