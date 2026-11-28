@@ -253,6 +253,41 @@ function Get-ChangeLastItemEnd([string[]]$DesignLines) {
   return $end
 }
 
+# T55.3: the index of the last line that is not blank of the LAST '### C<n>:' item of the file (by position; a fenced
+# line is no heading), or -1 when there is none.
+function Get-ChangeLastContractEnd([string[]]$DesignLines) {
+  $lines = @($DesignLines)
+  $fenced = Get-ChangeFenceMask $lines
+  $id = ""
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($fenced[$i]) { continue }
+    if ($lines[$i] -cmatch '^### (C\d+):') { $id = $Matches[1] }
+  }
+  if ($id -ceq "") { return -1 }
+  return (Find-ChangeItem $lines $id).End
+}
+
+# T46.28: the index of the last line that is not blank of a section ('## Requirements' or '## Contracts', found by its
+# exact heading line after TrimEnd; a fenced line is no heading), BEFORE the next '## ' heading or the end of the file;
+# the heading's own index when the section is empty; -1 when the heading is missing.
+function Get-ChangeSectionEnd([string[]]$DesignLines, [string]$Heading) {
+  $lines = @($DesignLines)
+  $fenced = Get-ChangeFenceMask $lines
+  $h = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($fenced[$i]) { continue }
+    if ($lines[$i].TrimEnd() -ceq $Heading) { $h = $i; break }
+  }
+  if ($h -lt 0) { return -1 }
+  $end = $lines.Count - 1
+  for ($j = $h + 1; $j -lt $lines.Count; $j++) {
+    if ($fenced[$j]) { continue }
+    if ($lines[$j] -match '^## ') { $end = $j - 1; break }
+  }
+  while ($end -gt $h -and [string]::IsNullOrWhiteSpace($lines[$end])) { $end-- }
+  return $end
+}
+
 # R50 tombstone test, keyed by the id's kind: is the item's FIRST line the one-line mark a REMOVED left?
 function Test-ChangeTombstone([string[]]$ItemLines, [string]$Id) {
   $il = @($ItemLines)
@@ -346,6 +381,12 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
       if ($verb -ceq "ADDED") {
         if ($null -ne $item -and $tomb) { $faults += "$id was removed; an id is never reused" }
         elseif ($null -ne $item) { $faults += "$id is already in use in $($prop.Design) - an ADDED needs a free id" }
+        elseif ($id -cmatch '^R\d+$' -and (Get-ChangeLastItemEnd $plan.DesignLines) -lt 0 -and (Get-ChangeSectionEnd $plan.DesignLines '## Requirements') -lt 0) {
+          $faults += "${id}: $($prop.Design) has no ## Requirements section - an ADDED requirement goes under it"
+        }
+        elseif ($id -cmatch '^C\d+$' -and (Get-ChangeLastContractEnd $plan.DesignLines) -lt 0 -and (Get-ChangeSectionEnd $plan.DesignLines '## Contracts') -lt 0) {
+          $faults += "${id}: $($prop.Design) has no ## Contracts section - an ADDED contract goes under it"
+        }
         elseif ($id -cmatch '^(C\d+)[a-z]$') {
           # a lettered id needs a parent C<n> that exists and is not a tombstone
           $par = $Matches[1]

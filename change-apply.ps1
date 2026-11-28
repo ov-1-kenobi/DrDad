@@ -186,20 +186,6 @@ function Get-ChangeContractNewLines($op, [string]$Heading, [string]$Name, [strin
   return $out
 }
 
-# T55.3: the index of the last line that is not blank of the LAST '### C<n>:' item of the file (by position; a fenced
-# line is no heading), or -1 when there is none.
-function Get-ChangeLastContractEnd([string[]]$DesignLines) {
-  $lines = @($DesignLines)
-  $fenced = Get-ChangeFenceMask $lines
-  $id = ""
-  for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($fenced[$i]) { continue }
-    if ($lines[$i] -cmatch '^### (C\d+):') { $id = $Matches[1] }
-  }
-  if ($id -ceq "") { return -1 }
-  return (Find-ChangeItem $lines $id).End
-}
-
 # Steps (5)-(11). Returns 0, or 1 after naming the failed step; the caller undoes.
 function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [string]$date, [string]$archiveDir, [string]$archiveTo, [string]$exe) {
   $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -246,7 +232,9 @@ function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [st
       if ($isContract -and $op.Operation -ceq 'ADDED' -and $op.Id -cmatch '^C\d+$') {
         # T55.3: an ADDED C<n> goes after the last line that is not blank of the LAST '### C' item (by position).
         $at = Get-ChangeLastContractEnd $lines
-        if ($at -lt 0) { throw "$($op.Id): the design has no contract to insert after" }
+        # T46.28: a design with no '### C' item takes it as the first item, at the end of the ## Contracts section.
+        if ($at -lt 0) { $at = Get-ChangeSectionEnd $lines '## Contracts' }
+        if ($at -lt 0) { throw "$($op.Id): the design has no ## Contracts section" }
         $start = $at + 1; $endIdx = $at
       } elseif ($isContract -and $op.Operation -ceq 'ADDED') {
         # C7: an ADDED C<n><letter> goes DIRECTLY after the parent's last line that is not blank, no blank before it.
@@ -256,7 +244,9 @@ function Invoke-ChangeApplyWrites([string]$ProjectDir, [string]$Name, $plan, [st
         $start = $pItem.End + 1; $endIdx = $pItem.End
       } elseif ($op.Operation -ceq 'ADDED') {
         $at = Get-ChangeLastItemEnd $lines
-        if ($at -lt 0) { throw "$($op.Id): the design has no requirement item to insert after" }
+        # T46.28: a design with no requirement item takes it as the first item, at the end of the ## Requirements section.
+        if ($at -lt 0) { $at = Get-ChangeSectionEnd $lines '## Requirements' }
+        if ($at -lt 0) { throw "$($op.Id): the design has no ## Requirements section" }
         $start = $at + 1; $endIdx = $at
       } else {
         $item = Find-ChangeItem $lines $op.Id

@@ -16878,6 +16878,87 @@ Test-Case "T46.27 (d): an unclosed fence in ## Why is refused as 'unclosed fence
   } finally { Remove-Sandbox $sb }
 }
 
+# T46.28: an ADDED R<n> or C<n> into a design with no item of its kind is the first item of its section.
+# A fixture whose design is the given lines (LF), committed, with the proposal export-json holding the given operation lines.
+function New-T4628Fixture([string]$sb, [string[]]$designLines, [string[]]$ops) {
+  $p = New-ChangeFixture $sb
+  Set-ChangeDesignLines $p $designLines "`n"
+  Set-ChangeProposal $p "export-json" $ops
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  & git -C $p add -A 2>$null; & git -C $p -c user.name=t -c user.email=t@t commit -q -m t4628 2>$null
+  $ErrorActionPreference = $prev
+  return $p
+}
+# change-impact, then the seam apply (ONE commit); returns the design text.
+function Invoke-T4628Apply([string]$p) {
+  $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+  $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+  $s = Invoke-ChangeApplySeam $p "export-json"
+  Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+  Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq ($count0 + 1)) "the apply did not make exactly ONE commit"
+  return [System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md"))
+}
+Test-Case "T46.28 (a): an ADDED R1 into a design whose ## Requirements holds no item is its first item" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $head = @('# Design', 'Status: LOCKED', '', '## Requirements', 'Requirements go below, one bullet each.', '', '')
+    $tail = @('## Out of scope', 'Nothing.')
+    $p = New-T4628Fixture $sb ($head + $tail) @('### ADDED R1', '- [ ] R1: **Export.** The tool exports CSV.')
+    $got = Invoke-T4628Apply $p
+    $want = (@('# Design', 'Status: LOCKED', '', '## Requirements', 'Requirements go below, one bullet each.', '- [ ] R1: **Export.** The tool exports CSV.', "      Added $today (human), change export-json.", '', '## Out of scope', 'Nothing.') -join "`n") + "`n"
+    Assert ($got -ceq $want) "the design is not the expected text:`n$got"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+Test-Case "T46.28 (b): an ADDED C1 into a design whose ## Contracts holds no ### C item is its first item" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $f4 = ('`' * 4)
+    $p = New-T4628Fixture $sb @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '', '## Contracts', '', '## Out of scope', 'Nothing.') @('### ADDED C1', $f4, '### C1: Export file', '- **Decision:** one file per table.', $f4)
+    $got = Invoke-T4628Apply $p
+    $want = (@('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '', '## Contracts', '### C1: Export file', "- Added $today (human), change export-json.", '- **Decision:** one file per table.', '', '## Out of scope', 'Nothing.') -join "`n") + "`n"
+    Assert ($got -ceq $want) "the design is not the expected text:`n$got"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+Test-Case "T46.28 (c): an ADDED R1 into a design with no ## Requirements heading (and an ADDED C1 with no ## Contracts heading) is refused before the console check, naming the section, and every file stays byte-identical" {
+  $sb = New-Sandbox; $sb2 = New-Sandbox
+  try {
+    $f4 = ('`' * 4)
+    $cases = @(
+      @{ Sb = $sb; Design = @('# Design', 'Status: LOCKED', '', '## Contracts', '', '## Out of scope', 'Nothing.'); Ops = @('### ADDED R1', '- [ ] R1: **Export.** The tool exports CSV.'); Want = '## Requirements section' },
+      @{ Sb = $sb2; Design = @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '', '## Out of scope', 'Nothing.'); Ops = @('### ADDED C1', $f4, '### C1: Export file', '- **Decision:** one file per table.', $f4); Want = '## Contracts section' }
+    )
+    foreach ($c in $cases) {
+      $p = New-T4628Fixture $c.Sb $c.Design $c.Ops
+      $snap = Get-ChangeSnapshot $p
+      $r = Invoke-ChangeApplyCmd $p "export-json"
+      Assert ($r.Code -ne 0 -and $r.Code -ne 3) "$($c.Want): exit $($r.Code), expected not 0 and not 3:`n$($r.Out)"
+      Assert ($r.Out.Contains($c.Want)) "the output does not name '$($c.Want)':`n$($r.Out)"
+      Assert ((Get-ChangeSnapshot $p) -ceq $snap) "$($c.Want): the refusal changed something"
+      $ri = Invoke-ChangeImpactCmd $p "export-json"
+      Assert ($ri.Code -eq 1) "$($c.Want): change-impact exit $($ri.Code), expected 1:`n$($ri.Out)"
+      Assert (($ri.Out -replace '\s+', ' ').Contains($c.Want)) "change-impact does not name '$($c.Want)':`n$($ri.Out)"
+    }
+  } finally { Remove-Sandbox $sb; Remove-Sandbox $sb2 }
+}
+
 
 # ---------------------------------------------------------------- summary
 if ($Only) {
