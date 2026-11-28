@@ -19,10 +19,172 @@ param(
 )
 . (Join-Path $PSScriptRoot "change-lib.ps1")
 
-# Everything after the answer. T53.3 builds it; here it is a stub.
+# R51 / C7 "Order" step 2: the design must be LOCKED. ONE small function; the body and the seam both call it.
+# Index is the first line matching ^\s*Status:\s*LOCKED\b (-1 when none); Reads is what the first Status: line says.
+function Get-ChangeDesignLock([string[]]$DesignLines) {
+  $idx = -1; $reads = "no Status: line"
+  $lines = @($DesignLines)
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match '^\s*Status:') { $reads = $lines[$i].TrimEnd(); break }
+  }
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match '^\s*Status:\s*LOCKED\b') { $idx = $i; break }
+  }
+  return [pscustomobject]@{ Index = $idx; Reads = $reads }
+}
+function Get-ChangeNotLockedMessage([string]$DesignName, $Lock) {
+  return "NOT changed: $DesignName is not LOCKED (its Status: line reads '$($Lock.Reads)') - a DRAFT design is edited through /design"
+}
+
+# Everything after the owner's yes (C7 "Order" steps 5-11). RETURNS an exit code, never calls exit. Core does the
+# work and returns a code; the wrapper keeps the return value an int even if a command leaks output.
 function Invoke-ChangeApplySteps([string]$ProjectDir, [string]$Name) {
-  Write-Host "not built yet (T53.3)" -ForegroundColor Yellow
-  return 1
+  $res = @(Invoke-ChangeApplyCore $ProjectDir $Name)
+  return [int]$res[$res.Count - 1]
+}
+
+function Invoke-ChangeApplyCore([string]$ProjectDir, [string]$Name) {
+  $ErrorActionPreference = "Continue"
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $date = Get-Date -Format 'yyyy-MM-dd'
+  if (-not (Test-ChangeName $Name)) {
+    Write-Host "NOT changed: '$Name' is not a change name: lowercase kebab-case (a-z, 0-9, single hyphens)" -ForegroundColor Red
+    return 1
+  }
+  $plan = Get-ChangePlan $ProjectDir $Name
+  if (@($plan.Faults).Count -gt 0) {
+    foreach ($f in $plan.Faults) { Write-Host "  FAULT: $f" -ForegroundColor Red }
+    Write-Host "NOT changed: docs\changes\$Name\proposal.md cannot be applied" -ForegroundColor Red
+    return 1
+  }
+  foreach ($op in $plan.Operations) {
+    if ($op.BaseIndex -lt 0 -and ($op.Operation -ceq 'MODIFIED' -or $op.Operation -ceq 'REMOVED')) {
+      Write-Host "NOT changed: $($op.Id) has no Base: line - run dad change-impact $Name first" -ForegroundColor Red
+      return 1
+    }
+  }
+  $lock = Get-ChangeDesignLock $plan.DesignLines
+  if ($lock.Index -lt 0) { Write-Host (Get-ChangeNotLockedMessage $plan.Proposal.Design $lock) -ForegroundColor Red; return 1 }
+  $ids = @($plan.Operations | ForEach-Object { $_.Id })
+  if (@($ids | Sort-Object -Unique).Count -ne $ids.Count) {
+    Write-Host "NOT changed: one id is under two operations" -ForegroundColor Red
+    return 1
+  }
+  if ($plan.Proposal.Status -cne 'PROPOSED') {
+    Write-Host "NOT changed: the proposal's Status: is '$($plan.Proposal.Status)', not PROPOSED" -ForegroundColor Red
+    return 1
+  }
+  $archiveDir = Join-Path $ProjectDir "docs\changes\archive"
+  $archiveTo = Join-Path $archiveDir "$date-$Name"
+  if (Test-Path -LiteralPath $archiveTo) {
+    Write-Host "NOT changed: $archiveTo already exists" -ForegroundColor Red
+    return 1
+  }
+  $rollback = "the roll-back of a failed step is T54.5 (not built yet); look at git status and git diff"
+
+  # (5) WRITE THE DESIGN
+  try {
+    $raw = [System.IO.File]::ReadAllText($plan.DesignPath)
+    $eol = "`n"; if ($raw.Contains("`r`n")) { $eol = "`r`n" }
+    $lines = @($raw -split "`r?`n")
+    $lock = Get-ChangeDesignLock $lines
+    $origStatus = $lines[$lock.Index]
+    $lines[$lock.Index] = ([regex]'LOCKED').Replace($origStatus, 'DRAFT', 1)
+    foreach ($op in @($plan.Operations | Sort-Object { $_.Item.Start } -Descending)) {
+      $text = @($op.Text)
+      $indent = ""
+      if ($text.Count -ge 2 -and -not [string]::IsNullOrWhiteSpace($text[1])) {
+        $indent = [regex]::Match($text[1], '^\s*').Value
+      } else {
+        $indent = " " * ([regex]::Match($text[0], '^\s*[-*]\s*(\[[ x]\]\s*)?').Value.Length)
+      }
+      $stamp = "${indent}Amended $date (human), change $Name."
+      $new = @($text) + @($stamp)
+      $before = @(); if ($op.Item.Start -gt 0) { $before = @($lines[0..($op.Item.Start - 1)]) }
+      $after = @(); if ($op.Item.End + 1 -lt $lines.Count) { $after = @($lines[($op.Item.End + 1)..($lines.Count - 1)]) }
+      $lines = @($before) + $new + @($after)
+    }
+    [System.IO.File]::WriteAllText($plan.DesignPath, ($lines -join $eol), $utf8)
+  } catch {
+    Write-Host "FAILED at step (5) write the design: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    return 1
+  }
+  Write-Host "(5) wrote the design: $($plan.Operations.Count) item(s) replaced, stamped 'Amended $date (human), change $Name.'" -ForegroundColor Cyan
+
+  # (6) LOCK CHECK - the script's own rule, not a copy
+  $lc = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "source-stats.ps1") -ProjectDir $ProjectDir -LockCheck 2>&1 | Out-String)
+  $lcCode = $LASTEXITCODE
+  Write-Host $lc.TrimEnd()
+  if ($lcCode -ne 0) {
+    Write-Host "FAILED at step (6) lock check (exit $lcCode) - the design stays as step (5) wrote it, Status: DRAFT; $rollback" -ForegroundColor Red
+    return 1
+  }
+  Write-Host "(6) lock check passed" -ForegroundColor Cyan
+
+  # (7) RE-LOCK - the original Status: line, byte for byte
+  try {
+    $lines[$lock.Index] = $origStatus
+    [System.IO.File]::WriteAllText($plan.DesignPath, ($lines -join $eol), $utf8)
+  } catch {
+    Write-Host "FAILED at step (7) re-lock: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    return 1
+  }
+  Write-Host "(7) re-locked: '$origStatus'" -ForegroundColor Cyan
+
+  # (8) the proposal's Status:
+  try {
+    $pRaw = [System.IO.File]::ReadAllText($plan.ProposalPath)
+    $pEol = "`n"; if ($pRaw.Contains("`r`n")) { $pEol = "`r`n" }
+    $pLines = @($pRaw -split "`r?`n")
+    $sIdx = -1
+    for ($i = 0; $i -lt $pLines.Count; $i++) { if ($pLines[$i] -match '^Status:\s*PROPOSED\s*$') { $sIdx = $i; break } }
+    if ($sIdx -lt 0) { throw "no 'Status: PROPOSED' line" }
+    $pLines[$sIdx] = "Status: APPLIED $date (human)"
+    [System.IO.File]::WriteAllText($plan.ProposalPath, ($pLines -join $pEol), $utf8)
+  } catch {
+    Write-Host "FAILED at step (8) proposal status: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    return 1
+  }
+  Write-Host "(8) proposal Status: APPLIED $date (human)" -ForegroundColor Cyan
+
+  # (9) MOVE the folder to the archive
+  try {
+    New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
+    Move-Item -LiteralPath (Join-Path $ProjectDir "docs\changes\$Name") -Destination $archiveTo -ErrorAction Stop
+  } catch {
+    Write-Host "FAILED at step (9) archive: $($_.Exception.Message) - $rollback" -ForegroundColor Red
+    return 1
+  }
+  Write-Host "(9) moved docs\changes\$Name to docs\changes\archive\$date-$Name" -ForegroundColor Cyan
+
+  # (10) REINDEX, after the move (the call close-unit makes in its step 3). Never 2>&1 on the exe in PS 5.1.
+  $exe = Join-Path $PSScriptRoot "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path -LiteralPath $exe)) {
+    Write-Host "FAILED at step (10) reindex: local-tools.exe is not built ($exe) - $rollback" -ForegroundColor Red
+    return 1
+  }
+  & $exe --reindex (Join-Path $ProjectDir "docs") | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host "FAILED at step (10) reindex (exit $LASTEXITCODE) - $rollback" -ForegroundColor Red
+    return 1
+  }
+  Write-Host "(10) reindexed docs" -ForegroundColor Cyan
+
+  # (11) ONE COMMIT
+  $what = @($plan.Operations | ForEach-Object { "$($_.Id) $($_.Operation.ToLower())" }) -join ", "
+  & git -C $ProjectDir add -A -- $plan.Proposal.Design docs/changes | Out-Null
+  $addCode = $LASTEXITCODE
+  if ($addCode -eq 0) {
+    & git -C $ProjectDir -c "user.name=DrDad" -c "user.email=drdad@local" commit -q -m "change ${Name}: $what" | Out-Null
+    $addCode = $LASTEXITCODE
+  }
+  if ($addCode -ne 0) {
+    Write-Host "FAILED at step (11) commit (git exit $addCode) - $rollback" -ForegroundColor Red
+    return 1
+  }
+  Write-Host "(11) committed: change ${Name}: $what" -ForegroundColor Cyan
+  Write-Host "Next: /change follow-up $Name"
+  return 0
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }
@@ -60,6 +222,12 @@ foreach ($op in $plan.Operations) {
     Write-Host "NOT changed: $($op.Id) has no Base: line - run dad change-impact $Name first" -ForegroundColor Red
     exit 1
   }
+}
+# (2d) the design must be LOCKED (R51; a DRAFT design is edited through /design)
+$lockState = Get-ChangeDesignLock $plan.DesignLines
+if ($lockState.Index -lt 0) {
+  Write-Host (Get-ChangeNotLockedMessage $plan.Proposal.Design $lockState) -ForegroundColor Red
+  exit 1
 }
 
 # (3) the console check, as in source-tier.ps1

@@ -15404,6 +15404,139 @@ Test-Case "S53 AC2 (dot-source): dot-sourcing change-apply.ps1 defines Invoke-Ch
   Assert ($o -notmatch 'NOT changed|not a change name|FAULT') "the body ran:`n$o"
 }
 
+# ---------------------------------------------------------------- S53: the apply itself (T53.3)
+# The seam (C7 "Test seam"): a CHILD process dot-sources change-apply.ps1 and calls Invoke-ChangeApplySteps - no flag
+# and no environment variable reaches the yes path. Returns Code and Out. Never point it at the kit's own repo.
+function Invoke-ChangeApplySeam([string]$p, [string]$name) {
+  $out = (& powershell -NoProfile -Command ". '$kit\change-apply.ps1'; exit (Invoke-ChangeApplySteps -ProjectDir '$p' -Name '$name')" 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+function Get-ChangeGit([string]$p, [string[]]$gitArgs) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $o = (& git -C $p @gitArgs 2>$null | Out-String)
+  $ErrorActionPreference = $prev
+  return $o.TrimEnd()
+}
+
+Test-Case "S53 AC3 + AC4 [e2e]: the seam writes the amended R2 with ONE stamp, keeps Status: LOCKED, archives the proposal, reindexes and makes one commit by DrDad" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"   # the test-only embedding: no Ollama needed
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $snap = Get-ChangeSnapshot $p
+    $r = Invoke-ChangeApplyCmd $p "export-json"
+    Assert ($r.Code -eq 3) "the real entry point: exit $($r.Code), expected 3 (stops only at the console):`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "the real entry point changed something"
+    $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    $d = @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n")
+    $i = [array]::IndexOf($d, '- [ ] R2: **Export.** The tool exports CSV and JSON.')
+    Assert ($i -ge 0) "the new R2 line is not in the design:`n$($d -join "`n")"
+    Assert ($d[$i + 1] -ceq ("      Amended $today (human), change export-json.")) "the line after R2 is '$($d[$i + 1])'"
+    Assert ($d[$i + 2] -ceq '- [x] R3: **Import.** The tool imports CSV.') "the R3 line is '$($d[$i + 2])'"
+    Assert (@($d | Where-Object { $_ -match 'Amended' }).Count -eq 1) "more than one stamp line"
+    Assert ($d[1] -ceq 'Status: LOCKED') "the Status line is '$($d[1])'"
+    Assert ($s.Out -match '\(6\) lock check passed') "the lock check did not run:`n$($s.Out)"
+    Assert ($s.Out -match '\(10\) reindexed') "the reindex did not run:`n$($s.Out)"
+    $nonBlank = @(($s.Out -split "`r?`n") | Where-Object { $_.Trim() -ne '' })
+    Assert ($nonBlank[$nonBlank.Count - 1].Contains('/change follow-up export-json')) "the last line is '$($nonBlank[$nonBlank.Count - 1])'"
+    Assert (-not (Test-Path (Join-Path $p "docs\changes\export-json"))) "docs\changes\export-json is still there"
+    $arc = Join-Path $p "docs\changes\archive\$today-export-json\proposal.md"
+    Assert (Test-Path $arc) "the archived proposal is missing: $arc"
+    Assert (([System.IO.File]::ReadAllText($arc)) -match "(?m)^Status: APPLIED $today \(human\)\r?$") "the archived proposal does not say APPLIED $today (human)"
+    Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq ($count0 + 1)) "the commit count is not one more than $count0"
+    Assert ((Get-ChangeGit $p @('log', '-1', '--format=%s')) -ceq 'change export-json: R2 modified') "the subject is '$(Get-ChangeGit $p @('log', '-1', '--format=%s'))'"
+    Assert ((Get-ChangeGit $p @('log', '-1', '--format=%an <%ae>')) -ceq 'DrDad <drdad@local>') "the author is '$(Get-ChangeGit $p @('log', '-1', '--format=%an <%ae>'))'"
+    $names = @((Get-ChangeGit $p @('show', '--name-only', '--no-renames', '--format=', 'HEAD')) -split "`r?`n")
+    foreach ($want in @('docs/DESIGN.md', 'docs/changes/export-json/proposal.md', "docs/changes/archive/$today-export-json/proposal.md")) {
+      Assert ($names -contains $want) "the commit does not list $want (lists: $($names -join ', '))"
+    }
+    Assert ((Get-ChangeGit $p @('status', '--porcelain')) -ceq '') "the working tree is not clean:`n$(Get-ChangeGit $p @('status', '--porcelain'))"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S53: a failed lock check stops the apply before the archive and the commit" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $dp = Join-Path $p "docs\DESIGN.md"
+    [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp) + "A cited source [S001].`n"), $utf8)
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $ledger = @("# Sources", "", "| id | tier | fetched | title | url | published | tiered |", "|---|---|---|---|---|---|---|", "| S001 | unknown | $today | the spec | https://example.org/a | $today | |")
+    [System.IO.File]::WriteAllText((Join-Path $p "docs\SOURCES.md"), (($ledger -join "`n") + "`n"), $utf8)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & git -C $p add -A 2>$null; & git -C $p -c user.name=t -c user.email=t@t commit -q -m ledger 2>$null
+    $ErrorActionPreference = $prev
+    $count0 = [int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD'))
+    $s = Invoke-ChangeApplySeam $p "export-json"
+    Assert ($s.Code -ne 0) "seam: exit $($s.Code), expected non-zero:`n$($s.Out)"
+    Assert ($s.Out -match 'DO NOT LOCK') "the output has no DO NOT LOCK:`n$($s.Out)"
+    Assert (-not (Test-Path (Join-Path $p "docs\changes\archive"))) "docs\changes\archive exists"
+    Assert ([int](Get-ChangeGit $p @('rev-list', '--count', 'HEAD')) -eq $count0) "a commit was made"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S53: a design that is not LOCKED is refused before the console check (a DRAFT one and one with no Status: line)" {
+  $sb = New-Sandbox
+  try {
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $variants = @(
+      @{ what = "draft";     edit = { param($t) $t.Replace('Status: LOCKED', 'Status: DRAFT') }; reads = "Status: DRAFT" },
+      @{ what = "no_status"; edit = { param($t) $t.Replace("Status: LOCKED`n", '') };            reads = "no Status: line" }
+    )
+    $seamPlaces = @()
+    foreach ($v in $variants) {
+      $p = New-ChangeFixture (Join-Path $sb $v.what)
+      $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "$($v.what): change-impact: exit $($r.Code):`n$($r.Out)"
+      $dp = Join-Path $p "docs\DESIGN.md"
+      [System.IO.File]::WriteAllText($dp, (& $v.edit ([System.IO.File]::ReadAllText($dp))), $utf8)
+      $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+      & git -C $p -c user.name=t -c user.email=t@t commit -q -am draft 2>$null
+      $ErrorActionPreference = $prev
+      $snap = Get-ChangeSnapshot $p
+      $r = Invoke-ChangeApplyCmd $p "export-json"
+      Assert ($r.Code -ne 0 -and $r.Code -ne 3) "$($v.what), cmd.exe: exit $($r.Code), expected non-zero and not 3:`n$($r.Out)"
+      foreach ($w in @('NOT changed', 'not LOCKED', '/design', $v.reads)) { Assert ($r.Out.Contains($w)) "$($v.what), cmd.exe: the output lacks '$w':`n$($r.Out)" }
+      Assert ((Get-ChangeSnapshot $p) -ceq $snap) "$($v.what), cmd.exe: something changed"
+      $o = ('y' | & "$kit\dad.cmd" change-apply export-json -ProjectDir $p 2>&1 | Out-String) -replace '\s+', ' '
+      Assert ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3) "$($v.what), PowerShell: exit $LASTEXITCODE, expected non-zero and not 3:`n$o"
+      foreach ($w in @('NOT changed', 'not LOCKED', '/design')) { Assert ($o.Contains($w)) "$($v.what), PowerShell: the output lacks '$w':`n$o" }
+      Assert ((Get-ChangeSnapshot $p) -ceq $snap) "$($v.what), PowerShell: something changed"
+      $seamPlaces += ,@($p, $snap)
+    }
+    # the seam itself refuses the same way (it needs no built server to do so, but the case is held to the same guard as its siblings)
+    if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    foreach ($sp in $seamPlaces) {
+      $s = Invoke-ChangeApplySeam $sp[0] "export-json"
+      Assert ($s.Code -ne 0) "seam: exit $($s.Code), expected non-zero:`n$($s.Out)"
+      Assert (($s.Out -match 'not LOCKED') -and ($s.Out -match 'NOT changed')) "seam: wrong text:`n$($s.Out)"
+      Assert ((Get-ChangeSnapshot $sp[0]) -ceq $sp[1]) "seam: something changed"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

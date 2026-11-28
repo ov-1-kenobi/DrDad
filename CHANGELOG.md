@@ -139,7 +139,19 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   proposal is the only file it writes.
 - `change-lib.ps1` is the one home of the name check, the base hash, the item boundary finder, the proposal
   parser and the Impact lines; `change-apply` (T53.2) and `doc-stats` will dot-source it.
-- This entry is completed by T53.3.
+- `dad change-apply <name>` (T53.2, T53.3) applies a validated proposal to the design, in the owner's
+  terminal only. It refuses first and asks last: a bad name (exit 2), a project that is not a git repository,
+  a fault in the proposal, a MODIFIED with no `Base:` line and a design whose `Status:` is not LOCKED all exit
+  1 with `NOT changed` and their cause, before the console check; input that is not a console exits 3. On
+  the owner's yes one function, `Invoke-ChangeApplySteps`, does seven steps and prints a line for each: it
+  writes the amended item and one stamp line (`Amended <date> (human), change <name>.`), runs
+  `source-stats -LockCheck`, puts the original `Status:` line back byte for byte, rewrites the proposal's
+  status to `APPLIED <date> (human)`, moves the folder to `docs/changes/archive/<date>-<name>/`, reindexes,
+  and makes ONE commit `change <name>: R2 modified` as `DrDad <drdad@local>`. A failing step stops the run and
+  names itself; the roll-back of a failed step is T54.5. This version applies MODIFIED requirements only.
+- Measured for T53.3: 3 cases added (14 `Test-Case` definitions with S53 in the name, 11 before); the
+  filtered run of the S53 and static cases ran 35 of 417 and printed `35 passed, 0 failed, 0 skipped`
+  (3 failed against the stub first). The story close runs the full suite.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 
