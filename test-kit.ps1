@@ -16531,20 +16531,107 @@ Test-Case "S55 AC8: a second MODIFIED of C1b hashes the stamp of the first, and 
   }
 }
 
-Test-Case "S55 AC1 (apply refusal): a REMOVED of a whole ### C1 that has sub-contracts is refused before the console check, 'not applied by this version yet', and changes nothing" {
+# T55.3: a contract fixture with the proposal json-lines written, change-impact run, and the seam apply done (exit 0).
+# Returns the project dir; the caller removes the sandbox.
+function New-S55AppliedFixture([string]$sb, [string[]]$ops) {
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-ChangeFixture $sb -Contracts
+    Set-S55Proposal $p $ops
+    $r = Invoke-ChangeImpactCmd $p "json-lines"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $s = Invoke-ChangeApplySeam $p "json-lines"; Assert ($s.Code -eq 0) "seam: exit $($s.Code), expected 0:`n$($s.Out)"
+    return $p
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+  }
+}
+function Get-S55DesignLines([string]$p) { return @([System.IO.File]::ReadAllText((Join-Path $p "docs\DESIGN.md")) -split "`r?`n") }
+
+Test-Case "S55 AC2 (apply): a MODIFIED of a whole ### C1 replaces the item with the fence's content, ONE Amended stamp under ### C1 and none under #### C1a or #### C1b, one blank line before ### C2" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
   $sb = New-Sandbox
   try {
-    $p = New-ChangeFixture $sb -Contracts
-    Set-S55Proposal $p @('### REMOVED C1', 'Reason: a.', 'Migration: b.')
-    $r = Invoke-ChangeImpactCmd $p "json-lines"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
-    $snap = Get-ChangeSnapshot $p; $prop = Get-ChangeFileB64 $p $s55Rel
-    $r = Invoke-ChangeApplyCmd $p "json-lines"
-    Assert (($r.Code -ne 0) -and ($r.Code -ne 3)) "exit $($r.Code), expected non-zero and not 3:`n$($r.Out)"
-    Assert ($r.Out -match 'not applied by this version yet') "the cause is not named:`n$($r.Out)"
-    Assert ($r.Out -match 'NOT changed') "no 'NOT changed':`n$($r.Out)"
-    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "something changed"
-    Assert ((Get-ChangeFileB64 $p $s55Rel) -ceq $prop) "the json-lines proposal changed"
+    $f4 = ('`' * 4)
+    $new = @('### C1: Export file', '- **Decision:** one file per table, gzip.', '#### C1a: CSV dialect', '- Amended 2026-11-01 (human), change old-one.', '- **Decision:** semicolon, LF.', '#### C1b: JSON shape', '- Amended 2026-11-02 (human), change old-two.', '- **Decision:** one array of objects.')
+    $p = New-S55AppliedFixture $sb (@('### MODIFIED C1', $f4) + $new + @($f4))
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $d = Get-S55DesignLines $p
+    $a = [array]::IndexOf($d, '### C1: Export file'); $c2 = [array]::IndexOf($d, '### C2: Import file')
+    Assert ($a -ge 0 -and $c2 -gt $a) "C1 or C2 is gone"
+    $want = @('### C1: Export file', "- Amended $today (human), change json-lines.", '- **Decision:** one file per table, gzip.', '#### C1a: CSV dialect', '- **Decision:** semicolon, LF.', '#### C1b: JSON shape', '- **Decision:** one array of objects.', '')
+    $got = @($d[$a..($c2 - 1)])
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "C1 is:`n$($got -join "`n")`nwanted:`n$($want -join "`n")"
+    Assert (@($d | Where-Object { $_ -match 'Amended' }).Count -eq 1) "more than one line holds Amended"
   } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 AC3: a REMOVED of a whole ### C1 leaves the heading over ONE line naming C1a and C1b; an ADDED C1, C1a, C1d (and, after json-lines, C2 and C2a) is refused naming the id, nothing written" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox; $sb2 = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $f4 = ('`' * 4)
+    $p = New-S55AppliedFixture $sb @('### REMOVED C1', 'Reason: importing moved to a separate tool.', 'Migration: use csv2db.')
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $d = Get-S55DesignLines $p
+    $a = [array]::IndexOf($d, '### C1: Export file'); $c2 = [array]::IndexOf($d, '### C2: Import file')
+    Assert ($a -ge 0 -and $c2 -gt $a) "C1 or C2 is gone"
+    $want = @('### C1: Export file', "- REMOVED $today (human), change json-lines, with C1a, C1b: importing moved to a separate tool. Migration: use csv2db.", '')
+    $got = @($d[$a..($c2 - 1)])
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "C1 is:`n$($got -join "`n")"
+    Assert (@($d | Where-Object { $_ -match '^#### C1[ab]:' }).Count -eq 0) "a sub-contract heading is left"
+    foreach ($id in @('C1', 'C1a', 'C1d')) {
+      $body = @('### ADDED ' + $id, $f4, ($(if ($id -ceq 'C1') { '### ' } else { '#### ' }) + $id + ': New'), '- **Decision:** x.', $f4)
+      Assert-S55Refused $p "ADDED $id" $body @($id)
+    }
+    $p2 = New-S55AppliedFixture $sb2 (Get-S55JsonLinesOps)
+    foreach ($id in @('C2', 'C2a')) {
+      $body = @('### ADDED ' + $id, $f4, ($(if ($id -ceq 'C2') { '### ' } else { '#### ' }) + $id + ': New'), '- **Decision:** x.', $f4)
+      Assert-S55Refused $p2 "ADDED $id" $body @($id)
+    }
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb; Remove-Sandbox $sb2
+  }
+}
+
+Test-Case "S55 AC4: an ADDED C4 goes directly after C3's closing fence with its Added stamp under the heading; an ADDED C3a after C3's body; an ADDED C6 applies; an ADDED C9a is refused (no parent)" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox; $sb2 = New-Sandbox; $sb3 = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $f3 = ('`' * 3); $f4 = ('`' * 4)
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $p = New-S55AppliedFixture $sb @('### ADDED C4', $f4, '### C4: Logging', '- **Decision:** stderr.', $f4)
+    $d = Get-S55DesignLines $p
+    $c4 = [array]::IndexOf($d, '### C4: Logging')
+    Assert ($c4 -gt 0) "C4 is missing"
+    Assert ($d[$c4 - 1] -ceq $f3 -and $d[$c4 - 2] -ceq '- [x] R2: not a requirement') "C4 does not stand directly after C3's closing fence: '$($d[$c4 - 1])'"
+    Assert ($d[$c4 + 1] -ceq "- Added $today (human), change json-lines.") "under the heading: '$($d[$c4 + 1])'"
+    Assert ($d[$c4 + 2] -ceq '- **Decision:** stderr.') "the body: '$($d[$c4 + 2])'"
+    $p2 = New-S55AppliedFixture $sb2 @('### ADDED C3a', $f4, '#### C3a: Sample shape', '- **Decision:** one line.', $f4)
+    $d = Get-S55DesignLines $p2
+    $c3a = [array]::IndexOf($d, '#### C3a: Sample shape')
+    Assert ($c3a -gt 0) "C3a is missing"
+    Assert ($d[$c3a - 1] -ceq $f3 -and $d[$c3a - 2] -ceq '- [x] R2: not a requirement') "C3a does not stand directly after C3's fenced block: '$($d[$c3a - 1])'"
+    Assert ($d[$c3a + 1] -ceq "- Added $today (human), change json-lines.") "under C3a's heading: '$($d[$c3a + 1])'"
+    $p3 = New-S55AppliedFixture $sb3 @('### ADDED C6', $f4, '### C6: Retries', '- **Decision:** three.', $f4)
+    $d = Get-S55DesignLines $p3
+    Assert ($d -contains '### C6: Retries') "C6 is missing"
+    Assert-S55Refused $p3 "ADDED C9a" @('### ADDED C9a', $f4, '#### C9a: Orphan', '- **Decision:** x.', $f4) @('C9a')
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb; Remove-Sandbox $sb2; Remove-Sandbox $sb3
+  }
 }
 
 # ---------------------------------------------------------------- summary
