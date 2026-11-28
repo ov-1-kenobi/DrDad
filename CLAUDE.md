@@ -93,6 +93,10 @@ run the full suite once for it.
 
 Add a `Test-Case` for any bug you fix here - that is how this gate stays useful.
 
+**A new Test-Case that passes on its first run proves nothing yet** (retro of 2026-11-28, approved by the
+owner): the dev or qa report shows it FAILING against a seeded defect (restored afterwards) before the unit
+closes. Seen on S58 AC4, S58 AC14, T58.4, T54.4 and T55.4, where qa had to seed each case to learn it could fail.
+
 ## Conventions (do NOT break these)
 - **Keep ALL kit text ASCII** (`.ps1`, `.cmd`, `.md`, `.json`): no em-dashes (use `-`), arrows (use `->`),
   or smart quotes. PS 5.1 misparses non-ASCII in scripts, and command/agent descriptions get mangled when
