@@ -30,6 +30,7 @@ after editing the table re-run `install.cmd`.
 | `/design [topic]`   | **Design-first**: stack FIRST, then requirements + epics + **contracts** (architect-agent pins formats/semantics with worked examples; `contracts` arg = just that step); NO stories/code; offers to LOCK | **oss**; **quality** for contracts | plan before building |
 | `/stories [arg]`    | Manage **STORIES.md**: expand epics into stories, normalize/dedupe, `migrate` old in-doc stories out | **oss**/quality | build the story backlog |
 | `/taskmap [story]` | Shard **STORIES.md** -> dependency-ordered bite-sized **task map** (`docs/TASKS.md`), reindex | **quality** | after /stories, before /build or /spec |
+| `/change <summary>` | Change a LOCKED design without unlocking it: writes a proposal `docs/changes/<name>/proposal.md` (only that file); then `dad change-impact`, and the owner applies it | **oss**/quality | a requirement or contract of the LOCKED design must change |
 | `/proto [idea]`    | Build-as-you-go greybox + document decisions                | **dev**         | firing from the hip           |
 | `/spec [item]`     | Implement the **LOCKED** design (works a task/story)        | **dev**         | spec is ready, build it       |
 | `/build [scope]`   | Per task: **dev -> qa -> `close-unit.ps1`**. Per story: **grade -> hygiene**. Scripted close-out (tick/roll-up/reindex/commit/verify) | **coder**/**quality** | hands-off build+test |
@@ -72,6 +73,8 @@ with `/audit status`.
 - `Status: LOCKED` -> `/spec` and `/build` implement it; the doc is read-only.
 - **Flipping it:** `/design` and `/proto` set LOCKED (when ready) or unlock to DRAFT (to edit) **on your
   confirmation** - they edit the header for you. You don't have to hand-edit it.
+- **Changing a LOCKED design:** `/change` writes a proposal under `docs/changes/` (active proposals; applied
+  ones move to `docs/changes/archive/`) and the design stays LOCKED; the owner applies it (see the Utility table).
 
 ## MCP tools (the `local-tools` server = document search, NOT build/test)
 | Tool                       | Does                                              |
@@ -107,6 +110,8 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `doc-stats.cmd -HumanGates`                    | every open task only a human can do, as one checklist (and the WIP limit: `- Human-gate WIP limit: N` in CLAUDE.md - an upgrade adds it at 10 when the project has none; write `off` instead of a number to decline) |
 | `grade-trends.cmd [-RecordRetro -Note "..."]`  | grade trends + suggestions recurring on 3+ cards; `-RecordRetro` is the last step of /retro |
 | `dad-doctor.cmd -PrunePermissions`             | list broad and one-off allow rules, ask, back up, remove (refuses when not at a console) |
+| `dad change-impact <name>`                     | validate `docs/changes/<name>/proposal.md`; writes its `Base:` lines and Impact block |
+| `dad change-apply <name>`                      | the OWNER, at a console: applies the proposal, re-locks, archives, one commit - all or nothing; no flag skips the question |
 | `test-kit.cmd [-Only <regex>]`                 | run the kit's own test suite - the validation gate after any kit change; `-Only <regex>` runs just the cases whose name matches |
 | `dad proto-check -Title "<topic>"`             | the one check a `/proto` pass ends on: build, then `Fast test:` (else `Test:`), commit `proto: <topic>`. Green = build and tests ran; yellow = the tests exited clean with no test count, or the project has no test command; it still commits and says so; red = nothing committed |
 | `dad-guard.cmd -Check` / `-Ack`             | stop guard: would a turn be blocked for unverified code? / accept it anyway |

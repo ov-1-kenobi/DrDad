@@ -244,6 +244,12 @@ has to build against the contract. A `/proto` pass that changed code ends with `
 test, commit on green; a red check commits nothing), and for a command-line tool it starts by asking about
 its conventions (`--help`, exit codes, stdout/stderr, argument style).
 
+Once the design is LOCKED, a change to a requirement or a contract does not unlock it: `/change <summary>`
+writes a proposal under `docs/changes/` (active proposals; an applied one moves to `docs/changes/archive/`)
+and the design stays LOCKED. `dad change-impact <name>` validates the proposal and writes its `Base:` lines
+and its Impact block; `dad change-apply <name>` is the owner's, run at a console (an agent cannot run it,
+and there is no flag to skip the question): all or nothing, and one commit.
+
 Full manual: **[docs/GUIDE.md](docs/GUIDE.md)**. Every subcommand: run `dad` with no arguments.
 
 ---

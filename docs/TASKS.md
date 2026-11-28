@@ -1323,7 +1323,7 @@ then S59, S60, S61, S62, S63, S64, S65 (0.64.0); S37 and the rest of S46 after t
 - **Refs:** Story S56 Behavior bullets 1-3, AC1, AC2, AC3, AC5 and Dev notes; DESIGN R49, R51, contract C7 ("Format", "Name"); `global/commands/design.md` (the frontmatter shape); `uninstall.ps1` (`$commands`).
 - **Context:** a command file is prose for a model: the suite can hold its anchors, its skeleton and the inventory - not that a model obeys it. R49: "`/change <summary>` writes `docs/changes/<name>/proposal.md` in the format of C7 - why, the delta to requirements and contracts, the impact - and touches nothing else". The after-apply half, `/change follow-up <name>`, is T57.5 and adds a section to this file - leave room for it, do not write it here. The fenced contract form is validated since T55.1; this task needs only the requirement path. Safety: the sandboxed install and uninstall go through the existing sandbox helpers ONLY - never run `install.ps1` or `uninstall.ps1` against the real profile; fixtures in a sandbox under `%TEMP%`; do not edit `docs/DESIGN.md`; PowerShell 5.1 (no ternary, `?.`, `??`, `&&`); ASCII only.
 
-### [ ] T56.2 - `dad` usage, README, GUIDE and CHEATSHEET say what `/change`, `dad change-impact`, `dad change-apply` and `docs/changes/` are for   (Story S56)
+### [x] T56.2 - `dad` usage, README, GUIDE and CHEATSHEET say what `/change`, `dad change-impact`, `dad change-apply` and `docs/changes/` are for   (Story S56)
 - **Goal:** someone who needs to change a LOCKED design finds the command and the two subcommands in every document that lists commands. Story S56 AC4.
 - **Touches:** `dad.cmd` (usage text only), `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `test-kit.ps1`.
 - **Do:**

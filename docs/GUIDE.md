@@ -300,6 +300,13 @@ codes, stdout/stderr, argument style).
 
 The design is split by lifecycle: **DESIGN.md/TEDD.md** (contract - requirements/epics/stack, the only lockable doc) | **STORIES.md** (backlog) | **TASKS.md** (task map).
 Lock/unlock: `/design` and `/proto` flip DESIGN `Status:` DRAFT <-> LOCKED **on your confirmation**. STORIES/TASKS stay editable even while DESIGN is LOCKED; never `/spec` a DRAFT DESIGN.
+Changing a LOCKED design: `/change <summary>` writes a proposal, `docs/changes/<name>/proposal.md` (the design
+stays LOCKED; `/build` goes on meanwhile). `dad change-impact <name>` validates it and writes its `Base:` lines
+and its Impact block (the ids affected, the stories and tasks that cite them, the DONE work to review).
+`dad change-apply <name>` is the OWNER's: run at a console, it applies the proposal, re-locks, archives it and
+makes one commit - all or nothing. It refuses to run from an agent's shell, there is no flag to skip its
+question, and it is refused while anything under `docs/changes` is staged in git. `docs/changes/` holds the
+active proposals; an applied one moves to `docs/changes/archive/`.
 Pipeline: `/scaffold` (DRAFT DESIGN) -> `/design` -> `/stories` -> (optional) `/taskmap` -> lock DESIGN -> `/spec` or `/build`.
 Tip: `/design` and `/stories` on `use-model.cmd oss`; `use-quality.cmd` (in Local: Next, the Local recommendation for `/build`) for `/taskmap`, hands-off `/build`, hard `/spec`; `use-model.cmd dev` (in Local: Devstral) for fast `/proto` and iteration.
 

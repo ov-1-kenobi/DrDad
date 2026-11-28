@@ -112,6 +112,10 @@ echo     dad free-locks                clear a build lock a left-over app proces
 echo     dad tidy [-Fix]              list/clear project-root junk + empty _tmp\ scratch
 echo     dad api-surface -Lookup Type  real signatures from the compiled assembly
 echo.
+echo   Changing a LOCKED design (a proposal; /change writes it):
+echo     dad change-impact ^<name^>      validate docs\changes\^<name^>\proposal.md; write its Base: lines and Impact block
+echo     dad change-apply ^<name^>       the OWNER runs it at a console: applies the proposal, re-locks, archives, one commit
+echo.
 echo   Project lifecycle:
 echo     dad new-project general [dir] scaffold (the KIND is required and comes first)
 echo     dad upgrade-project [dir]     retrofit an existing project to this kit

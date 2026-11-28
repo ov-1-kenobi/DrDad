@@ -17143,6 +17143,56 @@ Test-Case "S56 AC3 [e2e]: the skeleton in change.md, filled for the S53 fixture,
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S56 AC4 (usage): 'dad' with no arguments lists dad change-impact and dad change-apply, the second with the words owner and console" {
+  $dadCmd = Join-Path $kit "dad.cmd"
+  $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)
+  $lines = @($u -split "\r?\n")
+  $imp = @($lines | Where-Object { $_ -match '^\s+dad change-impact ' })
+  $app = @($lines | Where-Object { $_ -match '^\s+dad change-apply ' })
+  Assert ($imp.Count -eq 1) "the usage has $($imp.Count) line(s) for 'dad change-impact', want 1:`n$u"
+  Assert ($app.Count -eq 1) "the usage has $($app.Count) line(s) for 'dad change-apply', want 1:`n$u"
+  Assert ($app[0] -cmatch '\bOWNER\b|\bowner\b' -and $app[0] -match '\bconsole\b') "the 'dad change-apply' line does not say that the owner runs it at a console: $($app[0])"
+  Assert ($imp[0] -match '<name>' -and $app[0] -match '<name>') "an escaped ^< ^> did not print as < >:`n$($imp[0])`n$($app[0])"
+  # the existing usage assertions still hold
+  Assert ($u -cmatch '(?m)^DrDad - one entry point' -and $u -match '(?m)^\s+dad source-tier S12 primary') "the usage lost its banner or an existing line:`n$u"
+}
+
+# What the documents name for S56 AC4. Literal and case-sensitive, whitespace collapsed first (as T46.18);
+# '/change' is matched as a whole word - '/changes' (as in docs/changes/) does not name the command.
+function Get-ChangeDocMissing {
+  param([string]$Text)
+  $flat = $Text -replace '\s+', ' '
+  $missing = @()
+  if (-not ($flat -cmatch '/change(?![A-Za-z])')) { $missing += '/change' }
+  foreach ($n in @('dad change-impact', 'dad change-apply', 'docs/changes/')) {
+    if (-not $flat.Contains($n)) { $missing += $n }
+  }
+  $missing
+}
+
+Test-Case "S56 AC4 (documents): README + GUIDE together, and CHEATSHEET alone, name /change, dad change-impact, dad change-apply and docs/changes/" {
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8
+  $guide = Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8
+  $cheat = Get-Content (Join-Path $kit "CHEATSHEET.md") -Raw -Encoding UTF8
+  $m = @(Get-ChangeDocMissing ($readme + "`n" + $guide))
+  Assert ($m.Count -eq 0) ("neither README.md nor docs/GUIDE.md names: " + ($m -join ' | '))
+  $m = @(Get-ChangeDocMissing $cheat)
+  Assert ($m.Count -eq 0) ("CHEATSHEET.md does not name: " + ($m -join ' | '))
+
+  # Seeds
+  $seed = "/change`ndad change-impact`ndad change-apply`ndocs/changes/"
+  $m = @(Get-ChangeDocMissing $seed)
+  Assert ($m.Count -eq 0) ("seed: a text holding all four must pass, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-ChangeDocMissing $seed.Replace('dad change-apply', 'the apply'))
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'dad change-apply')) ("seed: a text without 'dad change-apply' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-ChangeDocMissing $seed.Replace('docs/changes/', 'docs/changes'))
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'docs/changes/')) ("seed: 'docs/changes' without the slash must not count, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-ChangeDocMissing $seed.Replace("/change`n", "/changes`n"))
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq '/change')) ("seed: '/changes' must not count as '/change' (docs/changes/ must not either), got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-ChangeDocMissing $seed.Replace("dad change-impact", "dad change-`n impact"))
+  Assert ($m.Count -eq 1 -and $m[0] -ceq 'dad change-impact') ("seed: a newline is whitespace, 'change-' + newline + 'impact' is not the name 'dad change-impact' - got: [" + ($m -join ' | ') + "]")
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
