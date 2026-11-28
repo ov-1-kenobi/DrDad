@@ -16416,6 +16416,44 @@ Test-Case "S55 (proposal fences): a contract text with no fence, a fence never c
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S55 AC6 (Impact forms): Affected ids run R before C, then by number, then letter; an id is a whole token, so a story citing only C1a does not cover a MODIFIED C1" {
+  $sb = New-Sandbox
+  try {
+    $f4 = ('`' * 4)
+    $p = New-ChangeFixture $sb -Contracts
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText((Join-Path $p "docs\STORIES.md"), ((@('# Stories', '', '### Story S1: export a table   (R2)   <!-- Status: DONE closed:close-unit -->', '', '### Story S2: dialect   (C1a)   <!-- Status: DONE closed:close-unit -->') -join "`n") + "`n"), $utf8)
+    # written in the WRONG order on purpose: C2, C1b, C1, R2
+    Set-S55Proposal $p (@('### MODIFIED C2', $f4) + $s55C2 + @($f4, '', '### MODIFIED C1b', $f4) + $s55C1b + @($f4, '', '### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '### ADDED C10', $f4, '### C10: Tenth', '- **Decision:** x.', $f4))
+    $r = Invoke-ChangeImpactCmd $p "json-lines"
+    Assert ($r.Code -eq 0) "exit $($r.Code), expected 0:`n$($r.Out)"
+    $lines = @([System.IO.File]::ReadAllText((Join-Path $p $s55Rel)) -split "`r?`n")
+    $b = [array]::IndexOf($lines, '<!-- change-impact:begin - written by dad change-impact; do not edit -->')
+    $e = [array]::IndexOf($lines, '<!-- change-impact:end -->')
+    Assert ($b -ge 0 -and $e -gt $b) "markers missing or out of order"
+    $got = @($lines[($b + 1)..($e - 1)])
+    $want = @('Affected ids: R2 (modified), C1b (modified), C2 (modified), C10 (added)', 'Stories citing them: S1 (DONE) cites R2', 'Tasks citing them: none', 'DONE work to review: S1', 'No story covers: C10')
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "Impact lines are:`n$($got -join "`n")"
+    # C1 whole and C1a cited: C1a is not C1 (whole token), and C1 is not C10
+    $q = New-ChangeFixture (Join-Path $sb "whole") -Contracts
+    [System.IO.File]::WriteAllText((Join-Path $q "docs\STORIES.md"), ((@('# Stories', '', '### Story S2: dialect   (C1a)   <!-- Status: DONE closed:close-unit -->') -join "`n") + "`n"), $utf8)
+    Set-S55Proposal $q (@('### MODIFIED C1', $f4) + $s55C1 + @($f4))
+    $r2 = Invoke-ChangeImpactCmd $q "json-lines"
+    Assert ($r2.Code -eq 0) "C1 alone: exit $($r2.Code), expected 0:`n$($r2.Out)"
+    $txt = [System.IO.File]::ReadAllText((Join-Path $q $s55Rel))
+    Assert ($txt.Contains("Affected ids: C1 (modified)`nStories citing them: none`nTasks citing them: none`nDONE work to review: none`nNo story covers: none")) "a story citing C1a was listed as covering C1:`n$txt"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S55 AC7 (sub-contract heading in a fence): an ADDED C1c whose fence begins with another id's #### C1b heading is refused naming C1c, nothing written" {
+  $sb = New-Sandbox
+  try {
+    $f4 = ('`' * 4)
+    $p = New-ChangeFixture $sb -Contracts
+    Assert-S55Refused $p "ADDED C1c with C1b's heading" @('### ADDED C1c', $f4, '#### C1b: Line ending', '- **Decision:** LF.', $f4) @('C1c: the text must begin with the heading of C1c')
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "S55 AC5 (change-impact): C5 exists only inside C3's fence, so a MODIFIED C5 is refused; the fenced R2 line is not the item, so R2 still gets Base: 157297728351" {
   $sb = New-Sandbox
   try {

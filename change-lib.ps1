@@ -43,7 +43,7 @@ function Get-ChangeFenceMask([string[]]$DesignLines) {
   return ,$mask
 }
 
-# C7 "Item boundaries" for a REQUIREMENT id R<n>. Returns @{ Start; End } (0-based line indexes) or $null.
+# C7 "Item boundaries" for a REQUIREMENT id R<n> or a CONTRACT id C<n> / C<n><letter>. Returns @{ Start; End } (0-based line indexes) or $null.
 # A line inside a fenced code block never starts an item and never ends one.
 function Find-ChangeItem([string[]]$DesignLines, [string]$Id) {
   $lines = @($DesignLines)
@@ -113,6 +113,15 @@ function Get-ChangeProposalFences([string[]]$Lines) {
   return [pscustomobject]@{ Mask = $mask; Opener = $opener; Closer = $closer; Unclosed = $unclosed }
 }
 
+# Drops the blank lines at the start and end of a block of lines; returns an array (possibly empty).
+function Remove-ChangeBlankEdges([string[]]$Block) {
+  $b = @($Block)
+  $from = 0; $to = $b.Count - 1
+  while ($from -le $to -and [string]::IsNullOrWhiteSpace($b[$from])) { $from++ }
+  while ($to -ge $from -and [string]::IsNullOrWhiteSpace($b[$to])) { $to-- }
+  if ($to -lt $from) { return ,@() }
+  return ,@($b[$from..$to])
+}
 # C7 "Format": reads a proposal, never writes. Line indexes are 0-based into .Lines.
 function Read-ChangeProposal([string]$Path) {
   $raw = [System.IO.File]::ReadAllText($Path)
@@ -175,15 +184,12 @@ function Read-ChangeProposal([string]$Path) {
               for ($k = $close + 1; $k -lt $j; $k++) { if (-not [string]::IsNullOrWhiteSpace($lines[$k])) { $stray = $lines[$k].TrimEnd(); break } }
               $content = @()
               if ($close - 1 -ge $fenceAt + 1) { $content = @($lines[($fenceAt + 1)..($close - 1)]) }
-              while ($content.Count -gt 0 -and [string]::IsNullOrWhiteSpace($content[0])) { if ($content.Count -eq 1) { $content = @() } else { $content = @($content[1..($content.Count - 1)]) } }
-              while ($content.Count -gt 0 -and [string]::IsNullOrWhiteSpace($content[$content.Count - 1])) { if ($content.Count -eq 1) { $content = @() } else { $content = @($content[0..($content.Count - 2)]) } }
-              $text = $content
+              $text = Remove-ChangeBlankEdges $content
               if ($stray -ne "") { $contentFault = "$opId has a line outside its fence: '$stray' - nothing but blank lines may follow the fence"; $text = @() }
             }
           }
         } else {
-          while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[0])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[1..($text.Count - 1)]) } }
-          while ($text.Count -gt 0 -and [string]::IsNullOrWhiteSpace($text[$text.Count - 1])) { if ($text.Count -eq 1) { $text = @() } else { $text = @($text[0..($text.Count - 2)]) } }
+          $text = Remove-ChangeBlankEdges $text
         }
         $reason = ""; $migration = ""
         if ($opName -ceq 'REMOVED') {
@@ -327,46 +333,44 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
   foreach ($op in $prop.Operations) {
     $item = $null; $hash = ""
     $id = $op.Id; $verb = $op.Operation
-    if ($true) {
-      if (@($prop.Operations | Where-Object { $_.Id -ceq $id }).Count -gt 1 -and (@($ops | Where-Object { $_.Id -ceq $id }).Count -eq 0)) {
-        $faults += "$id appears under two operations - one id, one operation"
-      }
-      $tomb = $false
-      if ($designOk) {
-        $item = Find-ChangeItem $plan.DesignLines $id
-        if ($null -ne $item) { $tomb = (Test-ChangeTombstone @($plan.DesignLines[$item.Start..$item.End]) $id) }
-        if ($verb -ceq "ADDED") {
-          if ($null -ne $item -and $tomb) { $faults += "$id was removed; an id is never reused" }
-          elseif ($null -ne $item) { $faults += "$id is already in use in $($prop.Design) - an ADDED needs a free id" }
-          elseif ($id -cmatch '^(C\d+)[a-z]$') {
-            # a lettered id needs a parent C<n> that exists and is not a tombstone
-            $par = $Matches[1]
-            $pItem = Find-ChangeItem $plan.DesignLines $par
-            if ($null -eq $pItem) { $faults += "${id}: the parent $par does not exist in $($prop.Design) - an ADDED lettered id needs its parent" }
-            elseif (Test-ChangeTombstone @($plan.DesignLines[$pItem.Start..$pItem.End]) $par) { $faults += "${id}: $par was removed; no lettered id under a removed $par is ever free" }
-          }
-          $item = $null
-        } elseif ($null -eq $item) {
-          $faults += "$id is not in $($prop.Design) - a $verb needs an item that exists"
-        } elseif ($tomb) {
-          $faults += "$id was removed; a tombstone is neither modified nor removed"
-        } else {
-          $hash = Get-ChangeBaseHash @($plan.DesignLines[$item.Start..$item.End])
-          if ($op.BaseMalformed) { $faults += "$id has a Base: line that is not 12 lower-case hex digits" }
-          elseif ($op.Base -ne "" -and $op.Base -cne $hash) {
-            $stale += "$id is stale: Base $($op.Base) no longer matches the design ($hash)"
-          }
+    if (@($prop.Operations | Where-Object { $_.Id -ceq $id }).Count -gt 1 -and (@($ops | Where-Object { $_.Id -ceq $id }).Count -eq 0)) {
+      $faults += "$id appears under two operations - one id, one operation"
+    }
+    $tomb = $false
+    if ($designOk) {
+      $item = Find-ChangeItem $plan.DesignLines $id
+      if ($null -ne $item) { $tomb = (Test-ChangeTombstone @($plan.DesignLines[$item.Start..$item.End]) $id) }
+      if ($verb -ceq "ADDED") {
+        if ($null -ne $item -and $tomb) { $faults += "$id was removed; an id is never reused" }
+        elseif ($null -ne $item) { $faults += "$id is already in use in $($prop.Design) - an ADDED needs a free id" }
+        elseif ($id -cmatch '^(C\d+)[a-z]$') {
+          # a lettered id needs a parent C<n> that exists and is not a tombstone
+          $par = $Matches[1]
+          $pItem = Find-ChangeItem $plan.DesignLines $par
+          if ($null -eq $pItem) { $faults += "${id}: the parent $par does not exist in $($prop.Design) - an ADDED lettered id needs its parent" }
+          elseif (Test-ChangeTombstone @($plan.DesignLines[$pItem.Start..$pItem.End]) $par) { $faults += "${id}: $par was removed; no lettered id under a removed $par is ever free" }
+        }
+        $item = $null
+      } elseif ($null -eq $item) {
+        $faults += "$id is not in $($prop.Design) - a $verb needs an item that exists"
+      } elseif ($tomb) {
+        $faults += "$id was removed; a tombstone is neither modified nor removed"
+      } else {
+        $hash = Get-ChangeBaseHash @($plan.DesignLines[$item.Start..$item.End])
+        if ($op.BaseMalformed) { $faults += "$id has a Base: line that is not 12 lower-case hex digits" }
+        elseif ($op.Base -ne "" -and $op.Base -cne $hash) {
+          $stale += "$id is stale: Base $($op.Base) no longer matches the design ($hash)"
         }
       }
-      if ($verb -ceq "REMOVED") {
-        if ($op.Reason -eq "") { $faults += "$id has no Reason: - a REMOVED carries a Reason: line" }
-        if ($op.Migration -eq "") { $faults += "$id has no Migration: - a REMOVED carries a Migration: line" }
-      } else {
-        $what = "item line"; if ((Get-ChangeIdKind $id) -ceq "contract") { $what = "heading" }
-        if ($op.ContentFault -ne "") { $faults += $op.ContentFault }
-        elseif ($op.Text.Count -eq 0) { $faults += "$id has no text - a $verb carries the complete text of the item" }
-        elseif (-not (Test-ChangeTextOwnId $op.Text $id)) { $faults += "${id}: the text must begin with the $what of $id" }
-      }
+    }
+    if ($verb -ceq "REMOVED") {
+      if ($op.Reason -eq "") { $faults += "$id has no Reason: - a REMOVED carries a Reason: line" }
+      if ($op.Migration -eq "") { $faults += "$id has no Migration: - a REMOVED carries a Migration: line" }
+    } else {
+      $what = "item line"; if ((Get-ChangeIdKind $id) -ceq "contract") { $what = "heading" }
+      if ($op.ContentFault -ne "") { $faults += $op.ContentFault }
+      elseif ($op.Text.Count -eq 0) { $faults += "$id has no text - a $verb carries the complete text of the item" }
+      elseif (-not (Test-ChangeTextOwnId $op.Text $id)) { $faults += "${id}: the text must begin with the $what of $id" }
     }
     $ops += [pscustomobject]@{ Operation = $op.Operation; Id = $op.Id; HeadingIndex = $op.HeadingIndex; BaseIndex = $op.BaseIndex; Base = $op.Base; Text = $op.Text; Reason = $op.Reason; Migration = $op.Migration; Item = $item; Hash = $hash }
   }
