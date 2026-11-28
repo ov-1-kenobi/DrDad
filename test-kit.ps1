@@ -14806,6 +14806,105 @@ Test-Case "S58: Set-AgentModelLine / Get-AgentModelLine follow C10's rule (LF, C
   Assert ((Set-AgentModelLine "no frontmatter`n" 'x') -ceq "no frontmatter`n") "a text without frontmatter changed"
 }
 
+# ---- T58.4: a change of mode rewrites or removes the pins; a repeat install changes no byte; global\agents is never written.
+function Get-S58Hashes([string]$SandboxHome) {
+  $h = [ordered]@{}
+  foreach ($i in @(Get-S58Installed $SandboxHome)) { $h[$i.File] = $i.Sha256 }
+  return $h
+}
+function Get-S58RepoHashes {
+  $h = [ordered]@{}
+  foreach ($f in @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File | Sort-Object Name)) { $h[$f.Name] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash }
+  return $h
+}
+function Assert-S58SameHashes($A, $B, [string]$Label) {
+  Assert ($A.Count -eq $B.Count) "$Label : file count $($A.Count) vs $($B.Count)"
+  foreach ($k in $A.Keys) { Assert ($B.Contains($k) -and $A[$k] -ceq $B[$k]) "$Label : $k changed" }
+}
+# $Pinned: $true -> every copy holds exactly one model: line equal to the manifest id of its agent; $false -> none.
+function Assert-S58Pins([string]$SandboxHome, [bool]$Pinned, [string]$Label) {
+  $mf = Get-S58Manifest
+  $inst = @(Get-S58Installed $SandboxHome)
+  Assert ($inst.Count -eq 18) "$Label : $($inst.Count) installed agent copies, want 18"
+  foreach ($i in $inst) {
+    $n = [regex]::Matches($i.Text, '(?m)^model:').Count
+    if (-not $Pinned) { Assert ($n -eq 0) "$Label : $($i.File) holds $n model: line(s), want none"; continue }
+    $alias = [string]$mf.agentModels.($i.Name)
+    $id = [string](@($mf.models | Where-Object { $_.alias -eq $alias })[0].cloud)
+    Assert ($n -eq 1) "$Label : $($i.File) holds $n model: lines, want 1"
+    Assert ((Get-AgentModelLine $i.Text) -ceq $id) "$Label : $($i.File) pinned '$(Get-AgentModelLine $i.Text)', want '$id'"
+  }
+}
+
+Test-Case "S58 AC8 + AC9 + AC10: on one sandbox profile a mode change rewrites or removes the pins, a repeat install changes no byte, global\agents is untouched" {
+  $repoBefore = Get-S58RepoHashes
+  Assert ($repoBefore.Count -eq 18) "S58 AC10: $($repoBefore.Count) repository agent files, want 18"
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $step = {
+      param([string[]]$Flags, [bool]$Pinned, [string]$Label)
+      $o = Invoke-SandboxInstall $h $m $Flags
+      Assert ($script:LastInstallExit -eq 0) "$Label : install exited $($script:LastInstallExit): $o"
+      Assert-S58Pins $h $Pinned $Label
+      return (Get-S58Hashes $h)
+    }
+    $c1 = & $step @('-Cloud') $true 'AC8 Cloud'
+    $c2 = & $step @('-Cloud') $true 'AC9 Cloud again'
+    Assert-S58SameHashes $c1 $c2 'AC9 Cloud again'
+    $l1 = & $step @('-Local') $false 'AC8 Cloud->Local'
+    $l2 = & $step @('-Local') $false 'AC9 Local again'
+    Assert-S58SameHashes $l1 $l2 'AC9 Local again'
+    $c3 = & $step @('-Cloud') $true 'AC8 Local->Cloud'
+    Assert-S58SameHashes $c1 $c3 'AC8 Local->Cloud vs first Cloud'
+    $y1 = & $step @('-Hybrid') $true 'AC8 Cloud->Hybrid'
+    Assert-S58SameHashes $c1 $y1 'AC8 Hybrid vs Cloud (same lines)'
+    $y2 = & $step @('-Hybrid') $true 'AC9 Hybrid again'
+    Assert-S58SameHashes $y1 $y2 'AC9 Hybrid again'
+    $null = & $step @('-Local') $false 'AC8 Hybrid->Local'
+    # no mode switch: read the resolved mode from the output line
+    $o = Invoke-SandboxInstall $h $m @()
+    Assert ($script:LastInstallExit -eq 0) "AC8 no-flag install exited $($script:LastInstallExit): $o"
+    $mm = [regex]::Match($o, '(?m)^\s*MODE: (\w+) - ')
+    Assert $mm.Success "AC8 no-flag install printed no 'MODE: <mode> - ' line: $o"
+    $resolved = $mm.Groups[1].Value
+    Assert-S58Pins $h ($resolved -ne 'Local') "AC8 no-flag install (resolved $resolved)"
+  } finally { Remove-Sandbox $sb }
+  $repoAfter = Get-S58RepoHashes
+  Assert-S58SameHashes $repoBefore $repoAfter 'S58 AC10 global\agents'
+  $script:S58CloudHashes = $c1
+}
+
+Test-Case "S58 AC12: a sandboxed -Cloud -CopilotCli install puts no model: line under .copilot and leaves the Claude copies as a plain -Cloud install does" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $o = Invoke-SandboxInstall $h $m @('-Cloud', '-CopilotCli')
+    Assert ($script:LastInstallExit -eq 0) "S58 AC12 install exited $($script:LastInstallExit): $o"
+    $cp = Join-Path $h ".copilot"
+    Assert (Test-Path $cp) "S58 AC12: no .copilot directory"
+    $mds = @(Get-ChildItem -LiteralPath $cp -Recurse -Filter *.md -File -ErrorAction SilentlyContinue)
+    # the install writes only .copilot\hooks\dad.json; if it ever reports agent copies there, the walk must find them
+    if ($o -match '(?i)\.copilot[\\/]+agents') { Assert ($mds.Count -gt 0) "S58 AC12: the install reported agent copies under .copilot but none were found" }
+    foreach ($f in $mds) {
+      foreach ($line in @(Get-Content -LiteralPath $f.FullName)) { Assert (-not $line.StartsWith('model:')) "S58 AC12: $($f.FullName) holds a model: line" }
+    }
+    Assert-S58Pins $h $true 'S58 AC12 Claude copies'
+    if ($script:S58CloudHashes) { Assert-S58SameHashes $script:S58CloudHashes (Get-S58Hashes $h) 'S58 AC12 vs plain -Cloud' }
+    else {
+      $sb2 = New-Sandbox
+      try {
+        $h2 = Join-Path $sb2 "home"; $m2 = Join-Path $sb2 "machine"
+        New-Item -ItemType Directory -Force $h2 | Out-Null; New-Item -ItemType Directory -Force $m2 | Out-Null
+        $null = Invoke-SandboxInstall $h2 $m2 @('-Cloud')
+        Assert-S58SameHashes (Get-S58Hashes $h2) (Get-S58Hashes $h) 'S58 AC12 vs plain -Cloud'
+      } finally { Remove-Sandbox $sb2 }
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
