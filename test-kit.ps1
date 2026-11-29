@@ -15772,6 +15772,154 @@ Test-Case "S57: doc-stats.ps1 dot-sources change-lib.ps1 and holds no copy of th
   Assert ($src -notmatch 'function (Get-ChangeBaseHash|Find-ChangeItem|Read-ChangeProposal)' -and $src -notmatch 'SHA256') "doc-stats.ps1 carries its own hash or parser"
 }
 
+# ---------------------------------------------------------------- S57: close-unit WARN for an active proposal (T57.4)
+# A close-unit fixture (git, CLAUDE.md with Build and Test) holding a LOCKED design with R2 and R3, story S1 whose
+# heading cites R3, T1.1 citing R2, T1.2 citing R5 only, T1.3 citing nothing. -Control leaves out docs\changes; otherwise
+# docs\changes\export-json\proposal.md MODIFIES R2, REMOVES R3 and ADDS R4. Everything is committed.
+function New-CuChangeFixture([string]$sb, [switch]$Control) {
+  $p = New-CuGateFixture $sb
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $files = [ordered]@{
+    "CLAUDE.md" = @('# Project: t', '', '## Build / test', '- Build: `exit 0`', '- Test:  `cmd /c echo Total: 1`')
+    "docs\DESIGN.md" = @('# Design', 'Status: LOCKED', '', '## Requirements', '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.', '', '## Contracts')
+    "docs\STORIES.md" = @('# Stories', '', '### Story S1: One   (R3)   <!-- Status: TODO -->')
+    "docs\TASKS.md" = @('# Task map', '', '### [ ] T1.1 - a   (Story S1)', '- **Refs:** R2', '', '### [ ] T1.2 - b   (Story S1)', '- **Refs:** R5', '', '### [ ] T1.3 - c   (Story S1)', '- **Goal:** z')
+  }
+  if (-not $Control) {
+    New-Item -ItemType Directory -Force "$p\docs\changes\export-json" | Out-Null
+    $files["docs\changes\export-json\proposal.md"] = @('# Change: export-json', 'Status: PROPOSED', 'Design: docs/DESIGN.md', 'Created: 2026-11-30', '', '## Why', 'Two users need JSON.', '', '## What changes', '', '### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '### REMOVED R3', 'Reason: import moves out.', 'Migration: none.', '', '### ADDED R4', '- [ ] R4: **Encoding.** Exports are UTF-8.', '', '## Impact', '<!-- change-impact:begin - written by dad change-impact; do not edit -->', '<!-- change-impact:end -->')
+  }
+  foreach ($k in $files.Keys) { [System.IO.File]::WriteAllText((Join-Path $p $k), (($files[$k] -join "`n") + "`n"), $utf8) }
+  Save-CuFixtureCommit $p "fixture"
+  return $p
+}
+function Save-CuFixtureCommit([string]$p, [string]$msg) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  & git -C $p add -A 2>$null; & git -C $p -c user.name=t -c user.email=t@t commit -q -m $msg 2>$null
+  $ErrorActionPreference = $prev
+}
+function Get-CuHead([string]$p) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $n = (& git -C $p rev-list --count HEAD 2>$null | Out-String).Trim()
+  $s = (& git -C $p log -1 --format=%s 2>$null | Out-String).Trim()
+  $ErrorActionPreference = $prev
+  return [pscustomobject]@{ Count = [int]$n; Subject = $s }
+}
+# Closes the same unit in the changed fixture and in the control; asserts the WARN and that nothing else differs.
+function Assert-CuWarnLikeControl([string]$sb, [string[]]$closeArgs, [string]$unit, [string[]]$wantIds, [string[]]$priorIds = @()) {
+  $cu = Join-Path $kit "close-unit.ps1"
+  $sbA = Join-Path $sb "a"; $sbB = Join-Path $sb "b"
+  New-Item -ItemType Directory -Force $sbA, $sbB | Out-Null
+  $pa = New-CuChangeFixture $sbA; $pb = New-CuChangeFixture $sbB -Control
+  foreach ($pr in $priorIds) {
+    foreach ($q in @($pa, $pb)) { $x = Invoke-Cu $cu $q @("-Id", $pr, "-Title", "prior $pr"); Assert ($x.Code -eq 0) "setup close $pr exit $($x.Code):`n$($x.Out)" }
+  }
+  $ha0 = Get-CuHead $pa; $hb0 = Get-CuHead $pb
+  $a = Invoke-Cu $cu $pa $closeArgs; $b = Invoke-Cu $cu $pb $closeArgs
+  Assert ($b.Code -eq 0) "control close of $unit exit $($b.Code):`n$($b.Out)"
+  Assert ($a.Code -eq $b.Code) "exit code differs from the control: $($a.Code) vs $($b.Code):`n$($a.Out)"
+  $ha = Get-CuHead $pa; $hb = Get-CuHead $pb
+  Assert ($ha.Count -eq $ha0.Count + 1 -and $hb.Count -eq $hb0.Count + 1) "commit count: changed $($ha0.Count)->$($ha.Count), control $($hb0.Count)->$($hb.Count)"
+  Assert ($ha.Subject -ceq $hb.Subject) "commit subject differs from the control: '$($ha.Subject)' vs '$($hb.Subject)'"
+  if ($unit -match '^T') {
+    foreach ($q in @($pa, $pb)) { Assert (Select-String -LiteralPath "$q\docs\TASKS.md" -Pattern ('^###\s*\[x\]\s*' + [regex]::Escape($unit)) -Quiet) "$unit not ticked in $q" }
+  } else {
+    foreach ($q in @($pa, $pb)) { Assert (Select-String -LiteralPath "$q\docs\STORIES.md" -Pattern ('Story ' + [regex]::Escape($unit) + '.*Status: DONE') -Quiet) "$unit not DONE in $q" }
+  }
+  Assert ($b.Out -notmatch 'export-json') "the control's output names export-json:`n$($b.Out)"
+  foreach ($id in $wantIds) {
+    $pat = "(?m)^\s*WARN change proposal 'export-json' (modifies|removes) " + [regex]::Escape($id) + ", which " + [regex]::Escape($unit) + " cites"
+    Assert ($a.Out -match $pat) "no WARN naming export-json and $id for ${unit}:`n$($a.Out)"
+  }
+  return $a
+}
+
+Test-Case "S57 AC4 (task, Refs): closing a task whose Refs line cites R2 closes as the control does and prints a WARN naming export-json and R2" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try { $null = Assert-CuWarnLikeControl $sb @("-Id", "T1.1", "-Title", "a") "T1.1" @("R2") }
+  finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S57 AC4 (task, parent story): a task with no affected id in its Refs gets the WARN through its parent story's heading (R3)" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $a = Assert-CuWarnLikeControl $sb @("-Id", "T1.2", "-Title", "b") "T1.2" @("R3")
+    Assert ($a.Out -notmatch "(?m)WARN change proposal 'export-json' modifies R2") "T1.2 cites R5 and R3 only, yet R2 was named:`n$($a.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S57 AC4 (story): the story-level close of S1 (heading cites R3, removed by the proposal) closes as the control does, with a WARN naming export-json and R3" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $a = Assert-CuWarnLikeControl $sb @("-Id", "S1", "-Title", "story one") "S1" @("R3") @("T1.1", "T1.2", "T1.3")
+    Assert ($a.Out -notmatch "(?m)WARN change proposal 'export-json' modifies R2") "S1's heading does not cite R2, yet R2 was named:`n$($a.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S57 AC4 (no WARN): an ADD-only proposal, an ARCHIVED one, and a whole-token check (R2 is not R20) give no WARN naming export-json" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $cu = Join-Path $kit "close-unit.ps1"
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  # ADD-only
+  $sb = New-Sandbox
+  try {
+    $p = New-CuChangeFixture $sb
+    $pp = Join-Path $p "docs\changes\export-json\proposal.md"
+    $t = [System.IO.File]::ReadAllText($pp)
+    $cut = $t.IndexOf("### MODIFIED R2"); $add = $t.IndexOf("### ADDED R4")
+    [System.IO.File]::WriteAllText($pp, ($t.Substring(0, $cut) + $t.Substring($add)), $utf8)
+    # the unit cites R4 (the ADDED id) as well as R2: only the MODIFIED / REMOVED ids may warn
+    $tp = Join-Path $p "docs\TASKS.md"
+    [System.IO.File]::WriteAllText($tp, [System.IO.File]::ReadAllText($tp).Replace("- **Refs:** R2`n", "- **Refs:** R2, R4`n"), $utf8)
+    Save-CuFixtureCommit $p "add-only"
+    $x = Invoke-Cu $cu $p @("-Id", "T1.1", "-Title", "a")
+    Assert ($x.Code -eq 0) "add-only close exit $($x.Code):`n$($x.Out)"
+    Assert ($x.Out -notmatch 'export-json') "an ADD-only proposal produced output naming export-json:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+  # archived
+  $sb = New-Sandbox
+  try {
+    $p = New-CuChangeFixture $sb
+    New-Item -ItemType Directory -Force "$p\docs\changes\archive" | Out-Null
+    Move-Item -LiteralPath "$p\docs\changes\export-json" -Destination "$p\docs\changes\archive\2026-12-01-export-json"
+    Save-CuFixtureCommit $p "archived"
+    $x = Invoke-Cu $cu $p @("-Id", "T1.1", "-Title", "a")
+    Assert ($x.Code -eq 0) "archived close exit $($x.Code):`n$($x.Out)"
+    Assert ($x.Out -notmatch 'export-json') "an archived proposal produced output naming export-json:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+  # whole token
+  $sb = New-Sandbox
+  try {
+    $p = New-CuChangeFixture $sb
+    $tp = Join-Path $p "docs\TASKS.md"
+    [System.IO.File]::WriteAllText($tp, [System.IO.File]::ReadAllText($tp).Replace("- **Refs:** R2`n", "- **Refs:** R20, R2a`n"), $utf8)
+    $sp = Join-Path $p "docs\STORIES.md"
+    [System.IO.File]::WriteAllText($sp, [System.IO.File]::ReadAllText($sp).Replace("(R3)", "(R30)"), $utf8)
+    Save-CuFixtureCommit $p "tokens"
+    $x = Invoke-Cu $cu $p @("-Id", "T1.1", "-Title", "a")
+    Assert ($x.Code -eq 0) "token close exit $($x.Code):`n$($x.Out)"
+    Assert ($x.Out -notmatch 'export-json') "R20 / R2a / R30 were taken for R2 / R3:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S57 AC4 (unreadable proposal): a proposal that cannot be parsed gives the NOT-checked WARN and the close still succeeds" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $cu = Join-Path $kit "close-unit.ps1"
+  $sb = New-Sandbox
+  try {
+    $p = New-CuChangeFixture $sb
+    # The proposal cannot be read when the library is not there: run a COPY of the kit scripts without change-lib.ps1.
+    $k2 = Join-Path $sb "kit"; New-Item -ItemType Directory -Force $k2 | Out-Null
+    Get-ChildItem $kit -File -Filter *.ps1 | Where-Object { $_.Name -ne "change-lib.ps1" } | Copy-Item -Destination $k2
+    $x = Invoke-Cu (Join-Path $k2 "close-unit.ps1") $p @("-Id", "T1.1", "-Title", "a")
+    Assert ($x.Code -eq 0) "close exit $($x.Code):`n$($x.Out)"
+    Assert ($x.Out -match '(?m)^\s*WARN change proposals NOT checked for this close:') "no NOT-checked WARN:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
 
 Test-Case "S53: a failed lock check stops the apply before the archive and the commit" {
   if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }

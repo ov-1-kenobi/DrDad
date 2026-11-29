@@ -888,6 +888,59 @@ else {
   exit 1
 }
 
+# --- 1a) R52 (S57): a WARN, never a refusal, when the unit cites an id an ACTIVE change proposal modifies or removes ---
+# Reads the bookkeeping as it was BEFORE the tick ($origTasks / $origStories) and before archive-tasks can move a body
+# out of TASKS.md. Adds to $warns ONLY: no $problems, no exit code, no flag (owner's decision of 2026-11-25).
+# A project without docs\changes does not reach the library at all.
+$changesDir = Join-Path $docs "changes"
+if (Test-Path -LiteralPath $changesDir -PathType Container) {
+  try {
+    . (Join-Path $kit "change-lib.ps1")
+    $citeLines = New-Object System.Collections.Generic.List[string]
+    $storyHeadFor = { param([string]$sid)
+      if ($null -ne $origStories -and $sid) {
+        foreach ($sl in ($origStories -split "`r?`n")) { if ($sl -match ('^#{1,6}\s+Story\s+' + [regex]::Escape($sid) + '(?![A-Za-z0-9])')) { return $sl } }
+      }
+      return $null
+    }
+    if ($closedTask) {
+      if ($null -ne $origTasks) {
+        $inBlock = $false
+        foreach ($tl in ($origTasks -split "`r?`n")) {
+          if ($tl -match '^###\s') { $inBlock = ($tl -match "^###\s*\[[ x]\]\s*$esc\b"); continue }
+          if ($inBlock -and $tl -match '^\s*-\s*\*\*Refs:\*\*') { $citeLines.Add($tl) }
+        }
+      }
+      $ph = & $storyHeadFor $parentStory
+      if ($ph) { $citeLines.Add($ph) }
+    } else {
+      $sh = & $storyHeadFor $Id
+      if ($sh) { $citeLines.Add($sh) }
+    }
+    $cited = @()
+    foreach ($cl in $citeLines) { foreach ($m in [regex]::Matches($cl, '(?<![A-Za-z0-9])[RC]\d+[a-z]?(?![A-Za-z0-9])')) { $cited += $m.Value } }
+    if ($cited.Count -gt 0) {
+      foreach ($cd in (Get-ChildItem -LiteralPath $changesDir -Directory -ErrorAction Stop | Where-Object { $_.Name -ne 'archive' } | Sort-Object Name)) {
+        $pp = Join-Path $cd.FullName "proposal.md"
+        if (-not (Test-Path -LiteralPath $pp -PathType Leaf)) { continue }
+        try {
+          $prop = Read-ChangeProposal $pp
+          $seenOp = @{}
+          foreach ($op in @($prop.Operations)) {
+            if ($op.Operation -cne 'MODIFIED' -and $op.Operation -cne 'REMOVED') { continue }
+            if (-not ($cited -ccontains $op.Id)) { continue }
+            $verb = "modifies"; if ($op.Operation -ceq 'REMOVED') { $verb = "removes" }
+            $key = "$verb $($op.Id)"
+            if ($seenOp.ContainsKey($key)) { continue }
+            $seenOp[$key] = $true
+            $warns.Add("change proposal '$($cd.Name)' $verb $($op.Id), which $Id cites - this unit was built against text that is about to change (docs/changes/$($cd.Name)/proposal.md)")
+          }
+        } catch { $warns.Add("change proposals NOT checked for this close: docs/changes/$($cd.Name)/proposal.md could not be read: $($_.Exception.Message)") }
+      }
+    }
+  } catch { $warns.Add("change proposals NOT checked for this close: $($_.Exception.Message)") }
+}
+
 # --- 2a) the story just turned DONE: write its close evidence for the grader (issue 5) ---
 $evidenceWritten = $null
 if ($script:storyFlipped) {
