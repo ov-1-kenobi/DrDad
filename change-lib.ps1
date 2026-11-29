@@ -428,6 +428,46 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
   return $plan
 }
 
+# T57.3: the story ids (S<n>) on the Impact block's line "DONE work to review:" of a parsed proposal. Task ids need no decision.
+function Get-ChangeReviewStories($Proposal) {
+  $ids = @()
+  if ($Proposal.MarkerBegin -lt 0 -or $Proposal.MarkerEnd -lt 0) { return ,@() }
+  for ($i = $Proposal.MarkerBegin + 1; $i -lt $Proposal.MarkerEnd; $i++) {
+    if ($Proposal.Lines[$i] -cmatch '^DONE work to review:(.*)$') {
+      foreach ($m in [regex]::Matches($Matches[1], '(?<![A-Za-z0-9])S\d+(?![A-Za-z0-9])')) { if ($ids -notcontains $m.Value) { $ids += $m.Value } }
+      break
+    }
+  }
+  return ,$ids
+}
+
+# T57.3: the lines of the section "## Follow-up" that stand AFTER the end marker (up to the next "## " heading).
+function Get-ChangeFollowUpLines($Proposal) {
+  $out = @()
+  if ($Proposal.MarkerEnd -lt 0) { return ,@() }
+  $in = $false
+  for ($i = $Proposal.MarkerEnd + 1; $i -lt $Proposal.Lines.Count; $i++) {
+    $l = [string]$Proposal.Lines[$i]
+    if ($l.TrimEnd() -ceq '## Follow-up') { $in = $true; continue }
+    if ($in -and $l -match '^## ') { break }
+    if ($in) { $out += $l.TrimEnd() }
+  }
+  return ,$out
+}
+
+# T57.3: true when a task of story $StoryId in $TasksText (TASKS.md or docs\archive\TASKS-S<n>.md: a heading
+# '### [ ] T<n> - ...   (Story S<n>)' then its '- **Refs:**' line) has a Refs line holding 'change <Name>' as a whole name.
+function Test-ChangeReworkTask([string]$TasksText, [string]$StoryId, [string]$Name) {
+  if (-not $TasksText) { return $false }
+  $inStory = $false
+  $rx = '(?<![A-Za-z0-9])change ' + [regex]::Escape($Name) + '(?![A-Za-z0-9-])'
+  foreach ($l in @($TasksText -split "`r?`n")) {
+    if ($l -match '^###\s') { $inStory = ($l -cmatch ('\(Story ' + [regex]::Escape($StoryId) + '\)\s*$')); continue }
+    if ($inStory -and $l -match '^\s*-\s*\*\*Refs:\*\*' -and $l -cmatch $rx) { return $true }
+  }
+  return $false
+}
+
 # Sort key of an id: R before C, then number, then letter.
 function Get-ChangeIdKey([string]$Id) {
   if ($Id -cmatch '^([RC])(\d+)([a-z]?)$') {

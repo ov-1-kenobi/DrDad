@@ -15640,6 +15640,132 @@ Test-Case "S57 AC2: doc-stats -Findings reports ONE [change] line naming a stale
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S57 AC1 (archive file): a proposal.md directly at docs\changes\archive\ is not an ACTIVE proposal" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $t = [System.IO.File]::ReadAllText((Join-Path $p $changeProposalRel)).Replace('### MODIFIED R2', '### MODIFIED R9').Replace('- [ ] R2: **Export.** The tool exports CSV and JSON.', '- [ ] R9: x')
+    New-Item -ItemType Directory -Force (Join-Path $p "docs\changes\archive") | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $p "docs\changes\archive\proposal.md"), $t, (New-Object System.Text.UTF8Encoding($false)))
+    $out = Invoke-T4621Findings $p
+    Assert ($out -match 'STATE FINDINGS') "doc-stats -Findings did not run: $out"
+    Assert (@(Get-ChangeFindingLines $p).Count -eq 0) "docs\changes\archive\proposal.md was read as an active proposal: $(@(Get-ChangeFindingLines $p) -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- S57: [change] for an APPLIED change (T57.3)
+# C7's example applied: export-json MODIFIED R2 (S1 DONE cites it) plus an ADDED R4 no story cites. Returns the project path.
+function New-AppliedChangeFixture([string]$sb) {
+  $p = New-ChangeFixture $sb
+  $pp = Join-Path $p $changeProposalRel
+  $t = [System.IO.File]::ReadAllText($pp).Replace("`n## Impact", "`n### ADDED R4`n- [ ] R4: **Encoding.** Exports are UTF-8.`n`n## Impact")
+  [System.IO.File]::WriteAllText($pp, $t, (New-Object System.Text.UTF8Encoding($false)))
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  & git -C $p add -A 2>$null; & git -C $p -c user.name=t -c user.email=t@t commit -q -m "add R4" 2>$null
+  $ErrorActionPreference = $prev
+  $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+  $s = Invoke-ChangeApplySeam $p "export-json"; Assert ($s.Code -eq 0) "seam: exit $($s.Code):`n$($s.Out)"
+  return $p
+}
+function Get-ChangeArchivedProposal([string]$p) {
+  return (@(Get-ChildItem -LiteralPath (Join-Path $p "docs\changes\archive") -Directory)[0].FullName + "\proposal.md")
+}
+
+Test-Case "S57 AC3 [e2e]: doc-stats -Findings names an APPLIED change with an undecided DONE story S1, cleared only by a rework task (TASKS.md or the story's own archive file) or the exact Follow-up line after the end marker" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-AppliedChangeFixture $sb
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $tp = Join-Path $p "docs\TASKS.md"
+    $ap = Get-ChangeArchivedProposal $p
+    $tasks0 = [System.IO.File]::ReadAllText($tp)
+    $prop0 = [System.IO.File]::ReadAllText($ap)
+    $arDir = Join-Path $p "docs\archive"
+    $base = @(Get-ChangeFindingLines $p | Where-Object { $_ -match '\bS1\b' })
+    Assert ($base.Count -eq 1) "expected ONE [change] line for S1 after the apply, got $($base.Count): $(@(Get-ChangeFindingLines $p) -join ' | ')"
+    Assert ($base[0] -match "'export-json'" -and $base[0].Contains('/change follow-up export-json')) "the S1 line lacks the name or the command: $($base[0])"
+    $archBlock = @('### [x] T1.9 - rework   (Story S1)', '- **Refs:** R2, change export-json', '')
+    $archHead = @('# Archived tasks - story S1', '<!-- Task bodies moved out of docs/TASKS.md by archive-tasks.ps1 when the story closed. -->', '')
+    $ptr = @('', '### [x] T1.9 - rework   (Story S1)', '- archived: docs/archive/TASKS-S1.md (commit abc1234)')
+    $fu = "`n## Follow-up`n- 2026-12-02 S1: no rework - S1 exports CSV, and the amended text still requires CSV.`n"
+    $variants = @(
+      @{ what = "open rework task"; gone = $true; run = { [System.IO.File]::WriteAllText($tp, ($tasks0 + "`n### [ ] T1.9 - rework   (Story S1)`n- **Refs:** R2, change export-json`n"), $utf8) } },
+      @{ what = "archived rework task in TASKS-S1.md"; gone = $true; run = {
+          [System.IO.File]::WriteAllText($tp, ($tasks0 + (($ptr -join "`n") + "`n")), $utf8)
+          New-Item -ItemType Directory -Force $arDir | Out-Null
+          [System.IO.File]::WriteAllText((Join-Path $arDir "TASKS-S1.md"), ((($archHead + $archBlock) -join "`n") + "`n"), $utf8) } },
+      @{ what = "same block in TASKS-S2.md"; gone = $false; run = {
+          [System.IO.File]::WriteAllText($tp, ($tasks0 + (($ptr -join "`n") + "`n")), $utf8)
+          New-Item -ItemType Directory -Force $arDir | Out-Null
+          [System.IO.File]::WriteAllText((Join-Path $arDir "TASKS-S2.md"), ((($archHead + $archBlock) -join "`n") + "`n"), $utf8) } },
+      @{ what = "Follow-up line after the end marker"; gone = $true; run = { [System.IO.File]::WriteAllText($ap, ($prop0.TrimEnd() + "`n" + $fu), $utf8) } },
+      @{ what = "task of another story"; gone = $false; run = { [System.IO.File]::WriteAllText($tp, ($tasks0 + "`n### [ ] T1.9 - rework   (Story S2)`n- **Refs:** R2, change export-json`n"), $utf8) } },
+      @{ what = "task of S1 with Refs R2 only"; gone = $false; run = { [System.IO.File]::WriteAllText($tp, ($tasks0 + "`n### [ ] T1.9 - rework   (Story S1)`n- **Refs:** R2`n"), $utf8) } },
+      @{ what = "task of S1 citing change export-json-2"; gone = $false; run = { [System.IO.File]::WriteAllText($tp, ($tasks0 + "`n### [ ] T1.9 - rework   (Story S1)`n- **Refs:** R2, change export-json-2`n"), $utf8) } },
+      @{ what = "Follow-up section BEFORE the end marker"; gone = $false; run = {
+          [System.IO.File]::WriteAllText($ap, $prop0.Replace('<!-- change-impact:end -->', "## Follow-up`n- 2026-12-02 S1: no rework - fine here.`n<!-- change-impact:end -->"), $utf8) } },
+      @{ what = "Follow-up line of another shape"; gone = $false; run = { [System.IO.File]::WriteAllText($ap, ($prop0.TrimEnd() + "`n`n## Follow-up`n- S1: fine`n"), $utf8) } }
+    )
+    foreach ($v in $variants) {
+      [System.IO.File]::WriteAllText($tp, $tasks0, $utf8); [System.IO.File]::WriteAllText($ap, $prop0, $utf8)
+      if (Test-Path $arDir) { Remove-Item -Recurse -Force $arDir }
+      & $v.run
+      $propB = Get-ChangeFileB64 $p ($ap.Substring($p.Length + 1))
+      $ls = @(Get-ChangeFindingLines $p | Where-Object { $_ -match '\bS1\b' })
+      if ($v.gone) { Assert ($ls.Count -eq 0) "variant '$($v.what)': the S1 line should be gone: $($ls -join ' | ')" }
+      else { Assert ($ls.Count -eq 1) "variant '$($v.what)': the S1 line should stay, got $($ls.Count)" }
+      Assert ((Get-ChangeFileB64 $p ($ap.Substring($p.Length + 1))) -ceq $propB) "variant '$($v.what)': doc-stats changed the archived proposal"
+    }
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S57 AC8 [e2e]: doc-stats -Findings names an ADDED id no story cites (R4), cleared only by a story heading citing R4 (R40 does not)" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-AppliedChangeFixture $sb
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $sp = Join-Path $p "docs\STORIES.md"
+    $s0 = [System.IO.File]::ReadAllText($sp)
+    $ls = @(Get-ChangeFindingLines $p | Where-Object { $_ -match '\bR4\b' })
+    Assert ($ls.Count -eq 1) "expected ONE [change] line for R4, got $($ls.Count): $(@(Get-ChangeFindingLines $p) -join ' | ')"
+    Assert ($ls[0] -match "'export-json'" -and $ls[0].Contains('/change follow-up export-json')) "the R4 line lacks the name or the command: $($ls[0])"
+    [System.IO.File]::WriteAllText($sp, ($s0 + "`n### Story S2: encoding   (R40)   <!-- Status: TODO -->`n"), $utf8)
+    Assert (@(Get-ChangeFindingLines $p | Where-Object { $_ -match '\bR4\b' }).Count -eq 1) "a heading citing R40 cleared the R4 line"
+    [System.IO.File]::WriteAllText($sp, ($s0 + "`n### Story S2: encoding   (R4)   <!-- Status: TODO -->`n"), $utf8)
+    Assert (@(Get-ChangeFindingLines $p | Where-Object { $_ -match '\bR4\b' }).Count -eq 0) "a heading citing R4 did not clear the R4 line"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S57 AC3 (active): an ACTIVE proposal gets neither the undecided-story nor the no-story finding" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $pp = Join-Path $p $changeProposalRel
+    $t = [System.IO.File]::ReadAllText($pp).Replace("`n## Impact", "`n### ADDED R4`n- [ ] R4: **Encoding.** Exports are UTF-8.`n`n## Impact")
+    [System.IO.File]::WriteAllText($pp, $t, (New-Object System.Text.UTF8Encoding($false)))
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    $b = Get-ChangeFileB64 $p $changeProposalRel
+    Assert (@(Get-ChangeFindingLines $p).Count -eq 0) "an active proposal gave a [change] line: $(@(Get-ChangeFindingLines $p) -join ' | ')"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $b) "doc-stats changed the active proposal"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "S57: doc-stats.ps1 dot-sources change-lib.ps1 and holds no copy of the hash or boundary code" {
   $src = [System.IO.File]::ReadAllText((Join-Path $kit "doc-stats.ps1"))
   Assert ($src -match 'change-lib\.ps1') "doc-stats.ps1 does not dot-source change-lib.ps1"

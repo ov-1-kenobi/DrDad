@@ -963,6 +963,47 @@ if ($Findings) {
           }
         }
       }
+      # T57.3 (R52 conditions 3 and 4): an APPLIED change (docs\changes\archive\<date>-<name>\proposal.md, Status: APPLIED)
+      # with a DONE story on "to review" that is undecided, or an ADDED id no story heading cites.
+      $arDir = Join-Path $chDir "archive"
+      if (Test-Path -LiteralPath $arDir -PathType Container) {
+        $arStories = ""; $arStoriesPath = Join-Path $docs "STORIES.md"
+        if (Test-Path -LiteralPath $arStoriesPath -PathType Leaf) { $arStories = [System.IO.File]::ReadAllText($arStoriesPath) }
+        $arTasks = ""
+        if (Test-Path -LiteralPath $tasksFile -PathType Leaf) { $arTasks = [System.IO.File]::ReadAllText($tasksFile) }
+        foreach ($ad in @(Get-ChildItem -LiteralPath $arDir -Directory | Sort-Object Name)) {
+          if ($ad.Name -cnotmatch '^\d{4}-\d{2}-\d{2}-(.+)$') { continue }
+          $arName = $Matches[1]
+          if (-not (Test-ChangeName $arName)) { continue }
+          $arProp = Join-Path $ad.FullName "proposal.md"
+          if (-not (Test-Path -LiteralPath $arProp -PathType Leaf)) { continue }
+          $ap = Read-ChangeProposal $arProp
+          if ($ap.Status -cnotmatch '^APPLIED(\s|$)') { continue }
+          $fu = @(Get-ChangeFollowUpLines $ap)
+          foreach ($sid in @(Get-ChangeReviewStories $ap)) {
+            $decided = Test-ChangeReworkTask $arTasks $sid $arName
+            if (-not $decided) {
+              $arFile = Join-Path $docs "archive\TASKS-$sid.md"
+              if (Test-Path -LiteralPath $arFile -PathType Leaf) { $decided = Test-ChangeReworkTask ([System.IO.File]::ReadAllText($arFile)) $sid $arName }
+            }
+            if (-not $decided) {
+              $noRx = '^- \d{4}-\d{2}-\d{2} ' + [regex]::Escape($sid) + ': no rework - \S'
+              foreach ($fl in $fu) { if ($fl -cmatch $noRx) { $decided = $true; break } }
+            }
+            if (-not $decided) {
+              $f.Add("[change] change '$arName' was applied and $sid (DONE, to review) is undecided - run: /change follow-up $arName")
+            }
+          }
+          foreach ($op in @($ap.Operations | Where-Object { $_.Operation -ceq 'ADDED' })) {
+            $citeRx = '(?<![A-Za-z0-9])' + [regex]::Escape($op.Id) + '(?![A-Za-z0-9])'
+            $cited = $false
+            foreach ($sl in @($arStories -split "`r?`n")) { if ($sl -match '^###\s+Story\s+S\d+\b' -and $sl -cmatch $citeRx) { $cited = $true; break } }
+            if (-not $cited) {
+              $f.Add("[change] change '$arName' was applied and $($op.Id) (added) has no story - run: /change follow-up $arName")
+            }
+          }
+        }
+      }
     }
   } catch {
     $f.Add("[change] the check of docs/changes could not run: $($_.Exception.Message)")
