@@ -987,8 +987,7 @@ if ($Findings) {
               if (Test-Path -LiteralPath $arFile -PathType Leaf) { $decided = Test-ChangeReworkTask ([System.IO.File]::ReadAllText($arFile)) $sid $arName }
             }
             if (-not $decided) {
-              $noRx = '^- \d{4}-\d{2}-\d{2} ' + [regex]::Escape($sid) + ': no rework - \S'
-              foreach ($fl in $fu) { if ($fl -cmatch $noRx) { $decided = $true; break } }
+              $decided = Test-ChangeNoRework $fu $sid
             }
             if (-not $decided) {
               $f.Add("[change] change '$arName' was applied and $sid (DONE, to review) is undecided - run: /change follow-up $arName")

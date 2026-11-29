@@ -15920,6 +15920,29 @@ Test-Case "S57 AC4 (unreadable proposal): a proposal that cannot be parsed gives
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S57 AC4 (garbled proposal): a proposal.md of binary junk with no '## What changes' closes as the control does and gives the NOT-checked WARN" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $sbA = Join-Path $sb "a"; $sbB = Join-Path $sb "b"
+    New-Item -ItemType Directory -Force $sbA, $sbB | Out-Null
+    $pa = New-CuChangeFixture $sbA; $pb = New-CuChangeFixture $sbB -Control
+    $bytes = New-Object byte[] 256
+    (New-Object System.Random 57).NextBytes($bytes)
+    [System.IO.File]::WriteAllBytes("$pa\docs\changes\export-json\proposal.md", $bytes)
+    Save-CuFixtureCommit $pa "garbled"
+    $cu = Join-Path $kit "close-unit.ps1"
+    $ha0 = Get-CuHead $pa; $hb0 = Get-CuHead $pb
+    $a = Invoke-Cu $cu $pa @("-Id", "T1.1", "-Title", "a"); $b = Invoke-Cu $cu $pb @("-Id", "T1.1", "-Title", "a")
+    Assert ($b.Code -eq 0) "control close exit $($b.Code):`n$($b.Out)"
+    Assert ($a.Code -eq $b.Code) "exit code differs from the control: $($a.Code) vs $($b.Code):`n$($a.Out)"
+    $ha = Get-CuHead $pa; $hb = Get-CuHead $pb
+    Assert ($ha.Count -eq $ha0.Count + 1 -and $hb.Count -eq $hb0.Count + 1) "commit count: changed $($ha0.Count)->$($ha.Count), control $($hb0.Count)->$($hb.Count)"
+    Assert ($ha.Subject -ceq $hb.Subject) "commit subject differs from the control: '$($ha.Subject)' vs '$($hb.Subject)'"
+    Assert ($a.Out -match '(?m)^\s*WARN change proposals NOT checked for this close: docs/changes/export-json/proposal\.md') "no NOT-checked WARN for the garbled proposal:`n$($a.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
 
 Test-Case "S53: a failed lock check stops the apply before the archive and the commit" {
   if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }

@@ -925,6 +925,11 @@ if (Test-Path -LiteralPath $changesDir -PathType Container) {
         if (-not (Test-Path -LiteralPath $pp -PathType Leaf)) { continue }
         try {
           $prop = Read-ChangeProposal $pp
+          if (-not $prop.HasWhatChanges) {
+            # a garbled file parses to no operations; R52: when the close cannot check, it says so
+            $warns.Add("change proposals NOT checked for this close: docs/changes/$($cd.Name)/proposal.md has no '## What changes' section (is it a proposal?)")
+            continue
+          }
           $seenOp = @{}
           foreach ($op in @($prop.Operations)) {
             if ($op.Operation -cne 'MODIFIED' -and $op.Operation -cne 'REMOVED') { continue }

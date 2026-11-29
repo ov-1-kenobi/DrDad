@@ -468,6 +468,14 @@ function Test-ChangeReworkTask([string]$TasksText, [string]$StoryId, [string]$Na
   return $false
 }
 
+# T57.3: true when one of $FollowUpLines (from Get-ChangeFollowUpLines) is the exact C7 no-rework shape for story $StoryId:
+# '- <YYYY-MM-DD> S<n>: no rework - <reason>'.
+function Test-ChangeNoRework($FollowUpLines, [string]$StoryId) {
+  $rx = '^- \d{4}-\d{2}-\d{2} ' + [regex]::Escape($StoryId) + ': no rework - \S'
+  foreach ($fl in @($FollowUpLines)) { if ([string]$fl -cmatch $rx) { return $true } }
+  return $false
+}
+
 # Sort key of an id: R before C, then number, then letter.
 function Get-ChangeIdKey([string]$Id) {
   if ($Id -cmatch '^([RC])(\d+)([a-z]?)$') {

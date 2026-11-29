@@ -252,9 +252,11 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
   `install.cmd` to get the command text.
 - Measured for S57: 18 `Test-Case` definitions with S57 in the name, four of them added by T57.5 (the
   follow-up anchors with a seed per anchor, the argument-hint, the documents with their seeds, and the release
-  heading). `test-kit.ps1` defines 501 cases, so README's floor moves to "more than 500 checks". The filtered
-  run of T57.5 ran 72 of 499 cases (the runner counts 499 of the 501 definitions) and printed `68 passed, 0 failed, 4 skipped` (the four skips need the built server). The story close
-  measures the full suite.
+  heading). The filtered run of T57.5 ran 72 of 499 cases and printed `68 passed, 0 failed, 4 skipped`
+  (the four skips need the built server). The full suite at the S57 roll-up: 507 ran, exit 0 (the close's
+  count, `grades/S57_EVIDENCE.md`); the runner counts more cases than the file has `Test-Case` lines, so
+  README's floor of "more than 500 checks" holds on the 507. The grade follow-up adds one case, the garbled
+  proposal (S57 AC4), and the shared `Test-ChangeNoRework` helper in `change-lib.ps1`.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 
