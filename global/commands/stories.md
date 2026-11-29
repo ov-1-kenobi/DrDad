@@ -84,6 +84,7 @@ Pick the mode from **$ARGUMENTS**:
   ONE at a time, tagging each to an epic, and remove each from the design doc as you go.
 - **`expand <epic>`** (e.g. `expand E1`) -> write the stories that epic implies, ONE AT A TIME.
 - **a story id** (e.g. `S3`) or **"go"** -> normalize/create that story with small Edit calls.
+- **the Impact list of an applied change** (handed over by `/change follow-up <name>`) -> it accepts the ADDED ids of that list, and writes ONE story for each id no story cites yet.
 
 **The loop, ONE EPIC AT A TIME - do not batch:**
 1. Run `dad doc-stats -Findings` and snapshot the BEFORE numbers -

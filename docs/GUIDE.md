@@ -307,6 +307,7 @@ and its Impact block (the ids affected, the stories and tasks that cite them, th
 makes one commit - all or nothing. It refuses to run from an agent's shell, there is no flag to skip its
 question, and it is refused while anything under `docs/changes` is staged in git. `docs/changes/` holds the
 active proposals; an applied one moves to `docs/changes/archive/`.
+`dad doc-stats -Findings` reports a `[change]` line in four cases: an active proposal names an id the design lacks, an active proposal's `Base:` is stale, an applied change has a DONE story still undecided, or an applied change has an ADDED id no story cites. `/change follow-up <name>` is the answer to the last two: it reads the archived proposal's Impact block, hands the ADDED ids to `/stories`, asks the owner for each DONE story "rework task, or no rework and why" (a rework is a `/taskmap` task whose `Refs:` line contains `change <name>`; a no-rework line with the owner's reason goes under `## Follow-up` in the archived proposal), and makes one commit. `close-unit` prints a WARN - never a refusal - when the unit it closes cites an id an active proposal modifies or removes.
 Pipeline: `/scaffold` (DRAFT DESIGN) -> `/design` -> `/stories` -> (optional) `/taskmap` -> lock DESIGN -> `/spec` or `/build`.
 Tip: `/design` and `/stories` on `use-model.cmd oss`; `use-quality.cmd` (in Local: Next, the Local recommendation for `/build`) for `/taskmap`, hands-off `/build`, hard `/spec`; `use-model.cmd dev` (in Local: Devstral) for fast `/proto` and iteration.
 

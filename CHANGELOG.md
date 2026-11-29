@@ -2,9 +2,7 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
-## 0.63.0 - in progress
-
-In progress. Entries are added as each story closes (CLAUDE.md, Working agreement).
+## 0.63.0 - 2026-11-28
 
 - T46.29 (change-apply): the apply is refused, before the console check, while anything under docs/changes is already staged (each path named), so its undo never un-stages the owner's work; an undo whose `git reset` fails prints a WARNING with the exit code and its UNDONE line no longer claims a clean index; a design path with a space is held by a case.
 - T46.28 (change-apply): an ADDED R<n> or C<n> into a design with no item of its kind is the first item at the end of its ## Requirements or ## Contracts section instead of failing at step 5; a design with no such section heading is refused in the plan, before the console check, naming the section.
@@ -234,6 +232,29 @@ In progress. Entries are added as each story closes (CLAUDE.md, Working agreemen
   `-Only "S56|S50|upgrade-project|new-project|ASCII-only|line endings|placeholder preserved"` ran 31 of 481
   cases and printed `31 passed, 0 failed, 0 skipped`; `-Only "S56|S50|S27|upgrade|new-project|template"` ran
   40 of 481 and printed `40 passed, 0 failed, 0 skipped`. The story close measures the full suite.
+
+### Added - the [change] findings, the close-unit WARN and `/change follow-up` (S57)
+- The index (T57.1): `docs/changes/archive/` is left out of the index (`Rag.cs`), and the index the apply
+  makes does not hold the applied proposal; an active `docs/changes/<name>/` is indexed as before.
+- The findings (T57.2, T57.3): `dad doc-stats -Findings` reports a `[change]` line for an ACTIVE proposal that
+  names an id the design lacks, for one whose `Base:` is stale, for an APPLIED change with a DONE story still
+  undecided on `DONE work to review`, and for an ADDED id no story heading cites. The last two name
+  `/change follow-up <name>`. A story is decided by a rework task whose `Refs:` line contains `change <name>`
+  or by a `## Follow-up` line `- <date> S<n>: no rework - <why>` in the archived proposal.
+- The close WARN (T57.4): `close-unit` prints a WARN, and closes exactly as it would without it, when the unit
+  it closes cites an id that an ACTIVE proposal modifies or removes; a proposal it cannot read gives a
+  "NOT checked" WARN. It is never a refusal and has no flag.
+- `/change follow-up <name>` (T57.5): the after-apply section of `global/commands/change.md` (the argument-hint
+  already advertised it). It reads the archived proposal's Impact block, hands ADDED ids to `/stories`, asks
+  the owner "rework task, or no rework and why" for each DONE story, writes the owner's reason under
+  `## Follow-up`, and makes one commit by `DrDad <drdad@local>`. `/stories` and `/taskmap` each accept the
+  Impact list; README, GUIDE and CHEATSHEET name the `[change]` findings, the command and the WARN. Re-run
+  `install.cmd` to get the command text.
+- Measured for S57: 18 `Test-Case` definitions with S57 in the name, four of them added by T57.5 (the
+  follow-up anchors with a seed per anchor, the argument-hint, the documents with their seeds, and the release
+  heading). `test-kit.ps1` defines 501 cases, so README's floor moves to "more than 500 checks". The filtered
+  run of T57.5 ran 72 of 499 cases (the runner counts 499 of the 501 definitions) and printed `68 passed, 0 failed, 4 skipped` (the four skips need the built server). The story close
+  measures the full suite.
 
 ## 0.62.0 - 2026-11-25  "truth pass"
 

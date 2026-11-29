@@ -17446,10 +17446,11 @@ function Get-ChangeCommandSentences([string]$Text) {
   $flat = [regex]::Replace($noFences, '\s+', ' ')
   return @([regex]::Split($flat, '(?<=[.!?])\s+'))
 }
-function Get-ChangeCommandProblems([string]$Text) {
+function Get-ChangeCommandProblems([string]$Text, $Anchors = $null) {
   $sentences = Get-ChangeCommandSentences $Text
   $problems = @()
-  foreach ($a in (Get-ChangeCommandAnchors)) {
+  if ($null -eq $Anchors) { $Anchors = Get-ChangeCommandAnchors }
+  foreach ($a in $Anchors) {
     $hit = $false
     foreach ($s in $sentences) {
       $all = $true
@@ -17589,6 +17590,95 @@ Test-Case "S56 AC4 (documents): README, GUIDE and CHEATSHEET each name /change, 
   Assert (($m.Count -eq 1) -and ($m[0] -ceq '/change')) ("seed: '/changes' must not count as '/change' (docs/changes/ must not either), got: [" + ($m -join ' | ') + "]")
   $m = @(Get-ChangeDocMissing $seed.Replace("dad change-impact", "dad change-`n impact"))
   Assert ($m.Count -eq 1 -and $m[0] -ceq 'dad change-impact') ("seed: a newline is whitespace, 'change-' + newline + 'impact' is not the name 'dad change-impact' - got: [" + ($m -join ' | ') + "]")
+}
+
+# ---------------------------------------------------------------- S57: /change follow-up (T57.5)
+# The follow-up section of change.md is prose for a model: the suite holds its anchors (same sentence rule as
+# S56 AC2, same seeding: the LAST key replaced everywhere, so exactly that anchor must go missing).
+function Get-ChangeFollowUpAnchors() {
+  return @(
+    @{ Label = '/change follow-up'; Keys = @('/change follow-up') },
+    @{ Label = '/stories takes the ADDED ids'; Keys = @('ADDED', '/stories') },
+    @{ Label = 'the question: rework task, or no rework and why'; Keys = @('rework task, or no rework and why') },
+    @{ Label = 'Refs: change <name> through /taskmap'; Keys = @('/taskmap', 'change <name>', 'Refs:') },
+    @{ Label = 'the no-rework line shape'; Keys = @('- <YYYY-MM-DD> S<n>: no rework - <why>') },
+    @{ Label = '## Follow-up'; Keys = @('## Follow-up') },
+    @{ Label = "the reason is the owner's, never the command's own"; Keys = @('reason', 'owner', "never the command's own") },
+    @{ Label = 'commit subject change <name>: follow-up'; Keys = @('change <name>: follow-up') },
+    @{ Label = 'author DrDad <drdad@local>'; Keys = @('DrDad <drdad@local>') }
+  )
+}
+
+Test-Case "S57 AC6: the follow-up anchors of change.md hold on the real file and each one is reported, alone, when it is taken out" {
+  $real = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\change.md"))
+  $anchors = Get-ChangeFollowUpAnchors
+  $p = @(Get-ChangeCommandProblems $real $anchors)
+  Assert ($p.Count -eq 0) "the real file misses: $($p -join '; ')"
+  foreach ($a in $anchors) {
+    $key = $a.Keys[$a.Keys.Count - 1]
+    Assert ($real.Contains($key)) "seed key '$key' of '$($a.Label)' is not in the file - the seed would change nothing"
+    $got = @(Get-ChangeCommandProblems ($real.Replace($key, 'XXXX')) $anchors)
+    Assert ($got.Count -eq 1 -and $got[0] -ceq $a.Label) "taking out '$key' reported [$($got -join '; ')], want only '$($a.Label)'"
+  }
+  # the S56 anchors still hold beside the new section
+  Assert (@(Get-ChangeCommandProblems $real).Count -eq 0) "the S56 anchors no longer hold"
+  # /stories and /taskmap each take the Impact list, in one sentence
+  $st = (Get-Content (Join-Path $kit "global\commands\stories.md") -Raw -Encoding UTF8) -replace '\s+', ' '
+  $tm = (Get-Content (Join-Path $kit "global\commands\taskmap.md") -Raw -Encoding UTF8) -replace '\s+', ' '
+  Assert ($st -cmatch '/change follow-up <name>[^.]*ADDED|ADDED[^.]*/change follow-up <name>') "stories.md does not take the ADDED ids from /change follow-up <name>"
+  Assert ($tm -cmatch '/change follow-up <name>[^.]*`Refs:` line contains `change <name>`') "taskmap.md does not name the rework task whose Refs: line contains change <name>"
+}
+
+Test-Case "S57 AC6 (argument-hint): the argument-hint of change.md advertises follow-up <name>, and the section is entered by the word follow-up" {
+  $f = Join-Path $kit "global\commands\change.md"
+  $head = @(Get-Content -LiteralPath $f -TotalCount 5 | Where-Object { $_ -clike 'argument-hint: *' })
+  Assert ($head.Count -eq 1 -and $head[0].Contains('follow-up <name>')) "argument-hint does not advertise follow-up <name>: [$($head -join '|')]"
+  $flat = [regex]::Replace([System.IO.File]::ReadAllText($f), '\s+', ' ')
+  Assert ($flat.Contains('When the argument starts with the word `follow-up`')) "the section does not say the argument starts with the word follow-up"
+}
+
+function Get-ChangeFollowDocMissing {
+  param([string]$Text)
+  $flat = $Text -replace '\s+', ' '
+  $missing = @()
+  foreach ($n in @('[change]', '/change follow-up')) { if (-not $flat.Contains($n)) { $missing += $n } }
+  $missing
+}
+
+Test-Case "S57 AC6 (documents): README and GUIDE together name [change] and /change follow-up, and each names the close-unit WARN" {
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8
+  $guide = Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8
+  $m = @(Get-ChangeFollowDocMissing ($readme + "`n" + $guide))
+  Assert ($m.Count -eq 0) ("README + GUIDE do not name: " + ($m -join ' | '))
+  foreach ($pair in @(@('README.md', $readme), @('docs/GUIDE.md', $guide))) {
+    Assert (($pair[1] -replace '\s+', ' ') -cmatch 'close-unit`` prints a WARN|`close-unit` prints a WARN') "$($pair[0]) does not say close-unit prints a WARN"
+  }
+  # Seeds
+  $seed = "[change] /change follow-up"
+  Assert (@(Get-ChangeFollowDocMissing $seed).Count -eq 0) "seed: a text holding both must pass"
+  $m = @(Get-ChangeFollowDocMissing $seed.Replace('[change]', '[chang]'))
+  Assert ($m.Count -eq 1 -and $m[0] -ceq '[change]') "seed: without [change] got [$($m -join ' | ')]"
+  $m = @(Get-ChangeFollowDocMissing $seed.Replace('/change follow-up', '/change followup'))
+  Assert ($m.Count -eq 1 -and $m[0] -ceq '/change follow-up') "seed: without /change follow-up got [$($m -join ' | ')]"
+  $m = @(Get-ChangeFollowDocMissing "[change]`n/change`nfollow-up")
+  Assert ($m.Count -eq 0) "seed: '/change' + newline + 'follow-up' is whitespace-collapsed, so it counts as the name - got [$($m -join ' | ')]"
+}
+
+Test-Case "S57 AC7: CHANGELOG's first release heading is 0.63.0 with a date and no 'in progress', and holds an entry for each of S53-S57" {
+  $cl = [System.IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md"))
+  $hs = @([regex]::Matches($cl, '(?m)^## .*$'))
+  Assert ($hs.Count -ge 2) "CHANGELOG.md has fewer than two '## ' headings"
+  Assert ($hs[0].Value -cmatch '^## 0\.63\.0 - \d{4}-\d{2}-\d{2}$') "first '## ' heading is '$($hs[0].Value)', want '## 0.63.0 - <YYYY-MM-DD>'"
+  $sec = $cl.Substring($hs[0].Index, $hs[1].Index - $hs[0].Index)
+  Assert (-not $sec.Contains('in progress')) "the 0.63.0 section still holds 'in progress'"
+  Assert (-not $sec.Contains('In progress.')) "the 0.63.0 section still holds the 'In progress.' line"
+  foreach ($s in 'S53', 'S54', 'S55', 'S56', 'S57') { Assert ($sec.Contains("($s)")) "the 0.63.0 section has no entry marked ($s)" }
+  $v = ([System.IO.File]::ReadAllText((Join-Path $kit "VERSION"))).Trim()
+  Assert ($v -ceq '0.63.0') "VERSION is '$v'"
+  Assert ((Get-Content (Join-Path $kit "README.md") -Raw) -cmatch 'Version 0\.63\.0') "README's banner does not hold 'Version 0.63.0'"
+  # Seeds: the heading shape and the section cut
+  Assert ('## 0.63.0 - in progress' -cnotmatch '^## 0\.63\.0 - \d{4}-\d{2}-\d{2}$') "seed: the in-progress heading must not match"
+  Assert ('## 0.63.0 - 2026-11-28' -cmatch '^## 0\.63\.0 - \d{4}-\d{2}-\d{2}$') "seed: a dated heading must match"
 }
 
 # S56 AC6 (T56.3): three of R49's five more places. One string per problem; whitespace is not collapsed

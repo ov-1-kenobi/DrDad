@@ -17,7 +17,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 450 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 500 checks and must print
   `0 failed`; `test-kit.ps1 -Only <regex>` runs just the cases whose name matches), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;
@@ -249,6 +249,8 @@ writes a proposal under `docs/changes/` (active proposals; an applied one moves 
 and the design stays LOCKED. `dad change-impact <name>` validates the proposal and writes its `Base:` lines
 and its Impact block; `dad change-apply <name>` is the owner's, run at a console (an agent cannot run it,
 and there is no flag to skip the question): all or nothing, and one commit.
+
+`dad doc-stats -Findings` reports a `[change]` line in four cases: an active proposal names an id the design lacks, an active proposal's `Base:` is stale, an applied change has a DONE story still undecided, or an applied change has an ADDED id no story cites. The last two are answered by `/change follow-up <name>`, which turns the Impact list into stories, rework tasks or recorded "no rework" decisions in one commit. `close-unit` prints a WARN, never a refusal, when the unit it closes cites an id an active proposal modifies or removes.
 
 Full manual: **[docs/GUIDE.md](docs/GUIDE.md)**. Every subcommand: run `dad` with no arguments.
 

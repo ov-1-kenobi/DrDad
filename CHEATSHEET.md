@@ -74,7 +74,7 @@ with `/audit status`.
 - **Flipping it:** `/design` and `/proto` set LOCKED (when ready) or unlock to DRAFT (to edit) **on your
   confirmation** - they edit the header for you. You don't have to hand-edit it.
 - **Changing a LOCKED design:** `/change` writes a proposal under `docs/changes/` (active proposals; applied
-  ones move to `docs/changes/archive/`) and the design stays LOCKED; the owner applies it (see the Utility table).
+  ones move to `docs/changes/archive/`) and the design stays LOCKED; the owner applies it (see the Utility table). After the apply, `/change follow-up <name>` decides each DONE story to review (rework task, or no rework and why) and each ADDED id's story; `dad doc-stats -Findings` shows a `[change]` line until then (and for an active proposal naming a missing id or with a stale `Base:`), and `close-unit` prints a WARN - never a refusal - for a unit citing an id an active proposal modifies or removes.
 
 ## MCP tools (the `local-tools` server = document search, NOT build/test)
 | Tool                       | Does                                              |

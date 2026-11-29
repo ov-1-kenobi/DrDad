@@ -92,4 +92,24 @@ at a console. The apply is refused while anything under `docs/changes` is staged
 it first. This command NEVER runs `dad change-apply` itself: a model cannot approve its own change (R51),
 and the apply asks for a person at a console for that reason.
 
-This command hands nothing to a subagent.
+This command hands nothing to a subagent itself (the follow-up below hands work to the /stories and /taskmap commands).
+
+## 6. `/change follow-up <name>`
+
+When the argument starts with the word `follow-up`, the rest is the name of a change the owner has already applied, and sections 1 to 5 do not run. This is the after-apply half: the line `dad change-apply` prints as its next step.
+
+It works on the ARCHIVED proposal `docs/changes/archive/<YYYY-MM-DD>-<name>/proposal.md` and reads its Impact block, by path (that folder is not indexed). When there is no such folder, it stops and says the change was not applied; it writes nothing.
+
+Every ADDED id, the lines that read `No story covers:`, gets a story: hand the ADDED ids to `/stories`.
+
+For EACH DONE story under `DONE work to review`, ask the owner the question "rework task, or no rework and why", one story at a time, and wait for the answer before the next story.
+
+A rework becomes a task through `/taskmap`: a task of THAT story whose `Refs:` line contains `change <name>`.
+
+For a "no rework", write one line in the archived proposal, AFTER the Impact block's end marker, under the heading `## Follow-up` (add the heading once, never twice): `- <YYYY-MM-DD> S<n>: no rework - <why>`, for example `- 2026-12-02 S1: no rework - S1 exports CSV, and the amended text still requires CSV.`
+
+The reason after `no rework -` is the owner's own words; it is never the command's own, and when the owner gives no reason the command writes no line for that story.
+
+Then make ONE commit, with the subject `change <name>: follow-up`, run as `git -c user.name="DrDad" -c user.email="drdad@local" commit ...` so that the author is `DrDad <drdad@local>`.
+
+Until every DONE story is decided and every ADDED id has a story, `dad doc-stats -Findings` shows a `[change]` line for the change; the owner may also add a `## Follow-up` line by hand.

@@ -12,6 +12,7 @@ Read `CLAUDE.md` for the doc paths. Source = **STORIES.md**; the chosen stack/ar
 (or TEDD.md). Best run once DESIGN is `LOCKED` and the stories are stable; it also works earlier - just
 re-run after stories change (it preserves task done-state).
 Scope: **$ARGUMENTS**  (empty = all of STORIES.md).
+It also accepts the Impact list of an applied change from `/change follow-up <name>`: a rework becomes a task of THAT story whose `Refs:` line contains `change <name>`.
 
 **Shard ONE STORY AT A TIME** - spawn the taskmap-agent per story instead of asking it to regenerate the
 whole map in one pass. Whole-file regeneration is what makes a local model drift into inventing a different
