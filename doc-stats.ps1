@@ -111,6 +111,7 @@ if ($Contract) {
 }
 . (Join-Path $PSScriptRoot "docs-dir.ps1")
 $docs = Resolve-DocsDir $proj
+. (Join-Path $PSScriptRoot "change-lib.ps1")   # T57.2: the [change] finding reuses the proposal parser, boundary finder and Base: hash
 $storiesFile = Join-Path $docs "STORIES.md"
 $tasksFile   = Join-Path $docs "TASKS.md"
 $gradesDir   = Join-Path $proj "grades"
@@ -941,6 +942,30 @@ if ($Findings) {
       $shown = ($handCommitted | Select-Object -Unique | Select-Object -First 6) -join '; '
       $f.Add("[integrity] $($handCommitted.Count) unit(s) were ticked by a DOC-ONLY commit close-unit never made (message shape does not match close-unit's own '<id>' / '<id>: <title>'): $shown - close-unit ticks and commits atomically and never writes a standalone docs-only commit, so this is the hand-tick signature (a model committed around a blocked or degraded close-unit). Re-close properly via close-unit, or revert the tick.")
     }
+  }
+
+  # --- [change] (R52, T57.2): an ACTIVE proposal (docs\changes\<name>\, not archive\) that names an id the design
+  # lacks, or whose Base: is stale. Reads only - never writes a proposal. All parsing is change-lib.ps1's.
+  try {
+    $chDir = Join-Path $docs "changes"
+    if (Test-Path -LiteralPath $chDir -PathType Container) {
+      foreach ($cd in @(Get-ChildItem -LiteralPath $chDir -Directory | Where-Object { $_.Name -ne "archive" } | Sort-Object Name)) {
+        if (-not (Test-ChangeName $cd.Name)) { continue }
+        if (-not (Test-Path -LiteralPath (Join-Path $cd.FullName "proposal.md") -PathType Leaf)) { continue }
+        $chPlan = Get-ChangePlan $proj $cd.Name
+        $chDesign = ""
+        if ($chPlan.DesignPath -ne "") { $chDesign = Split-Path -Leaf $chPlan.DesignPath }
+        foreach ($pr in @($chPlan.Problems)) {
+          if ($pr.Kind -ceq "missing-id") {
+            $f.Add("[change] proposal '$($cd.Name)' names $($pr.Id), which $chDesign does not have - fix the proposal (docs/changes/$($cd.Name)/proposal.md) and run: dad change-impact $($cd.Name)")
+          } elseif ($pr.Kind -ceq "stale") {
+            $f.Add("[change] proposal '$($cd.Name)': $($pr.Id) is stale - the design changed after the proposal was written. Rebase by hand (rewrite the proposal's text, delete the old Base: line), then: dad change-impact $($cd.Name)")
+          }
+        }
+      }
+    }
+  } catch {
+    $f.Add("[change] the check of docs/changes could not run: $($_.Exception.Message)")
   }
 
   # --- [ratchet] planning-mass WARN (R36b/C1, Option B - C1a formula, C1b message/tag): fires when the

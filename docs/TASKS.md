@@ -1326,7 +1326,7 @@ then S59, S60, S61, S62, S63, S64, S65 (0.64.0); S37 and the rest of S46 after t
 - **Refs:** Story S57 Behavior bullet 5, AC5 and Dev notes; DESIGN R51 ("It REINDEXES, after the move, so that the index holds the amended design and not the applied proposal"), contract C7 ("Decision": "... `docs/changes/archive/<YYYY-MM-DD>-<name>/` and that folder is not indexed"; "Order" steps 9 and 10); `local-tools\Rag.cs` (`CorpusFiles`).
 - **Context:** today `Rag.cs` leaves out `<docs>\archive\` only (and its own index folder), so `docs\changes\archive\` WOULD be indexed; the apply already moves the folder before it reindexes (T53.3), which is only useful once this exclusion exists. `Rag.cs` is the kit's only compiled piece; one C# server only - add no other tool or server. Safety: fixtures in a sandbox under `%TEMP%` only; never apply to or reindex-test against this repository's docs; do not edit `docs/DESIGN.md`; ASCII only in the C# comment; PowerShell 5.1 in the cases (no ternary, `?.`, `??`, `&&`).
 
-### [ ] T57.2 - `doc-stats -Findings` reports `[change]` for an ACTIVE proposal that names an id the design lacks, or whose `Base:` is stale   (Story S57)
+### [x] T57.2 - `doc-stats -Findings` reports `[change]` for an ACTIVE proposal that names an id the design lacks, or whose `Base:` is stale   (Story S57)
 - **Goal:** a proposal that has gone wrong while it waits is visible in the computed findings, without anyone re-running `dad change-impact`. Story S57 AC1, AC2.
 - **Touches:** `doc-stats.ps1`, `change-lib.ps1` (only to expose what the finding needs), `test-kit.ps1`.
 - **Do:**

@@ -15581,6 +15581,72 @@ Test-Case "S57 AC5 (the apply's own index): the index the apply makes lists the 
   }
 }
 
+# ---------------------------------------------------------------- S57: [change] findings (T57.2)
+function Get-ChangeFindingLines([string]$p) {
+  return @((Invoke-T4621Findings $p) -split "`r?`n" | Where-Object { $_ -match '^\s*\[change\]' })
+}
+
+Test-Case "S57 AC1: doc-stats -Findings reports ONE [change] line for an active proposal naming an id the design lacks, none for a valid one or without docs\changes, and never writes the proposal" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $pp = Join-Path $p $changeProposalRel
+    $valid = Get-ChangeFileB64 $p $changeProposalRel
+    $okOut = Invoke-T4621Findings $p
+    Assert ($okOut -match 'STATE FINDINGS') "doc-stats -Findings did not run on the fixture: $okOut"
+    Assert (@(Get-ChangeFindingLines $p).Count -eq 0) "a valid proposal gave a [change] line: $okOut"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $valid) "a run changed the valid proposal"
+    $t = [System.IO.File]::ReadAllText($pp).Replace('### MODIFIED R2', '### MODIFIED R9').Replace('- [ ] R2: **Export.** The tool exports CSV and JSON.', '- [ ] R9: x')
+    [System.IO.File]::WriteAllText($pp, $t, (New-Object System.Text.UTF8Encoding($false)))
+    $bad = Get-ChangeFileB64 $p $changeProposalRel
+    $ls = @(Get-ChangeFindingLines $p)
+    Assert ($ls.Count -eq 1) "expected ONE [change] line, got $($ls.Count): $($ls -join ' | ')"
+    Assert ($ls[0] -match "'export-json'" -and $ls[0] -match '\bR9\b' -and $ls[0] -match 'dad change-impact export-json') "the line does not name export-json, R9 and the command: $($ls[0])"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $bad) "a run changed the proposal"
+    # no docs\changes: no line, and the output equals that of an EMPTY docs\changes
+    Remove-Item -Recurse -Force (Join-Path $p "docs\changes")
+    $absent = Invoke-T4621Findings $p
+    Assert (@(Get-ChangeFindingLines $p).Count -eq 0) "[change] line without docs\changes"
+    New-Item -ItemType Directory -Force (Join-Path $p "docs\changes") | Out-Null
+    $empty = Invoke-T4621Findings $p
+    Assert ($empty -ceq $absent) "the findings output differs between an absent and an empty docs\changes:`n--absent--`n$absent`n--empty--`n$empty"
+    Assert ($absent -notmatch '\[change\]') "the output without docs\changes mentions [change]"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S57 AC2: doc-stats -Findings reports ONE [change] line naming a stale id after the design moved on, a second change-impact does not clear it, a rebase by hand does" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $r = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r.Code -eq 0) "change-impact: exit $($r.Code):`n$($r.Out)"
+    Assert (@(Get-ChangeFindingLines $p).Count -eq 0) "a fresh Base: gave a [change] line"
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $dp = Join-Path $p "docs\DESIGN.md"
+    [System.IO.File]::WriteAllText($dp, ([System.IO.File]::ReadAllText($dp).Replace('The tool exports CSV.', 'The tool exports CSV and TSV.')), $utf8)
+    $before = Get-ChangeFileB64 $p $changeProposalRel
+    $ls = @(Get-ChangeFindingLines $p)
+    Assert ($ls.Count -eq 1) "expected ONE [change] line, got $($ls.Count): $($ls -join ' | ')"
+    Assert ($ls[0] -match "'export-json'" -and $ls[0] -match '\bR2\b' -and $ls[0] -match 'stale') "the line does not name export-json, R2 and stale: $($ls[0])"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $before) "doc-stats changed the proposal"
+    $r2 = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r2.Code -eq 1) "second change-impact: exit $($r2.Code), expected 1:`n$($r2.Out)"
+    Assert (@(Get-ChangeFindingLines $p).Count -eq 1) "a second change-impact cleared the stale line"
+    # rebase by hand: rewrite the text, delete the old Base: line
+    $pp = Join-Path $p $changeProposalRel
+    $t = ([System.IO.File]::ReadAllText($pp) -split "`r?`n" | Where-Object { $_ -notmatch '^Base:' }) -join "`n"
+    $t = $t.Replace('exports CSV and JSON.', 'exports CSV, TSV and JSON.')
+    [System.IO.File]::WriteAllText($pp, $t, $utf8)
+    $r3 = Invoke-ChangeImpactCmd $p "export-json"; Assert ($r3.Code -eq 0) "change-impact after the rebase: exit $($r3.Code):`n$($r3.Out)"
+    Assert (@(Get-ChangeFindingLines $p).Count -eq 0) "the [change] line stays after the rebase"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S57: doc-stats.ps1 dot-sources change-lib.ps1 and holds no copy of the hash or boundary code" {
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "doc-stats.ps1"))
+  Assert ($src -match 'change-lib\.ps1') "doc-stats.ps1 does not dot-source change-lib.ps1"
+  Assert ($src -notmatch 'function (Get-ChangeBaseHash|Find-ChangeItem|Read-ChangeProposal)' -and $src -notmatch 'SHA256') "doc-stats.ps1 carries its own hash or parser"
+}
+
+
 Test-Case "S53: a failed lock check stops the apply before the archive and the commit" {
   if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
   $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"

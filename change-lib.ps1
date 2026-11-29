@@ -338,9 +338,10 @@ function Test-ChangeTextOwnId([string[]]$Text, [string]$Id) {
 function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
   $faults = @()
   $stale = @()
+  $problems = @()   # T57.2: Kind ('missing-id' | 'stale') and Id of the entries above, so doc-stats need not parse sentences
   $rel = "docs\changes\$Name\proposal.md"
   $propPath = Join-Path $ProjectDir $rel
-  $plan = [pscustomobject]@{ Name = $Name; ProposalPath = $propPath; Proposal = $null; DesignPath = ""; DesignLines = @(); Operations = @(); Faults = @(); Stale = @() }
+  $plan = [pscustomobject]@{ Name = $Name; ProposalPath = $propPath; Proposal = $null; DesignPath = ""; DesignLines = @(); Operations = @(); Faults = @(); Stale = @(); Problems = @() }
   if (-not (Test-Path -LiteralPath $propPath -PathType Leaf)) {
     $plan.Faults = @("the proposal does not exist: $rel")
     return $plan
@@ -397,6 +398,7 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
         $item = $null
       } elseif ($null -eq $item) {
         $faults += "$id is not in $($prop.Design) - a $verb needs an item that exists"
+        $problems += [pscustomobject]@{ Kind = 'missing-id'; Id = $id }
       } elseif ($tomb) {
         $faults += "$id was removed; a tombstone is neither modified nor removed"
       } else {
@@ -404,6 +406,7 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
         if ($op.BaseMalformed) { $faults += "$id has a Base: line that is not 12 lower-case hex digits" }
         elseif ($op.Base -ne "" -and $op.Base -cne $hash) {
           $stale += "$id is stale: Base $($op.Base) no longer matches the design ($hash)"
+          $problems += [pscustomobject]@{ Kind = 'stale'; Id = $id }
         }
       }
     }
@@ -421,6 +424,7 @@ function Get-ChangePlan([string]$ProjectDir, [string]$Name) {
   $plan.Operations = $ops
   $plan.Faults = $faults
   $plan.Stale = $stale
+  $plan.Problems = $problems
   return $plan
 }
 
