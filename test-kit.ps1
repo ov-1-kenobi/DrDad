@@ -18613,7 +18613,7 @@ Test-Case "S60 AC7 (-Selector): clip.html with -Selector '#still' gives 200 x 10
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S60 AC4 (-Selector faults): a selector that matches nothing, an empty box and a box off screen each exit 2 naming the selector, print no result line, write no frame and leave no dad-motion- process" {
+Test-Case "S60 AC4 (-Selector faults): a selector that matches nothing, an empty box and a box off screen each exit 2 naming the selector, print no result line, write no frame, leave no dad-motion- process and no motion-check or empty _tmp directory" {
   if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
   $sb = New-Sandbox
   try {
@@ -18630,9 +18630,40 @@ Test-Case "S60 AC4 (-Selector faults): a selector that matches nothing, an empty
       Assert ($r.Out -cnotmatch 'MOVING|STATIC') "$($row.Name): the output holds a result word: $($r.Out)"
       $png = @(Get-MotionFrameFiles "$($fx.Proj)\_tmp")
       Assert ($png.Count -eq 0) "$($row.Name): $($png.Count) frame file(s) were written: $(($png | ForEach-Object { $_.FullName }) -join ', ')"
+      # the fixture project has no _tmp before the run: neither the motion-check directory nor the _tmp this run made may stay
+      Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "$($row.Name): the empty $($fx.Proj)\_tmp\motion-check was left behind"
+      Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp")) "$($row.Name): the empty $($fx.Proj)\_tmp, which the run itself created, was left behind"
       $left = @(Get-MotionLeftover)
       Assert ($left.Count -eq 0) "$($row.Name): $($left.Count) process(es) still carry 'dad-motion-': $(($left | ForEach-Object { $_.ProcessId }) -join ', ')"
     }
+    # a _tmp that was there before the run is NOT the run's to remove: only motion-check goes
+    New-Item -ItemType Directory -Force -Path "$($fx.Proj)\_tmp" | Out-Null
+    $r = Invoke-MotionFast "$($fx.Pages)\clip.html" $fx.Proj @('-Selector', '#nope')
+    Assert ($r.Code -eq 2) "an existing _tmp: exit $($r.Code), want 2. Output: $($r.Out)"
+    Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "an existing _tmp: the empty motion-check was left behind"
+    Assert (Test-Path -LiteralPath "$($fx.Proj)\_tmp" -PathType Container) "an existing _tmp was removed, though the run did not create it"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC4 (-Selector fault, -Out): a fault with -Out <a\b\c> removes c and the parents the run created (a, b) and keeps a parent that was already there" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $r = Invoke-MotionFast "$($fx.Pages)\clip.html" $fx.Proj @('-Selector', '#nope', '-Out', "$sb\a\b\c")
+    Assert ($r.Code -eq 2) "a new nested -Out: exit $($r.Code), want 2. Output: $($r.Out)"
+    Assert (-not (Test-Path -LiteralPath "$sb\a")) "a new nested -Out: $sb\a (or something below it) was left after the fault (the run created a, b and c)"
+    # a parent that already exists stays; the two directories the run made under it go
+    New-Item -ItemType Directory -Force -Path "$sb\keep" | Out-Null
+    $r = Invoke-MotionFast "$($fx.Pages)\clip.html" $fx.Proj @('-Selector', '#nope', '-Out', "$sb\keep\x\y")
+    Assert ($r.Code -eq 2) "a nested -Out under an existing directory: exit $($r.Code), want 2. Output: $($r.Out)"
+    Assert (Test-Path -LiteralPath "$sb\keep" -PathType Container) "the directory $sb\keep was there before the run and was removed"
+    Assert (-not (Test-Path -LiteralPath "$sb\keep\x")) "$sb\keep\x, which the run created, was left behind"
+    # an -Out directory that already exists (empty) is used as it is and is not the run's to remove
+    New-Item -ItemType Directory -Force -Path "$sb\mine" | Out-Null
+    $r = Invoke-MotionFast "$($fx.Pages)\clip.html" $fx.Proj @('-Selector', '#nope', '-Out', "$sb\mine")
+    Assert ($r.Code -eq 2) "an existing -Out: exit $($r.Code), want 2. Output: $($r.Out)"
+    Assert (Test-Path -LiteralPath "$sb\mine" -PathType Container) "an existing -Out directory the run did not create was removed"
   } finally { Remove-Sandbox $sb }
 }
 
@@ -18755,6 +18786,121 @@ Test-Case "S60 AC8 (chrome): on a machine without Google Chrome, -Browser chrome
     Assert ($r.Out.Contains("-Browser was 'chrome'")) "the message does not give the value 'chrome': $($r.Out)"
     Assert ($r.Out -cnotmatch 'MOVING|STATIC') "the output holds a result word: $($r.Out)"
   } finally { Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- S60: the sweep, the RECIPES entry (T60.4)
+# Processes whose command line holds $marker (a profile name this case chose); no wait.
+function Get-MotionProcessesHolding([string]$marker) {
+  return @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($marker) -and $_.ProcessId -ne $PID })
+}
+function Wait-MotionProcessesHolding([string]$marker, [int]$seconds) {
+  $found = @()
+  for ($k = 0; $k -lt ($seconds * 5); $k++) {
+    $found = @(Get-MotionProcessesHolding $marker)
+    if ($found.Count -gt 0) { break }
+    Start-Sleep -Milliseconds 200
+  }
+  return $found
+}
+
+Test-Case "S60 AC9 (the sweep): a headless browser with a dad-motion- profile left by an earlier run is gone after the next run, a browser with another profile name is still running, and an exit 4 run leaves no dad-motion- process or temp directory" {
+  $browser = Get-MotionTestBrowser
+  if (-not $browser) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  $leftName = 'dad-motion-leftover-' + [guid]::NewGuid().ToString('N')
+  $otherName = 'other-profile-' + [guid]::NewGuid().ToString('N')
+  $leftDir = Join-Path ([System.IO.Path]::GetTempPath()) $leftName
+  $otherDir = Join-Path $sb $otherName
+  try {
+    $fx = New-MotionFixture $sb
+    foreach ($d in @($leftDir, $otherDir)) {
+      New-Item -ItemType Directory -Force -Path $d | Out-Null
+      $null = Start-Process -FilePath $browser -ArgumentList @('--headless=new', '--remote-debugging-port=0', ('--user-data-dir="' + $d + '"'), 'about:blank') -WindowStyle Hidden -PassThru
+    }
+    $seenLeft = @(Wait-MotionProcessesHolding $leftName 20)
+    $seenOther = @(Wait-MotionProcessesHolding $otherName 20)
+    Assert ($seenLeft.Count -gt 0) "the browser started with the profile $leftName never showed that name on a command line"
+    Assert ($seenOther.Count -gt 0) "the browser started with the profile $otherName never showed that name on a command line"
+    Start-Sleep -Milliseconds 1500   # let its child processes start, so the count is the tree and not the first process
+    $seenLeft = @(Get-MotionProcessesHolding $leftName)
+    $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj
+    Assert ($r.Code -eq 1) "the run after the left-over browser exited $($r.Code), want 1. Output: $($r.Out)"
+    $m = [regex]::Match($r.Out, '(?m)^motion-check: swept (\d+) left-over browser process\(es\) of an earlier run\s*$')
+    Assert $m.Success "the run printed no 'swept <n> left-over browser process(es) of an earlier run' line. Output: $($r.Out)"
+    Assert ([int]$m.Groups[1].Value -ge 1) "the swept count is $($m.Groups[1].Value), want 1 or more"
+    Write-Host "      (the sweep case: $($seenLeft.Count) process(es) held the left-over profile before the run; the run reported $($m.Groups[1].Value) swept)"
+    $stillLeft = @()
+    for ($k = 0; $k -lt 25; $k++) {
+      $stillLeft = @(Get-MotionProcessesHolding $leftName)
+      if ($stillLeft.Count -eq 0) { break }
+      Start-Sleep -Milliseconds 200
+    }
+    Assert ($stillLeft.Count -eq 0) "$($stillLeft.Count) process(es) still hold the left-over profile $leftName after the run: $(($stillLeft | ForEach-Object { $_.ProcessId }) -join ', ')"
+    Assert (-not (Test-Path -LiteralPath $leftDir)) "the left-over profile directory $leftDir was not removed"
+    $stillOther = @(Get-MotionProcessesHolding $otherName)
+    Assert ($stillOther.Count -gt 0) "the browser with the profile $otherName (not ours) was stopped by the sweep"
+    # the run that ends with exit 4: no dad-motion- process and no dad-motion- temp directory afterwards, and no sweep line (nothing to sweep)
+    $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+    $l.Start(); $port = ([System.Net.IPEndPoint]$l.LocalEndpoint).Port; $l.Stop()
+    $r4 = Invoke-MotionFast "http://127.0.0.1:$port/" $fx.Proj
+    Assert ($r4.Code -eq 4) "the refused address: exit $($r4.Code), want 4. Output: $($r4.Out)"
+    Assert ($r4.Out -notmatch 'swept \d+ left-over') "a run with nothing to sweep printed a sweep line. Output: $($r4.Out)"
+    $left4 = @(Get-MotionLeftover)
+    Assert ($left4.Count -eq 0) "$($left4.Count) process(es) still carry 'dad-motion-' after the exit 4 run: $(($left4 | ForEach-Object { $_.ProcessId }) -join ', ')"
+    $dirs4 = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetTempPath()) -Directory -Filter 'dad-motion-*' -ErrorAction SilentlyContinue)
+    Assert ($dirs4.Count -eq 0) "a dad-motion- temp directory is left after the exit 4 run: $(($dirs4 | ForEach-Object { $_.FullName }) -join ', ')"
+  } finally {
+    # only the browsers THIS case started, found by their own two profile names
+    foreach ($nm in @($leftName, $otherName)) {
+      foreach ($p in @(Get-MotionProcessesHolding $nm)) { try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch { } }
+    }
+    Start-Sleep -Milliseconds 500
+    foreach ($d in @($leftDir, $otherDir)) {
+      for ($k = 0; $k -lt 20 -and (Test-Path -LiteralPath $d); $k++) {
+        try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 200 }
+      }
+    }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "S60 AC11: docs/RECIPES.md holds an entry for dad motion-check with the command line, what it does, when to use it, a gotcha and a verified date" {
+  $t = [System.IO.File]::ReadAllText("$kit\docs\RECIPES.md").Replace("`r`n", "`n")
+  $m = [regex]::Match($t, '(?m)^- \*\*Command:\*\* [^\n]*dad motion-check[^\n]*\n- \*\*Does:\*\* [^\n]+\n- \*\*When:\*\* [^\n]+\n- \*\*Gotcha:\*\* [^\n]+\n- \*\*Verified:\*\* \d{4}-\d{2}-\d{2}[^\n]*')
+  Assert $m.Success "docs/RECIPES.md has no entry whose Command line holds 'dad motion-check' followed by Does, When, Gotcha and a Verified line with a date"
+  foreach ($w in @('-ProjectDir', '-Frames', '-IntervalMs', '-SettleMs', '-Selector', '-Out', '-Browser')) {
+    Assert ($m.Value.Contains($w)) "the dad motion-check entry does not name $w"
+  }
+  foreach ($w in @('exit 3', 'exit 4', 'UNVERIFIED', 'STYLE.md', 'reduced')) {
+    Assert ($m.Value.Contains($w)) "the dad motion-check entry does not say '$w'"
+  }
+}
+
+Test-Case "S60 AC11 (index): after the reindex of a copy of docs/RECIPES.md the index returns the dad motion-check entry" {
+  if (-not (Test-Path (Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"))) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  if ($SkipBuild) { Skip-Case "-SkipBuild: the index half needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  $keepDocs = $env:LOCALTOOLS_DOCS_DIR
+  try {
+    # the test-only embedding (a hash of the text) makes this runnable with no Ollama; it ranks nothing, so ask for every chunk
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $d = Join-Path $sb "docs"; New-Item -ItemType Directory -Force $d | Out-Null
+    Copy-Item "$kit\docs\RECIPES.md" "$d\RECIPES.md"
+    # a DESIGN.md marks the folder as a docs folder, or the server ignores LOCALTOOLS_DOCS_DIR and searches THIS repo's docs (S19)
+    "# Design`nStatus: DRAFT`n`n## Goal`nfixture" | Set-Content "$d\DESIGN.md" -Encoding UTF8
+    $o = (& $exe --reindex $d | Out-String)
+    Assert ($LASTEXITCODE -eq 0 -and $o -match 'Indexed (\d+) chunks') "the reindex of the RECIPES copy failed: $o"
+    $n = [int]$Matches[1]
+    $env:LOCALTOOLS_DOCS_DIR = $d
+    $s = (& $exe --search "dad motion-check" $n | Out-String)
+    Assert ($s -match '(?m)^\[RECIPES\.md\] \(score [^\n]*\n### [^\n]*\n- \*\*Command:\*\* `dad motion-check') "the index returned no passage that begins with the dad motion-check entry (searched $n chunks): $s"
+  } finally {
+    $env:RAG_EMBED_MODEL = $keepModel
+    if ($null -eq $keepDocs) { Remove-Item Env:\LOCALTOOLS_DOCS_DIR -ErrorAction SilentlyContinue } else { $env:LOCALTOOLS_DOCS_DIR = $keepDocs }
+    Remove-Sandbox $sb
+  }
 }
 
 if ($script:MotionSb) { Remove-Sandbox $script:MotionSb }

@@ -10,6 +10,9 @@
 # wrong value (not a whole number, too small) and an unknown argument (left in $args) are exit 2 with a message.
 # -Selector clips every frame to the box of the first match (a selector with no match, or an empty / off-screen box, is exit 2);
 # -Out is the output directory (an existing FILE, or one that cannot be made: exit 4).
+# At the start of every run it stops the browser processes an earlier, killed run left behind and removes their profiles -
+# matched by the text 'dad-motion-' on the command line and by nothing else (C8 invariant iv). Do not run two at once:
+# each would sweep the other's browser.
 
 param(
   [string]$Url = "",
@@ -249,6 +252,53 @@ function Read-MotionStyle([string]$ProjectDir) {
   return [pscustomobject]@{ Path = $path; FileExists = $exists; SectionExists = $hasSection; Kinds = @($kinds); Minimums = @($mins); Faults = @($faults) }
 }
 
+# Creates $path with every parent it needs and records each directory that did NOT exist yet in $madeDirs (outermost first),
+# so a fault that leaves them empty can take away exactly those and no directory that was there before the run.
+function New-TrackedDirectory([string]$path) {
+  $missing = New-Object System.Collections.ArrayList
+  $p = $path
+  while ($p -and -not (Test-Path -LiteralPath $p)) { [void]$missing.Add($p); $p = Split-Path -Parent $p }
+  for ($k = $missing.Count - 1; $k -ge 0; $k--) { [void]$madeDirs.Add($missing[$k]) }
+  $null = New-Item -ItemType Directory -Force -Path $path
+}
+
+# C8 invariant (iv): at the START of a run, stop the browser processes an earlier, killed run left behind and remove the
+# profile directories it left. A process is ours to stop ONLY when its command line holds the text 'dad-motion-' (every
+# process of a Chromium browser tree carries its --user-data-dir there) - never an image name, a window title or a port;
+# this process and its parents are never touched. Returns the number of processes stopped. A failure here is a warning:
+# the run goes on. It runs before this run's own profile exists, so it cannot touch it.
+function Invoke-LeftoverSweep {
+  $swept = 0
+  try {
+    $all = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+    $parent = @{}
+    foreach ($q in $all) { $parent[[int]$q.ProcessId] = [int]$q.ParentProcessId }
+    $skip = @{}
+    $id = [int]$PID
+    for ($i = 0; $i -lt 32 -and $id -gt 0 -and -not $skip.ContainsKey($id); $i++) {
+      $skip[$id] = $true
+      if ($parent.ContainsKey($id)) { $id = $parent[$id] } else { break }
+    }
+    $mine = @($all | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') -and -not $skip.ContainsKey([int]$_.ProcessId) })
+    foreach ($p in $mine) {
+      try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop; $swept++ } catch { }
+    }
+    foreach ($p in $mine) {
+      for ($k = 0; $k -lt 20 -and (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue); $k++) { Start-Sleep -Milliseconds 100 }
+    }
+    $tmp = [System.IO.Path]::GetTempPath()
+    foreach ($d in @(Get-ChildItem -LiteralPath $tmp -Directory -Filter 'dad-motion-*' -ErrorAction SilentlyContinue)) {
+      for ($k = 0; $k -lt 20 -and (Test-Path -LiteralPath $d.FullName); $k++) {
+        try { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 150 }
+      }
+      if (Test-Path -LiteralPath $d.FullName) { Say ("warning: the temp profile of an earlier run was not removed yet: " + $d.FullName) }
+    }
+  } catch {
+    Say ("WARNING: the sweep of an earlier run's browsers failed and the run goes on: " + $_.Exception.GetBaseException().Message)
+  }
+  return $swept
+}
+
 function Format-Pct([double]$v) { return $v.ToString("0.####", [System.Globalization.CultureInfo]::InvariantCulture) }
 
 # All frames side by side in capture order, each in a 320 px wide cell with its label above it.
@@ -348,6 +398,10 @@ try {
     } else { $declared = $true }
   }
 
+  # ---- the sweep (C8 invariant iv): the arguments are accepted, this run's own browser and profile do not exist yet
+  $sweptCount = [int](Invoke-LeftoverSweep)
+  if ($sweptCount -gt 0) { Say ("swept " + $sweptCount + " left-over browser process(es) of an earlier run") }
+
   # ---- the browser (exit 3)
   $exe = Find-Browser $Browser
   $lookedFor = Get-BrowserLookedFor $Browser
@@ -422,13 +476,13 @@ try {
   if ($outFull) {
     try {
       if (Test-Path -LiteralPath $outFull -PathType Leaf) { throw "it is an existing file, not a directory" }
-      if (-not (Test-Path -LiteralPath $outFull -PathType Container)) { $null = New-Item -ItemType Directory -Force -Path $outFull; [void]$madeDirs.Add($outFull) }
+      if (-not (Test-Path -LiteralPath $outFull -PathType Container)) { New-TrackedDirectory $outFull }
       $outDir = $outFull
     } catch { throw ("the output directory " + $outFull + " (-Out) could not be used: " + $_.Exception.GetBaseException().Message) }
   } else {
     $outRoot = Join-Path $projFull "_tmp\motion-check"
     try {
-      if (-not (Test-Path -LiteralPath $outRoot)) { $null = New-Item -ItemType Directory -Force -Path $outRoot; [void]$madeDirs.Add($outRoot) }
+      if (-not (Test-Path -LiteralPath $outRoot)) { New-TrackedDirectory $outRoot }
       while ($true) {
         $cand = Join-Path $outRoot (Get-Date -Format 'yyyyMMdd-HHmmss')
         if (-not (Test-Path -LiteralPath $cand)) { $null = New-Item -ItemType Directory -Path $cand; $outDir = $cand; [void]$madeDirs.Add($cand); break }
