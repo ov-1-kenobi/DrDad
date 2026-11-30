@@ -214,10 +214,6 @@ try {
   $projFull = (Get-Item -LiteralPath $ProjectDir).FullName
 
   # ---- STYLE.md: does it declare motion? (read BEFORE the browser starts)
-  $minimum = 0.05
-  $minimumSource = "default"
-  $declared = $false
-  $notes = New-Object System.Collections.ArrayList
   $stylePath = Join-Path $projFull "docs\STYLE.md"
   if (-not (Test-Path -LiteralPath $stylePath -PathType Leaf)) {
     [void]$notes.Add("motion is not declared: there is no docs\STYLE.md under $projFull")
