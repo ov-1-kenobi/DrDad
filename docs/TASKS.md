@@ -1373,7 +1373,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T60.4 - at start `dad motion-check` sweeps the browsers a killed run left behind, by its own `dad-motion-` profile name and nothing else; the RECIPES entry; CHANGELOG paragraph for S60   (Story S60)
 - archived: docs/archive/TASKS-S60.md (commit 6cf978f)
 
-### [ ] T61.1 - `templates/_common/docs/STYLE.md` gains the `## Motion` section: a `- Kind:` placeholder line, the depth / cycling / entry / reduced-motion lines, a worked example, and the minimum line as a commented example   (Story S61)
+### [x] T61.1 - `templates/_common/docs/STYLE.md` gains the `## Motion` section: a `- Kind:` placeholder line, the depth / cycling / entry / reduced-motion lines, a worked example, and the minimum line as a commented example   (Story S61)
 - **Goal:** a new project has the place where the owner's choice of motion is written in words a person can picture, with the two lines `dad motion-check` reads in it from the first day - and an unfilled section declares nothing. Story S61 AC1, AC6.
 - **Touches:** `templates/_common/docs/STYLE.md`, `test-kit.ps1`.
 - **Do:**

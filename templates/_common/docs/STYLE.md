@@ -51,6 +51,30 @@
 - Nav: <where it lives, what it links, how the active item reads>
 - States: <what EMPTY / LOADING / ERROR look like>
 
+## Motion
+<!-- How the UI MOVES, in words a person can picture. The owner chooses it: /design proposes two or three
+     directions and waits for your pick; /proto records a dated motion decision HERE, not in the design doc.
+     This file is never locked, so motion is retuned at any time without an unlock. dad motion-check reads
+     exactly two lines of this section: the kind line below, and (optionally) the minimum line in the
+     comment at the end. A UI that should not move gets `no motion` on its Kind line. Example kinds:
+     "parallax conveyor", "slow sway with fade swaps", "static". Words only - no formulas, no easing,
+     no timings written as code; the picture is the contract. -->
+- Kind: <the kind of motion>
+- Depth: <how SPEED, BLUR, SIZE, OPACITY and HAZE change with DEPTH - what is far, what is near>
+- Rotation / cycling: <what ROTATION or CYCLING looks like on screen - what moves, in which direction, how often something is replaced>
+- Enter / leave: <how a new item ENTERS and how an old one LEAVES>
+- Reduced motion: <what happens under prefers-reduced-motion - what holds still, what still changes>
+<!-- Worked example (a parallax conveyor), to read and then replace:
+     Photos drift from right to left all the time. A far photo is small, blurred and hazy and takes
+     minutes to cross the frame; a near photo is large and sharp and crosses in a fraction of that time.
+     A photo that leaves one edge is followed by the next one drifting in from the other. A new upload
+     fades in, sharp, at the front. With reduced motion everything holds still and the photos change
+     with a slow fade. -->
+<!-- - Motion check minimum: 2% -->
+<!-- The line above is an example, shown inside a comment so that nothing is declared yet. It raises the
+     share of the frame that must change between two frames before dad motion-check calls the page
+     moving; /design writes the real line when the chosen direction needs one (the default is 0.05%). -->
+
 ## Branding
 - Logo: <path, or "none yet - wordmark: <name>">
 - Voice: <e.g. plain, warm, no jargon>

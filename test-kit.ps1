@@ -18923,6 +18923,83 @@ Test-Case "S60 AC11 (index): after the reindex of a copy of docs/RECIPES.md the 
 
 if ($script:MotionSb) { Remove-Sandbox $script:MotionSb }
 
+# ---------------------------------------------------------------- S61: the ## Motion section of the STYLE.md template (R53, C8)
+# Takes the text of the template and returns one string per problem (an empty array when the text is as S61 AC1 wants it).
+# C8's two patterns are anchored at the start of a line, so the checks use C8's own patterns, taken literally.
+function Get-StyleMotionProblems([string]$Text) {
+  $p = New-Object System.Collections.ArrayList
+  $lines = @($Text -split "\r?\n")
+  $heads = New-Object System.Collections.ArrayList
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^## Motion\s*$') { [void]$heads.Add($i) } }
+  if ($heads.Count -ne 1) {
+    [void]$p.Add("the file has " + $heads.Count + " '## Motion' headings, want exactly 1")
+  } else {
+    $sec = New-Object System.Collections.ArrayList
+    for ($i = $heads[0] + 1; $i -lt $lines.Count; $i++) {
+      if ($lines[$i] -match '^## ') { break }
+      [void]$sec.Add($lines[$i])
+    }
+    $body = ($sec -join "`n")
+    $kinds = @($sec | Where-Object { [regex]::IsMatch([string]$_, '(?im)^\s*(?:[-*+]\s*)?Kind\s*:\s*(\S.*?)\s*$') })
+    if ($kinds.Count -ne 1) {
+      [void]$p.Add("the section has " + $kinds.Count + " lines C8's Kind pattern reads, want exactly 1")
+    } else {
+      $kt = [regex]::Match([string]$kinds[0], '(?im)^\s*(?:[-*+]\s*)?Kind\s*:\s*(\S.*?)\s*$').Groups[1].Value
+      if (-not ($kt.StartsWith('<') -and $kt.EndsWith('>'))) { [void]$p.Add("the Kind line's text '" + $kt + "' is not a <...> placeholder") }
+    }
+    foreach ($l in $sec) {
+      if ($l -match '(?i)^\s*(?:[-*+]\s*)?Motion check minimum') { [void]$p.Add("a line of the section begins with 'Motion check minimum': " + $l.Trim()) }
+    }
+    if (-not $body.Contains('<!-- - Motion check minimum: 2% -->')) { [void]$p.Add("the section does not hold the commented example '<!-- - Motion check minimum: 2% -->'") }
+    $words = [ordered]@{
+      'speed' = '(?i)\bspeed'; 'blur' = '(?i)\bblur'; 'size' = '(?i)\bsize'; 'opacity' = '(?i)\bopacity'; 'haze' = '(?i)\bhaze'; 'depth' = '(?i)\bdepth'
+      'rotation or cycling' = '(?i)\b(rotation|cycling)'; 'enter' = '(?i)\benter'; 'leave' = '(?i)\bleave'
+      'reduced motion' = '(?i)reduced[- ]motion'; 'Worked example' = '(?i)worked example'
+    }
+    foreach ($k in $words.Keys) { if ($body -notmatch $words[$k]) { [void]$p.Add("the section does not name '" + $k + "'") } }
+    foreach ($lit in @('"parallax conveyor"', '"slow sway with fade swaps"', '"static"')) {
+      if (-not $body.Contains($lit)) { [void]$p.Add("the section does not hold the example kind " + $lit) }
+    }
+  }
+  if ($Text -match '[^\x00-\x7F]') { [void]$p.Add("the file holds a byte above 0x7F (not ASCII)") }
+  return @($p)
+}
+
+Test-Case "S61 AC1: the STYLE.md template has ONE ## Motion section with exactly one Kind line (a <...> placeholder), no line starting 'Motion check minimum', the commented 2% example, the depth / cycling / entry / reduced-motion lines, a worked example, the three example kinds, in ASCII" {
+  $tpl = Get-Content (Join-Path $kit "templates\_common\docs\STYLE.md") -Raw
+  $kindLine = '- Kind: <the kind of motion>'
+  $minLine = '<!-- - Motion check minimum: 2% -->'
+
+  # the function reports what the three seeds break (it would otherwise pass anything)
+  $seed1 = Get-StyleMotionProblems ($tpl.Replace($kindLine, $kindLine + "`n- Kind: x"))
+  Assert (@($seed1 | Where-Object { $_ -match 'Kind pattern reads, want exactly 1' }).Count -eq 1) "a second '- Kind: x' line is not reported: $($seed1 -join ' | ')"
+  $seed2 = Get-StyleMotionProblems ($tpl.Replace($minLine, '- Motion check minimum: <n>%'))
+  Assert (@($seed2 | Where-Object { $_ -match "begins with 'Motion check minimum'" }).Count -eq 1) "an uncommented minimum line is not reported: $($seed2 -join ' | ')"
+  $seed3 = Get-StyleMotionProblems ($tpl -replace '(?i)haze', 'mist')
+  Assert (@($seed3 | Where-Object { $_ -match "does not name 'haze'" }).Count -eq 1) "a copy without the word haze is not reported: $($seed3 -join ' | ')"
+
+  # the template itself
+  $problems = Get-StyleMotionProblems $tpl
+  Assert ($problems.Count -eq 0) ("templates\_common\docs\STYLE.md: " + ($problems -join " | "))
+  $bytes = [System.IO.File]::ReadAllBytes((Join-Path $kit "templates\_common\docs\STYLE.md"))
+  Assert (@($bytes | Where-Object { $_ -gt 127 }).Count -eq 0) "the template file holds a byte above 0x7F"
+}
+
+Test-Case "S61 AC6: a project scaffolded from the generic template has the ## Motion section and dad doc-stats -Findings prints no [style] and no [feel] line (unfilled palette, unfilled Motion)" {
+  $sb = New-Sandbox
+  try {
+    $np = Join-Path $sb "np"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $np 2>&1 | Out-Null
+    $f = Join-Path $np "docs\STYLE.md"
+    Assert (Test-Path $f) "the scaffold has no docs\STYLE.md"
+    $problems = Get-StyleMotionProblems (Get-Content $f -Raw)
+    Assert ($problems.Count -eq 0) ("the scaffolded docs\STYLE.md: " + ($problems -join " | "))
+    $out = (& "$kit\dad.cmd" doc-stats -Findings -ProjectDir $np 2>&1 | Out-String)
+    Assert ($out -notmatch '(?m)^\s*\[style\]') "doc-stats printed a [style] line on a fresh scaffold: $out"
+    Assert ($out -notmatch '(?m)^\s*\[feel\]') "doc-stats printed a [feel] line on a fresh scaffold: $out"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
