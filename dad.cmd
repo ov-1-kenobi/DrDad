@@ -107,6 +107,7 @@ echo     dad close-unit -Id T1.1 -Title "short title"
 echo     dad proto-check -Title "topic"   a /proto pass's one check: build, test, commit "proto: topic" on green
 echo     dad ratchet                   has the verification surface shrunk?
 echo     dad gates-smoke               prove the real gates fire (not just that the files exist)
+echo     dad gates-log -Query          read the gate-decision log, grades\gates-log.jsonl (-Gate, -Decision, -Last, -Count)
 echo     dad recover-lost              what did a rewrite drop? -Restore puts it back
 echo     dad free-locks                clear a build lock a left-over app process holds (MSB3026)
 echo     dad tidy [-Fix]              list/clear project-root junk + empty _tmp\ scratch
@@ -132,6 +133,7 @@ echo     dad corpus search ^<name^> "q"  semantic search of the corpus
 echo.
 echo   Kit maintenance:
 echo     dad test-kit                  the validation gate; must print 0 failed
+echo     dad package-kit [-OutDir d]   build the clean release zip (-Folder for an unzipped copy); refuses if scan-secrets finds anything
 echo     dad sync-models -Report       reconcile Ollama with models.json
 echo     dad use-model dev             switch model, then restart Claude Code
 echo.

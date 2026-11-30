@@ -37,10 +37,15 @@ after editing the table re-run `install.cmd`.
 | `/assets [scope]`  | (Unity) regenerate the art/asset list from the TEDD         | either          | refresh Unity asset list      |
 | `/tidy [scope]`    | hygiene-agent: lint/format + project-file & dependency integrity, re-build | **dev** | tidy/verify after changes |
 | `/diagram [focus]` | Mermaid architecture view of DESIGN.md -> `docs/ARCHITECTURE.md` (offline, diagram-as-code) | either | visualize the architecture |
-| `/audit [recover <file>]` | Cross-doc audit (schema/traceability/DONE-rollups/grade cards), findings routed to owner agents; `recover` = git triage for a mangled file | **oss**/dev | after /build scope; messy sessions |
+| `/audit [status \| recover <file>]` | Cross-doc audit (schema/traceability/DONE-rollups/grade cards), findings routed to owner agents; `status` = refresh `docs/STATUS.md`; `recover` = git triage for a mangled file | **oss**/dev | after /build scope; messy sessions |
+| `/assess [project-dir] [top N]` | Reverse-engineer an EXISTING project into a grounded assessment (architecture, security, implementation, top-N issues, each cited file:line); feeds /design and /taskmap | either | scoping brownfield fixes, a re-host or a rewrite |
+| `/corpus <name> [-env <env>]` | Set a knowledge corpus's directive and run a refresh cycle (validate CORPUS.md, fill gaps with you, ingest, re-index) | either | refreshing a cited knowledge corpus |
+| `/document [area]` | BROWNFIELD: reverse-engineer an existing codebase into a design doc + stories, every claim cited to a real file | either | before /design on a project the kit did not create |
+| `/grade [unit id]` | Grade ONE completed unit into `grades/<id>_GRADE.md` via grade-agent; empty = list DONE units with no card | either | backfilling a missing grade card |
+| `/retro [apply]` | Read grade trends across all units, propose convention changes, feed them into CLAUDE.md / RECIPES.md on your approval | either | after several stories close |
 
 Scaffold is stack-agnostic. The STACK is chosen in `/design` step 2 - EARLY - cribbed from a
-profile fragment `templates/<stack>/PROFILE.md` (dotnet | avalonia | python | embedded | unity).
+profile fragment `templates/<stack>/PROFILE.md` (dotnet | web | avalonia | python | embedded | unity).
 (`templates/generic/CLAUDE.md` is the always-installed base, not a stack profile.)
 
 ## The pipeline
@@ -57,8 +62,9 @@ profile fragment `templates/<stack>/PROFILE.md` (dotnet | avalonia | python | em
 
 `/build` cost discipline: **per TASK only dev + qa run**, then `close-unit.ps1` does the bookkeeping
 deterministically. **grade + hygiene run per STORY** (grade card = `grades/<story id>_GRADE.md`), which cut
-per-unit agent spawns from 5-8 to 2. To pin the grader to its own model, add a `model:` line to the
-frontmatter of `agents/grade-agent.md`; omit it to inherit the session model. (The Local form of the value
+per-unit agent spawns from 5-8 to 2. The grader's model comes from the `agentModels` table in `models.json`
+(Cloud and Hybrid; re-run `install.cmd` after editing it - do not add `model:` to the agent file by hand, the
+installer rewrites it). Local has no pins: the grader inherits the session model. (The Local note
 is under "Models" in the last section.)
 
 ## Design-doc status header (gates the modes)
@@ -140,7 +146,8 @@ Backend modes).
 > Workflow: **gpt-oss (`oss`)** to design -> **Next (`quality`)** for hands-off `/build` & hard `/spec` ->
 > drop to **Devstral (`dev`)** for fast iteration, **14B (`fast`)** for trivial edits.
 
-Switch with the scripts below, then **start a NEW Claude Code session** (this build has no `/model` chooser).
+Switch with the scripts below, then **start a NEW Claude Code session**. (The built-in `/model` is Claude Code's
+own; the kit has never verified it lists Ollama models, so the scripts are the supported route.)
 
 | Model (Ollama tag)     | What it is                         | Best at                          | Select with        |
 |------------------------|------------------------------------|----------------------------------|--------------------|
@@ -161,9 +168,9 @@ for `/design`, `/stories`, `/audit`. **14B (`fast`)** for snappy light edits.
 
 Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Next) for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
 
-Pinning the grader in Local: the `model:` value is an Ollama tag - add `model: <tag>-cc` to
-`agents/grade-agent.md`. On 16 GB of VRAM, pinning a model that differs from the session model makes Ollama
-reload it at each grade step - usually not worth it.
+Pinning the grader in Local: not possible - Local has no pins (the `agentModels` table is applied in Cloud and
+Hybrid only), so every agent, the grader included, runs on the session model. Switch the session with
+`use-model` instead.
 
 ### Switching
 ```

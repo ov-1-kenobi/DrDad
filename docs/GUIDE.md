@@ -21,8 +21,10 @@ no API key, no internet after first setup. The loop is
   (the default) and Hybrid, and to **Ollama** in Local.
 - **Native tools** cover files, shell, **git**, and code search - no MCP needed for those.
 - **One C# MCP server** (`local-tools/`) adds the only things not built in: datasheet RAG,
-  URL ingest, and web search. You can open it in Visual Studio and tweak it.
-- That's it. **No extra Node MCP servers, no Python.** (We dropped filesystem/git/memory/
+  URL ingest, web search, and the sensor tools `describe_image`, `detect_objects` and `transcribe_audio`.
+  You can open it in Visual Studio and tweak it.
+- That's it. **No extra Node MCP servers.** The one Python piece is `transcribe.py`, which `transcribe_audio`
+  runs through `uv` (the other tools need no Python). (We dropped filesystem/git/memory/
   sequential-thinking - they duplicated native features.)
 
 ## Install (any Windows machine)
@@ -103,13 +105,13 @@ On a Local install you can unplug the internet after step 2 - everything from he
 | `install.cmd` | Double-click launcher for `install.ps1` (runs it with execution policy bypassed). |
 | `uninstall.ps1` | Reverse the install: removes the kit's commands/agents, restores `settings.json` from `.bak`. `-Full` also removes the `-cc` model variants + `OLLAMA_*` tuning env vars. |
 | `uninstall.cmd` | Double-click launcher for `uninstall.ps1` (pass `-Full` for the deep clean). |
-| `new-project.ps1` / `.cmd` | **Deterministic, stack-agnostic scaffolder** - `new-project.cmd [dir]` lays down a generic CLAUDE.md + wired `.mcp.json` + `docs/` (no model, no platform choice). `/scaffold` runs this. |
+| `new-project.ps1` / `.cmd` | **Deterministic, stack-agnostic scaffolder** - `new-project.cmd <general|experience> [projectDir]` lays down a generic CLAUDE.md + wired `.mcp.json` + `docs/` (no model, no platform choice). `/scaffold` runs this. |
 | `CHEATSHEET.md` | One-page reference: models, modes, tools, switching, the pipeline. |
 | `.mcp.json` | Registers the single `local-tools` C# server. `install.ps1` fixes the paths for you. |
-| `local-tools/` | **The C# MCP server** - RAG + ingest_url + web_search. Open it in Visual Studio to tweak. See its own README. |
+| `local-tools/` | **The C# MCP server** - RAG + ingest_url + web_search + describe_image + detect_objects + transcribe_audio. Open it in Visual Studio to tweak. See its own README. |
 | `SUBAGENTS.md` | How subagents work + how they're invoked (a key context-window mitigation). |
 | `global/` | Source for the global slash commands + agents (installed by `install.ps1`). |
-| `templates/` | The generic scaffold base + **stack profiles** (`dotnet`, `avalonia`, `python`, `embedded`, `unity`) that `/design` applies late, + `_common` (shared `.mcp.json`, `DESIGN.md`/`TEDD.md`). See `templates/README.md`. |
+| `templates/` | The generic scaffold base + **stack profiles** (`dotnet`, `web`, `avalonia`, `python`, `embedded`, `unity`) that `/design` applies late, + `_common` (shared `.mcp.json`, `DESIGN.md`/`TEDD.md`). See `templates/README.md`. |
 
 ## How it works (one line)
 
@@ -178,14 +180,18 @@ WSL2 only pays off if your work is Linux-centric *and* your project files live i
 - **Cutting a release:**
   ```
   test-kit.cmd                                  # must be 0 failed
-  # bump VERSION + add a CHANGELOG entry, then:
+  # CHANGELOG: the FIRST story of a release bumps VERSION + the README banner and opens
+  #   "## <version> - in progress" at the top of CHANGELOG.md; each story close adds its paragraph;
+  #   the release replaces "in progress" with the date.
   git add -A && git commit -m "release: v<x.y.z>"
   git tag -a v<x.y.z> -m "DrDad v<x.y.z>"
   git remote add origin <your repo url>         # first time only
   git push -u origin main --tags                # CI runs test-kit.ps1 on windows-latest
   ```
-  Then create the GitHub release from the tag and attach a zip of the folder (excluding `bin/obj`,
-  `_tempReference/`, `docs/.index/`) so a new machine can copy-and-`install.cmd`.
+  Then create the GitHub release from the tag and attach the zip that `package-kit` builds
+  (`package-kit.cmd -OutDir <dir>` -> `DrDad-v<x.y.z>.zip`; it leaves out build output, `_tempReference/`, the
+  RAG index and `.git`, and refuses to ship when `scan-secrets` finds anything) so a new machine can
+  copy-and-`install.cmd`. The full runbook is `docs/PUBLISHING.md`.
 
 ## Coexistence: what this changes on your machine (and how to share it)
 
@@ -225,7 +231,7 @@ else stays normal.
   `trufflehog:ignore`, `nosec`) as well as `DAD-ALLOW-SECRET`.
 - `install-hooks.ps1` refuses to touch a project that already uses **husky**, **pre-commit**, or
   **lefthook**, and prints the one line to add to that tool's own config instead.
-- The doc layout (`DESIGN`/`STORIES`/`TASKS`/`STATUS`/`COMMANDS` + `grades/`) is DrDad's own convention, not an
+- The doc layout (`DESIGN`/`STORIES`/`TASKS`/`STATUS` + `grades/`) is DrDad's own convention, not an
   industry standard - each project's `CLAUDE.md` explains it, which is what makes a project self-describing
   to a developer (or model) who has never seen the kit.
 
@@ -238,21 +244,23 @@ and its own index, simply by giving the project its own `.mcp.json`:
 <shared>  DrDad\local-tools\bin\Release\net8.0\local-tools.exe   <- built once
 
 MyUnityGame\
-  .mcp.json          <- from templates\, LOCALTOOLS_DOCS_DIR -> MyUnityGame\docs
+  .mcp.json          <- from templates\_common\ (LOCALTOOLS_DOCS_DIR keeps the placeholder)
   docs\              <- this project's corpus (TEDD, design notes)
     .index\          <- auto-created, regenerable (gitignore it)
-  CLAUDE.md          <- from templates\unity\
+  CLAUDE.md          <- templates\generic\CLAUDE.md + the unity PROFILE.md fragment (added by /design)
   (commands + agents are GLOBAL, not per-project)
 
 SensorRig\
-  .mcp.json          <- LOCALTOOLS_DOCS_DIR -> SensorRig\docs
+  .mcp.json          <- same file, same placeholder
   docs\              <- datasheets only
 ```
 
 A game search never sees datasheet noise and vice versa - they're separate corpora with
-separate indexes. **Per new project:** copy the files from `templates\<type>\` (plus
-`templates\_common\`) into the project root and edit the one `LOCALTOOLS_DOCS_DIR` path.
-Drop docs in `docs\`, run `index_datasheets`. (Or set `LOCALTOOLS_AUTO_REINDEX` to `1` in that
+separate indexes. **Per new project:** run `new-project.cmd` (or `/scaffold`); it lays down the base
+`CLAUDE.md` (`templates\generic\CLAUDE.md`), the wired `.mcp.json` and `docs\`. `/design` later copies the
+chosen stack's `templates\<stack>\PROFILE.md` fragment into `CLAUDE.md` (see `templates\README.md`). You do
+not edit `LOCALTOOLS_DOCS_DIR`: when it holds the placeholder, the server falls back to the project's own
+`<cwd>\docs` (S20). Drop docs in `docs\`, run `index_datasheets`. (Or set `LOCALTOOLS_AUTO_REINDEX` to `1` in that
 project's `.mcp.json` so the index refreshes itself whenever the docs change - opt-in, per project.)
 
 ## The context-window strategy
@@ -272,7 +280,7 @@ of leverage:
 
 ```
 online:   web_search  -> find the right datasheet/app-note URL
-          ingest_url  -> fetched text saved to datasheets/web/ and re-indexed
+          ingest_url  -> fetched text saved to <docs>\web\ and re-indexed
 offline:  search_datasheets -> that content is now searchable forever, no internet
 ```
 
@@ -286,7 +294,7 @@ general software, `docs/TEDD.md` for an experience) as `Status: DRAFT`. Then gro
 - `/stories` - manage the story backlog in `docs/STORIES.md` (expand epics into stories, normalize, migrate).
 - `/taskmap` - shard `STORIES.md` into `docs/TASKS.md`: bite-sized tasks + dependencies, reindexed - so `/spec`/`/build` pull one tight task at a time.
 - `/spec` - implement the LOCKED design faithfully (works a task/story); gaps become questions.
-- `/build` - orchestrate requirements -> dev -> grade -> hygiene -> qa; gated on DESIGN LOCKED.
+- `/build` - orchestrate dev -> qa per task, then grade + hygiene per story, with the close-out scripted (`close-unit`); requirements-agent runs only when there is no task map; gated on DESIGN LOCKED.
 - `/proto` - the lightweight alt to /design+/stories: co-design the DRAFT design doc, one dated decision at a time, and prototype as you go.
 
 **Small job? Use `/proto`.** For a script, a one-file tool, a spike, or a change that fits in one sitting,
@@ -411,8 +419,8 @@ use-model.cmd dev    (or: coder | oss | fast | quality | gemma | <any Ollama mod
 double-click  use-fast.cmd  or  use-quality.cmd       (Explorer-friendly)
 powershell -File use-model.ps1 dev
 ```
-(You can also try the built-in `/model` to switch within a session; if it doesn't list your
-Ollama models, use `use-model.ps1` + restart.)
+(The built-in `/model` is Claude Code's own; the kit has never verified that it lists your Ollama models,
+so `use-model` + a new session is the supported route.)
 
 ### Per-agent models (advanced)
 The kit's own 18 agents are pinned for you in Cloud and Hybrid: each runs on the model the `agentModels`

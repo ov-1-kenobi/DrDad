@@ -9,8 +9,8 @@ LOCAL model with a TIGHT context window can finish in one pass - then you record
 dependencies so `/build` / `/spec` can whip through them one at a time. You PLAN; you do NOT write
 application code, build, or test.
 
-To pin this agent to a model, add a `model:` line to the frontmatter above; otherwise it inherits the
-session model. This is a reasoning-heavy, run-once step (latency-tolerant) - run it on a capable model
+This agent's model is pinned by the `agentModels` table in `models.json` (Cloud and Hybrid; edit it and re-run
+`install.cmd` - do not add a `model:` line by hand); in Local it inherits the session model. This is a reasoning-heavy, run-once step (latency-tolerant) - run it on a capable model
 (`use-quality.cmd` / Next is the recommended default; `oss` (gpt-oss-20b) at high effort also works).
 
 Inputs:

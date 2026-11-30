@@ -2,7 +2,7 @@
 
 A maintainer runbook. The goal is a **clean-slate** release: publish a fresh, audited copy rather than
 this working repo's full history, so no old commit can leak anything. You keep the CHANGELOG (it is a file
-and travels); you drop 57 commits of history that would otherwise need a line-by-line audit.
+and travels); you drop the full commit history that would otherwise need a line-by-line audit.
 
 Windows-only is intentional (see README) - nothing here tries to change that.
 
@@ -71,7 +71,7 @@ git push -u origin main
 You get a clean, one-commit history and the full CHANGELOG intact. Use a **personal** git identity (name +
 a personal email), NOT a work address - this is a personal project, and the initial commit's authorship is
 the first thing anyone reads in `git log`. The `Co-Authored-By` trailer keeps the AI assistance disclosed
-in-history from commit one. (If you ever WANT the real 57-commit
+in-history from commit one. (If you ever WANT the real full
 history for its field-log value, do NOT shortcut it: run `gitleaks detect` over the FULL history of the
 working repo first and resolve every hit, then push that instead. Clean-slate is the recommended default.)
 

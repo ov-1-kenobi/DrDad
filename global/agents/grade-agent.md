@@ -25,9 +25,9 @@ found, noting the gap in the card. One invocation of this agent burned 1015+ too
 identical `Search(pattern: "src/.../**/*")` until it was killed by hand. Repeating a query cannot produce a
 new answer. If you genuinely cannot find the implementation, write a card that says so and return.
 
-To pin this agent to a specific model, add a `model:` line to the frontmatter above (e.g.
-`model: qwen3-coder-next-cc`); omit it to inherit the session model. On 16 GB VRAM, pinning a model that
-differs from the session model makes Ollama reload it each grade step - usually not worth it.
+This agent's model is pinned by the `agentModels` table in `models.json` (Cloud and Hybrid only; Local has no
+pins and it inherits the session model). Do not add a `model:` line to the frontmatter by hand - the installer
+rewrites it; edit the table and re-run `install.cmd`.
 
 Inputs (the orchestrator gives you the unit id + MODE; the rest is in CLAUDE.md):
 - The unit (id, Goal, Behavior, Data, Acceptance, Dev notes) - from the orchestrator or STORIES.md/TASKS.md. If

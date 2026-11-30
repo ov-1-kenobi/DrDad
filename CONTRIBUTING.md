@@ -50,8 +50,10 @@ No Ollama, GPU, or network is required to run the suite.
 1. Make the change.
 2. Add or update a `Test-Case` in `test-kit.ps1` that would fail without your change.
 3. Run `.\test-kit.ps1` until it prints `0 failed`.
-4. Add a `CHANGELOG.md` entry describing the incident and the fix, and bump `VERSION` to match if the change
-   is user-visible (the suite checks that the CHANGELOG's top entry matches `VERSION`).
+4. Follow the CHANGELOG rule in `CLAUDE.md`: the first story of a release bumps `VERSION` and the README
+   banner and opens `## <version> - in progress` at the top of `CHANGELOG.md`; each story close adds its
+   paragraph; the release replaces `in progress` with the date (the suite checks that the CHANGELOG's top
+   entry matches `VERSION`). Packaging a release is `package-kit` (see `docs/PUBLISHING.md`).
 5. Open a PR (there is a template).
 
 ## What not to send
