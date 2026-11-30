@@ -18008,6 +18008,26 @@ function Get-MotionPairScores([string]$out) {
 $script:MotionNeedBrowser = "neither Microsoft Edge nor Google Chrome was found - dad motion-check cannot capture"
 $script:MotionRuns = @{}
 $script:MotionSb = $null
+function Get-MotionReducedScore([string]$out) {
+  $m = [regex]::Match($out, '(?m)^motion-check: reduced motion: ([0-9.]+)% - (stops|still moves) \(the page saw the emulation: (yes|no)\)')
+  if (-not $m.Success) { return $null }
+  return [pscustomobject]@{ Score = [double]::Parse($m.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture); Word = $m.Groups[2].Value; Seen = $m.Groups[3].Value }
+}
+function Get-MotionOutDir([string]$out) {
+  $m = [regex]::Match($out, '(?m)^motion-check: contact sheet: (.+?)\s*$')
+  if (-not $m.Success) { return $null }
+  return (Split-Path -Parent $m.Groups[1].Value)
+}
+# Decoded 32-bit pixel buffers as Base64 (file bytes can differ for equal pixels).
+function Get-MotionPixelsB64([string]$png) {
+  Add-Type -AssemblyName System.Drawing
+  $bmp = New-Object System.Drawing.Bitmap($png)
+  try {
+    $d = $bmp.LockBits((New-Object System.Drawing.Rectangle(0, 0, $bmp.Width, $bmp.Height)), [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    try { $buf = New-Object byte[] ($d.Stride * $bmp.Height); [System.Runtime.InteropServices.Marshal]::Copy($d.Scan0, $buf, 0, $buf.Length) } finally { $bmp.UnlockBits($d) }
+    return [System.Convert]::ToBase64String($buf)
+  } finally { $bmp.Dispose() }
+}
 function Get-MotionRun([string]$key) {
   if ($script:MotionRuns.ContainsKey($key)) { return $script:MotionRuns[$key] }
   if (-not $script:MotionSb) { $script:MotionSb = New-Sandbox; $script:MotionFx = New-MotionFixture $script:MotionSb }
@@ -18015,6 +18035,8 @@ function Get-MotionRun([string]$key) {
   switch ($key) {
     'static'    { $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.Proj) }
     'drift'     { $r = Invoke-MotionCheck @("$($fx.Pages)\drift.html", '-ProjectDir', $fx.Proj) }
+    'always'    { $r = Invoke-MotionCheck @("$($fx.Pages)\drift-always.html", '-ProjectDir', $fx.Proj) }
+    'random'    { $r = Invoke-MotionCheck @("$($fx.Pages)\random.html", '-ProjectDir', $fx.Proj) }
     'noproj'    { $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.NoProj) }
     'nobrowser' { $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.Proj, '-Browser', "$($script:MotionSb)\no-such-browser.exe") }
   }
@@ -18113,7 +18135,7 @@ Test-Case "S59 AC5: one run of drift.html leaves one timestamped directory with 
     Assert ($s.url -like '*drift.html') "url is '$($s.url)', want it to end with drift.html"
     Assert ($s.frames -eq 4) "frames is $($s.frames), want 4"
     $t = @($s.frameTimesMs)
-    Assert ($t.Count -eq 4 -and $t[0] -eq 0 -and $t[1] -gt $t[0] -and $t[2] -gt $t[1] -and $t[3] -gt $t[2]) "frameTimesMs is not four ascending times from 0: $($t -join ', ')"
+    Assert ($t.Count -eq 6 -and $t[0] -eq 0 -and $t[1] -gt $t[0] -and $t[2] -gt $t[1] -and $t[3] -gt $t[2] -and $t[4] -gt $t[3] -and $t[5] -gt $t[4]) "frameTimesMs is not six ascending times from 0 (four frames and two reduced-motion ones): $($t -join ', ')"
     $con = Get-MotionPairScores $r.Out
     $ps = @($s.pairs)
     Assert ($ps.Count -eq 3 -and $con.Count -eq 3) "pairs: $($ps.Count) in the json, $($con.Count) on the console, want 3 and 3"
@@ -18131,6 +18153,58 @@ Test-Case "S59 AC5: one run of drift.html leaves one timestamped directory with 
     Assert $m.Success "no 'contact sheet:' line in the output: $($r.Out)"
     Assert (Test-Path -LiteralPath $m.Groups[1].Value -PathType Leaf) "the contact sheet named on the console does not exist: $($m.Groups[1].Value)"
   } finally { Remove-Sandbox $sb5 }
+}
+
+Test-Case "S59 AC3: reduced motion on drift.html reads 'stops' (score below 0.05, emulation seen); on drift-always.html 'still moves' and the exit stays 0 with RESULT: MOVING" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $a = Get-MotionRun 'drift'
+  $ra = Get-MotionReducedScore $a.Out
+  Assert ($null -ne $ra) "no 'reduced motion:' line in the drift output: $($a.Out)"
+  Assert ($a.Code -eq 0) "drift: exit $($a.Code), want 0. Output: $($a.Out)"
+  Assert ($ra.Score -lt 0.05) "drift reduced-motion score is $($ra.Score), want below 0.05"
+  Assert ($ra.Word -eq 'stops') "drift word is '$($ra.Word)', want stops"
+  Assert ($ra.Seen -eq 'yes') "the page did not see the emulation on drift.html"
+  $d = Get-MotionOutDir $a.Out
+  $s = [System.IO.File]::ReadAllText("$d\summary.json") | ConvertFrom-Json
+  Assert ($s.reducedMotion -and $s.reducedMotion.word -eq 'stops' -and $s.reducedMotion.emulationSeen -eq $true -and [double]$s.reducedMotion.scorePercent -lt 0.05) "summary.json reducedMotion is wrong: $($s.reducedMotion | ConvertTo-Json -Compress)"
+  $b = Get-MotionRun 'always'
+  $rb = Get-MotionReducedScore $b.Out
+  Assert ($null -ne $rb) "no 'reduced motion:' line in the drift-always output: $($b.Out)"
+  Assert ($rb.Word -eq 'still moves') "drift-always word is '$($rb.Word)', want 'still moves'"
+  Assert ($rb.Score -ge 0.05) "drift-always reduced-motion score is $($rb.Score), want 0.05 or more"
+  Assert ($b.Code -eq 0) "drift-always: exit $($b.Code), want 0 (the word is a report). Output: $($b.Out)"
+  Assert ($b.Out -match 'RESULT: MOVING') "drift-always: no RESULT: MOVING. Output: $($b.Out)"
+}
+
+Test-Case "S59 AC4: random.html scores 0 three times in ONE load - STATIC, exit 1, and frame-03.png and frame-04-reduced.png hold the same pixels" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $r = Get-MotionRun 'random'
+  Assert ($r.Code -eq 1) "exit $($r.Code), want 1. Output: $($r.Out)"
+  Assert ($r.Out -match 'RESULT: STATIC') "no RESULT: STATIC. Output: $($r.Out)"
+  $s = Get-MotionPairScores $r.Out
+  Assert ($s.Count -eq 3) "$($s.Count) pair line(s), want 3. Output: $($r.Out)"
+  foreach ($v in $s) { Assert ($v -eq 0) "a pair of the random layout scored $v, want 0 (one load)" }
+  $d = Get-MotionOutDir $r.Out
+  Assert ($d -and (Test-Path -LiteralPath "$d\frame-04-reduced.png")) "frame-04-reduced.png is missing from '$d'. Output: $($r.Out)"
+  $p3 = Get-MotionPixelsB64 "$d\frame-03.png"; $p4 = Get-MotionPixelsB64 "$d\frame-04-reduced.png"
+  Assert ($p3 -ceq $p4) "frame-03.png and frame-04-reduced.png differ in pixels - the layout was laid out again"
+}
+
+Test-Case "S59 AC5 (reduced frames): drift.html leaves frame-04-reduced.png and frame-05-reduced.png at 1280 x 720 and summary.json holds the reduced-motion score and word" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $r = Get-MotionRun 'drift'
+  $d = Get-MotionOutDir $r.Out
+  Assert ($d) "no contact sheet line, so no directory. Output: $($r.Out)"
+  Add-Type -AssemblyName System.Drawing
+  foreach ($f in @('frame-04-reduced.png', 'frame-05-reduced.png')) {
+    Assert (Test-Path -LiteralPath "$d\$f" -PathType Leaf) "$f is missing from $d"
+    $bmp = New-Object System.Drawing.Bitmap("$d\$f")
+    try { Assert (($bmp.Width -eq 1280) -and ($bmp.Height -eq 720)) "$f is $($bmp.Width) x $($bmp.Height), want 1280 x 720" } finally { $bmp.Dispose() }
+  }
+  $s = [System.IO.File]::ReadAllText("$d\summary.json") | ConvertFrom-Json
+  Assert ($s.frames -eq 4) "frames is $($s.frames), want 4 (captured before the emulation)"
+  Assert (@($s.frameFiles).Count -eq 6) "frameFiles lists $(@($s.frameFiles).Count), want 6"
+  Assert ($null -ne $s.reducedMotion -and $null -ne $s.reducedMotion.scorePercent -and $s.reducedMotion.word) "summary.json has no reducedMotion score and word"
 }
 
 Test-Case "S59: a run that ends with exit 3 leaves no output directory" {
@@ -18154,6 +18228,33 @@ Test-Case "S59 AC10: VERSION, the README banner and the first CHANGELOG heading 
   foreach ($lit in '5 px/s', '17 px/s', '4 x 3', '18 hard-coded positions', '24-55 s', 'every 6 s', '538 unit tests', 'UNVERIFIED') {
     Assert ($sec.Contains($lit)) "the 0.64.0 section lacks '$lit'"
   }
+}
+
+Test-Case "S59 AC9: after the runs no process holds 'dad-motion-' in its command line and no dad-motion- directory is left in the temp folder" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  # under -Only the earlier cases may not have run: do one run here so the assertion is never on nothing
+  $sb9 = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb9
+    $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.Proj)
+    Assert ($r.Code -eq 1) "the static run exited $($r.Code), want 1. Output: $($r.Out)"
+  } finally { Remove-Sandbox $sb9 }
+  $left = @()
+  for ($k = 0; $k -lt 25; $k++) {
+    $left = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') })
+    if ($left.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 200
+  }
+  Assert ($left.Count -eq 0) "$($left.Count) process(es) still carry 'dad-motion-': $(($left | ForEach-Object { $_.ProcessId }) -join ', ')"
+  $dirs = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetTempPath()) -Directory -Filter 'dad-motion-*' -ErrorAction SilentlyContinue)
+  Assert ($dirs.Count -eq 0) "temp directory left behind: $(($dirs | ForEach-Object { $_.FullName }) -join ', ')"
+}
+
+Test-Case "S59 (static): one navigation, no forbidden flag" {
+  $txt = [System.IO.File]::ReadAllText("$kit\motion-check.ps1")
+  $n = ([regex]::Matches($txt, [regex]::Escape('Page.navigate'))).Count
+  Assert ($n -eq 1) "'Page.navigate' stands in $n place(s) of motion-check.ps1, want exactly 1"
+  Assert (-not $txt.Contains('--virtual-time-budget')) "motion-check.ps1 holds --virtual-time-budget"
 }
 
 if ($script:MotionSb) { Remove-Sandbox $script:MotionSb }

@@ -144,7 +144,7 @@ function Invoke-Js([string]$expr) {
   return $r['result']['value']
 }
 
-# The ONLY Page.navigate of the run. The protocol reports a failed navigation as errorText in the reply.
+# The ONLY navigation of the run. The protocol reports a failed navigation as errorText in the reply.
 function Invoke-Navigate([string]$target) {
   $nav = Invoke-Cdp 'Page.navigate' @{ url = $target } 30000
   if ($nav.ContainsKey('errorText') -and $nav['errorText']) { throw ("the navigation to " + $target + " failed: " + $nav['errorText']) }
@@ -180,7 +180,7 @@ function Write-ContactSheet($shots, [string]$path) {
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $x = $pad
     foreach ($f in $shots) {
-      $g.DrawString($f.label, $font, [System.Drawing.Brushes]::White, [single]$x, [single]($pad + 2))
+      $g.DrawString($f.label, $font, $f.brush,[single]$x, [single]($pad + 2))
       $ms = New-Object System.IO.MemoryStream(, $f.png)
       $img = New-Object System.Drawing.Bitmap($ms)
       try { $g.DrawImage($img, $x, ($pad + $labelH), $thumbW, $thumbH) } finally { $img.Dispose(); $ms.Dispose() }
@@ -341,23 +341,42 @@ try {
     $frames += , (Get-Screenshot)
     $due = $times[$i]
   }
+
+  # ---- reduced motion: emulated on the SAME open page (no second load), 300 ms to settle, two frames 1500 ms apart
+  $null = Invoke-Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
+  $emulationSeen = [bool](Invoke-Js 'window.matchMedia("(prefers-reduced-motion: reduce)").matches')
+  Start-Sleep -Milliseconds 300
+  $due = [int]$sw.ElapsedMilliseconds
+  foreach ($gap in @(0, 1500)) {
+    $due += $gap
+    $wait = $due - $sw.ElapsedMilliseconds
+    if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+    $times += [int]$sw.ElapsedMilliseconds
+    $frames += , (Get-Screenshot)
+    $due = $times[$times.Count - 1]
+  }
   # the recorded time of a frame is its request in ms from the request of frame 1
   $t0 = $times[0]
   $times = @($times | ForEach-Object { [int]($_ - $t0) })
 
-  # ---- score: changed pixels / all pixels, in percent, per consecutive pair
+  # ---- score: changed pixels / all pixels, in percent, per consecutive pair (the reduced pair is frames 5 and 6)
   $scores = @()
-  for ($i = 1; $i -lt 4; $i++) {
+  foreach ($i in @(1, 2, 3, 5)) {
     $r = [DadMotionDiff]::Compare($frames[$i - 1], $frames[$i])
     if ($r -eq $null) { throw ("frames " + $i + " and " + ($i + 1) + " differ in size; that is a failure, not a score") }
     $scores += ([double]$r[0] / [double]$r[1] * 100.0)
   }
+  $reducedScore = $scores[3]
+  $scores = @($scores[0], $scores[1], $scores[2])
+  if ($reducedScore -lt $minimum) { $reducedWord = "stops" } else { $reducedWord = "still moves" }
+  if ($emulationSeen) { $seenWord = "yes" } else { $seenWord = "no" }
   $reaching = @($scores | Where-Object { $_ -ge $minimum }).Count
   $moving = ($reaching -ge 2)
 
   for ($i = 0; $i -lt 3; $i++) { Say ("pair " + ($i + 1) + "-" + ($i + 2) + ": score " + (Format-Pct $scores[$i]) + "%") }
   Say ("minimum: " + (Format-Pct $minimum) + "% (" + $minimumSource + "); " + $reaching + " of 3 pairs reach it")
   if ($declared) { Say "STYLE.md declares motion: yes" } else { Say "STYLE.md declares motion: no" }
+  Say ("reduced motion: " + (Format-Pct $reducedScore) + "% - " + $reducedWord + " (the page saw the emulation: " + $seenWord + ")")
   Say ("frame request times (ms): " + ($times -join ", ") + "; browser: " + $browserVersion)
   foreach ($n in $notes) { Say ("note: " + $n) }
   if ($moving) {
@@ -370,11 +389,12 @@ try {
   # ---- outputs: the frames, the contact sheet, summary.json
   $shots = @()
   $files = @()
-  for ($i = 0; $i -lt 4; $i++) {
-    $name = ("frame-{0:d2}.png" -f $i)
+  for ($i = 0; $i -lt 6; $i++) {
+    if ($i -ge 4) { $name = ("frame-{0:d2}-reduced.png" -f $i); $label = ("#" + $i + " REDUCED t=" + $times[$i] + "ms"); $color = [System.Drawing.Brushes]::Gold }
+    else { $name = ("frame-{0:d2}.png" -f $i); $label = ("#" + $i + " t=" + $times[$i] + "ms"); $color = [System.Drawing.Brushes]::White }
     [System.IO.File]::WriteAllBytes((Join-Path $outDir $name), $frames[$i])
     $files += $name
-    $shots += , @{ png = $frames[$i]; label = ("#" + $i + " t=" + $times[$i] + "ms") }
+    $shots += , @{ png = $frames[$i]; label = $label; brush = $color }
   }
   $sheetPath = Join-Path $outDir "contact-sheet.png"
   Write-ContactSheet $shots $sheetPath
@@ -383,7 +403,8 @@ try {
     url = $target; frames = 4; frameTimesMs = @($times); frameFiles = @($files); pairs = @($pairList)
     minimumPercent = $minimum; minimumSource = $minimumSource; styleDeclaresMotion = $declared
     result = $resultWord; notes = @($notes); warnings = @($warnings); exitCode = $script:exitCode
-    browser = [ordered]@{ path = $exe; version = $browserVersion }; reducedMotion = $null
+    browser = [ordered]@{ path = $exe; version = $browserVersion }
+    reducedMotion = [ordered]@{ scorePercent = $reducedScore; word = $reducedWord; emulationSeen = $emulationSeen }
   }
   Write-Summary $outDir $sumData
   $summaryWritten = $true
