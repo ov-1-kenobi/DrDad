@@ -15341,12 +15341,11 @@ Test-Case "S53 AC6 (change-impact): the exit code arrives through dad.cmd from c
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S53 AC6: VERSION, the README banner and the first release heading of CHANGELOG.md say 0.63.0" {
-  $v = ([System.IO.File]::ReadAllText((Join-Path $kit "VERSION"))).Trim()
-  Assert ($v -ceq '0.63.0') "VERSION is '$v'"
-  Assert ((Get-Content (Join-Path $kit "README.md") -Raw) -match '\*\*Version 0\.63\.0\*\*') "README banner does not say **Version 0.63.0**"
-  $top = (Select-String -Path (Join-Path $kit "CHANGELOG.md") -Pattern '^##\s+(\d+\.\d+\.\d+)' | Select-Object -First 1)
-  Assert ($top.Matches[0].Groups[1].Value -ceq '0.63.0') "CHANGELOG top release heading is $($top.Matches[0].Groups[1].Value)"
+Test-Case "S53 AC6: CHANGELOG.md holds a release heading for 0.63.0 (re-pointed 2026-11-30 when 0.63.1 became current)" {
+  # 0.63.0 is no longer the CURRENT release, so VERSION and the banner are not pinned here any more - the
+  # generic 'version banner matches' case keeps them in step. What stays true is that 0.63.0 has its heading.
+  $h = @(Select-String -Path (Join-Path $kit "CHANGELOG.md") -Pattern '^##\s+0\.63\.0\b')
+  Assert ($h.Count -eq 1) "CHANGELOG has $($h.Count) '## 0.63.0' heading(s), want 1"
 }
 
 # ---------------------------------------------------------------- S53: dad change-apply up to the question (T53.2)
@@ -17734,18 +17733,17 @@ Test-Case "S57 AC6 (documents): README and GUIDE together name [change] and /cha
   Assert ($m.Count -eq 0) "seed: '/change' + newline + 'follow-up' is whitespace-collapsed, so it counts as the name - got [$($m -join ' | ')]"
 }
 
-Test-Case "S57 AC7: CHANGELOG's first release heading is 0.63.0 with a date and no 'in progress', and holds an entry for each of S53-S57" {
+Test-Case "S57 AC7: CHANGELOG's 0.63.0 heading has a date and no 'in progress', and holds an entry for each of S53-S57 (re-pointed 2026-11-30: 0.63.0 is no longer the first heading)" {
   $cl = [System.IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md"))
   $hs = @([regex]::Matches($cl, '(?m)^## .*$'))
-  Assert ($hs.Count -ge 2) "CHANGELOG.md has fewer than two '## ' headings"
-  Assert ($hs[0].Value -cmatch '^## 0\.63\.0 - \d{4}-\d{2}-\d{2}$') "first '## ' heading is '$($hs[0].Value)', want '## 0.63.0 - <YYYY-MM-DD>'"
-  $sec = $cl.Substring($hs[0].Index, $hs[1].Index - $hs[0].Index)
+  $i = -1
+  for ($k = 0; $k -lt $hs.Count; $k++) { if ($hs[$k].Value -cmatch '^## 0\.63\.0\b') { $i = $k; break } }
+  Assert ($i -ge 0 -and $i + 1 -lt $hs.Count) "CHANGELOG.md has no '## 0.63.0' heading followed by another '## ' heading"
+  Assert ($hs[$i].Value -cmatch '^## 0\.63\.0 - \d{4}-\d{2}-\d{2}$') "the 0.63.0 heading is '$($hs[$i].Value)', want '## 0.63.0 - <YYYY-MM-DD>'"
+  $sec = $cl.Substring($hs[$i].Index, $hs[$i + 1].Index - $hs[$i].Index)
   Assert (-not $sec.Contains('in progress')) "the 0.63.0 section still holds 'in progress'"
   Assert (-not $sec.Contains('In progress.')) "the 0.63.0 section still holds the 'In progress.' line"
   foreach ($s in 'S53', 'S54', 'S55', 'S56', 'S57') { Assert ($sec.Contains("($s)")) "the 0.63.0 section has no entry marked ($s)" }
-  $v = ([System.IO.File]::ReadAllText((Join-Path $kit "VERSION"))).Trim()
-  Assert ($v -ceq '0.63.0') "VERSION is '$v'"
-  Assert ((Get-Content (Join-Path $kit "README.md") -Raw) -cmatch 'Version 0\.63\.0') "README's banner does not hold 'Version 0.63.0'"
   # Seeds: the heading shape and the section cut
   Assert ('## 0.63.0 - in progress' -cnotmatch '^## 0\.63\.0 - \d{4}-\d{2}-\d{2}$') "seed: the in-progress heading must not match"
   Assert ('## 0.63.0 - 2026-11-28' -cmatch '^## 0\.63\.0 - \d{4}-\d{2}-\d{2}$') "seed: a dated heading must match"

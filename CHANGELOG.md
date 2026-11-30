@@ -2,6 +2,20 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.63.1 - 2026-11-30
+
+A patch release from the /audit of 2026-11-30 (user documentation against the source), so the installed copy picks up its fixes before 0.64.0.
+
+### Fixed
+- doc-stats `-Findings`: a range such as `T46.26-T46.29` in a TASKS build-order note is read as two ids, each checked, instead of one undefined id; an applied change whose Impact says `DONE work to review: none` no longer gives a `[change]` line with a blank story id. Two new cases, each shown failing against the old doc-stats (2 failed) before the fix.
+- The user documents match the source again: agent model pins come from `agentModels` in `models.json` through `install.cmd` (CHEATSHEET, grade-agent, taskmap-agent); the `/build` flow in GUIDE; the CHEATSHEET command table lists all 18 commands and `/audit [status | recover <file>]`; the `web` stack profile; `new-project.cmd <general|experience> [projectDir]`; `ingest_url` writes to `<docs>\web\`; the sensor tools and `transcribe.py`; the release steps (`package-kit`, the CHANGELOG rule); `/model` is described the same way in CHEATSHEET and GUIDE; `dad` with no arguments lists `gates-log` and `package-kit`.
+- The COMMANDS doc that no template ever created is no longer named (GUIDE, librarian-agent). PUBLISHING names no hard commit count and its example trailer uses a `<model>` placeholder. UI-TOOLING says offline-capable, not offline.
+
+### Changed
+- `VERIFICATION.md` (0.60.0) and `PROPOSALS.md` (0.61.0) moved to `docs/archive/`.
+- R59 (change status-dashboard-page, applied 2026-11-30) adds Story S66, `dad dashboard`, to the 0.64.0 plan; S51 was rescoped to the owner's 2026-11-27 decision (`quality` = Opus 5.5).
+- The cases `S53 AC6` and `S57 AC7` no longer pin 0.63.0 as the current release; they hold that 0.63.0 has its dated heading with S53-S57.
+
 ## 0.63.0 - 2026-11-28
 
 - T46.29 (change-apply): the apply is refused, before the console check, while anything under docs/changes is already staged (each path named), so its undo never un-stages the owner's work; an undo whose `git reset` fails prints a WARNING with the exit code and its UNDONE line no longer claims a clean index; a design path with a space is held by a case.
