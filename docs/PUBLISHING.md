@@ -64,7 +64,7 @@ it and add a `.gitignore` rule) before the push.
 cd C:\src\drdad-release\DrDad-v<x>
 git init -b main
 git add -A
-git -c user.name="Kristen Overmyer" -c user.email="<your-personal-email>" commit -m "Initial public release: DrDad v<x>" -m "Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
+git -c user.name="Kristen Overmyer" -c user.email="<your-personal-email>" commit -m "Initial public release: DrDad v<x>" -m "Co-Authored-By: Claude <model> <noreply@anthropic.com>"
 git remote add origin https://github.com/<you>/drdad.git
 git push -u origin main
 ```
