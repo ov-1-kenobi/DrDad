@@ -7,38 +7,44 @@
 - Narrative sections below last refreshed (/audit status): 2026-11-30; units closed since: 4
 
 ## Done (recent, newest first)
-- 2026-11-30 0.63.1 (patch): the /audit fixes - user docs match the source, the doc-stats range and
-  blank-[change] false findings fixed with cases, S51 rescoped (quality = Opus 5.5), old records moved to
-  docs/archive; R59 applied with Story S66 (`dad dashboard`) and its tasks, built before S65 in 0.64.0.
-- 2026-11-28 S57 closed (12270d3), grade A-: `[change]` findings in `doc-stats -Findings` (T57.2,
-  T57.3), the close-unit WARN for a unit citing an id an active proposal changes (T57.4), `/change
-  follow-up <name>` (T57.5), docs/changes/archive left out of the index (T57.1). 0.63.0 dated 2026-11-28.
-- 2026-11-28 S56 closed (575645c), grade A: the `/change` command file, its proposal skeleton, and the
-  documents and inventory that point at it (T56.1-T56.4).
-- 2026-11-28 T46.26-T46.29 (1e0349d, 812d3fa, 96a7827, 1a0e784): S58 follow-ups (clean models.json
-  ERROR line, every agentModels error in doctor), proposal fence closing rule, ADDED R/C into an empty
-  section, change-apply refused while docs/changes is staged.
-- 2026-11-28 S55 closed (9c1293f), grade B: contracts and lettered sub-contracts through the same
-  proposal (T55.1-T55.4).
-- 2026-11-28 Retro recorded (grades/retro-log.md, option a): a new Test-Case is shown failing against a
-  seeded defect before its unit closes (CLAUDE.md, b10d27c). DESIGN C10 status line updated (d4f27af).
-- 2026-11-28 S54 (e976379, grade A), S53 (728b2ac, grade A), S58 (306af4e, grade B at cap).
+- 2026-11-30 S59 closed (82a728e), grade A (2 iterations, no cap): `dad motion-check` walking skeleton
+  (T59.1-T59.3) - one page load in headless Edge/Chrome, four frames, MOVING/STATIC by 2 of 3 pairs,
+  exits 0/1/2/3/4, frames + contact sheet + summary.json under _tmp\motion-check\, reduced motion in the
+  same load, clean-up in finally. 14 `S59` cases (9 SKIP without a browser). Release 0.64.0 opened
+  (T59.1: VERSION, README banner, CHANGELOG `## 0.64.0 - in progress` with the incident record).
+- 2026-11-30 0.63.1 (patch): the /audit fixes - user docs match the source, doc-stats range and
+  blank-[change] false findings fixed with cases, S51 rescoped, old records moved to docs/archive;
+  R59 applied with Story S66 (`dad dashboard`), built before S65 in 0.64.0.
+- 2026-11-28 S57 closed (12270d3), grade A-: `[change]` findings, the close-unit WARN, `/change
+  follow-up`; 0.63.0 dated 2026-11-28.
+- 2026-11-28 S56 (575645c, A), S55 (9c1293f, B), S54 (e976379, A), S53 (728b2ac, A), S58 (306af4e,
+  B at cap); T46.26-T46.29 S58 follow-ups.
 - Earlier: see CHANGELOG.md and grades/S<n>_GRADE.md.
 
 ## In progress / next ready
-- Nothing in progress; the tree holds only docs/STATUS.md and grades/gates-log.jsonl edits.
-- Owner's order (docs/TASKS.md:422-424): S59, S60, S61, S62, S63, S64, S65 (release 0.64.0), then S37
-  and the rest of S46. T59.1 is first and opens `## 0.64.0 - in progress` (0.63.0 is dated).
-  `doc-stats` names T37.1 as next because it walks the list top-down; the owner's order wins.
+- Nothing in progress; next ready is T60.1 (`-Frames`, `-IntervalMs`, `-SettleMs`, the two-thirds rule,
+  exit 2 for a wrong call).
+- Owner's order (docs/TASKS.md:422-424): S60, S61, S62, S63, S64, S66, S65 (release 0.64.0), then S37
+  and the rest of S46. `doc-stats` names T37.1 as next because it walks the list top-down; the owner's
+  order wins.
 - T65.2 is the owner's verification run with a console sign-off; 0.64.0 cannot finish unattended.
-- Open stories: S37, S46, S51, S59-S65 (every one already has tasks in TASKS.md).
+- Open stories: S37, S46, S51, S60-S66.
 
 ## Issues & blockers (dated; clear them when resolved)
+- 2026-11-30: S59 grade carries three items for S60/T60.1: pair labels 1-based on the console but
+  0-based in summary.json (motion-check.ps1:372 vs :397); unknown arguments silently ignored (should be
+  exit 2); the Kind-line matcher (motion-check.ps1:229) is looser than the story's `- Kind: <text>`. [dev]
+- 2026-11-30: find which run wrote `Microsoft/Windows/PowerShell/ModuleAnalysisCache` into the repo root
+  (committed in 82a728e; now untracked and gitignored) - likely a PowerShell run with a bad LOCALAPPDATA;
+  consider a Test-Case that fails when a run leaves `Microsoft\` in the project. [dev]
+- 2026-11-30: the S59 browser cases PASSED (not SKIPPED) in qa and hygiene runs on Edge 158; the
+  seeded-defect proof is in the QA reports, not in grades/S59_EVIDENCE.md (S65 AC7 needs it). [human]
 - 2026-11-28: confirm DESIGN C7 states where an ADDED item goes in a section with none of its kind
   (behaviour implemented by T46.28). [design]
 - 2026-11-28: `dad run-summary` reported "0 uncommitted" while files were modified; check its count. [dev]
 - 2026-11-26: four task-map points in docs/TASKS.md Open questions (motion-check exit 2; S63 AC9 limit;
-  S63 AC3 wording; three narrow readings of C9). [human]
+  S63 AC3 wording; three narrow readings of C9); plus the open questions in S61 (unfilled minimum line)
+  and S63 (sign-off test seam). [human]
 - 2026-11-26: TASKS.md is very large; `./dad.cmd archive-tasks -AllDone -DryRun` shows what can move. [taskmap]
 - 2026-11-26: T35.2 hand-tick finding is a known false positive (aa21bd4), filed as T46.24. [dev]
 - 2026-11-25: this repo's CLAUDE.md has no `Human-gate WIP limit` line. [human]
@@ -55,6 +61,10 @@
   (`.\test-kit.ps1 -SkipBuild -Only "<regex>"`); the FULL suite at the story roll-up, the story-level
   close and before a release - close-unit runs it. A new Test-Case must be shown failing against a
   seeded defect before its unit closes.
-- The installed copy is 0.63.0 (D:\Tools\DrDad) with agent pins; re-run install.cmd after kit edits.
-- Measured 2026-11-28: about 5 h for 15 task closes and 3 story closes, with full-suite runs of about
-  17 minutes each; use this to estimate S59-S65.
+- Browser cases (S59-S61) cost about ten seconds each and SKIP without Edge/Chrome; reuse one run for
+  several assertions. The motion spike at D:\projects\DrDad-owner-files\motion-spike\ is reference only;
+  C8 wins.
+- The installed copy is 0.63.1 (D:\Tools\DrDad) and does not include motion-check; re-run install.cmd
+  after kit edits if `dad` must see them.
+- Measured 2026-11-28: about 5 h for 15 task closes and 3 story closes, full suite about 17 minutes;
+  S59 closed at 524 cases.
