@@ -18740,6 +18740,24 @@ Test-Case "S60 AC5 (exit 4): a refused connection gives exit 4 with the net:: er
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "S60 AC5 (exit 4, after the capture): an output that cannot be written after the frames were taken (a directory named summary.json in -Out) gives exit 4 and prints neither MOVING nor STATIC (C8)" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $out = "$sb\out-blocked"
+    $null = New-Item -ItemType Directory -Force -Path "$out\summary.json"
+    $r = Invoke-MotionFast "$($fx.Pages)\drift.html" $fx.Proj @('-Out', $out)
+    Assert ($r.Code -eq 4) "unwritable summary.json: exit $($r.Code), want 4. Output: $($r.Out)"
+    Assert ($r.Out -match 'ERROR:') "unwritable summary.json: the output holds no ERROR line: $($r.Out)"
+    Assert ($r.Out -match 'pair 1-2: score') "unwritable summary.json: the run did not reach the scores, so the case proves nothing: $($r.Out)"
+    Assert ($r.Out -cnotmatch 'MOVING|STATIC') "unwritable summary.json: a run that ends 4 printed a result word: $($r.Out)"
+    Assert (-not ($r.Out -match 'contact sheet:')) "unwritable summary.json: a run that ends 4 printed the contact-sheet line: $($r.Out)"
+    $left = @(Get-MotionLeftover)
+    Assert ($left.Count -eq 0) "$($left.Count) process(es) still carry 'dad-motion-' after the exit 4 run"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "S60 AC8: -Browser auto records a browser path that exists and a version that is not empty; with Microsoft Edge installed -Browser edge records the SAME path" {
   if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
   $sb = New-Sandbox

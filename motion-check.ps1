@@ -572,7 +572,7 @@ try {
   $scores = @()
   foreach ($i in (@(1..($nFrames - 1)) + @($nFrames + 1))) {
     $r = [DadMotionDiff]::Compare($pngs[$i - 1], $pngs[$i])
-    if ($r -eq $null) { throw ("frames " + $i + " and " + ($i + 1) + " differ in size; that is a failure, not a score") }
+    if ($null -eq $r) { throw ("frames " + $i + " and " + ($i + 1) + " differ in size; that is a failure, not a score") }
     $scores += ([double]$r[0] / [double]$r[1] * 100.0)
   }
   $reducedScore = $scores[$nPairs]
@@ -590,12 +590,10 @@ try {
   Say ("reduced motion: " + (Format-Pct $reducedScore) + "% - " + $reducedWord + " (the page saw the emulation: " + $seenWord + ")")
   Say ("frame request times (ms): " + ($times -join ", ") + "; browser: " + $browserVersion)
   foreach ($n in $notes) { Say ("note: " + $n) }
-  if ($moving) {
-    Say "RESULT: MOVING"; $script:exitCode = 0; $resultWord = "MOVING"
-  } else {
-    Say "RESULT: STATIC"; $resultWord = "STATIC"
-    if ($declared) { $script:exitCode = 1 } else { $script:exitCode = 0 }
-  }
+  # the result word and the exit code are DECIDED here but neither printed nor set until the outputs are written (C8: exit 4
+  # never prints MOVING or STATIC); $script:exitCode stays 4 until then, so any failure below ends 4
+  if ($moving) { $resultWord = "MOVING"; $runExit = 0 }
+  else { $resultWord = "STATIC"; if ($declared) { $runExit = 1 } else { $runExit = 0 } }
 
   # ---- outputs: the frames, the contact sheet, summary.json
   $shots = @()
@@ -613,12 +611,15 @@ try {
   $sumData = [ordered]@{
     url = $target; frames = $nFrames; frameTimesMs = @($times); frameFiles = @($files); pairs = @($pairList)
     minimumPercent = $minimum; minimumSource = $minimumSource; styleDeclaresMotion = $declared
-    result = $resultWord; notes = @($notes); warnings = @($warnings); exitCode = $script:exitCode
+    result = $resultWord; notes = @($notes); warnings = @($warnings); exitCode = $runExit
     browser = [ordered]@{ path = $exe; version = $browserVersion }
     reducedMotion = [ordered]@{ scorePercent = $reducedScore; word = $reducedWord; emulationSeen = $emulationSeen }
   }
   Write-Summary $outDir $sumData
   $summaryWritten = $true
+  # every output is on disk: only now the result line (then the contact-sheet line, T59.2) and the real exit code
+  Say ("RESULT: " + $resultWord)
+  $script:exitCode = $runExit
   Say ("contact sheet: " + $sheetPath)
 }
 catch {
