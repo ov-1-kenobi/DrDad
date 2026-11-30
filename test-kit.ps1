@@ -623,6 +623,10 @@ Test-Case "a MISTYPED parameter is an error, not a silent default" {
   foreach ($f in (Get-KitFiles @("*.ps1"))) {
     $t = Get-Content $f.FullName -Raw
     if ($f.Name -in @("harness-versions.ps1","install-mode.ps1","change-lib.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
+    # motion-check.ps1 (C8, S59): plain string parameters ON PURPOSE - under -File a binding error exits with
+    # PowerShell's own 1, which a caller reads as STATIC. It meets this case's purpose another way: T60.1 makes a
+    # mistyped or unbound argument exit 2 with a message, held by its own case (S60/T60.1), not by this attribute check.
+    if ($f.Name -eq "motion-check.ps1") { continue }
     if ($t -notmatch '(?m)^\s*param\s*\(') { continue }
     # [Parameter(...)] on any parameter also makes a script advanced, which is equally sufficient
     if ($t -match '(?m)^\s*\[CmdletBinding' -or $t -match '\[Parameter\(') { continue }
@@ -17956,6 +17960,144 @@ Test-Case "S56 AC7 (d): a hand-edited ## Modes section is replaced whole by the 
     Assert ($raw.Contains("## My section`n- mine`n")) "the project's own '## My section' was not kept:`n$raw"
   } finally { Remove-Sandbox $sb }
 }
+
+# ---------------------------------------------------------------- S59: dad motion-check (T59.1)
+# The suite's OWN browser lookup - deliberately NOT the script's discovery: a broken discovery in the script
+# must fail a case, not turn every case into a SKIP.
+function Get-MotionTestBrowser {
+  foreach ($n in @(@('msedge.exe', 'Microsoft\Edge\Application'), @('chrome.exe', 'Google\Chrome\Application'))) {
+    foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+      if ($root) { $p = Join-Path $root (Join-Path $n[1] $n[0]); if (Test-Path -LiteralPath $p -PathType Leaf) { return $p } }
+    }
+  }
+  return $null
+}
+function New-MotionFixture([string]$sb) {
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  $null = New-Item -ItemType Directory -Force -Path "$sb\proj\docs", "$sb\noproj", "$sb\pages"
+  [System.IO.File]::WriteAllText("$sb\proj\docs\STYLE.md", "# Style`n`n## Motion`n- Kind: parallax conveyor`n`n## Palette`n", $enc)
+  $head = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}'
+  $box = '.box{position:absolute;left:40px;top:200px;width:160px;height:120px;background:#c0392b'
+  $static = $head + $box + '}</style></head><body><div class="box"></div></body></html>'
+  $kf = '@keyframes drift{from{transform:translateX(0)}to{transform:translateX(1000px)}}'
+  $rm = '@media (prefers-reduced-motion: reduce){.box{animation:none}}'
+  $anim = ';animation:drift 7s linear infinite alternate}'
+  $drift = $head + $box + $anim + $kf + $rm + '</style></head><body><div class="box"></div></body></html>'
+  $always = $head + $box + $anim + $kf + '</style></head><body><div class="box"></div></body></html>'
+  $js = 'for(var i=0;i<12;i++){var d=document.createElement("div");d.style.cssText="position:absolute;width:80px;height:60px;background:#2c3e50;left:"+Math.floor(Math.random()*1100)+"px;top:"+(60+Math.floor(Math.random()*540))+"px";document.body.appendChild(d);}'
+  $random = $head + '}</style></head><body><script>' + $js + '</script></body></html>'
+  [System.IO.File]::WriteAllText("$sb\pages\static.html", $static, $enc)
+  [System.IO.File]::WriteAllText("$sb\pages\drift.html", $drift, $enc)
+  [System.IO.File]::WriteAllText("$sb\pages\drift-always.html", $always, $enc)
+  [System.IO.File]::WriteAllText("$sb\pages\random.html", $random, $enc)
+  return [pscustomobject]@{ Proj = "$sb\proj"; NoProj = "$sb\noproj"; Pages = "$sb\pages" }
+}
+# Runs the REAL entry point (the repository's own dad.cmd - 'dad' on this machine is the INSTALLED kit).
+function Invoke-MotionCheck([string[]]$ArgList, [switch]$ViaPowerShell) {
+  if ($ViaPowerShell) {
+    $out = & "$kit\dad.cmd" motion-check @ArgList 2>&1 | Out-String
+  } else {
+    $q = ($ArgList | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    $out = & cmd /c "`"$kit\dad.cmd`" motion-check $q 2>&1" | Out-String
+  }
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+function Get-MotionPairScores([string]$out) {
+  return @([regex]::Matches($out, '(?m)^motion-check: pair \d-\d: score ([0-9.]+)%') | ForEach-Object { [double]::Parse($_.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture) })
+}
+$script:MotionNeedBrowser = "neither Microsoft Edge nor Google Chrome was found - dad motion-check cannot capture"
+$script:MotionRuns = @{}
+$script:MotionSb = $null
+function Get-MotionRun([string]$key) {
+  if ($script:MotionRuns.ContainsKey($key)) { return $script:MotionRuns[$key] }
+  if (-not $script:MotionSb) { $script:MotionSb = New-Sandbox; $script:MotionFx = New-MotionFixture $script:MotionSb }
+  $fx = $script:MotionFx
+  switch ($key) {
+    'static'    { $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.Proj) }
+    'drift'     { $r = Invoke-MotionCheck @("$($fx.Pages)\drift.html", '-ProjectDir', $fx.Proj) }
+    'noproj'    { $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.NoProj) }
+    'nobrowser' { $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.Proj, '-Browser', "$($script:MotionSb)\no-such-browser.exe") }
+  }
+  $script:MotionRuns[$key] = $r
+  return $r
+}
+
+Test-Case "S59 AC1: dad motion-check on a static page in a project whose STYLE.md declares motion exits 1 with RESULT: STATIC, three scores of 0 and the 0.05% default minimum" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $r = Get-MotionRun 'static'
+  Assert ($r.Code -eq 1) "exit $($r.Code), want 1. Output: $($r.Out)"
+  Assert ($r.Out -match 'RESULT: STATIC') "no 'RESULT: STATIC'. Output: $($r.Out)"
+  $s = Get-MotionPairScores $r.Out
+  Assert ($s.Count -eq 3) "$($s.Count) pair line(s), want 3. Output: $($r.Out)"
+  foreach ($v in $s) { Assert ($v -eq 0) "a pair of the static page scored $v, want 0. Output: $($r.Out)" }
+  Assert ($r.Out -match '0\.05% \(default\)') "the minimum '0.05% (default)' is not in the output: $($r.Out)"
+  Assert ($r.Out -match 'STYLE\.md declares motion: yes') "the output does not say motion is declared: $($r.Out)"
+}
+
+Test-Case "S59 AC2: dad motion-check on a drifting page exits 0 with RESULT: MOVING and at least 2 of 3 pairs at or above 0.05" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $r = Get-MotionRun 'drift'
+  Assert ($r.Code -eq 0) "exit $($r.Code), want 0. Output: $($r.Out)"
+  Assert ($r.Out -match 'RESULT: MOVING') "no 'RESULT: MOVING'. Output: $($r.Out)"
+  $s = Get-MotionPairScores $r.Out
+  Assert ($s.Count -eq 3) "$($s.Count) pair line(s), want 3. Output: $($r.Out)"
+  $n = @($s | Where-Object { $_ -ge 0.05 }).Count
+  Assert ($n -ge 2) "only $n of 3 pairs reach 0.05: $($s -join ', ')"
+}
+
+Test-Case "S59 AC6: a static page with no STYLE.md exits 0 with RESULT: STATIC, three scores and a note that motion is not declared" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $r = Get-MotionRun 'noproj'
+  Assert ($r.Code -eq 0) "exit $($r.Code), want 0. Output: $($r.Out)"
+  Assert ($r.Out -match 'RESULT: STATIC') "no 'RESULT: STATIC'. Output: $($r.Out)"
+  Assert ((Get-MotionPairScores $r.Out).Count -eq 3) "not three pair lines. Output: $($r.Out)"
+  Assert ($r.Out -match '(?m)^motion-check: note: .*STYLE\.md.*') "no note naming STYLE.md. Output: $($r.Out)"
+  Assert ($r.Out -match 'motion is not declared') "the note does not say motion is not declared. Output: $($r.Out)"
+}
+
+Test-Case "S59 AC7: a -Browser path that does not exist exits 3 (not 0, not 1), names the path and prints neither MOVING nor STATIC" {
+  $r = Get-MotionRun 'nobrowser'
+  Assert ($r.Code -eq 3) "exit $($r.Code), want 3. Output: $($r.Out)"
+  Assert ($r.Out.Contains('no-such-browser.exe')) "the output does not name no-such-browser.exe: $($r.Out)"
+  Assert ($r.Out -cnotmatch 'MOVING|STATIC') "the output holds MOVING or STATIC on a run that captured nothing: $($r.Out)"
+}
+
+Test-Case "S59 AC8: the missing-browser call gives exit 3 from cmd.exe and from PowerShell, and dad with no arguments lists dad motion-check" {
+  $null = Get-MotionRun 'nobrowser'
+  $f = $script:MotionFx
+  $r = Invoke-MotionCheck @("$($f.Pages)\static.html", '-ProjectDir', $f.Proj, '-Browser', "$($script:MotionSb)\no-such-browser.exe") -ViaPowerShell
+  Assert ($r.Code -eq 3) "via PowerShell: exit $($r.Code), want 3. Output: $($r.Out)"
+  Assert ($script:MotionRuns['nobrowser'].Code -eq 3) "via cmd.exe: exit $($script:MotionRuns['nobrowser'].Code), want 3"
+  $u = & cmd /c "`"$kit\dad.cmd`" 2>&1" | Out-String
+  Assert ($u.Contains('dad motion-check')) "the usage block has no 'dad motion-check' line: $u"
+}
+
+Test-Case "S59 AC8 (browser): the static call gives 1 and the drift call gives 0 from cmd.exe and from PowerShell" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $a = Get-MotionRun 'static'; $b = Get-MotionRun 'drift'
+  Assert ($a.Code -eq 1) "static via cmd.exe: exit $($a.Code), want 1"
+  Assert ($b.Code -eq 0) "drift via cmd.exe: exit $($b.Code), want 0"
+  $f = $script:MotionFx
+  $a2 = Invoke-MotionCheck @("$($f.Pages)\static.html", '-ProjectDir', $f.Proj) -ViaPowerShell
+  Assert ($a2.Code -eq 1) "static via PowerShell: exit $($a2.Code), want 1. Output: $($a2.Out)"
+  $b2 = Invoke-MotionCheck @("$($f.Pages)\drift.html", '-ProjectDir', $f.Proj) -ViaPowerShell
+  Assert ($b2.Code -eq 0) "drift via PowerShell: exit $($b2.Code), want 0. Output: $($b2.Out)"
+}
+
+Test-Case "S59 AC10: VERSION, the README banner and the first CHANGELOG heading say 0.64.0, and the incident record holds its eight literals" {
+  Assert (([System.IO.File]::ReadAllText("$kit\VERSION")).Trim() -ceq '0.64.0') "VERSION is not 0.64.0"
+  Assert (((Get-Content "$kit\README.md" -TotalCount 5) -join "`n") -cmatch 'Version 0\.64\.0') "the README banner does not say Version 0.64.0"
+  $cl = [System.IO.File]::ReadAllText("$kit\CHANGELOG.md")
+  $hs = [regex]::Matches($cl, '(?m)^## .*$')
+  Assert ($hs.Count -ge 2) "CHANGELOG.md has fewer than two '## ' headings"
+  Assert ($hs[0].Value.TrimEnd() -ceq '## 0.64.0 - in progress') "the first heading is '$($hs[0].Value)', want '## 0.64.0 - in progress'"
+  $sec = $cl.Substring($hs[0].Index, $hs[1].Index - $hs[0].Index)
+  foreach ($lit in '5 px/s', '17 px/s', '4 x 3', '18 hard-coded positions', '24-55 s', 'every 6 s', '538 unit tests', 'UNVERIFIED') {
+    Assert ($sec.Contains($lit)) "the 0.64.0 section lacks '$lit'"
+  }
+}
+
+if ($script:MotionSb) { Remove-Sandbox $script:MotionSb }
 
 # ---------------------------------------------------------------- summary
 if ($Only) {

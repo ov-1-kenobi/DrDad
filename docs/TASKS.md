@@ -1352,7 +1352,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T58.7 - README, GUIDE and CHEATSHEET say where the pins come from and that Local has none; the CHANGELOG paragraph for S58 with the result of the owner's real run   (Story S58)
 - archived: docs/archive/TASKS-S58.md (commit c8a6aec)
 
-### [ ] T59.1 - [e2e] `dad motion-check <page>` loads a fixture page ONCE in a headless browser, scores three frame pairs and exits 1 for a static page, 0 for a moving one, 3 without a browser; release 0.64.0 is opened   (Story S59)
+### [x] T59.1 - [e2e] `dad motion-check <page>` loads a fixture page ONCE in a headless browser, scores three frame pairs and exits 1 for a static page, 0 for a moving one, 3 without a browser; release 0.64.0 is opened   (Story S59)
 - **Goal:** the narrowest slice that already runs end to end through `dad.cmd`: a real headless Edge (or Chrome), a page loaded from disk, four frames, three scores, MOVING or STATIC against `docs\STYLE.md`, and an exit code that is always set on purpose. Story S59 AC1, AC2, AC6, AC7, AC8, AC10. (Reduced motion, the output files and the clean-up assertions are T59.2 and T59.3.)
 - **Touches:** `motion-check.ps1` (new), `motion-check.cmd` (new), `dad.cmd` (the `:usage` block only), `VERSION`, `README.md` (the banner line), `CHANGELOG.md`, `test-kit.ps1`.
 - **Do:**

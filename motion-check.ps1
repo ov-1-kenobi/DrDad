@@ -1,0 +1,334 @@
+# motion-check.ps1 - does the page MOVE? (DESIGN R56, contract C8; story S59, task T59.1)
+# Loads ONE page in a headless Edge/Chrome over the DevTools Protocol, captures four frames from that single
+# load, scores each consecutive pair (share of changed pixels), and says MOVING or STATIC.
+#   dad motion-check <url-or-html-file> [-ProjectDir <dir>] [-Browser auto|<path.exe>]
+# Exit: 0 MOVING (or STATIC with motion not declared) | 1 STATIC and STYLE.md declares motion | 2 bad call
+#       3 no browser found / could not be started | 4 any other failure.
+# Plain string parameters and no [CmdletBinding()] ON PURPOSE: under -File a parameter-binding error ends the
+# script with PowerShell's own exit 1, which a caller reads as STATIC. Everything runs inside one try/catch.
+
+param(
+  [string]$Url = "",
+  [string]$ProjectDir = ".",
+  [string]$Browser = "auto"
+)
+
+$script:exitCode = 4
+$script:cdpId = 0
+$script:ws = $null
+$proc = $null
+$profileDir = $null
+$profileLeaf = $null
+
+function Say([string]$m) { Write-Host ("motion-check: " + $m) }
+
+# The pixel loop is compiled: a PowerShell loop over 921,600 pixels takes minutes. Every pixel, no sampling.
+$diffSource = @"
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+public static class DadMotionDiff {
+  static byte[] Load(byte[] png, out int w, out int h, out int stride) {
+    using (MemoryStream ms = new MemoryStream(png))
+    using (Bitmap bmp = new Bitmap(ms)) {
+      w = bmp.Width; h = bmp.Height;
+      BitmapData d = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+      stride = d.Stride;
+      byte[] buf = new byte[stride * h];
+      Marshal.Copy(d.Scan0, buf, 0, buf.Length);
+      bmp.UnlockBits(d);
+      return buf;
+    }
+  }
+  // returns { changed pixels, all pixels }, or null when the two frames differ in size
+  public static long[] Compare(byte[] pngA, byte[] pngB) {
+    int wa, ha, sa, wb, hb, sb;
+    byte[] a = Load(pngA, out wa, out ha, out sa);
+    byte[] b = Load(pngB, out wb, out hb, out sb);
+    if (wa != wb || ha != hb) return null;
+    long changed = 0;
+    for (int y = 0; y < ha; y++) {
+      int row = y * sa;
+      for (int x = 0; x < wa; x++) {
+        int i = row + x * 4;
+        int d0 = Math.Abs(a[i] - b[i]), d1 = Math.Abs(a[i + 1] - b[i + 1]), d2 = Math.Abs(a[i + 2] - b[i + 2]);
+        int m = d0 > d1 ? d0 : d1; if (d2 > m) m = d2;
+        if (m > 8) changed++;
+      }
+    }
+    return new long[] { changed, (long)wa * ha };
+  }
+}
+"@
+
+# ---------------------------------------------------------------- browser discovery
+function Find-Browser([string]$which) {
+  if ($which -ne "auto") {
+    # .exe only: Start-Process shell-executes, so a path that is not an .exe would OPEN the file
+    if ($which -like "*.exe" -and (Test-Path -LiteralPath $which -PathType Leaf)) { return (Get-Item -LiteralPath $which).FullName }
+    return $null
+  }
+  $names = @(
+    @{ exe = "msedge.exe"; sub = "Microsoft\Edge\Application" },
+    @{ exe = "chrome.exe"; sub = "Google\Chrome\Application" }
+  )
+  foreach ($n in $names) {
+    $cands = @()
+    foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+      if ($root) { $cands += (Join-Path $root (Join-Path $n.sub $n.exe)) }
+    }
+    foreach ($hive in @("HKLM:", "HKCU:")) {
+      foreach ($node in @("SOFTWARE", "SOFTWARE\WOW6432Node")) {
+        $key = "$hive\$node\Microsoft\Windows\CurrentVersion\App Paths\$($n.exe)"
+        try {
+          $v = (Get-ItemProperty -LiteralPath $key -ErrorAction Stop)."(default)"
+          if ($v) { $cands += $v.Trim('"') }
+        } catch { }
+      }
+    }
+    foreach ($c in $cands) { if (Test-Path -LiteralPath $c -PathType Leaf) { return $c } }
+  }
+  return $null
+}
+
+# ---------------------------------------------------------------- DevTools Protocol over ClientWebSocket
+function Receive-CdpMessage([int]$timeoutMs) {
+  $ms = New-Object System.IO.MemoryStream
+  do {
+    $t = $script:ws.ReceiveAsync($script:recvSeg, [System.Threading.CancellationToken]::None)
+    if (-not $t.Wait($timeoutMs)) { throw "the browser did not answer within $timeoutMs ms" }
+    $r = $t.Result
+    if ($r.MessageType -eq [System.Net.WebSockets.WebSocketMessageType]::Close) { throw "the browser closed the protocol connection" }
+    $ms.Write($script:recvBuf, 0, $r.Count)
+  } until ($r.EndOfMessage)
+  $text = [System.Text.Encoding]::UTF8.GetString($ms.ToArray())
+  $ms.Dispose()
+  return $text
+}
+
+function Invoke-Cdp([string]$method, $cdpParams = @{}, [int]$timeoutMs = 15000, [switch]$Raw) {
+  $script:cdpId++
+  $id = $script:cdpId
+  $msg = (@{ id = $id; method = $method; params = $cdpParams } | ConvertTo-Json -Compress -Depth 8)
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($msg)
+  $seg = New-Object System.ArraySegment[byte] -ArgumentList @(, $bytes)
+  $st = $script:ws.SendAsync($seg, [System.Net.WebSockets.WebSocketMessageType]::Text, $true, [System.Threading.CancellationToken]::None)
+  if (-not $st.Wait($timeoutMs)) { throw "sending $method to the browser timed out" }
+  while ($true) {
+    $text = Receive-CdpMessage $timeoutMs
+    # id check on the head of the message: events (no id) and multi-MB screenshot replies are not parsed
+    $head = $text.Substring(0, [Math]::Min(40, $text.Length))
+    if ($head -notmatch ('^\{"id":' + $id + '[,}]')) { continue }
+    if ($Raw) { return $text }
+    $obj = $script:json.DeserializeObject($text)
+    if ($obj.ContainsKey('error')) { throw ("the browser refused " + $method + ": " + $obj['error']['message']) }
+    return $obj['result']
+  }
+}
+
+function Invoke-Js([string]$expr) {
+  $r = Invoke-Cdp 'Runtime.evaluate' @{ expression = $expr; returnByValue = $true; awaitPromise = $true }
+  if ($r.ContainsKey('exceptionDetails')) { throw ("a script error in the page: " + $r['exceptionDetails']['text']) }
+  return $r['result']['value']
+}
+
+# The ONLY Page.navigate of the run. The protocol reports a failed navigation as errorText in the reply.
+function Invoke-Navigate([string]$target) {
+  $nav = Invoke-Cdp 'Page.navigate' @{ url = $target } 30000
+  if ($nav.ContainsKey('errorText') -and $nav['errorText']) { throw ("the navigation to " + $target + " failed: " + $nav['errorText']) }
+}
+
+function Get-Screenshot {
+  $text = Invoke-Cdp 'Page.captureScreenshot' @{ format = 'png' } 30000 -Raw
+  # the reply is several MB of JSON: take the base64 out by position instead of ConvertFrom-Json
+  $k = $text.IndexOf('"data":"')
+  if ($k -lt 0) { throw ("the screenshot reply held no image data: " + $text.Substring(0, [Math]::Min(200, $text.Length))) }
+  $start = $k + 8
+  $end = $text.IndexOf('"', $start)
+  return [System.Convert]::FromBase64String($text.Substring($start, $end - $start))
+}
+
+function Format-Pct([double]$v) { return $v.ToString("0.####", [System.Globalization.CultureInfo]::InvariantCulture) }
+
+# ================================================================ main
+try {
+  Add-Type -AssemblyName System.Drawing
+  Add-Type -AssemblyName System.Web.Extensions
+  $ErrorActionPreference = "Stop"
+
+  # ---- arguments (exit 2)
+  if (-not $Url) { Say "ERROR: no <url> given. Usage: dad motion-check <url-or-html-file> [-ProjectDir <dir>] [-Browser auto|<path.exe>]"; $script:exitCode = 2; exit 2 }
+  if ($Url -match '^(https?|file)://') {
+    $target = $Url
+  } else {
+    if (-not (Test-Path -LiteralPath $Url -PathType Leaf)) { Say "ERROR: no such file: $Url"; $script:exitCode = 2; exit 2 }
+    $target = ([System.Uri](Get-Item -LiteralPath $Url).FullName).AbsoluteUri
+  }
+  if (-not (Test-Path -LiteralPath $ProjectDir -PathType Container)) { Say "ERROR: -ProjectDir does not exist: $ProjectDir"; $script:exitCode = 2; exit 2 }
+  $projFull = (Get-Item -LiteralPath $ProjectDir).FullName
+
+  # ---- STYLE.md: does it declare motion? (read BEFORE the browser starts)
+  $minimum = 0.05
+  $minimumSource = "default"
+  $declared = $false
+  $notes = New-Object System.Collections.ArrayList
+  $stylePath = Join-Path $projFull "docs\STYLE.md"
+  if (-not (Test-Path -LiteralPath $stylePath -PathType Leaf)) {
+    [void]$notes.Add("motion is not declared: there is no docs\STYLE.md under $projFull")
+  } else {
+    $lines = @(Get-Content -LiteralPath $stylePath)
+    $sec = New-Object System.Collections.ArrayList
+    $inSec = $false
+    foreach ($ln in $lines) {
+      if (-not $inSec) { if ($ln -match '^## Motion\s*$') { $inSec = $true }; continue }
+      if ($ln -match '^## ') { break }
+      [void]$sec.Add($ln)
+    }
+    $kindMatch = [regex]::Match(($sec -join "`n"), '(?im)^\s*(?:[-*+]\s*)?Kind\s*:\s*(\S.*?)\s*$')
+    if ($kindMatch.Success) {
+      $kind = $kindMatch.Groups[1].Value.Trim()
+      if ($kind -ieq 'no motion' -or $kind -ieq 'static') {
+        [void]$notes.Add("motion is not declared: the Kind line of docs\STYLE.md says there is none")
+      } else { $declared = $true }
+    } else {
+      [void]$notes.Add("motion is not declared: docs\STYLE.md has no Kind line in its Motion section")
+    }
+  }
+
+  # ---- the browser (exit 3)
+  $exe = Find-Browser $Browser
+  if (-not $exe) {
+    Say "no browser found - looked for Microsoft Edge (msedge.exe), then Google Chrome (chrome.exe); -Browser was '$Browser'"
+    $script:exitCode = 3; exit 3
+  }
+  $script:json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+  $script:json.MaxJsonLength = [int]::MaxValue
+  $script:recvBuf = New-Object byte[] 65536
+  $script:recvSeg = New-Object System.ArraySegment[byte] -ArgumentList @(, $script:recvBuf)
+  Add-Type -TypeDefinition $diffSource -ReferencedAssemblies System.Drawing
+
+  $profileLeaf = "dad-motion-" + [guid]::NewGuid().ToString("N")
+  $profileDir = Join-Path ([System.IO.Path]::GetTempPath()) $profileLeaf
+  $null = New-Item -ItemType Directory -Force -Path $profileDir
+  $argList = @(
+    "--headless=new",
+    "--remote-debugging-port=0",
+    ('--user-data-dir="' + $profileDir + '"'),
+    "--window-size=1280,720",
+    "--force-device-scale-factor=1",
+    "--hide-scrollbars",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--mute-audio",
+    "--remote-allow-origins=*",
+    "about:blank"
+  )
+  try { $proc = Start-Process -FilePath $exe -ArgumentList $argList -PassThru }
+  catch { Say ("the browser could not be started: " + $exe + " (-Browser was '" + $Browser + "'): " + $_.Exception.Message); $script:exitCode = 3; exit 3 }
+
+  # wait for the DevTools port (port 0: the browser writes it to DevToolsActivePort in its profile)
+  $portFile = Join-Path $profileDir "DevToolsActivePort"
+  $wc = New-Object System.Net.WebClient
+  $wc.Proxy = $null
+  $wsUrl = $null; $realPort = 0
+  $swStart = [System.Diagnostics.Stopwatch]::StartNew()
+  while ($swStart.ElapsedMilliseconds -lt 20000 -and -not $wsUrl) {
+    if ($realPort -eq 0 -and (Test-Path -LiteralPath $portFile)) {
+      try { $realPort = [int](@(Get-Content -LiteralPath $portFile)[0]) } catch { $realPort = 0 }
+    }
+    if ($realPort -ne 0) {
+      try {
+        $list = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/list"))
+        foreach ($t in $list) { if ($t['type'] -eq 'page') { $wsUrl = $t['webSocketDebuggerUrl']; break } }
+      } catch { }
+    }
+    if (-not $wsUrl) { Start-Sleep -Milliseconds 50 }
+  }
+  if (-not $wsUrl) {
+    Say "the browser $exe started but offered no page target within 20 s (-Browser was '$Browser')"
+    $script:exitCode = 3; exit 3
+  }
+  $ver = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/version"))
+  $browserVersion = [string]$ver['Browser']
+
+  # ---- connect, fix the viewport, ONE navigation (exit 4 from here on, through the catch)
+  $script:ws = New-Object System.Net.WebSockets.ClientWebSocket
+  $ct = $script:ws.ConnectAsync([System.Uri]$wsUrl, [System.Threading.CancellationToken]::None)
+  try { if (-not $ct.Wait(10000)) { throw "timeout" } }
+  catch { throw ("the protocol connection to " + $wsUrl + " failed: " + $_.Exception.GetBaseException().Message) }
+
+  $null = Invoke-Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1280; height = 720; deviceScaleFactor = 1; mobile = $false }
+  $swNav = [System.Diagnostics.Stopwatch]::StartNew()
+  Invoke-Navigate $target
+  $state = ""
+  while ($swNav.ElapsedMilliseconds -lt 30000) {
+    $state = Invoke-Js 'document.readyState'
+    if ($state -eq 'complete') { break }
+    Start-Sleep -Milliseconds 25
+  }
+  if ($state -ne 'complete') { throw "the page did not finish loading in 30 s" }
+
+  # ---- schedule: settle 1000 ms, frame 1, then frames 2-4 at 1300, 1500, 1700 ms (request to request)
+  Start-Sleep -Milliseconds 1000
+  $intervals = @(0, 1300, 1500, 1700)
+  $frames = @()
+  $times = @()
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  $due = 0
+  for ($i = 0; $i -lt 4; $i++) {
+    $due += $intervals[$i]
+    $wait = $due - $sw.ElapsedMilliseconds
+    if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+    $times += [int]$sw.ElapsedMilliseconds
+    $frames += , (Get-Screenshot)
+    $due = $times[$i]
+  }
+
+  # ---- score: changed pixels / all pixels, in percent, per consecutive pair
+  $scores = @()
+  for ($i = 1; $i -lt 4; $i++) {
+    $r = [DadMotionDiff]::Compare($frames[$i - 1], $frames[$i])
+    if ($r -eq $null) { throw ("frames " + $i + " and " + ($i + 1) + " differ in size; that is a failure, not a score") }
+    $scores += ([double]$r[0] / [double]$r[1] * 100.0)
+  }
+  $reaching = @($scores | Where-Object { $_ -ge $minimum }).Count
+  $moving = ($reaching -ge 2)
+
+  for ($i = 0; $i -lt 3; $i++) { Say ("pair " + ($i + 1) + "-" + ($i + 2) + ": score " + (Format-Pct $scores[$i]) + "%") }
+  Say ("minimum: " + (Format-Pct $minimum) + "% (" + $minimumSource + "); " + $reaching + " of 3 pairs reach it")
+  if ($declared) { Say "STYLE.md declares motion: yes" } else { Say "STYLE.md declares motion: no" }
+  Say ("frame request times (ms): " + ($times -join ", ") + "; browser: " + $browserVersion)
+  foreach ($n in $notes) { Say ("note: " + $n) }
+  if ($moving) {
+    Say "RESULT: MOVING"; $script:exitCode = 0
+  } else {
+    Say "RESULT: STATIC"
+    if ($declared) { $script:exitCode = 1 } else { $script:exitCode = 0 }
+  }
+}
+catch {
+  Say ("ERROR: " + $_.Exception.GetBaseException().Message)
+  if ($script:exitCode -lt 2) { $script:exitCode = 4 }
+}
+finally {
+  # on EVERY path: ask the browser to close, drop the socket, stop what still carries OUR profile name, remove it
+  $closed = $false
+  if ($script:ws -and $script:ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
+    try { $null = Invoke-Cdp 'Browser.close' @{} 2000; $closed = $true } catch { }
+  }
+  if ($script:ws) { try { $script:ws.Dispose() } catch { } }
+  if ($proc -and $closed) { try { $null = $proc.WaitForExit(3000) } catch { } }
+  if ($profileLeaf) {
+    $left = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileLeaf) -and $_.ProcessId -ne $PID })
+    foreach ($p in $left) { try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch { } }
+    for ($k = 0; $k -lt 40 -and (Test-Path -LiteralPath $profileDir); $k++) {
+      try { Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 150 }
+    }
+    if (Test-Path -LiteralPath $profileDir) { Say "warning: the temp profile was not removed: $profileDir" }
+  }
+  Say ("exit " + $script:exitCode)
+}
+exit $script:exitCode

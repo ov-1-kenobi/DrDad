@@ -2,6 +2,26 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.64.0 - in progress
+
+In progress. Entries are added as each story closes (CLAUDE.md, Working agreement).
+
+### The incident this release closes (measured, 2026-11-24)
+A three-way bake-off built the same photo CMS on Sonnet 5.5 at high effort. The brief asked for uploaded photos to appear "slightly blurred in the distance" on an SVG background "that rotates the stock", behind a centred crystalline panel.
+
+- Plain Claude (no kit) built what a person reads as depth: continuous drift across the screen every frame, speed tied to depth (far 5 px/s, near 17 px/s), blur, size and opacity plus atmospheric haze by depth, random position, tilt and bob, "rotate the stock" as a conveyor (drift off one edge, the next drifts in), and new uploads that "develop" in.
+- DrDad /proto and DrDad design -> build both built a near-static slideshow: fixed slots (a 4 x 3 grid; 18 hard-coded positions), a 10-30 px or +/-12 px sway over 24-55 s, and a fade swap every 6 s. They had depth tiers and blur, but no parallax, no travel and no haze. The person immediately judged only the plain run's motion "correct".
+
+Why the kit produced this:
+1. architect-agent pinned the feel as contract C3 ("replace the oldest slot every 6 s", plus an exact drift formula dx = ((i*7)%5 - 2)*6), and /proto recorded "12 slots, 6 s rotation". Once feel was a contract, everything downstream built to it.
+2. Testability pushed the design toward the static: the scene became pure functions with a seeded RNG so 538 unit tests could pin it.
+3. ux-agent reviewed single screenshots. One commit says "hover, drift, reduced-motion ... UNVERIFIED", and another verified only the contract ("22 photos rotate within 13 s"). A still frame cannot show motion.
+4. The feel review tool (playtest-agent) is routed only to experience/TEDD projects, so a "general" project whose key story is experiential never got a feel review.
+5. The unattended run's standing answers let the agent stand in for the human look, so no human ever judged the feel. UNVERIFIED was recorded but never became a blocking human gate.
+
+### Added - dad motion-check, the walking skeleton (S59)
+`dad motion-check <url-or-html-file> [-ProjectDir <dir>] [-Browser auto|<path.exe>]` (contract C8, R56) loads a page ONCE in a headless Edge or Chrome over the DevTools Protocol, captures four frames from that single load (1000 ms settle, then 1300, 1500 and 1700 ms apart), scores every pair by the share of changed pixels (every pixel, a channel difference above 8) and says MOVING or STATIC. Exit 0 moving (or static while STYLE.md does not declare motion), 1 static where STYLE.md declares motion, 2 bad call, 3 no browser, 4 any other failure. The output files, reduced motion and the other parameters follow with T59.2 and T59.3.
+
 ## 0.63.1 - 2026-11-30
 
 A patch release from the /audit of 2026-11-30 (user documentation against the source), so the installed copy picks up its fixes before 0.64.0.
