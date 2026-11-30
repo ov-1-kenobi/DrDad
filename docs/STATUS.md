@@ -7,6 +7,9 @@
 - Narrative sections below last refreshed (/audit status): 2026-11-30; units closed since: 0
 
 ## Done (recent, newest first)
+- 2026-11-30 0.63.1 (patch): the /audit fixes - user docs match the source, the doc-stats range and
+  blank-[change] false findings fixed with cases, S51 rescoped (quality = Opus 5.5), old records moved to
+  docs/archive; R59 applied with Story S66 (`dad dashboard`) and its tasks, built before S65 in 0.64.0.
 - 2026-11-28 S57 closed (12270d3), grade A-: `[change]` findings in `doc-stats -Findings` (T57.2,
   T57.3), the close-unit WARN for a unit citing an id an active proposal changes (T57.4), `/change
   follow-up <name>` (T57.5), docs/changes/archive left out of the index (T57.1). 0.63.0 dated 2026-11-28.
@@ -31,12 +34,6 @@
 - Open stories: S37, S46, S51, S59-S65 (every one already has tasks in TASKS.md).
 
 ## Issues & blockers (dated; clear them when resolved)
-- 2026-11-30: doc drift found by the audit (stale model-pin advice in CHEATSHEET, grade-agent and
-  taskmap-agent; GUIDE /build flow; CHEATSHEET command table missing 5 commands; `web` profile missing;
-  ingest_url path; COMMANDS template; release steps; dad usage). One doc-fix task. [dev]
-- 2026-11-30: S51's Behavior contradicts the 2026-11-27 decision (quality = Opus 5.5); rescope. [scribe]
-- 2026-11-30: `doc-stats -Findings` false positive: it reads the range `T46.26-T46.29` in the prose note
-  at docs/TASKS.md:371 as one undefined build-order id (all four tasks exist, e.g. :1128). [dev]
 - 2026-11-28: confirm DESIGN C7 states where an ADDED item goes in a section with none of its kind
   (behaviour implemented by T46.28). [design]
 - 2026-11-28: `dad run-summary` reported "0 uncommitted" while files were modified; check its count. [dev]
