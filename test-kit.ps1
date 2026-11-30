@@ -624,8 +624,10 @@ Test-Case "a MISTYPED parameter is an error, not a silent default" {
     $t = Get-Content $f.FullName -Raw
     if ($f.Name -in @("harness-versions.ps1","install-mode.ps1","change-lib.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
     # motion-check.ps1 (C8, S59): plain string parameters ON PURPOSE - under -File a binding error exits with
-    # PowerShell's own 1, which a caller reads as STATIC. It meets this case's purpose another way: T60.1 makes a
-    # mistyped or unbound argument exit 2 with a message, held by its own case (S60/T60.1), not by this attribute check.
+    # PowerShell's own 1, which a caller reads as STATIC. It meets this case's purpose another way (T60.1): a mistyped
+    # or unbound argument is left in $args and exits 2 with "unknown argument '<text>'" - held by the cases
+    # "S60 AC4 (exit 2)" (browser) and "S60 AC4 (unknown argument, no browser needed)" (never skips), not by this
+    # attribute check. Remove this exemption only together with those two cases.
     if ($f.Name -eq "motion-check.ps1") { continue }
     if ($t -notmatch '(?m)^\s*param\s*\(') { continue }
     # [Parameter(...)] on any parameter also makes a script advanced, which is equally sufficient
@@ -17986,6 +17988,10 @@ function New-MotionFixture([string]$sb) {
   $always = $head + $box + $anim + $kf + '</style></head><body><div class="box"></div></body></html>'
   $js = 'for(var i=0;i<12;i++){var d=document.createElement("div");d.style.cssText="position:absolute;width:80px;height:60px;background:#2c3e50;left:"+Math.floor(Math.random()*1100)+"px;top:"+(60+Math.floor(Math.random()*540))+"px";document.body.appendChild(d);}'
   $random = $head + '}</style></head><body><script>' + $js + '</script></body></html>'
+  # S60: static.html whose .box moves for 700 ms from window.onload and then stands still (an on-load transition)
+  $onloadJs = 'window.onload=function(){requestAnimationFrame(function(){document.querySelector(".box").style.transform="translateX(600px)"})}'
+  $onload = $head + $box + ';transition:transform 700ms linear}</style></head><body><div class="box"></div><script>' + $onloadJs + '</script></body></html>'
+  [System.IO.File]::WriteAllText("$sb\pages\onload.html", $onload, $enc)
   [System.IO.File]::WriteAllText("$sb\pages\static.html", $static, $enc)
   [System.IO.File]::WriteAllText("$sb\pages\drift.html", $drift, $enc)
   [System.IO.File]::WriteAllText("$sb\pages\drift-always.html", $always, $enc)
@@ -18003,7 +18009,7 @@ function Invoke-MotionCheck([string[]]$ArgList, [switch]$ViaPowerShell) {
   return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
 }
 function Get-MotionPairScores([string]$out) {
-  return @([regex]::Matches($out, '(?m)^motion-check: pair \d-\d: score ([0-9.]+)%') | ForEach-Object { [double]::Parse($_.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture) })
+  return @([regex]::Matches($out, '(?m)^motion-check: pair \d+-\d+: score ([0-9.]+)%') | ForEach-Object { [double]::Parse($_.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture) })
 }
 $script:MotionNeedBrowser = "neither Microsoft Edge nor Google Chrome was found - dad motion-check cannot capture"
 $script:MotionRuns = @{}
@@ -18255,6 +18261,142 @@ Test-Case "S59 (static): one navigation, no forbidden flag" {
   $n = ([regex]::Matches($txt, [regex]::Escape('Page.navigate'))).Count
   Assert ($n -eq 1) "'Page.navigate' stands in $n place(s) of motion-check.ps1, want exactly 1"
   Assert (-not $txt.Contains('--virtual-time-budget')) "motion-check.ps1 holds --virtual-time-budget"
+}
+
+# ---------------------------------------------------------------- S60: -Frames, -IntervalMs, -SettleMs, exit 2 (T60.1)
+function Get-MotionSummary([string]$out) {
+  $d = Get-MotionOutDir $out
+  if (-not $d -or -not (Test-Path -LiteralPath "$d\summary.json")) { return $null }
+  return ([System.IO.File]::ReadAllText("$d\summary.json") | ConvertFrom-Json)
+}
+
+Test-Case "S60 AC4 (exit 2): one wrong call at a time - no url, a missing file, -Frames 2, -IntervalMs 399, -SettleMs -1, a missing -ProjectDir, -Frames abc, an unknown argument - each exits 2, names its fault, prints no result and writes nothing" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $page = "$($fx.Pages)\static.html"
+    $rows = @(
+      @{ Name = 'no <url>';             Args = @('-ProjectDir', $fx.Proj);                                   Text = 'no <url>' },
+      @{ Name = 'a missing file';       Args = @("$($fx.Pages)\nope.html", '-ProjectDir', $fx.Proj);         Text = 'no such file' },
+      @{ Name = '-Frames 2';            Args = @($page, '-ProjectDir', $fx.Proj, '-Frames', '2');            Text = '-Frames must be' },
+      @{ Name = '-IntervalMs 399';      Args = @($page, '-ProjectDir', $fx.Proj, '-IntervalMs', '399');      Text = '-IntervalMs must be' },
+      @{ Name = '-SettleMs -1';         Args = @($page, '-ProjectDir', $fx.Proj, '-SettleMs', '-1');         Text = '-SettleMs must be' },
+      @{ Name = 'a missing -ProjectDir'; Args = @($page, '-ProjectDir', "$sb\no-such-dir");                  Text = '-ProjectDir does not exist' },
+      @{ Name = '-Frames abc';          Args = @($page, '-ProjectDir', $fx.Proj, '-Frames', 'abc');          Text = '-Frames must be' },
+      @{ Name = 'an unknown -Framez 5'; Args = @($page, '-ProjectDir', $fx.Proj, '-Framez', '5');            Text = "unknown argument '-Framez'" }
+    )
+    foreach ($row in $rows) {
+      $r = Invoke-MotionCheck $row.Args
+      Assert ($r.Code -eq 2) "$($row.Name): exit $($r.Code), want 2. Output: $($r.Out)"
+      Assert ($r.Out.Contains($row.Text)) "$($row.Name): the output does not hold '$($row.Text)': $($r.Out)"
+      Assert ($r.Out -cnotmatch 'MOVING|STATIC') "$($row.Name): the output holds a result word on a bad call: $($r.Out)"
+    }
+    Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "a _tmp\motion-check directory appeared after the exit 2 calls"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC4 (unknown argument, no browser needed): a mistyped parameter name is exit 2 with a message, never the defaults - the protection the MISTYPED case defers to" {
+  # The 'a MISTYPED parameter is an error' case exempts motion-check.ps1 (plain string parameters on purpose, see there).
+  # This case holds the other way of meeting it. -Browser names an .exe that exists, so no 'no browser' (exit 3) applies.
+  # NOT '-Frame 5': a unique prefix of a parameter name BINDS to it (-Frame is -Frames), which PowerShell allows.
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $hn = "$env:SystemRoot\System32\hostname.exe"
+    $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.Proj, '-Browser', $hn, '-Framez', '5')
+    Assert ($r.Code -eq 2) "exit $($r.Code), want 2. Output: $($r.Out)"
+    Assert ($r.Out.Contains("unknown argument '-Framez'")) "no \"unknown argument '-Framez'\": $($r.Out)"
+    Assert ($r.Out -cnotmatch 'MOVING|STATIC') "a result word on a bad call: $($r.Out)"
+    Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "an output directory appeared on an exit 2 run"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC6 (schedule): drift.html with -Frames 6 -IntervalMs 1000 writes six frames and two reduced ones, five pair scores labelled 1-2 to 5-6, and times not earlier than 0, 800, 1800, 3000, 3800, 4800 ms" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $r = Invoke-MotionCheck @("$($fx.Pages)\drift.html", '-ProjectDir', $fx.Proj, '-Frames', '6', '-IntervalMs', '1000')
+    Assert ($r.Code -eq 0) "exit $($r.Code), want 0. Output: $($r.Out)"
+    $d = Get-MotionOutDir $r.Out
+    Assert ($d) "no contact sheet line. Output: $($r.Out)"
+    foreach ($f in @('frame-00.png', 'frame-01.png', 'frame-02.png', 'frame-03.png', 'frame-04.png', 'frame-05.png', 'frame-06-reduced.png', 'frame-07-reduced.png', 'contact-sheet.png', 'summary.json')) {
+      Assert (Test-Path -LiteralPath "$d\$f" -PathType Leaf) "$f is missing from $d"
+    }
+    $s = Get-MotionSummary $r.Out
+    Assert ($s.frames -eq 6) "frames is $($s.frames), want 6"
+    $ps = @($s.pairs)
+    Assert ($ps.Count -eq 5) "summary.json holds $($ps.Count) pair scores, want 5"
+    $con = Get-MotionPairScores $r.Out
+    Assert ($con.Count -eq 5) "$($con.Count) pair line(s) on the console, want 5. Output: $($r.Out)"
+    for ($i = 0; $i -lt 5; $i++) {
+      $want = "" + ($i + 1) + "-" + ($i + 2)
+      Assert ($ps[$i].pair -ceq $want) "pair $i is labelled '$($ps[$i].pair)' in the json, want '$want' (the console's label)"
+      Assert ($r.Out.Contains("pair ${want}: score")) "the console has no 'pair ${want}: score'. Output: $($r.Out)"
+    }
+    $t = @($s.frameTimesMs)
+    Assert ($t.Count -eq 8) "frameTimesMs holds $($t.Count) times, want 8: $($t -join ', ')"
+    $floor = @(0, 800, 1800, 3000, 3800, 4800)
+    for ($i = 0; $i -lt 6; $i++) { Assert ([int]$t[$i] -ge $floor[$i]) "frame $i was requested at $($t[$i]) ms, earlier than its place $($floor[$i]) ms in the schedule: $($t -join ', ')" }
+    for ($i = 1; $i -lt 8; $i++) { Assert ([int]$t[$i] -gt [int]$t[$i - 1]) "the times are not ascending: $($t -join ', ')" }
+    Assert (([int]$t[7] - [int]$t[6]) -ge 1000) "the two reduced-motion frames are $([int]$t[7] - [int]$t[6]) ms apart, want at least 1000"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC6 (rule): drift.html with -Frames 3 is MOVING (2 of 2); onload.html with -SettleMs 0 -Frames 5 is STATIC (3 of 4 needed) after a loud precondition; with the default settle every pair is 0" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $r = Invoke-MotionCheck @("$($fx.Pages)\drift.html", '-ProjectDir', $fx.Proj, '-Frames', '3', '-IntervalMs', '400', '-SettleMs', '200')
+    Assert ($r.Code -eq 0) "drift -Frames 3: exit $($r.Code), want 0. Output: $($r.Out)"
+    Assert ($r.Out -match 'RESULT: MOVING') "drift -Frames 3: no RESULT: MOVING. Output: $($r.Out)"
+    Assert ((Get-MotionPairScores $r.Out).Count -eq 2) "drift -Frames 3: not two pair lines. Output: $($r.Out)"
+    Assert ($r.Out -match '2 of 2 pairs reach it') "drift -Frames 3: the minimum line does not say '2 of 2 pairs reach it'. Output: $($r.Out)"
+
+    $r = Invoke-MotionCheck @("$($fx.Pages)\onload.html", '-ProjectDir', $fx.Proj, '-Frames', '5', '-SettleMs', '0')
+    $s = Get-MotionPairScores $r.Out
+    Assert ($s.Count -eq 4) "onload -SettleMs 0: $($s.Count) pair line(s), want 4. Output: $($r.Out)"
+    Assert (($s[0] -ge 0.05) -and ($s[1] -eq 0) -and ($s[2] -eq 0) -and ($s[3] -eq 0)) "PRECONDITION: the on-load transition must show in the FIRST pair only (at or above 0.05, then 0, 0, 0) - the browser was too slow or too fast for it: $($s -join ', ')"
+    Assert ($r.Code -eq 1) "onload -SettleMs 0 -Frames 5: exit $($r.Code), want 1 (3 of 4 needed, 1 reached). Output: $($r.Out)"
+    Assert ($r.Out -match 'RESULT: STATIC') "onload -SettleMs 0 -Frames 5: no RESULT: STATIC. Output: $($r.Out)"
+
+    $r = Invoke-MotionCheck @("$($fx.Pages)\onload.html", '-ProjectDir', $fx.Proj, '-Frames', '3', '-IntervalMs', '400')
+    $s = Get-MotionPairScores $r.Out
+    Assert ($s.Count -eq 2) "onload default settle: $($s.Count) pair line(s), want 2. Output: $($r.Out)"
+    foreach ($v in $s) { Assert ($v -eq 0) "a pair of onload.html scored $v with the default settle, want 0: $($s -join ', ')" }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC6 (the count, no browser): Get-MotionPairsNeeded gives 2, 2, 3, 4, 4 for 2, 3, 4, 5, 6 pairs" {
+  # motion-check.ps1 runs at load, so it cannot be dot-sourced: take the function out of its text with the parser.
+  $tok = $null; $err = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile("$kit\motion-check.ps1", [ref]$tok, [ref]$err)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-MotionPairsNeeded' }, $true)
+  Assert ($null -ne $fn) "motion-check.ps1 has no function Get-MotionPairsNeeded"
+  $sb = New-Sandbox
+  try {
+    $f = "$sb\count.ps1"
+    [System.IO.File]::WriteAllText($f, ($fn.Extent.Text + "`r`n" + '2..6 | ForEach-Object { "$_=" + (Get-MotionPairsNeeded $_) }' + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $f 2>&1 | Out-String)
+    $got = (($o -split '\s+') | Where-Object { $_ }) -join ' '
+    Assert ($got -ceq '2=2 3=2 4=3 5=4 6=4') "Get-MotionPairsNeeded for 2..6 pairs gave '$got', want '2=2 3=2 4=3 5=4 6=4'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC10 (static): motion-check.ps1 holds no --virtual-time-budget and no playwright, ONE Page.navigate, and its param() block declares exactly the eight names of C8" {
+  $txt = [System.IO.File]::ReadAllText("$kit\motion-check.ps1")
+  Assert (-not $txt.Contains('--virtual-time-budget')) "motion-check.ps1 holds --virtual-time-budget"
+  Assert ($txt -inotmatch 'playwright') "motion-check.ps1 holds the word playwright"
+  $n = ([regex]::Matches($txt, [regex]::Escape('Page.navigate'))).Count
+  Assert ($n -eq 1) "'Page.navigate' stands in $n place(s) of motion-check.ps1, want exactly 1"
+  $tok = $null; $err = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile("$kit\motion-check.ps1", [ref]$tok, [ref]$err)
+  Assert ($null -ne $ast.ParamBlock) "motion-check.ps1 has no param() block"
+  $names = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Sort-Object
+  $want = @('Browser', 'Frames', 'IntervalMs', 'Out', 'ProjectDir', 'Selector', 'SettleMs', 'Url') | Sort-Object
+  Assert (($names -join ',') -ceq ($want -join ',')) "the param() block declares '$($names -join ',')', want '$($want -join ',')'"
 }
 
 if ($script:MotionSb) { Remove-Sandbox $script:MotionSb }

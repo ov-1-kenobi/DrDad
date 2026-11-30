@@ -1,14 +1,21 @@
 # motion-check.ps1 - does the page MOVE? (DESIGN R56, contract C8; story S59, task T59.1)
 # Loads ONE page in a headless Edge/Chrome over the DevTools Protocol, captures four frames from that single
 # load, scores each consecutive pair (share of changed pixels), and says MOVING or STATIC.
-#   dad motion-check <url-or-html-file> [-ProjectDir <dir>] [-Browser auto|<path.exe>]
+#   dad motion-check <url-or-html-file> [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-ProjectDir <dir>] [-Browser auto|<path.exe>]
 # Exit: 0 MOVING (or STATIC with motion not declared) | 1 STATIC and STYLE.md declares motion | 2 bad call
 #       3 no browser found / could not be started | 4 any other failure.
 # Plain string parameters and no [CmdletBinding()] ON PURPOSE: under -File a parameter-binding error ends the
-# script with PowerShell's own exit 1, which a caller reads as STATIC. Everything runs inside one try/catch.
+# script with PowerShell's own exit 1, which a caller reads as STATIC. Everything runs inside one try/catch, so a
+# wrong value (not a whole number, too small) and an unknown argument (left in $args) are exit 2 with a message.
+# (-Selector and -Out are declared here and built in T60.3: until then a non-empty value is exit 2.)
 
 param(
   [string]$Url = "",
+  [string]$Frames = "4",
+  [string]$IntervalMs = "1500",
+  [string]$SettleMs = "1000",
+  [string]$Selector = "",
+  [string]$Out = "",
   [string]$ProjectDir = ".",
   [string]$Browser = "auto"
 )
@@ -31,6 +38,10 @@ $notes = New-Object System.Collections.ArrayList
 $warnings = New-Object System.Collections.ArrayList
 
 function Say([string]$m) { Write-Host ("motion-check: " + $m) }
+
+# C8 "Rule": MOVING when the pairs at or above the minimum are at least two thirds of the pairs, rounded up
+# (2 of 2, 2 of 3, 3 of 4, 4 of 5, 4 of 6 for 2 to 6 pairs). The ONE place that count lives.
+function Get-MotionPairsNeeded([int]$Pairs) { return [int][Math]::Ceiling(2 * $Pairs / 3) }
 
 # The pixel loop is compiled: a PowerShell loop over 921,600 pixels takes minutes. Every pixel, no sampling.
 $diffSource = @"
@@ -203,14 +214,24 @@ try {
   $ErrorActionPreference = "Stop"
 
   # ---- arguments (exit 2)
-  if (-not $Url) { Say "ERROR: no <url> given. Usage: dad motion-check <url-or-html-file> [-ProjectDir <dir>] [-Browser auto|<path.exe>]"; $script:exitCode = 2; exit 2 }
+  # an argument PowerShell could not bind (a mistyped name such as -Framez) is left in $args: never run on the defaults
+  if ($args.Count -gt 0) { Say ("ERROR: unknown argument '" + $args[0] + "'"); $script:exitCode = 2; exit 2 }
+  if (-not $Url) { Say "ERROR: no <url> given. Usage: dad motion-check <url-or-html-file> [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-ProjectDir <dir>] [-Browser auto|<path.exe>]"; $script:exitCode = 2; exit 2 }
   if ($Url -match '^(https?|file)://') {
     $target = $Url
   } else {
     if (-not (Test-Path -LiteralPath $Url -PathType Leaf)) { Say "ERROR: no such file: $Url"; $script:exitCode = 2; exit 2 }
     $target = ([System.Uri](Get-Item -LiteralPath $Url).FullName).AbsoluteUri
   }
+  # whole numbers only (digits, at most nine of them); C8: -Frames 3 or more, -IntervalMs 400 or more (base - 200 ms must stay a real wait), -SettleMs 0 or more
+  if ($Frames -notmatch '^\d{1,9}$' -or [int]$Frames -lt 3) { Say "ERROR: -Frames must be a whole number of 3 or more, not '$Frames'"; $script:exitCode = 2; exit 2 }
+  if ($IntervalMs -notmatch '^\d{1,9}$' -or [int]$IntervalMs -lt 400) { Say "ERROR: -IntervalMs must be a whole number of 400 or more, not '$IntervalMs'"; $script:exitCode = 2; exit 2 }
+  if ($SettleMs -notmatch '^\d{1,9}$') { Say "ERROR: -SettleMs must be a whole number of 0 or more, not '$SettleMs'"; $script:exitCode = 2; exit 2 }
+  if ($Selector -ne "") { Say "ERROR: -Selector is not built yet"; $script:exitCode = 2; exit 2 }
+  if ($Out -ne "") { Say "ERROR: -Out is not built yet"; $script:exitCode = 2; exit 2 }
   if (-not (Test-Path -LiteralPath $ProjectDir -PathType Container)) { Say "ERROR: -ProjectDir does not exist: $ProjectDir"; $script:exitCode = 2; exit 2 }
+  $nFrames = [int]$Frames; $baseMs = [int]$IntervalMs; $settleWait = [int]$SettleMs
+  $nPairs = $nFrames - 1
   $projFull = (Get-Item -LiteralPath $ProjectDir).FullName
 
   # ---- STYLE.md: does it declare motion? (read BEFORE the browser starts)
@@ -322,55 +343,62 @@ try {
   }
   if ($state -ne 'complete') { throw "the page did not finish loading in 30 s" }
 
-  # ---- schedule: settle 1000 ms, frame 1, then frames 2-4 at 1300, 1500, 1700 ms (request to request)
-  Start-Sleep -Milliseconds 1000
-  $intervals = @(0, 1300, 1500, 1700)
-  $frames = @()
+  # ---- schedule: settle, frame 1, then the interval before frame k (k = 2, 3, ...) cycles base - 200, base, base + 200 ms
+  # (request to request): 1300, 1500, 1700 for the defaults; 800, 1000, 1200, 800, 1000 for -Frames 6 -IntervalMs 1000
+  if ($settleWait -gt 0) { Start-Sleep -Milliseconds $settleWait }
+  $cycle = @(-200, 0, 200)
+  $intervals = @(0)
+  for ($k = 2; $k -le $nFrames; $k++) { $intervals += ($baseMs + $cycle[($k - 2) % 3]) }
+  # NOT $frames: PowerShell variables are case-insensitive and $Frames is the parameter
+  $pngs = @()
   $times = @()
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $due = 0
-  for ($i = 0; $i -lt 4; $i++) {
+  for ($i = 0; $i -lt $nFrames; $i++) {
     $due += $intervals[$i]
     $wait = $due - $sw.ElapsedMilliseconds
     if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
     $times += [int]$sw.ElapsedMilliseconds
-    $frames += , (Get-Screenshot)
+    $pngs += , (Get-Screenshot)
     $due = $times[$i]
   }
 
-  # ---- reduced motion: emulated on the SAME open page (no second load), 300 ms to settle, two frames 1500 ms apart
+  # ---- reduced motion: emulated on the SAME open page (no second load), 300 ms to settle, two frames -IntervalMs apart
   $null = Invoke-Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
   $emulationSeen = [bool](Invoke-Js 'window.matchMedia("(prefers-reduced-motion: reduce)").matches')
   Start-Sleep -Milliseconds 300
   $due = [int]$sw.ElapsedMilliseconds
-  foreach ($gap in @(0, 1500)) {
+  foreach ($gap in @(0, $baseMs)) {
     $due += $gap
     $wait = $due - $sw.ElapsedMilliseconds
     if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
     $times += [int]$sw.ElapsedMilliseconds
-    $frames += , (Get-Screenshot)
+    $pngs += , (Get-Screenshot)
     $due = $times[$times.Count - 1]
   }
   # the recorded time of a frame is its request in ms from the request of frame 1
   $t0 = $times[0]
   $times = @($times | ForEach-Object { [int]($_ - $t0) })
 
-  # ---- score: changed pixels / all pixels, in percent, per consecutive pair (the reduced pair is frames 5 and 6)
+  # ---- score: changed pixels / all pixels, in percent, per consecutive pair; the one reduced pair is the last two frames
+  # ($i is the 1-based number of the second frame of a pair: pair 1-2 compares frames[0] and frames[1])
   $scores = @()
-  foreach ($i in @(1, 2, 3, 5)) {
-    $r = [DadMotionDiff]::Compare($frames[$i - 1], $frames[$i])
+  foreach ($i in (@(1..($nFrames - 1)) + @($nFrames + 1))) {
+    $r = [DadMotionDiff]::Compare($pngs[$i - 1], $pngs[$i])
     if ($r -eq $null) { throw ("frames " + $i + " and " + ($i + 1) + " differ in size; that is a failure, not a score") }
     $scores += ([double]$r[0] / [double]$r[1] * 100.0)
   }
-  $reducedScore = $scores[3]
-  $scores = @($scores[0], $scores[1], $scores[2])
+  $reducedScore = $scores[$nPairs]
+  $scores = @($scores[0..($nPairs - 1)])
   if ($reducedScore -lt $minimum) { $reducedWord = "stops" } else { $reducedWord = "still moves" }
   if ($emulationSeen) { $seenWord = "yes" } else { $seenWord = "no" }
   $reaching = @($scores | Where-Object { $_ -ge $minimum }).Count
-  $moving = ($reaching -ge 2)
+  $needed = Get-MotionPairsNeeded $nPairs
+  $moving = ($reaching -ge $needed)
 
-  for ($i = 0; $i -lt 3; $i++) { Say ("pair " + ($i + 1) + "-" + ($i + 2) + ": score " + (Format-Pct $scores[$i]) + "%") }
-  Say ("minimum: " + (Format-Pct $minimum) + "% (" + $minimumSource + "); " + $reaching + " of 3 pairs reach it")
+  # pair labels are 1-based, as in C8 ("1-2, 2-3, 3-4") and in summary.json; the frame FILES are 0-based
+  for ($i = 0; $i -lt $nPairs; $i++) { Say ("pair " + ($i + 1) + "-" + ($i + 2) + ": score " + (Format-Pct $scores[$i]) + "%") }
+  Say ("minimum: " + (Format-Pct $minimum) + "% (" + $minimumSource + "); " + $reaching + " of " + $nPairs + " pairs reach it (" + $needed + " needed)")
   if ($declared) { Say "STYLE.md declares motion: yes" } else { Say "STYLE.md declares motion: no" }
   Say ("reduced motion: " + (Format-Pct $reducedScore) + "% - " + $reducedWord + " (the page saw the emulation: " + $seenWord + ")")
   Say ("frame request times (ms): " + ($times -join ", ") + "; browser: " + $browserVersion)
@@ -385,18 +413,18 @@ try {
   # ---- outputs: the frames, the contact sheet, summary.json
   $shots = @()
   $files = @()
-  for ($i = 0; $i -lt 6; $i++) {
-    if ($i -ge 4) { $name = ("frame-{0:d2}-reduced.png" -f $i); $label = ("#" + $i + " REDUCED t=" + $times[$i] + "ms"); $color = [System.Drawing.Brushes]::Gold }
+  for ($i = 0; $i -lt ($nFrames + 2); $i++) {
+    if ($i -ge $nFrames) { $name = ("frame-{0:d2}-reduced.png" -f $i); $label = ("#" + $i + " REDUCED t=" + $times[$i] + "ms"); $color = [System.Drawing.Brushes]::Gold }
     else { $name = ("frame-{0:d2}.png" -f $i); $label = ("#" + $i + " t=" + $times[$i] + "ms"); $color = [System.Drawing.Brushes]::White }
-    [System.IO.File]::WriteAllBytes((Join-Path $outDir $name), $frames[$i])
+    [System.IO.File]::WriteAllBytes((Join-Path $outDir $name), $pngs[$i])
     $files += $name
-    $shots += , @{ png = $frames[$i]; label = $label; brush = $color }
+    $shots += , @{ png = $pngs[$i]; label = $label; brush = $color }
   }
   $sheetPath = Join-Path $outDir "contact-sheet.png"
   Write-ContactSheet $shots $sheetPath
-  $pairList = @(); for ($i = 0; $i -lt 3; $i++) { $pairList += [pscustomobject]@{ pair = ("" + $i + "-" + ($i + 1)); scorePercent = $scores[$i] } }
+  $pairList = @(); for ($i = 0; $i -lt $nPairs; $i++) { $pairList += [pscustomobject]@{ pair = ("" + ($i + 1) + "-" + ($i + 2)); scorePercent = $scores[$i] } }
   $sumData = [ordered]@{
-    url = $target; frames = 4; frameTimesMs = @($times); frameFiles = @($files); pairs = @($pairList)
+    url = $target; frames = $nFrames; frameTimesMs = @($times); frameFiles = @($files); pairs = @($pairList)
     minimumPercent = $minimum; minimumSource = $minimumSource; styleDeclaresMotion = $declared
     result = $resultWord; notes = @($notes); warnings = @($warnings); exitCode = $script:exitCode
     browser = [ordered]@{ path = $exe; version = $browserVersion }

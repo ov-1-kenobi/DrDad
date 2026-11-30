@@ -1361,7 +1361,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T59.3 - reduced motion is emulated in the SAME page load and reported as `stops` or `still moves`; a random layout proves there was one load; nothing of a run is left behind; CHANGELOG paragraph for S59   (Story S59)
 - archived: docs/archive/TASKS-S59.md (commit 60c51db)
 
-### [ ] T60.1 - `dad motion-check` takes `-Frames`, `-IntervalMs` and `-SettleMs`: the uneven schedule, the two-thirds rule, and exit 2 for a call that is wrong   (Story S60)
+### [x] T60.1 - `dad motion-check` takes `-Frames`, `-IntervalMs` and `-SettleMs`: the uneven schedule, the two-thirds rule, and exit 2 for a call that is wrong   (Story S60)
 - **Goal:** the capture is adjustable exactly as C8 pins it and a wrong call is exit 2 - a message, never a result and never exit 1. Story S60 AC4 (all but the two `-Selector` rows), AC6, AC10.
 - **Touches:** `motion-check.ps1`, `test-kit.ps1`.
 - **Do:**
