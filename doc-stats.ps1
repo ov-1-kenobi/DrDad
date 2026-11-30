@@ -598,7 +598,8 @@ if ($Findings) {
     if ($bo.Success) {
       $defined = @($tasks | ForEach-Object { $_.Id })
       $dangling = @()
-      foreach ($m in [regex]::Matches($bo.Value, '\b([A-Z]\d+\.\d+[A-Za-z0-9._-]*)\b')) {
+      # A hyphen continues an id only when no other id starts after it: "T46.26-T46.29" in a prose note is two ids, each checked.
+      foreach ($m in [regex]::Matches($bo.Value, '\b([A-Z]\d+\.\d+(?:[A-Za-z0-9._]|-(?![A-Z]\d+\.\d))*)\b')) {
         $id = $m.Groups[1].Value
         if ($defined -notcontains $id -and $dangling -notcontains $id) { $dangling += $id }
       }
@@ -980,7 +981,8 @@ if ($Findings) {
           $ap = Read-ChangeProposal $arProp
           if ($ap.Status -cnotmatch '^APPLIED(\s|$)') { continue }
           $fu = @(Get-ChangeFollowUpLines $ap)
-          foreach ($sid in @(Get-ChangeReviewStories $ap)) {
+          # The function returns ,$ids (so one id stays an array); @() around that left ONE element holding an empty array. Unroll one level.
+          foreach ($sid in @(Get-ChangeReviewStories $ap | ForEach-Object { $_ })) {
             $decided = Test-ChangeReworkTask $arTasks $sid $arName
             if (-not $decided) {
               $arFile = Join-Path $docs "archive\TASKS-$sid.md"

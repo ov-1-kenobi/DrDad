@@ -15766,6 +15766,53 @@ Test-Case "S57 AC3 (active): an ACTIVE proposal gets neither the undecided-story
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "doc-stats: a T<a>-T<b> range in a build-order note is not an undefined id" {
+  # Bug: the id regex took a hyphen as part of an id, so "T1.2-T1.3" in a prose note became ONE id defined nowhere.
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    "# Design`n`nStatus: LOCKED`nSecurity review: NOT-REQUIRED (test)" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    $head = "# Tasks`n`n## Build order`n`nT1.1 -> T1.2 -> T1.3`n(The owner wants T1.2-T1.3 built NEXT.)`n"
+    $defs = "`n## Tasks`n`n### [ ] T1.1 - a   (Story S1)`n- **Goal:** x`n`n### [ ] T1.2 - b   (Story S1)`n- **Goal:** x`n`n### [ ] T1.3 - c   (Story S1)`n- **Goal:** x`n"
+    Set-Content "$p\docs\TASKS.md" ($head + $defs) -Encoding UTF8
+    $out = Invoke-T4621Findings $p
+    Assert ($out -match 'STATE FINDINGS') "doc-stats -Findings did not run: $out"
+    Assert ($out -notmatch 'DEFINED\s+NOWHERE') "a T1.2-T1.3 range in a note was reported as an undefined id: $out"
+    # a real undefined id is still reported, alone or inside a range
+    Set-Content "$p\docs\TASKS.md" ($head.Replace('T1.2-T1.3', 'T1.2-T9.9') + $defs) -Encoding UTF8
+    $out2 = Invoke-T4621Findings $p
+    Assert ($out2 -match 'sequences 1 id\(s\) that are DEFINED NOWHERE[^\r\n]*\(T9\.9\)') "an undefined id T9.9 inside a range went unreported: $out2"
+    Set-Content "$p\docs\TASKS.md" (($head + "T8.8`n") + $defs) -Encoding UTF8
+    $out3 = Invoke-T4621Findings $p
+    Assert ($out3 -match 'DEFINED\s+NOWHERE[^\r\n]*\(T8\.8\)') "an undefined id T8.8 went unreported: $out3"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "doc-stats: an applied change with no DONE work to review gives no [change] line" {
+  # Bug: Get-ChangeReviewStories returns ,@() and the caller's @() kept it as one element holding an empty array,
+  # so the loop ran once with a blank story id: "was applied and  (DONE, to review) is undecided".
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    New-Item -ItemType Directory -Force "$p\docs\changes\archive\2026-11-30-none-chg", "$p\docs\changes\archive\2026-11-30-one-chg" | Out-Null
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", "# Design`nStatus: LOCKED`nSecurity review: NOT-REQUIRED (test)`n`n## Requirements`n- [x] R2: **Export.** x`n", $utf8)
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", "# Stories`n`n### Story S1: export   (R2)   <!-- Status: DONE closed:close-unit -->`n", $utf8)
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", "# Task map`n`n### [ ] T2.1 - import   (Story S2)`n- **Refs:** R3`n", $utf8)
+    $mk = { param($review) "# Change: x`nStatus: APPLIED 2026-11-30 (human)`nDesign: docs/DESIGN.md`nCreated: 2026-11-30`n`n## Why`nw`n`n## What changes`n`n### MODIFIED R2`n- [ ] R2: **Export.** y`n`n## Impact`n<!-- change-impact:begin - written by dad change-impact; do not edit -->`nAffected ids: R2 (modified)`nDONE work to review: $review`n<!-- change-impact:end -->`n" }
+    [System.IO.File]::WriteAllText("$p\docs\changes\archive\2026-11-30-none-chg\proposal.md", (& $mk 'none'), $utf8)
+    $out = Invoke-T4621Findings $p
+    Assert ($out -match 'STATE FINDINGS') "doc-stats -Findings did not run: $out"
+    $ls = @(Get-ChangeFindingLines $p)
+    Assert ($ls.Count -eq 0) "an applied change with 'DONE work to review: none' gave a [change] line: $($ls -join ' | ')"
+    # control: one undecided DONE story still gets its line, naming S1
+    [System.IO.File]::WriteAllText("$p\docs\changes\archive\2026-11-30-one-chg\proposal.md", (& $mk 'S1'), $utf8)
+    $ls2 = @(Get-ChangeFindingLines $p)
+    Assert ($ls2.Count -eq 1) "expected ONE [change] line for the undecided S1, got $($ls2.Count): $($ls2 -join ' | ')"
+    Assert ($ls2[0] -match "'one-chg' was applied and S1 \(DONE, to review\) is undecided") "the S1 line is wrong: $($ls2[0])"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "S57: doc-stats.ps1 dot-sources change-lib.ps1 and holds no copy of the hash or boundary code" {
   $src = [System.IO.File]::ReadAllText((Join-Path $kit "doc-stats.ps1"))
   Assert ($src -match 'change-lib\.ps1') "doc-stats.ps1 does not dot-source change-lib.ps1"
