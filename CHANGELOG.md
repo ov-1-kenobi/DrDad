@@ -428,7 +428,7 @@ Measured on this source:
 ## 0.61.0 - 2026-11-10
 
 The nine "Tier 2" items from the same review, each implemented as the option the owner chose in
-`PROPOSALS.md` (5A, 6A+C, 7B, 8B, 9A, 11A, 13A, 16B, 17B). Existing projects: run `upgrade-project.cmd`.
+`PROPOSALS.md` (now `docs/archive/PROPOSALS.md`) (5A, 6A+C, 7B, 8B, 9A, 11A, 13A, 16B, 17B). Existing projects: run `upgrade-project.cmd`.
 
 ### Changed - issue 13 (option A): qa-agent stops mirroring dev-agent's tests; fixtures are shared
 - qa-agent must first LIST the tests the dev-agent already wrote for the unit, and may add tests only for
@@ -597,7 +597,7 @@ findings were real and are fixed here, each with an assertion:
 ## 0.60.0 - 2026-11-09
 
 Process and tooling fixes from the review of a project built with the kit (Galactic Data Network).
-Reproductions for each item are in `VERIFICATION.md`. Existing projects: run `upgrade-project.cmd` once.
+Reproductions for each item are in `VERIFICATION.md` (now `docs/archive/VERIFICATION.md`). Existing projects: run `upgrade-project.cmd` once.
 
 ### Fixed - issue 1: machine-specific paths in a project's `.mcp.json` and pre-commit hook
 - `new-project` now writes a PORTABLE `.mcp.json`: the server command is
@@ -725,7 +725,7 @@ Reproductions for each item are in `VERIFICATION.md`. Existing projects: run `up
 - `close-unit` prints a WARN on every close, and `dad doctor` reports `[WARN] shell ELEVATED`, when the shell runs as
   Administrator: every command the agent runs then has admin rights, and tools that refuse elevation fail. It never
   blocks. `DAD_ASSUME_ELEVATED=1|0` overrides the probe (used by the test suite).
-- NOT done: pruning broad permission allow-rules, the other half of issue 16, is a proposal in `PROPOSALS.md`.
+- NOT done: pruning broad permission allow-rules, the other half of issue 16, is a proposal in `PROPOSALS.md` (now `docs/archive/PROPOSALS.md`).
 
 ## 0.59.4 - 2026-10-10
 

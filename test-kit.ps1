@@ -2733,7 +2733,7 @@ Test-Case "S51 AC2: no kit file names a superseded model id outside history and 
   foreach ($probe in @('claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2')) {
     Assert ($probe -notmatch $oldClaude) "the pattern flags the CURRENT id '$probe'"
   }
-  $history = @('CHANGELOG.md', 'docs\STORIES.md', 'docs\TASKS.md', 'docs\DESIGN.md', 'VERIFICATION.md', 'PROPOSALS.md')
+  $history = @('CHANGELOG.md', 'docs\STORIES.md', 'docs\TASKS.md', 'docs\DESIGN.md', 'docs\archive\VERIFICATION.md', 'docs\archive\PROPOSALS.md')
   # docs\.index is the search index: gitignored, generated, and a chunked copy of the docs (history included).
   $historyDirs = @('docs\archive\', 'grades\', 'docs\.index\')
   $root = $kit.TrimEnd([char]92)
@@ -14593,7 +14593,7 @@ Test-Case "S52 AC1: nothing outside history says the old product name, except li
   $oldName = 'DAD' + '-kit'
   $mark = 'pre-0.62.0'
   $stamp = '.' + $oldName.ToLower() + '-version'
-  $historyFiles = @('CHANGELOG.md', 'VERIFICATION.md', 'PROPOSALS.md', 'docs\STORIES.md', 'docs\TASKS.md', 'docs\DESIGN.md')
+  $historyFiles = @('CHANGELOG.md', 'docs\archive\VERIFICATION.md', 'docs\archive\PROPOSALS.md', 'docs\STORIES.md', 'docs\TASKS.md', 'docs\DESIGN.md')
   $historyDirs = @('docs\archive\', 'docs\.index\', 'grades\', 'examples\')
   # The allowed lines: the file, a fragment that picks out the line, and what the line recognises.
   $allowed = @(

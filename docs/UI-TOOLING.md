@@ -1,6 +1,6 @@
 # UI tooling (optional - the kit installs NONE of this)
 
-DrDad is offline, one-C#-server, and multi-stack (C# / Python / JS). Fine-grained UI quality needs tools that
+DrDad is offline-capable (Local mode needs no network), one-C#-server, and multi-stack (C# / Python / JS). Fine-grained UI quality needs tools that
 break at least one of those, so the kit does NOT install them. It ships an OFFLINE built-in loop that works on
 every stack, and points at the external tools for when you want more.
 
