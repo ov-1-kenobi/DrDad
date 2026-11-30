@@ -19,6 +19,16 @@ $script:ws = $null
 $proc = $null
 $profileDir = $null
 $profileLeaf = $null
+$outDir = $null
+$summaryWritten = $false
+$target = ""
+$exe = $null
+$browserVersion = ""
+$minimum = 0.05
+$minimumSource = "default"
+$declared = $false
+$notes = New-Object System.Collections.ArrayList
+$warnings = New-Object System.Collections.ArrayList
 
 function Say([string]$m) { Write-Host ("motion-check: " + $m) }
 
@@ -152,6 +162,40 @@ function Get-Screenshot {
 
 function Format-Pct([double]$v) { return $v.ToString("0.####", [System.Globalization.CultureInfo]::InvariantCulture) }
 
+# All frames side by side in capture order, each in a 320 px wide cell with its label above it.
+function Write-ContactSheet($shots, [string]$path) {
+  $thumbW = 320; $thumbH = 180; $labelH = 22; $pad = 6
+  $first = $null
+  try {
+    $first = New-Object System.Drawing.Bitmap((New-Object System.IO.MemoryStream(, $shots[0].png)))
+    $thumbH = [int][Math]::Max(1, [Math]::Round($first.Height * ($thumbW / [double]$first.Width)))
+  } finally { if ($first) { $first.Dispose() } }
+  $sheetW = $pad + $shots.Count * ($thumbW + $pad)
+  $sheetH = $pad + $labelH + $thumbH + $pad
+  $sheet = New-Object System.Drawing.Bitmap($sheetW, $sheetH)
+  $g = [System.Drawing.Graphics]::FromImage($sheet)
+  $font = New-Object System.Drawing.Font("Consolas", 10)
+  try {
+    $g.Clear([System.Drawing.Color]::FromArgb(40, 40, 40))
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $x = $pad
+    foreach ($f in $shots) {
+      $g.DrawString($f.label, $font, [System.Drawing.Brushes]::White, [single]$x, [single]($pad + 2))
+      $ms = New-Object System.IO.MemoryStream(, $f.png)
+      $img = New-Object System.Drawing.Bitmap($ms)
+      try { $g.DrawImage($img, $x, ($pad + $labelH), $thumbW, $thumbH) } finally { $img.Dispose(); $ms.Dispose() }
+      $x += $thumbW + $pad
+    }
+  } finally { $font.Dispose(); $g.Dispose() }
+  try { $sheet.Save($path, [System.Drawing.Imaging.ImageFormat]::Png) } finally { $sheet.Dispose() }
+}
+
+# summary.json: written ONCE per run that created its directory (UTF-8 without a BOM).
+function Write-Summary([string]$dir, $data) {
+  $text = ($data | ConvertTo-Json -Depth 8)
+  [System.IO.File]::WriteAllText((Join-Path $dir "summary.json"), $text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 # ================================================================ main
 try {
   Add-Type -AssemblyName System.Drawing
@@ -254,6 +298,17 @@ try {
   $ver = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/version"))
   $browserVersion = [string]$ver['Browser']
 
+  # ---- the output directory: a NEW one per run, created only now so an exit 2 or 3 leaves none (exit 4 if it cannot be made)
+  $outRoot = Join-Path $projFull "_tmp\motion-check"
+  try {
+    $null = New-Item -ItemType Directory -Force -Path $outRoot
+    while ($true) {
+      $cand = Join-Path $outRoot (Get-Date -Format 'yyyyMMdd-HHmmss')
+      if (-not (Test-Path -LiteralPath $cand)) { $null = New-Item -ItemType Directory -Path $cand; $outDir = $cand; break }
+      Start-Sleep -Milliseconds 1000
+    }
+  } catch { throw ("the output directory under " + $outRoot + " could not be created: " + $_.Exception.GetBaseException().Message) }
+
   # ---- connect, fix the viewport, ONE navigation (exit 4 from here on, through the catch)
   $script:ws = New-Object System.Net.WebSockets.ClientWebSocket
   $ct = $script:ws.ConnectAsync([System.Uri]$wsUrl, [System.Threading.CancellationToken]::None)
@@ -286,6 +341,9 @@ try {
     $frames += , (Get-Screenshot)
     $due = $times[$i]
   }
+  # the recorded time of a frame is its request in ms from the request of frame 1
+  $t0 = $times[0]
+  $times = @($times | ForEach-Object { [int]($_ - $t0) })
 
   # ---- score: changed pixels / all pixels, in percent, per consecutive pair
   $scores = @()
@@ -303,15 +361,50 @@ try {
   Say ("frame request times (ms): " + ($times -join ", ") + "; browser: " + $browserVersion)
   foreach ($n in $notes) { Say ("note: " + $n) }
   if ($moving) {
-    Say "RESULT: MOVING"; $script:exitCode = 0
+    Say "RESULT: MOVING"; $script:exitCode = 0; $resultWord = "MOVING"
   } else {
-    Say "RESULT: STATIC"
+    Say "RESULT: STATIC"; $resultWord = "STATIC"
     if ($declared) { $script:exitCode = 1 } else { $script:exitCode = 0 }
   }
+
+  # ---- outputs: the frames, the contact sheet, summary.json
+  $shots = @()
+  $files = @()
+  for ($i = 0; $i -lt 4; $i++) {
+    $name = ("frame-{0:d2}.png" -f $i)
+    [System.IO.File]::WriteAllBytes((Join-Path $outDir $name), $frames[$i])
+    $files += $name
+    $shots += , @{ png = $frames[$i]; label = ("#" + $i + " t=" + $times[$i] + "ms") }
+  }
+  $sheetPath = Join-Path $outDir "contact-sheet.png"
+  Write-ContactSheet $shots $sheetPath
+  $pairList = @(); for ($i = 0; $i -lt 3; $i++) { $pairList += [pscustomobject]@{ pair = ("" + $i + "-" + ($i + 1)); scorePercent = $scores[$i] } }
+  $sumData = [ordered]@{
+    url = $target; frames = 4; frameTimesMs = @($times); frameFiles = @($files); pairs = @($pairList)
+    minimumPercent = $minimum; minimumSource = $minimumSource; styleDeclaresMotion = $declared
+    result = $resultWord; notes = @($notes); warnings = @($warnings); exitCode = $script:exitCode
+    browser = [ordered]@{ path = $exe; version = $browserVersion }; reducedMotion = $null
+  }
+  Write-Summary $outDir $sumData
+  $summaryWritten = $true
+  Say ("contact sheet: " + $sheetPath)
 }
 catch {
   Say ("ERROR: " + $_.Exception.GetBaseException().Message)
   if ($script:exitCode -lt 2) { $script:exitCode = 4 }
+  # a failure AFTER the directory exists: write what there is, result null, the error in notes
+  if ($outDir -and -not $summaryWritten -and $script:exitCode -eq 4) {
+    try {
+      [void]$notes.Add("failed: " + $_.Exception.GetBaseException().Message)
+      Write-Summary $outDir ([ordered]@{
+        url = $target; frames = 0; frameTimesMs = @(); frameFiles = @(); pairs = @()
+        minimumPercent = $minimum; minimumSource = $minimumSource; styleDeclaresMotion = $declared
+        result = $null; notes = @($notes); warnings = @($warnings); exitCode = 4
+        browser = [ordered]@{ path = $exe; version = $browserVersion }; reducedMotion = $null
+      })
+      $summaryWritten = $true
+    } catch { }
+  }
 }
 finally {
   # on EVERY path: ask the browser to close, drop the socket, stop what still carries OUR profile name, remove it

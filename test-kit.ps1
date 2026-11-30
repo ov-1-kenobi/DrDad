@@ -18084,6 +18084,65 @@ Test-Case "S59 AC8 (browser): the static call gives 1 and the drift call gives 0
   Assert ($b2.Code -eq 0) "drift via PowerShell: exit $($b2.Code), want 0. Output: $($b2.Out)"
 }
 
+Test-Case "S59 AC5: one run of drift.html leaves one timestamped directory with four 1280x720 frames, a contact sheet wider than one frame and a summary.json that matches the console" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb5 = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb5
+    $r = Invoke-MotionCheck @("$($fx.Pages)\drift.html", '-ProjectDir', $fx.Proj)
+    Assert ($r.Code -eq 0) "exit $($r.Code), want 0. Output: $($r.Out)"
+    $root = Join-Path $fx.Proj '_tmp\motion-check'
+    Assert (Test-Path -LiteralPath $root -PathType Container) "no $root after the run. Output: $($r.Out)"
+    $dirs = @(Get-ChildItem -LiteralPath $root -Directory)
+    Assert ($dirs.Count -eq 1) "$($dirs.Count) directories under $root, want 1"
+    Assert ($dirs[0].Name -match '^\d{8}-\d{6}$') "the directory name '$($dirs[0].Name)' is not yyyyMMdd-HHmmss"
+    $d = $dirs[0].FullName
+    Add-Type -AssemblyName System.Drawing
+    foreach ($f in @('frame-00.png', 'frame-01.png', 'frame-02.png', 'frame-03.png', 'contact-sheet.png', 'summary.json')) {
+      Assert (Test-Path -LiteralPath "$d\$f" -PathType Leaf) "$f is missing from $d"
+    }
+    foreach ($f in @('frame-00.png', 'frame-01.png', 'frame-02.png', 'frame-03.png')) {
+      $bmp = New-Object System.Drawing.Bitmap("$d\$f")
+      try { Assert (($bmp.Width -eq 1280) -and ($bmp.Height -eq 720)) "$f is $($bmp.Width) x $($bmp.Height), want 1280 x 720" } finally { $bmp.Dispose() }
+    }
+    $sheet = New-Object System.Drawing.Bitmap("$d\contact-sheet.png")
+    try { Assert ($sheet.Width -gt 1280) "the contact sheet is $($sheet.Width) px wide, want more than 1280" } finally { $sheet.Dispose() }
+    $bytes = [System.IO.File]::ReadAllBytes("$d\summary.json")
+    Assert (-not (($bytes.Length -ge 3) -and ($bytes[0] -eq 0xEF) -and ($bytes[1] -eq 0xBB) -and ($bytes[2] -eq 0xBF))) "summary.json starts with a BOM"
+    $s = [System.Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+    Assert ($s.url -like '*drift.html') "url is '$($s.url)', want it to end with drift.html"
+    Assert ($s.frames -eq 4) "frames is $($s.frames), want 4"
+    $t = @($s.frameTimesMs)
+    Assert ($t.Count -eq 4 -and $t[0] -eq 0 -and $t[1] -gt $t[0] -and $t[2] -gt $t[1] -and $t[3] -gt $t[2]) "frameTimesMs is not four ascending times from 0: $($t -join ', ')"
+    $con = Get-MotionPairScores $r.Out
+    $ps = @($s.pairs)
+    Assert ($ps.Count -eq 3 -and $con.Count -eq 3) "pairs: $($ps.Count) in the json, $($con.Count) on the console, want 3 and 3"
+    for ($i = 0; $i -lt 3; $i++) {
+      Assert ([Math]::Abs([double]$ps[$i].scorePercent - $con[$i]) -le 0.0001) "pair $i is $($ps[$i].scorePercent) in the json and $($con[$i]) on the console"
+    }
+    Assert ([double]$s.minimumPercent -eq 0.05) "minimumPercent is $($s.minimumPercent), want 0.05"
+    Assert ($s.minimumSource -eq 'default') "minimumSource is '$($s.minimumSource)', want default"
+    Assert ($s.styleDeclaresMotion -eq $true) "styleDeclaresMotion is $($s.styleDeclaresMotion), want true"
+    Assert ($s.result -eq 'MOVING') "result is '$($s.result)', want MOVING"
+    Assert ($s.exitCode -eq 0) "exitCode is $($s.exitCode), want 0"
+    Assert ($s.browser.path -and (Test-Path -LiteralPath $s.browser.path -PathType Leaf)) "browser.path '$($s.browser.path)' does not exist"
+    Assert ([string]$s.browser.version) "browser.version is empty"
+    $m = [regex]::Match($r.Out, '(?m)^motion-check: contact sheet: (.+?)\s*$')
+    Assert $m.Success "no 'contact sheet:' line in the output: $($r.Out)"
+    Assert (Test-Path -LiteralPath $m.Groups[1].Value -PathType Leaf) "the contact sheet named on the console does not exist: $($m.Groups[1].Value)"
+  } finally { Remove-Sandbox $sb5 }
+}
+
+Test-Case "S59: a run that ends with exit 3 leaves no output directory" {
+  $sb3 = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb3
+    $r = Invoke-MotionCheck @("$($fx.Pages)\static.html", '-ProjectDir', $fx.Proj, '-Browser', "$sb3\no-such-browser.exe")
+    Assert ($r.Code -eq 3) "exit $($r.Code), want 3. Output: $($r.Out)"
+    Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "a _tmp\motion-check directory appeared on an exit 3 run"
+  } finally { Remove-Sandbox $sb3 }
+}
+
 Test-Case "S59 AC10: VERSION, the README banner and the first CHANGELOG heading say 0.64.0, and the incident record holds its eight literals" {
   Assert (([System.IO.File]::ReadAllText("$kit\VERSION")).Trim() -ceq '0.64.0') "VERSION is not 0.64.0"
   Assert (((Get-Content "$kit\README.md" -TotalCount 5) -join "`n") -cmatch 'Version 0\.64\.0') "the README banner does not say Version 0.64.0"
