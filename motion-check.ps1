@@ -1,13 +1,15 @@
 # motion-check.ps1 - does the page MOVE? (DESIGN R56, contract C8; story S59, task T59.1)
 # Loads ONE page in a headless Edge/Chrome over the DevTools Protocol, captures four frames from that single
 # load, scores each consecutive pair (share of changed pixels), and says MOVING or STATIC.
-#   dad motion-check <url-or-html-file> [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-ProjectDir <dir>] [-Browser auto|<path.exe>]
+#   dad motion-check <url-or-html-file> [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-Selector <css>] [-Out <dir>]
+#                    [-ProjectDir <dir>] [-Browser auto|edge|chrome|<path.exe>]
 # Exit: 0 MOVING (or STATIC with motion not declared) | 1 STATIC and STYLE.md declares motion | 2 bad call
 #       3 no browser found / could not be started | 4 any other failure.
 # Plain string parameters and no [CmdletBinding()] ON PURPOSE: under -File a parameter-binding error ends the
 # script with PowerShell's own exit 1, which a caller reads as STATIC. Everything runs inside one try/catch, so a
 # wrong value (not a whole number, too small) and an unknown argument (left in $args) are exit 2 with a message.
-# (-Selector and -Out are declared here and built in T60.3: until then a non-empty value is exit 2.)
+# -Selector clips every frame to the box of the first match (a selector with no match, or an empty / off-screen box, is exit 2);
+# -Out is the output directory (an existing FILE, or one that cannot be made: exit 4).
 
 param(
   [string]$Url = "",
@@ -23,10 +25,12 @@ param(
 $script:exitCode = 4
 $script:cdpId = 0
 $script:ws = $null
+$script:clip = $null
 $proc = $null
 $profileDir = $null
 $profileLeaf = $null
 $outDir = $null
+$madeDirs = New-Object System.Collections.ArrayList
 $summaryWritten = $false
 $target = ""
 $exe = $null
@@ -85,17 +89,26 @@ public static class DadMotionDiff {
 "@
 
 # ---------------------------------------------------------------- browser discovery
+#   auto (Edge, then Chrome) | edge (Microsoft Edge only) | chrome (Google Chrome only) | a path to an .exe, used as given
+function Get-BrowserLookedFor([string]$which) {
+  if ($which -ieq "auto") { return "Microsoft Edge (msedge.exe), then Google Chrome (chrome.exe)" }
+  if ($which -ieq "edge") { return "Microsoft Edge (msedge.exe)" }
+  if ($which -ieq "chrome") { return "Google Chrome (chrome.exe)" }
+  return "the browser program '" + $which + "' (a path to an .exe)"
+}
+
 function Find-Browser([string]$which) {
-  if ($which -ne "auto") {
+  $names = @(
+    @{ exe = "msedge.exe"; sub = "Microsoft\Edge\Application"; key = "edge" },
+    @{ exe = "chrome.exe"; sub = "Google\Chrome\Application"; key = "chrome" }
+  )
+  if ($which -ine "auto" -and $which -ine "edge" -and $which -ine "chrome") {
     # .exe only: Start-Process shell-executes, so a path that is not an .exe would OPEN the file
     if ($which -like "*.exe" -and (Test-Path -LiteralPath $which -PathType Leaf)) { return (Get-Item -LiteralPath $which).FullName }
     return $null
   }
-  $names = @(
-    @{ exe = "msedge.exe"; sub = "Microsoft\Edge\Application" },
-    @{ exe = "chrome.exe"; sub = "Google\Chrome\Application" }
-  )
   foreach ($n in $names) {
+    if ($which -ine "auto" -and $which -ine $n.key) { continue }
     $cands = @()
     foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
       if ($root) { $cands += (Join-Path $root (Join-Path $n.sub $n.exe)) }
@@ -161,14 +174,38 @@ function Invoke-Navigate([string]$target) {
   if ($nav.ContainsKey('errorText') -and $nav['errorText']) { throw ("the navigation to " + $target + " failed: " + $nav['errorText']) }
 }
 
+# $script:clip: $null for the whole viewport, or the -Selector rectangle (measured ONCE) that EVERY frame is clipped to
 function Get-Screenshot {
-  $text = Invoke-Cdp 'Page.captureScreenshot' @{ format = 'png' } 30000 -Raw
+  $shotParams = @{ format = 'png' }
+  if ($script:clip) { $shotParams['clip'] = $script:clip }
+  $text = Invoke-Cdp 'Page.captureScreenshot' $shotParams 30000 -Raw
   # the reply is several MB of JSON: take the base64 out by position instead of ConvertFrom-Json
   $k = $text.IndexOf('"data":"')
   if ($k -lt 0) { throw ("the screenshot reply held no image data: " + $text.Substring(0, [Math]::Min(200, $text.Length))) }
   $start = $k + 8
   $end = $text.IndexOf('"', $start)
   return [System.Convert]::FromBase64String($text.Substring($start, $end - $start))
+}
+
+# -Selector: the bounding box of the FIRST element the selector matches, measured ONCE (after the load and the settle,
+# before frame 1). Returns { Status = ok | none | bad; Message; X; Y; W; H } - the box clamped to the 1280 x 720 viewport.
+# The selector goes into the page as a JSON string literal, never spliced in as code.
+function Measure-SelectorBox([string]$sel) {
+  $lit = $script:json.Serialize($sel)
+  $js = '(function(){try{var e=document.querySelector(' + $lit + ');if(!e){return "none"}var r=e.getBoundingClientRect();' +
+        'return "ok;"+r.left+";"+r.top+";"+r.width+";"+r.height}catch(x){return "bad;"+x.message}})()'
+  $v = [string](Invoke-Js $js)
+  if ($v -eq "none") { return [pscustomobject]@{ Status = "none"; Message = "" } }
+  if ($v.StartsWith("bad;")) { return [pscustomobject]@{ Status = "bad"; Message = $v.Substring(4) } }
+  $p = $v.Split(';')
+  $inv = [System.Globalization.CultureInfo]::InvariantCulture
+  $left = [double]::Parse($p[1], $inv); $top = [double]::Parse($p[2], $inv)
+  $w = [double]::Parse($p[3], $inv); $h = [double]::Parse($p[4], $inv)
+  $x0 = [Math]::Max(0.0, $left); $y0 = [Math]::Max(0.0, $top)
+  $x1 = [Math]::Min(1280.0, $left + $w); $y1 = [Math]::Min(720.0, $top + $h)
+  $cw = [Math]::Max(0.0, $x1 - $x0); $ch = [Math]::Max(0.0, $y1 - $y0)
+  $raw = (Format-Pct $w) + " x " + (Format-Pct $h) + " px at (" + (Format-Pct $left) + ", " + (Format-Pct $top) + ")"
+  return [pscustomobject]@{ Status = "ok"; Message = ""; X = $x0; Y = $y0; W = $cw; H = $ch; Raw = $raw }
 }
 
 # ---------------------------------------------------------------- docs\STYLE.md, the ## Motion section (C8 "The two lines read from STYLE.md")
@@ -257,7 +294,7 @@ try {
   # ---- arguments (exit 2)
   # an argument PowerShell could not bind (a mistyped name such as -Framez) is left in $args: never run on the defaults
   if ($args.Count -gt 0) { Say ("ERROR: unknown argument '" + $args[0] + "'"); $script:exitCode = 2; exit 2 }
-  if (-not $Url) { Say "ERROR: no <url> given. Usage: dad motion-check <url-or-html-file> [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-ProjectDir <dir>] [-Browser auto|<path.exe>]"; $script:exitCode = 2; exit 2 }
+  if (-not $Url) { Say "ERROR: no <url> given. Usage: dad motion-check <url-or-html-file> [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-Selector <css>] [-Out <dir>] [-ProjectDir <dir>] [-Browser auto|edge|chrome|<path.exe>]"; $script:exitCode = 2; exit 2 }
   if ($Url -match '^(https?|file)://') {
     $target = $Url
   } else {
@@ -268,12 +305,13 @@ try {
   if ($Frames -notmatch '^\d{1,9}$' -or [int]$Frames -lt 3) { Say "ERROR: -Frames must be a whole number of 3 or more, not '$Frames'"; $script:exitCode = 2; exit 2 }
   if ($IntervalMs -notmatch '^\d{1,9}$' -or [int]$IntervalMs -lt 400) { Say "ERROR: -IntervalMs must be a whole number of 400 or more, not '$IntervalMs'"; $script:exitCode = 2; exit 2 }
   if ($SettleMs -notmatch '^\d{1,9}$') { Say "ERROR: -SettleMs must be a whole number of 0 or more, not '$SettleMs'"; $script:exitCode = 2; exit 2 }
-  if ($Selector -ne "") { Say "ERROR: -Selector is not built yet"; $script:exitCode = 2; exit 2 }
-  if ($Out -ne "") { Say "ERROR: -Out is not built yet"; $script:exitCode = 2; exit 2 }
   if (-not (Test-Path -LiteralPath $ProjectDir -PathType Container)) { Say "ERROR: -ProjectDir does not exist: $ProjectDir"; $script:exitCode = 2; exit 2 }
   $nFrames = [int]$Frames; $baseMs = [int]$IntervalMs; $settleWait = [int]$SettleMs
   $nPairs = $nFrames - 1
+  # resolved to a full path ONCE, here: the current directory (-ProjectDir's default) and a relative -Out are read now
   $projFull = (Get-Item -LiteralPath $ProjectDir).FullName
+  $outFull = ""
+  if ($Out -ne "") { $outFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out) }
 
   # ---- STYLE.md: does it declare motion? (read BEFORE the browser starts)
   $style = Read-MotionStyle $projFull
@@ -312,8 +350,9 @@ try {
 
   # ---- the browser (exit 3)
   $exe = Find-Browser $Browser
+  $lookedFor = Get-BrowserLookedFor $Browser
   if (-not $exe) {
-    Say "no browser found - looked for Microsoft Edge (msedge.exe), then Google Chrome (chrome.exe); -Browser was '$Browser'"
+    Say "no browser found - looked for $lookedFor; -Browser was '$Browser'"
     $script:exitCode = 3; exit 3
   }
   $script:json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
@@ -339,8 +378,9 @@ try {
     "--remote-allow-origins=*",
     "about:blank"
   )
-  try { $proc = Start-Process -FilePath $exe -ArgumentList $argList -PassThru }
-  catch { Say ("the browser could not be started: " + $exe + " (-Browser was '" + $Browser + "'): " + $_.Exception.Message); $script:exitCode = 3; exit 3 }
+  # hidden, so a console program given as -Browser flashes no window
+  try { $proc = Start-Process -FilePath $exe -ArgumentList $argList -WindowStyle Hidden -PassThru }
+  catch { Say ("the browser could not be started: " + $exe + " (looked for " + $lookedFor + "; -Browser was '" + $Browser + "'): " + $_.Exception.Message); $script:exitCode = 3; exit 3 }
 
   # wait for the DevTools port (port 0: the browser writes it to DevToolsActivePort in its profile)
   $portFile = Join-Path $profileDir "DevToolsActivePort"
@@ -348,7 +388,14 @@ try {
   $wc.Proxy = $null
   $wsUrl = $null; $realPort = 0
   $swStart = [System.Diagnostics.Stopwatch]::StartNew()
+  $endedEarly = $false
   while ($swStart.ElapsedMilliseconds -lt 20000 -and -not $wsUrl) {
+    # a started process that has already EXITED and left no DevToolsActivePort is not going to offer a page: stop after about 3 s
+    if ($swStart.ElapsedMilliseconds -ge 3000 -and $realPort -eq 0 -and -not (Test-Path -LiteralPath $portFile)) {
+      $hasExited = $false
+      try { $hasExited = [bool]$proc.HasExited } catch { }
+      if ($hasExited) { $endedEarly = $true; break }
+    }
     if ($realPort -eq 0 -and (Test-Path -LiteralPath $portFile)) {
       try { $realPort = [int](@(Get-Content -LiteralPath $portFile)[0]) } catch { $realPort = 0 }
     }
@@ -361,22 +408,34 @@ try {
     if (-not $wsUrl) { Start-Sleep -Milliseconds 50 }
   }
   if (-not $wsUrl) {
-    Say "the browser $exe started but offered no page target within 20 s (-Browser was '$Browser')"
+    if ($endedEarly) { $why = "was started but ended at once and offered no page target" } else { $why = "was started but offered no page target within 20 s" }
+    Say ("the browser " + $exe + " " + $why + " (looked for " + $lookedFor + "; -Browser was '" + $Browser + "')")
     $script:exitCode = 3; exit 3
   }
   $ver = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/version"))
   $browserVersion = [string]$ver['Browser']
 
   # ---- the output directory: a NEW one per run, created only now so an exit 2 or 3 leaves none (exit 4 if it cannot be made)
-  $outRoot = Join-Path $projFull "_tmp\motion-check"
-  try {
-    $null = New-Item -ItemType Directory -Force -Path $outRoot
-    while ($true) {
-      $cand = Join-Path $outRoot (Get-Date -Format 'yyyyMMdd-HHmmss')
-      if (-not (Test-Path -LiteralPath $cand)) { $null = New-Item -ItemType Directory -Path $cand; $outDir = $cand; break }
-      Start-Sleep -Milliseconds 1000
-    }
-  } catch { throw ("the output directory under " + $outRoot + " could not be created: " + $_.Exception.GetBaseException().Message) }
+  # -Out: that directory, created when it is not there and used as it is when it exists (a FILE of that name, or a path
+  # that cannot be made: exit 4). Without it: <ProjectDir>\_tmp\motion-check\<yyyyMMdd-HHmmss>\, one new directory per run.
+  # $madeDirs: the directories THIS run created, so an exit 2 that leaves them empty can take them away again.
+  if ($outFull) {
+    try {
+      if (Test-Path -LiteralPath $outFull -PathType Leaf) { throw "it is an existing file, not a directory" }
+      if (-not (Test-Path -LiteralPath $outFull -PathType Container)) { $null = New-Item -ItemType Directory -Force -Path $outFull; [void]$madeDirs.Add($outFull) }
+      $outDir = $outFull
+    } catch { throw ("the output directory " + $outFull + " (-Out) could not be used: " + $_.Exception.GetBaseException().Message) }
+  } else {
+    $outRoot = Join-Path $projFull "_tmp\motion-check"
+    try {
+      if (-not (Test-Path -LiteralPath $outRoot)) { $null = New-Item -ItemType Directory -Force -Path $outRoot; [void]$madeDirs.Add($outRoot) }
+      while ($true) {
+        $cand = Join-Path $outRoot (Get-Date -Format 'yyyyMMdd-HHmmss')
+        if (-not (Test-Path -LiteralPath $cand)) { $null = New-Item -ItemType Directory -Path $cand; $outDir = $cand; [void]$madeDirs.Add($cand); break }
+        Start-Sleep -Milliseconds 1000
+      }
+    } catch { throw ("the output directory under " + $outRoot + " could not be created: " + $_.Exception.GetBaseException().Message) }
+  }
 
   # ---- connect, fix the viewport, ONE navigation (exit 4 from here on, through the catch)
   $script:ws = New-Object System.Net.WebSockets.ClientWebSocket
@@ -398,6 +457,28 @@ try {
   # ---- schedule: settle, frame 1, then the interval before frame k (k = 2, 3, ...) cycles base - 200, base, base + 200 ms
   # (request to request): 1300, 1500, 1700 for the defaults; 800, 1000, 1200, 800, 1000 for -Frames 6 -IntervalMs 1000
   if ($settleWait -gt 0) { Start-Sleep -Milliseconds $settleWait }
+  # -Selector: measured ONCE, here (after the load and the settle, before frame 1); every frame, the reduced-motion ones
+  # included, is clipped to that rectangle. A bad selector is exit 2 although the browser is up: the finally still runs.
+  if ($Selector -ne "") {
+    $box = Measure-SelectorBox $Selector
+    $fault = ""
+    if ($box.Status -eq "none") { $fault = "-Selector '" + $Selector + "' matches no element in the page" }
+    elseif ($box.Status -eq "bad") { $fault = "-Selector '" + $Selector + "' is not a valid CSS selector: " + $box.Message }
+    elseif ($box.W -lt 1 -or $box.H -lt 1) {
+      $fault = "-Selector '" + $Selector + "' matches an element whose box is empty or off screen: " + $box.Raw + "; inside the 1280 x 720 viewport that is " + (Format-Pct $box.W) + " x " + (Format-Pct $box.H) + " px"
+    }
+    if ($fault) {
+      Say ("ERROR: " + $fault)
+      # nothing was captured: take away the (empty) directories this run made for its outputs
+      for ($k = $madeDirs.Count - 1; $k -ge 0; $k--) {
+        try { if (@(Get-ChildItem -LiteralPath $madeDirs[$k] -Force).Count -eq 0) { Remove-Item -LiteralPath $madeDirs[$k] -Force } } catch { }
+      }
+      $outDir = $null
+      $script:exitCode = 2; exit 2
+    }
+    $script:clip = @{ x = $box.X; y = $box.Y; width = $box.W; height = $box.H; scale = 1 }
+    Say ("selector '" + $Selector + "': every frame is clipped to " + (Format-Pct $box.W) + " x " + (Format-Pct $box.H) + " px at (" + (Format-Pct $box.X) + ", " + (Format-Pct $box.Y) + ")")
+  }
   $cycle = @(-200, 0, 200)
   $intervals = @(0)
   for ($k = 2; $k -le $nFrames; $k++) { $intervals += ($baseMs + $cycle[($k - 2) % 3]) }

@@ -18007,6 +18007,15 @@ function New-MotionFixture([string]$sb) {
     '@media (prefers-reduced-motion: reduce){.box{animation:none !important}}' +
     '</style></head><body><div id="a" class="box"></div><div id="b" class="box"></div><div id="c" class="box"></div></body></html>'
   [System.IO.File]::WriteAllText("$sb\pages\sway.html", $sway, $enc)
+  # S60 (T60.3): clip.html - a still 200 x 100 px #still at (40, 40) and the drifting .box moved to top 400 px, so it never
+  # crosses that rectangle; empty.html - an #empty of width 0 and height 0, and an #off box wholly right of the viewport
+  $box400 = '.box{position:absolute;left:40px;top:400px;width:160px;height:120px;background:#c0392b'
+  $still = '#still{position:absolute;left:40px;top:40px;width:200px;height:100px;background:#2c3e50}'
+  $clip = $head + $still + $box400 + $anim + $kf + $rm + '</style></head><body><div id="still"></div><div class="box"></div></body></html>'
+  $empty = $head + '#off{position:absolute;left:3000px;top:40px;width:50px;height:50px;background:#000}</style></head>' +
+    '<body><div id="empty" style="width:0;height:0"></div><div id="off"></div></body></html>'
+  [System.IO.File]::WriteAllText("$sb\pages\clip.html", $clip, $enc)
+  [System.IO.File]::WriteAllText("$sb\pages\empty.html", $empty, $enc)
   return [pscustomobject]@{ Proj = "$sb\proj"; NoProj = "$sb\noproj"; Pages = "$sb\pages" }
 }
 # Rewrites the fixture's docs\STYLE.md with the given lines under ## Motion ($null: no ## Motion section at all;
@@ -18499,11 +18508,15 @@ Test-Case "S60 AC2 (exit 2, no browser needed): 'two percent', a number without 
       @{ Name = 'two percent';         Lines = @('- Kind: parallax conveyor', '- Motion check minimum: two percent');         Want = @('docs\STYLE.md', 'line 5') },
       @{ Name = 'no percent sign';     Lines = @('- Kind: parallax conveyor', '- Motion check minimum: 2');                    Want = @('docs\STYLE.md', 'line 5') },
       @{ Name = 'two minimum lines';   Lines = @('- Kind: parallax conveyor', '- Motion check minimum: 2%', '- Motion check minimum: 3%'); Want = @('docs\STYLE.md', 'line 5', 'line 6') },
-      @{ Name = 'two Kind lines';      Lines = @('- Kind: parallax conveyor', '- Kind: carousel');                              Want = @('docs\STYLE.md', 'line 4', 'line 5') }
+      @{ Name = 'two Kind lines';      Lines = @('- Kind: parallax conveyor', '- Kind: carousel');                              Want = @('docs\STYLE.md', 'line 4', 'line 5') },
+      # T60.3 (QA gap of T60.2): a browser path that does NOT exist. A lookup-first order would answer exit 3 here; the faults
+      # of STYLE.md come first, so it is exit 2 (and fast: no browser is started either way).
+      @{ Name = 'two percent, -Browser a path that does not exist'; Browser = "$sb\no-such-browser.exe"; Lines = @('- Kind: parallax conveyor', '- Motion check minimum: two percent'); Want = @('docs\STYLE.md', 'line 5') }
     )
     foreach ($row in $rows) {
       Set-MotionStyle $fx.Proj $row.Lines
-      $r = Invoke-MotionCheck @($page, '-ProjectDir', $fx.Proj, '-Browser', $hn)
+      $brw = $hn; if ($row.Browser) { $brw = $row.Browser }
+      $r = Invoke-MotionCheck @($page, '-ProjectDir', $fx.Proj, '-Browser', $brw)
       Assert ($r.Code -eq 2) "$($row.Name): exit $($r.Code), want 2. Output: $($r.Out)"
       foreach ($w in $row.Want) { Assert ($r.Out -match ('(?i)' + [regex]::Escape($w) + '\b')) "$($row.Name): the output does not name '$w': $($r.Out)" }
       Assert ($r.Out -cnotmatch 'MOVING|STATIC') "$($row.Name): the output holds a result word: $($r.Out)"
@@ -18557,6 +18570,190 @@ Test-Case "S60 AC3: only the Kind line decides - 'no motion', 'Static', the plac
     Assert-MotionRow 'a commented minimum line' $r 1 'STATIC' '0.05% (default)'
     $sum = Get-MotionSummary $r.Out
     Assert (([double]$sum.minimumPercent -eq 0.05) -and ([string]$sum.minimumSource -ceq 'default')) "a commented minimum line changed the minimum: $($sum.minimumPercent) from '$($sum.minimumSource)'"
+  } finally { Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- S60: -Selector, -Out, -Browser, exit 3 and 4 (T60.3)
+# Processes whose command line holds our profile prefix; waits up to 5 s for a closing browser tree to be gone.
+function Get-MotionLeftover {
+  $left = @()
+  for ($k = 0; $k -lt 25; $k++) {
+    $left = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') })
+    if ($left.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 200
+  }
+  return $left
+}
+function Get-MotionFrameFiles([string]$dir) {
+  if (-not (Test-Path -LiteralPath $dir)) { return @() }
+  return @(Get-ChildItem -LiteralPath $dir -Recurse -File -Filter '*.png' -ErrorAction SilentlyContinue)
+}
+
+Test-Case "S60 AC7 (-Selector): clip.html with -Selector '#still' gives 200 x 100 px frames that score 0 (STATIC, exit 1) while the whole page is MOVING" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $clip = "$($fx.Pages)\clip.html"
+    $r = Invoke-MotionFast $clip $fx.Proj @('-Selector', '#still')
+    Assert-MotionRow 'clip.html, -Selector #still' $r 1 'STATIC' ''
+    $s = Get-MotionPairScores $r.Out
+    Assert ($s.Count -eq 3) "$($s.Count) pair line(s), want 3. Output: $($r.Out)"
+    foreach ($v in $s) { Assert ($v -eq 0) "a pair of the clipped still element scored $v, want 0. Output: $($r.Out)" }
+    $d = Get-MotionOutDir $r.Out
+    Assert ($d) "no contact sheet line, so no directory. Output: $($r.Out)"
+    Add-Type -AssemblyName System.Drawing
+    foreach ($f in @('frame-00.png', 'frame-01.png', 'frame-02.png', 'frame-03.png', 'frame-04-reduced.png', 'frame-05-reduced.png')) {
+      Assert (Test-Path -LiteralPath "$d\$f" -PathType Leaf) "$f is missing from $d"
+      $bmp = New-Object System.Drawing.Bitmap("$d\$f")
+      try { Assert (($bmp.Width -eq 200) -and ($bmp.Height -eq 100)) "$f is $($bmp.Width) x $($bmp.Height), want 200 x 100" } finally { $bmp.Dispose() }
+    }
+    $r = Invoke-MotionFast $clip $fx.Proj
+    Assert-MotionRow 'clip.html, no selector' $r 0 'MOVING' ''
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC4 (-Selector faults): a selector that matches nothing, an empty box and a box off screen each exit 2 naming the selector, print no result line, write no frame and leave no dad-motion- process" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $rows = @(
+      @{ Name = 'matches nothing'; Page = 'clip.html';  Sel = '#nope' },
+      @{ Name = 'an empty box';    Page = 'empty.html'; Sel = '#empty' },
+      @{ Name = 'off screen';      Page = 'empty.html'; Sel = '#off' }
+    )
+    foreach ($row in $rows) {
+      $r = Invoke-MotionFast "$($fx.Pages)\$($row.Page)" $fx.Proj @('-Selector', $row.Sel)
+      Assert ($r.Code -eq 2) "$($row.Name): exit $($r.Code), want 2. Output: $($r.Out)"
+      Assert ($r.Out.Contains($row.Sel)) "$($row.Name): the output does not name the selector '$($row.Sel)': $($r.Out)"
+      Assert ($r.Out -cnotmatch 'MOVING|STATIC') "$($row.Name): the output holds a result word: $($r.Out)"
+      $png = @(Get-MotionFrameFiles "$($fx.Proj)\_tmp")
+      Assert ($png.Count -eq 0) "$($row.Name): $($png.Count) frame file(s) were written: $(($png | ForEach-Object { $_.FullName }) -join ', ')"
+      $left = @(Get-MotionLeftover)
+      Assert ($left.Count -eq 0) "$($row.Name): $($left.Count) process(es) still carry 'dad-motion-': $(($left | ForEach-Object { $_.ProcessId }) -join ', ')"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC7 (-Out, -ProjectDir): -Out receives every file and _tmp\motion-check stays absent; from another current directory -ProjectDir decides which STYLE.md is read and where the default output goes; a relative -Out is relative to the current directory" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $look = "$sb\look"
+    $r = Invoke-MotionFast "$($fx.Pages)\drift.html" $fx.Proj @('-Out', $look)
+    Assert-MotionRow 'drift.html, -Out' $r 0 'MOVING' ''
+    foreach ($f in @('frame-00.png', 'frame-01.png', 'frame-02.png', 'frame-03.png', 'frame-04-reduced.png', 'frame-05-reduced.png', 'contact-sheet.png', 'summary.json')) {
+      Assert (Test-Path -LiteralPath "$look\$f" -PathType Leaf) "$f is missing from $look. Output: $($r.Out)"
+    }
+    Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "-Out was given, yet $($fx.Proj)\_tmp\motion-check exists"
+    # an existing directory is used as it is
+    $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj @('-Out', $look)
+    Assert-MotionRow 'static.html, -Out an existing directory' $r 1 'STATIC' ''
+
+    $elsewhere = "$sb\elsewhere"
+    New-Item -ItemType Directory -Force -Path $elsewhere | Out-Null
+    Push-Location $elsewhere
+    try {
+      # the fixture's '- Kind: parallax conveyor' is the Kind line read: motion is declared, so STATIC is exit 1
+      $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj
+      Assert-MotionRow 'static.html from another current directory' $r 1 'STATIC' 'STYLE.md declares motion: yes'
+      $d = Get-MotionOutDir $r.Out
+      Assert ($d -and $d.StartsWith("$($fx.Proj)\_tmp\motion-check\", [System.StringComparison]::OrdinalIgnoreCase)) "the output directory '$d' is not under $($fx.Proj)\_tmp\motion-check\"
+      Assert (-not (Test-Path -LiteralPath "$elsewhere\_tmp")) "a _tmp directory appeared under the current directory $elsewhere"
+      $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj @('-Out', 'rel-out')
+      Assert-MotionRow 'static.html, a relative -Out' $r 1 'STATIC' ''
+      Assert (Test-Path -LiteralPath "$elsewhere\rel-out\summary.json" -PathType Leaf) "a relative -Out did not land under the current directory: no $elsewhere\rel-out\summary.json. Output: $($r.Out)"
+    } finally { Pop-Location }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC5 (exit 3, no browser needed): -Browser naming an existing .exe that is not a browser exits 3 within about three seconds, names that value, prints neither MOVING nor STATIC and leaves no output directory" {
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $hn = "$env:SystemRoot\System32\hostname.exe"
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj @('-Browser', $hn)
+    $sw.Stop()
+    Assert ($r.Code -eq 3) "exit $($r.Code), want 3. Output: $($r.Out)"
+    Assert ($r.Out.Contains("-Browser was '$hn'")) "the output does not name the value of -Browser ('$hn'): $($r.Out)"
+    Assert ($r.Out -cnotmatch 'MOVING|STATIC') "the output holds a result word on a run that captured nothing: $($r.Out)"
+    Assert ($sw.Elapsed.TotalSeconds -lt 12) "a program that ended at once took $([int]$sw.Elapsed.TotalSeconds) s to give exit 3, want about 3 s (not the 20 s start wait)"
+    Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "a _tmp\motion-check directory appeared on an exit 3 run"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC5 (exit 4): a refused connection gives exit 4 with the net:: error text, and an -Out that is an existing file gives exit 4; neither prints MOVING or STATIC" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    # a port nothing listens on: take a free one from the OS and give it back
+    $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+    $l.Start(); $port = ([System.Net.IPEndPoint]$l.LocalEndpoint).Port; $l.Stop()
+    $r = Invoke-MotionFast "http://127.0.0.1:$port/" $fx.Proj
+    Assert ($r.Code -eq 4) "refused address: exit $($r.Code), want 4. Output: $($r.Out)"
+    Assert ($r.Out -match 'net::') "refused address: the output holds no 'net::' error text: $($r.Out)"
+    Assert ($r.Out -cnotmatch 'MOVING|STATIC') "refused address: the output holds a result word: $($r.Out)"
+    $afile = "$sb\afile.txt"
+    [System.IO.File]::WriteAllText($afile, 'not a directory')
+    $r = Invoke-MotionFast "$($fx.Pages)\drift.html" $fx.Proj @('-Out', $afile)
+    Assert ($r.Code -eq 4) "-Out an existing file: exit $($r.Code), want 4. Output: $($r.Out)"
+    Assert ($r.Out.Contains($afile)) "-Out an existing file: the output does not name the path: $($r.Out)"
+    Assert ($r.Out -cnotmatch 'MOVING|STATIC') "-Out an existing file: the output holds a result word: $($r.Out)"
+    Assert ([System.IO.File]::ReadAllText($afile) -ceq 'not a directory') "the file given as -Out was changed"
+    $left = @(Get-MotionLeftover)
+    Assert ($left.Count -eq 0) "$($left.Count) process(es) still carry 'dad-motion-' after the exit 4 runs"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC8: -Browser auto records a browser path that exists and a version that is not empty; with Microsoft Edge installed -Browser edge records the SAME path" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj @('-Browser', 'auto')
+    Assert-MotionRow '-Browser auto' $r 1 'STATIC' ''
+    $sum = Get-MotionSummary $r.Out
+    Assert ($null -ne $sum) "no summary.json. Output: $($r.Out)"
+    Assert ($sum.browser.path -and (Test-Path -LiteralPath $sum.browser.path -PathType Leaf)) "browser.path '$($sum.browser.path)' does not exist"
+    Assert ([string]$sum.browser.version) "browser.version is empty"
+    $edge = $null
+    foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+      if ($root) { $p = Join-Path $root 'Microsoft\Edge\Application\msedge.exe'; if (-not $edge -and (Test-Path -LiteralPath $p -PathType Leaf)) { $edge = $p } }
+    }
+    if (-not $edge) { Skip-Case "Microsoft Edge is not installed - the auto/edge comparison needs it" }
+    $r2 = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj @('-Browser', 'edge')
+    Assert-MotionRow '-Browser edge' $r2 1 'STATIC' ''
+    $sum2 = Get-MotionSummary $r2.Out
+    Assert ($null -ne $sum2) "-Browser edge: no summary.json. Output: $($r2.Out)"
+    Assert ([string]$sum2.browser.path -ieq [string]$sum.browser.path) "-Browser edge recorded '$($sum2.browser.path)', auto recorded '$($sum.browser.path)'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC8 (chrome): on a machine without Google Chrome, -Browser chrome exits 3 and the message names Chrome and the value 'chrome'" {
+  $chrome = $false
+  foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+    if ($root -and (Test-Path -LiteralPath (Join-Path $root 'Google\Chrome\Application\chrome.exe') -PathType Leaf)) { $chrome = $true }
+  }
+  foreach ($hive in @('HKLM:', 'HKCU:')) {
+    foreach ($node in @('SOFTWARE', 'SOFTWARE\WOW6432Node')) {
+      $v = $null
+      try { $v = (Get-ItemProperty -LiteralPath "$hive\$node\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" -ErrorAction Stop)."(default)" } catch { }
+      if ($v -and (Test-Path -LiteralPath $v.Trim('"') -PathType Leaf)) { $chrome = $true }
+    }
+  }
+  if ($chrome) { Skip-Case "Google Chrome is installed - the missing-Chrome half needs a machine without it" }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj @('-Browser', 'chrome')
+    Assert ($r.Code -eq 3) "exit $($r.Code), want 3. Output: $($r.Out)"
+    Assert ($r.Out -match 'Google Chrome') "the message does not name Google Chrome: $($r.Out)"
+    Assert ($r.Out.Contains("-Browser was 'chrome'")) "the message does not give the value 'chrome': $($r.Out)"
+    Assert ($r.Out -cnotmatch 'MOVING|STATIC') "the output holds a result word: $($r.Out)"
   } finally { Remove-Sandbox $sb }
 }
 
