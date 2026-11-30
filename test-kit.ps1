@@ -19000,6 +19000,77 @@ Test-Case "S61 AC6: a project scaffolded from the generic template has the ## Mo
   } finally { Remove-Sandbox $sb }
 }
 
+# T61.2: the template and the real script, end to end. A project scaffolded by the repository's own new-project.ps1 from
+# the generic template (never the installed copy), the pages of New-MotionFixture, the repository's own dad.cmd.
+function New-MotionScaffold([string]$sb) {
+  $np = Join-Path $sb "np"
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $np 2>&1 | Out-Null
+  Assert (Test-Path (Join-Path $np "docs\STYLE.md")) "the scaffold has no docs\STYLE.md"
+  return $np
+}
+function Get-MotionSummaryOf([string]$out) {
+  $d = Get-MotionOutDir $out
+  Assert ($d -and (Test-Path "$d\summary.json")) "no summary.json for this run. Output: $out"
+  return ([System.IO.File]::ReadAllText("$d\summary.json") | ConvertFrom-Json)
+}
+
+Test-Case "S61 AC2 [e2e]: dad motion-check on a freshly scaffolded project (Kind still a placeholder) exits 0 for static.html and for drift.html - with the pair scores, STATIC and MOVING, and the note 'still a placeholder'; summary.json says styleDeclaresMotion false, minimumSource default" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $np = New-MotionScaffold $sb
+    foreach ($case in @(@('static.html', 'STATIC'), @('drift.html', 'MOVING'))) {
+      $r = Invoke-MotionFast (Join-Path $fx.Pages $case[0]) $np
+      Assert ($r.Code -eq 0) "$($case[0]): exit $($r.Code), want 0 (not 1, not 2). Output: $($r.Out)"
+      Assert ((Get-MotionPairScores $r.Out).Count -eq 3) "$($case[0]): want three pair scores. Output: $($r.Out)"
+      Assert ($r.Out -match ('RESULT: ' + $case[1])) "$($case[0]): no 'RESULT: $($case[1])'. Output: $($r.Out)"
+      Assert ($r.Out -match '(?m)^motion-check: note: .*still a placeholder') "$($case[0]): no note holding 'still a placeholder'. Output: $($r.Out)"
+      $s = Get-MotionSummaryOf $r.Out
+      Assert ($s.styleDeclaresMotion -eq $false) "$($case[0]): styleDeclaresMotion is '$($s.styleDeclaresMotion)', want false"
+      Assert ([string]$s.minimumSource -ceq 'default') "$($case[0]): minimumSource is '$($s.minimumSource)', want default"
+      Assert (@($s.notes | Where-Object { $_ -match 'still a placeholder' }).Count -eq 1) "$($case[0]): summary.json notes lack 'still a placeholder': $($s.notes -join ' | ')"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S61 AC3: the scaffolded STYLE.md with '- Kind: parallax conveyor' and '- Motion check minimum: 2%' makes static.html exit 1 with motion declared and the minimum 2% from that file and line; with '- Kind: no motion' it exits 0" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $np = New-MotionScaffold $sb
+    $f = Join-Path $np "docs\STYLE.md"
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $text = [System.IO.File]::ReadAllText($f)
+    $kindOld = '- Kind: <the kind of motion>'
+    $minOld = '<!-- - Motion check minimum: 2% -->'
+    Assert ($text.Contains($kindOld)) "the scaffold's STYLE.md has no line '$kindOld'"
+    Assert ($text.Contains($minOld)) "the scaffold's STYLE.md has no line '$minOld'"
+    $filled = $text.Replace($kindOld, '- Kind: parallax conveyor').Replace($minOld, '- Motion check minimum: 2%')
+    [System.IO.File]::WriteAllText($f, $filled, $enc)
+    $lineNo = 0
+    $all = @($filled -split "`n")
+    for ($i = 0; $i -lt $all.Count; $i++) { if ($all[$i].TrimEnd("`r") -ceq '- Motion check minimum: 2%') { $lineNo = $i + 1 } }
+    Assert ($lineNo -gt 0) "fixture error: the minimum line is not in the edited file"
+
+    $r = Invoke-MotionFast (Join-Path $fx.Pages 'static.html') $np
+    Assert ($r.Code -eq 1) "declared, static.html: exit $($r.Code), want 1. Output: $($r.Out)"
+    Assert ($r.Out -match 'RESULT: STATIC') "declared, static.html: no 'RESULT: STATIC'. Output: $($r.Out)"
+    $s = Get-MotionSummaryOf $r.Out
+    Assert ($s.styleDeclaresMotion -eq $true) "styleDeclaresMotion is '$($s.styleDeclaresMotion)', want true"
+    Assert ([double]$s.minimumPercent -eq 2) "minimumPercent is '$($s.minimumPercent)', want 2"
+    $src = [string]$s.minimumSource
+    Assert ($src.Contains('STYLE.md') -and $src.EndsWith(":$lineNo")) "minimumSource is '$src', want the STYLE.md path and ':$lineNo'"
+
+    [System.IO.File]::WriteAllText($f, $filled.Replace('- Kind: parallax conveyor', '- Kind: no motion'), $enc)
+    $r2 = Invoke-MotionFast (Join-Path $fx.Pages 'static.html') $np
+    Assert ($r2.Code -eq 0) "'- Kind: no motion', static.html: exit $($r2.Code), want 0. Output: $($r2.Out)"
+    $s2 = Get-MotionSummaryOf $r2.Out
+    Assert ($s2.styleDeclaresMotion -eq $false) "'- Kind: no motion': styleDeclaresMotion is '$($s2.styleDeclaresMotion)', want false"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

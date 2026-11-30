@@ -905,3 +905,5 @@
 {"v":1,"ts":"2026-11-30T23:30:22.545Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"6934e197-0318-4fc0-8ed7-a09255db01f2"}
 {"v":1,"ts":"2026-11-30T23:36:16.328Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 729, stories 66, tasks 246)","session":""}
 {"v":1,"ts":"2026-11-30T23:36:17.460Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T61.1","session":""}
+{"v":1,"ts":"2026-11-30T23:52:47.856Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 731, stories 66, tasks 246)","session":""}
+{"v":1,"ts":"2026-11-30T23:52:49.034Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T61.2","session":""}
