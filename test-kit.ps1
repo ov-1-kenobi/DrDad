@@ -17996,7 +17996,32 @@ function New-MotionFixture([string]$sb) {
   [System.IO.File]::WriteAllText("$sb\pages\drift.html", $drift, $enc)
   [System.IO.File]::WriteAllText("$sb\pages\drift-always.html", $always, $enc)
   [System.IO.File]::WriteAllText("$sb\pages\random.html", $random, $enc)
+  # S60 (T60.2): sway.html - a slight sway in place (the spike's fixture: three 160 x 120 px blocks, +-4px over 15 s and 20 s,
+  # 2deg over 12 s; it measured 0.08% to 0.13% per pair on the spike's machine - the scores are the FIXTURE's, not C8's)
+  $sway = '<!doctype html><html><head><meta charset="utf-8"><title>sway</title><style>body{margin:0;background:#f4f1ea;overflow:hidden}' +
+    '.box{position:absolute;width:160px;height:120px;animation:sway 15s ease-in-out infinite alternate}' +
+    '#a{left:80px;top:80px;background:#c0392b}#b{left:420px;top:200px;background:#2980b9;animation-duration:20s}' +
+    '#c{left:800px;top:380px;background:#27ae60;animation-name:swayrot;animation-duration:12s}' +
+    '@keyframes sway{from{transform:translateX(-4px)}to{transform:translateX(4px)}}' +
+    '@keyframes swayrot{from{transform:rotate(-1deg)}to{transform:rotate(1deg)}}' +
+    '@media (prefers-reduced-motion: reduce){.box{animation:none !important}}' +
+    '</style></head><body><div id="a" class="box"></div><div id="b" class="box"></div><div id="c" class="box"></div></body></html>'
+  [System.IO.File]::WriteAllText("$sb\pages\sway.html", $sway, $enc)
   return [pscustomobject]@{ Proj = "$sb\proj"; NoProj = "$sb\noproj"; Pages = "$sb\pages" }
+}
+# Rewrites the fixture's docs\STYLE.md with the given lines under ## Motion ($null: no ## Motion section at all;
+# -NoFile: no STYLE.md). The lines are written as given, one per line.
+function Set-MotionStyle([string]$proj, [string[]]$motionLines, [switch]$NoFile) {
+  $path = "$proj\docs\STYLE.md"
+  if ($NoFile) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }; return }
+  $text = "# Style`n`n"
+  if ($null -ne $motionLines) { $text += "## Motion`n" + ((@($motionLines) | ForEach-Object { "$_`n" }) -join '') + "`n" }
+  $text += "## Palette`n"
+  [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+}
+# The fast schedule of T60.1 (seconds a run) for the cases whose AC does not ask for the defaults.
+function Invoke-MotionFast([string]$page, [string]$proj, [string[]]$more = @()) {
+  return (Invoke-MotionCheck (@($page, '-ProjectDir', $proj, '-IntervalMs', '400', '-SettleMs', '200') + $more))
 }
 # Runs the REAL entry point (the repository's own dad.cmd - 'dad' on this machine is the INSTALLED kit).
 function Invoke-MotionCheck([string[]]$ArgList, [switch]$ViaPowerShell) {
@@ -18340,6 +18365,11 @@ Test-Case "S60 AC6 (schedule): drift.html with -Frames 6 -IntervalMs 1000 writes
     $floor = @(0, 800, 1800, 3000, 3800, 4800)
     for ($i = 0; $i -lt 6; $i++) { Assert ([int]$t[$i] -ge $floor[$i]) "frame $i was requested at $($t[$i]) ms, earlier than its place $($floor[$i]) ms in the schedule: $($t -join ', ')" }
     for ($i = 1; $i -lt 8; $i++) { Assert ([int]$t[$i] -gt [int]$t[$i - 1]) "the times are not ascending: $($t -join ', ')" }
+    # UNEVEN intervals (C8 "Schedule": base - 200, base, base + 200): the nominal gaps are 800, 1000, 1200 ms, so each gap is clearly
+    # longer than the one before it (a flat 1000 ms interval passes the floors above but fails here)
+    $g = @(); for ($i = 1; $i -lt 6; $i++) { $g += ([int]$t[$i] - [int]$t[$i - 1]) }
+    Assert (($g[1] - $g[0]) -ge 100) "the gap before frame 3 ($($g[1]) ms) is not clearly longer than the gap before frame 2 ($($g[0]) ms): the intervals are not uneven. Gaps: $($g -join ', ')"
+    Assert (($g[2] - $g[1]) -ge 100) "the gap before frame 4 ($($g[2]) ms) is not clearly longer than the gap before frame 3 ($($g[1]) ms): the intervals are not uneven. Gaps: $($g -join ', ')"
     Assert (([int]$t[7] - [int]$t[6]) -ge 1000) "the two reduced-motion frames are $([int]$t[7] - [int]$t[6]) ms apart, want at least 1000"
   } finally { Remove-Sandbox $sb }
 }
@@ -18397,6 +18427,137 @@ Test-Case "S60 AC10 (static): motion-check.ps1 holds no --virtual-time-budget an
   $names = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Sort-Object
   $want = @('Browser', 'Frames', 'IntervalMs', 'Out', 'ProjectDir', 'Selector', 'SettleMs', 'Url') | Sort-Object
   Assert (($names -join ',') -ceq ($want -join ',')) "the param() block declares '$($names -join ',')', want '$($want -join ',')'"
+}
+
+# ---------------------------------------------------------------- S60: the two lines of ## Motion (T60.2)
+function Assert-MotionRow([string]$label, $r, [int]$code, [string]$word, [string]$text) {
+  Assert ($r.Code -eq $code) "${label}: exit $($r.Code), want $code. Output: $($r.Out)"
+  Assert ($r.Out -match "RESULT: $word") "${label}: no 'RESULT: $word'. Output: $($r.Out)"
+  if ($text) { Assert ($r.Out.Contains($text)) "${label}: the output does not hold '$text'. Output: $($r.Out)" }
+}
+
+Test-Case "S60 AC1: sway.html (a sway in place) is MOVING under the default minimum and STATIC, exit 1, under '- Motion check minimum: 2%' with the file and line in summary.json; drift.html is MOVING under both" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $sway = "$($fx.Pages)\sway.html"
+    $drift = "$($fx.Pages)\drift.html"
+    Set-MotionStyle $fx.Proj @('- Kind: parallax conveyor')
+    $r = Invoke-MotionCheck @($sway, '-ProjectDir', $fx.Proj)
+    $s = Get-MotionPairScores $r.Out
+    Assert ($s.Count -eq 3) "sway default: $($s.Count) pair line(s), want 3. Output: $($r.Out)"
+    foreach ($v in $s) { Assert (($v -ge 0.05) -and ($v -lt 2)) "PRECONDITION: every pair of sway.html must score at or above 0.05 and below 2 - this browser renders it differently: $($s -join ', ')" }
+    Assert-MotionRow 'sway, default minimum' $r 0 'MOVING' '0.05% (default)'
+
+    Set-MotionStyle $fx.Proj @('- Kind: parallax conveyor', '- Motion check minimum: 2%')
+    $r = Invoke-MotionCheck @($sway, '-ProjectDir', $fx.Proj)
+    Assert-MotionRow 'sway, minimum 2%' $r 1 'STATIC' ''
+    $sum = Get-MotionSummary $r.Out
+    Assert ($null -ne $sum) "sway, minimum 2%: no summary.json. Output: $($r.Out)"
+    Assert ([double]$sum.minimumPercent -eq 2) "minimumPercent is '$($sum.minimumPercent)', want 2"
+    Assert (([string]$sum.minimumSource).Contains('STYLE.md') -and ([string]$sum.minimumSource).EndsWith(':5')) "minimumSource is '$($sum.minimumSource)', want the STYLE.md path and ':5' (line 5)"
+    Assert ($r.Out.Contains('2% (') -or $r.Out -match 'minimum: 2% \(') "the console does not give the minimum 2%: $($r.Out)"
+
+    $r = Invoke-MotionCheck @($drift, '-ProjectDir', $fx.Proj, '-SettleMs', '200')
+    Assert-MotionRow 'drift, minimum 2%' $r 0 'MOVING' ''
+    Set-MotionStyle $fx.Proj @('- Kind: parallax conveyor')
+    $r = Invoke-MotionFast $drift $fx.Proj
+    Assert-MotionRow 'drift, default minimum' $r 0 'MOVING' ''
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC2: '- Motion check minimum: 0.01%' is ignored with a warning (console and summary.json warnings), the minimum stays 0.05 from default, and static / drift exit 1 / 0 as under the default" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    Set-MotionStyle $fx.Proj @('- Kind: parallax conveyor', '- Motion check minimum: 0.01%')
+    $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj
+    Assert-MotionRow 'static, 0.01%' $r 1 'STATIC' '0.05% (default)'
+    Assert ($r.Out -match '(?m)^motion-check: WARNING: .*below 0\.05%.*ignored') "no 'motion-check: WARNING: ... below 0.05% ... ignored' on the console: $($r.Out)"
+    $sum = Get-MotionSummary $r.Out
+    Assert ($null -ne $sum) "no summary.json. Output: $($r.Out)"
+    Assert ([double]$sum.minimumPercent -eq 0.05) "minimumPercent is '$($sum.minimumPercent)', want 0.05"
+    Assert ([string]$sum.minimumSource -ceq 'default') "minimumSource is '$($sum.minimumSource)', want 'default'"
+    $w = @($sum.warnings)
+    Assert (($w.Count -eq 1) -and ([string]$w[0]).Contains('ignored')) "summary.json warnings is '$($w -join ' | ')', want ONE entry that says the line is ignored"
+    $r = Invoke-MotionFast "$($fx.Pages)\drift.html" $fx.Proj
+    Assert-MotionRow 'drift, 0.01%' $r 0 'MOVING' '0.05% (default)'
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC2 (exit 2, no browser needed): 'two percent', a number without a percent sign, and two minimum lines exit 2 naming docs\STYLE.md and the line(s), print no result and write nothing; two Kind lines exit 2 the same way" {
+  # -Browser names an existing .exe that is not a browser: the faults of STYLE.md are read BEFORE the browser is looked for
+  # (T60.2 Do 4), so a run that reaches the browser would exit 3 here and fail the case.
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $hn = "$env:SystemRoot\System32\hostname.exe"
+    $page = "$($fx.Pages)\static.html"
+    $rows = @(
+      @{ Name = 'two percent';         Lines = @('- Kind: parallax conveyor', '- Motion check minimum: two percent');         Want = @('docs\STYLE.md', 'line 5') },
+      @{ Name = 'no percent sign';     Lines = @('- Kind: parallax conveyor', '- Motion check minimum: 2');                    Want = @('docs\STYLE.md', 'line 5') },
+      @{ Name = 'two minimum lines';   Lines = @('- Kind: parallax conveyor', '- Motion check minimum: 2%', '- Motion check minimum: 3%'); Want = @('docs\STYLE.md', 'line 5', 'line 6') },
+      @{ Name = 'two Kind lines';      Lines = @('- Kind: parallax conveyor', '- Kind: carousel');                              Want = @('docs\STYLE.md', 'line 4', 'line 5') }
+    )
+    foreach ($row in $rows) {
+      Set-MotionStyle $fx.Proj $row.Lines
+      $r = Invoke-MotionCheck @($page, '-ProjectDir', $fx.Proj, '-Browser', $hn)
+      Assert ($r.Code -eq 2) "$($row.Name): exit $($r.Code), want 2. Output: $($r.Out)"
+      foreach ($w in $row.Want) { Assert ($r.Out -match ('(?i)' + [regex]::Escape($w) + '\b')) "$($row.Name): the output does not name '$w': $($r.Out)" }
+      Assert ($r.Out -cnotmatch 'MOVING|STATIC') "$($row.Name): the output holds a result word: $($r.Out)"
+    }
+    Assert (-not (Test-Path -LiteralPath "$($fx.Proj)\_tmp\motion-check")) "a _tmp\motion-check directory appeared after the exit 2 calls"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC3: only the Kind line decides - 'no motion', 'Static', the placeholder, no section, no Kind line (also a bare '- Kind:' above another bullet) exit 0 with their own note; a real Kind line beside placeholders declares motion; a commented minimum is no minimum" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-MotionFixture $sb
+    $static = "$($fx.Pages)\static.html"
+    $drift = "$($fx.Pages)\drift.html"
+    foreach ($kind in @('no motion', 'Static')) {
+      Set-MotionStyle $fx.Proj @("- Kind: $kind")
+      $r = Invoke-MotionFast $static $fx.Proj
+      Assert-MotionRow "static, Kind '$kind'" $r 0 'STATIC' 'not declared'
+      $r = Invoke-MotionFast $drift $fx.Proj
+      Assert-MotionRow "drift, Kind '$kind'" $r 0 'MOVING' "the Kind line reads '$kind'"
+    }
+    Set-MotionStyle $fx.Proj @('- Kind: <the kind of motion>')
+    $r = Invoke-MotionFast $static $fx.Proj
+    Assert-MotionRow 'static, the placeholder' $r 0 'STATIC' 'the Kind line is still a placeholder'
+    $r = Invoke-MotionFast $drift $fx.Proj
+    Assert-MotionRow 'drift, the placeholder' $r 0 'MOVING' 'the Kind line is still a placeholder'
+    Assert ((Get-MotionPairScores $r.Out).Count -eq 3) "drift, the placeholder: the scores are not reported. Output: $($r.Out)"
+
+    Set-MotionStyle $fx.Proj $null
+    $r = Invoke-MotionFast $static $fx.Proj
+    Assert-MotionRow 'no ## Motion section' $r 0 'STATIC' 'has no ## Motion section'
+    Set-MotionStyle $fx.Proj @('Prose only: nothing here names a kind.')
+    $r = Invoke-MotionFast $static $fx.Proj
+    Assert-MotionRow 'no Kind line' $r 0 'STATIC' '## Motion has no Kind line'
+    # the matcher is C8's pattern applied to ONE line: an empty '- Kind:' does not take the next line's text as its own
+    Set-MotionStyle $fx.Proj @('- Kind:', '- Depth: parallax conveyor')
+    $r = Invoke-MotionFast $static $fx.Proj
+    Assert-MotionRow 'a bare Kind line above another bullet' $r 0 'STATIC' '## Motion has no Kind line'
+    Set-MotionStyle $fx.Proj -NoFile
+    $r = Invoke-MotionFast $static $fx.Proj
+    Assert-MotionRow 'no STYLE.md' $r 0 'STATIC' 'there is no docs\STYLE.md'
+
+    Set-MotionStyle $fx.Proj @('- Kind: parallax conveyor', '- Depth: <how speed varies>', '- Entry: <how an item enters>')
+    $r = Invoke-MotionFast $static $fx.Proj
+    Assert-MotionRow 'a real Kind beside placeholders' $r 1 'STATIC' ''
+    Assert (-not $r.Out.Contains('not declared') -and -not $r.Out.Contains('placeholder')) "a real Kind line beside placeholders must declare motion with no note: $($r.Out)"
+
+    Set-MotionStyle $fx.Proj @('- Kind: parallax conveyor', '<!-- - Motion check minimum: 2% -->')
+    $r = Invoke-MotionFast $static $fx.Proj
+    Assert-MotionRow 'a commented minimum line' $r 1 'STATIC' '0.05% (default)'
+    $sum = Get-MotionSummary $r.Out
+    Assert (([double]$sum.minimumPercent -eq 0.05) -and ([string]$sum.minimumSource -ceq 'default')) "a commented minimum line changed the minimum: $($sum.minimumPercent) from '$($sum.minimumSource)'"
+  } finally { Remove-Sandbox $sb }
 }
 
 if ($script:MotionSb) { Remove-Sandbox $script:MotionSb }

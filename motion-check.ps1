@@ -171,6 +171,47 @@ function Get-Screenshot {
   return [System.Convert]::FromBase64String($text.Substring($start, $end - $start))
 }
 
+# ---------------------------------------------------------------- docs\STYLE.md, the ## Motion section (C8 "The two lines read from STYLE.md")
+# ONE function reads it and returns everything the run needs. The section is the lines after the first line matching
+# '^## Motion\s*$' up to the next line starting '## '. Both of C8's patterns are applied to ONE LINE at a time (so a
+# '\s*' cannot reach into the next line: a bare '- Kind:' does not take the next bullet as its text) and are anchored at
+# the START of the line - which is all that keeps '<!-- - Motion check minimum: 2% -->' from being a minimum line.
+# Returns: Path, FileExists, SectionExists, Kinds (Text, Line), Minimums (Line, Text, Valid, Number), Faults (exit 2).
+function Read-MotionStyle([string]$ProjectDir) {
+  $path = Join-Path $ProjectDir "docs\STYLE.md"
+  $kinds = New-Object System.Collections.ArrayList
+  $mins = New-Object System.Collections.ArrayList
+  $faults = New-Object System.Collections.ArrayList
+  $exists = Test-Path -LiteralPath $path -PathType Leaf
+  $hasSection = $false
+  if ($exists) {
+    $all = @(Get-Content -LiteralPath $path)
+    $inSec = $false
+    for ($n = 0; $n -lt $all.Count; $n++) {
+      $ln = [string]$all[$n]
+      if (-not $inSec) { if ($ln -match '^## Motion\s*$') { $inSec = $true; $hasSection = $true }; continue }
+      if ($ln -match '^## ') { break }
+      $km = [regex]::Match($ln, '(?im)^\s*(?:[-*+]\s*)?Kind\s*:\s*(\S.*?)\s*$')
+      if ($km.Success) { [void]$kinds.Add([pscustomobject]@{ Line = ($n + 1); Text = $km.Groups[1].Value.Trim() }) }
+      if ($ln -match '(?i)^\s*(?:[-*+]\s*)?Motion check minimum') {
+        $mm = [regex]::Match($ln, '(?im)^\s*(?:[-*+]\s*)?Motion check minimum\s*:\s*(\d+(?:\.\d+)?)\s*%')
+        $num = ""; if ($mm.Success) { $num = $mm.Groups[1].Value }
+        [void]$mins.Add([pscustomobject]@{ Line = ($n + 1); Text = $ln.Trim(); Valid = $mm.Success; Number = $num })
+      }
+    }
+    if ($kinds.Count -gt 1) {
+      [void]$faults.Add("docs\STYLE.md has " + $kinds.Count + " Kind lines in its ## Motion section (" + ((@($kinds | ForEach-Object { "line " + $_.Line })) -join " and ") + "); there must be one")
+    }
+    if ($mins.Count -gt 1) {
+      [void]$faults.Add("docs\STYLE.md has " + $mins.Count + " 'Motion check minimum' lines in its ## Motion section (" + ((@($mins | ForEach-Object { "line " + $_.Line })) -join " and ") + "); there must be at most one")
+    }
+    foreach ($m in $mins) {
+      if (-not $m.Valid) { [void]$faults.Add("docs\STYLE.md line " + $m.Line + ": '" + $m.Text + "' cannot be read as a minimum; write '- Motion check minimum: <n>%' (a number, then a percent sign)") }
+    }
+  }
+  return [pscustomobject]@{ Path = $path; FileExists = $exists; SectionExists = $hasSection; Kinds = @($kinds); Minimums = @($mins); Faults = @($faults) }
+}
+
 function Format-Pct([double]$v) { return $v.ToString("0.####", [System.Globalization.CultureInfo]::InvariantCulture) }
 
 # All frames side by side in capture order, each in a 320 px wide cell with its label above it.
@@ -235,27 +276,38 @@ try {
   $projFull = (Get-Item -LiteralPath $ProjectDir).FullName
 
   # ---- STYLE.md: does it declare motion? (read BEFORE the browser starts)
-  $stylePath = Join-Path $projFull "docs\STYLE.md"
-  if (-not (Test-Path -LiteralPath $stylePath -PathType Leaf)) {
-    [void]$notes.Add("motion is not declared: there is no docs\STYLE.md under $projFull")
-  } else {
-    $lines = @(Get-Content -LiteralPath $stylePath)
-    $sec = New-Object System.Collections.ArrayList
-    $inSec = $false
-    foreach ($ln in $lines) {
-      if (-not $inSec) { if ($ln -match '^## Motion\s*$') { $inSec = $true }; continue }
-      if ($ln -match '^## ') { break }
-      [void]$sec.Add($ln)
-    }
-    $kindMatch = [regex]::Match(($sec -join "`n"), '(?im)^\s*(?:[-*+]\s*)?Kind\s*:\s*(\S.*?)\s*$')
-    if ($kindMatch.Success) {
-      $kind = $kindMatch.Groups[1].Value.Trim()
-      if ($kind -ieq 'no motion' -or $kind -ieq 'static') {
-        [void]$notes.Add("motion is not declared: the Kind line of docs\STYLE.md says there is none")
-      } else { $declared = $true }
+  $style = Read-MotionStyle $projFull
+  if ($style.Faults.Count -gt 0) {
+    foreach ($f in $style.Faults) { Say ("ERROR: " + $f) }
+    $script:exitCode = 2; exit 2
+  }
+  # the minimum: ONE valid line raises it; a number below 0.05 is ignored with a warning (the minimum never goes under 0.05%)
+  if ($style.Minimums.Count -eq 1) {
+    $mn = $style.Minimums[0]
+    $mv = [double]::Parse($mn.Number, [System.Globalization.CultureInfo]::InvariantCulture)
+    if ($mv -lt 0.05) {
+      $w = "docs\STYLE.md line " + $mn.Line + " ('" + $mn.Text + "') is below 0.05% and is ignored; the default 0.05% is used"
+      [void]$warnings.Add($w)
+      Say ("WARNING: " + $w)
     } else {
-      [void]$notes.Add("motion is not declared: docs\STYLE.md has no Kind line in its Motion section")
+      $minimum = $mv
+      $minimumSource = $style.Path + ":" + $mn.Line
     }
+  }
+  # "STYLE.md declares motion": ONLY the Kind line decides, and each case that does not has its own note
+  if (-not $style.FileExists) {
+    [void]$notes.Add("motion is not declared: there is no docs\STYLE.md under $projFull")
+  } elseif (-not $style.SectionExists) {
+    [void]$notes.Add("motion is not declared: STYLE.md has no ## Motion section")
+  } elseif ($style.Kinds.Count -eq 0) {
+    [void]$notes.Add("motion is not declared: ## Motion has no Kind line")
+  } else {
+    $kind = [string]$style.Kinds[0].Text
+    if ($kind -ieq 'no motion' -or $kind -ieq 'static') {
+      [void]$notes.Add("motion is not declared: the Kind line reads '" + $kind + "'")
+    } elseif ($kind.StartsWith('<') -and $kind.EndsWith('>')) {
+      [void]$notes.Add("motion is not declared: the Kind line is still a placeholder")
+    } else { $declared = $true }
   }
 
   # ---- the browser (exit 3)
