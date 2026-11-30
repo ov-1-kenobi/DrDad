@@ -152,6 +152,13 @@
 - **Gotcha:** the unpkg file is the BUILD of a released version, not `main`; say which version a statement rests on. `ingest_url` also writes its raw fetch under `docs/web/` (T46.7) - in this repo those files are not ASCII and fail the suite; move them out and reindex. Do not fetch commit-API pages (they list e-mail addresses).
 - **Verified:** 2026-11-25, Fable 5.2 (OpenSpec 2.2.0: the unpkg copy of specs-apply.js was complete where the raw GitHub fetch stopped near line 733)
 
+### Refresh the installed kit copy in D:\Tools (package, then repoint the version link)
+- **Command:** from the repo, Git Bash: `powershell -NoProfile -ExecutionPolicy Bypass -File ./package-kit.ps1 -Folder -OutDir D:/Tools` (and once more without `-Folder` for the .zip), then `cmd //c "rmdir D:\\Tools\\DrDad && mklink /D D:\\Tools\\DrDad DrDad-v<x>"`.
+- **Does:** writes `D:\Tools\DrDad-v<x>` (and `.zip`) from the committed tree, and points the `D:\Tools\DrDad` SYMBOLIC link at it; the old version folder stays as the rollback.
+- **When:** after a release (VERSION bumped, full suite 0 failed). Then the OWNER runs `D:\Tools\DrDad\install.cmd` - it builds local-tools.exe in the new folder (the package carries no build output) and rewrites settings.
+- **Gotcha:** `package-kit` names the folder from VERSION, and the current version's folder is file-locked by any running session's local-tools.exe - bump VERSION instead of overwriting it. `rmdir` on the link removes only the link, never the target's contents. In Git Bash the `cmd` switches need `//c` and doubled backslashes. Until install.cmd runs, the new folder has no local-tools.exe, so a new kit session's MCP server will not start.
+- **Verified:** 2026-11-30, Opus 5.5 (0.63.0 -> 0.63.1)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |
