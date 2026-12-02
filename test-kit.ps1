@@ -19071,6 +19071,136 @@ Test-Case "S61 AC3: the scaffolded STYLE.md with '- Kind: parallax conveyor' and
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- T61.3: the command files that ask for the motion (R53) - AC4, AC5
+# A command file is prose for a model: this holds its ANCHORS, not that a model waits (that is seen in the owner's run, S65).
+# Takes the text of design.md, proto.md and the kit's CLAUDE.md and returns one string per missing anchor. Whitespace is
+# collapsed before matching (the shape of T46.18), so a wrapped sentence still counts. A "sentence" ends at . ! or ? followed by
+# whitespace, and the motion passage of step 2c is the text from the first 'motion' of the step to its end - what step 2c said
+# about the visual direction before then ('one-line rationale', 'recommend', 'WAIT', 'STYLE.md stays editable') cannot satisfy it.
+function Get-CmdStepText([string]$Text, [string]$StartPattern, [string]$NextPattern) {
+  $lines = @($Text -split "\r?\n")
+  $start = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $StartPattern) { $start = $i; break } }
+  if ($start -lt 0) { return '' }
+  $buf = New-Object System.Collections.ArrayList
+  [void]$buf.Add($lines[$start])
+  for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match $NextPattern) { break }
+    [void]$buf.Add($lines[$i])
+  }
+  return (($buf -join ' ') -replace '\s+', ' ').Trim()
+}
+function Test-SentenceHolds([string]$Text, [string[]]$Literals, [string[]]$Patterns) {
+  foreach ($s in @($Text -split '(?<=[.!?])\s+')) {
+    $ok = $true
+    foreach ($l in $Literals) { if (-not $s.Contains($l)) { $ok = $false } }
+    foreach ($p in $Patterns) { if (-not [regex]::IsMatch($s, $p)) { $ok = $false } }
+    if ($ok) { return $true }
+  }
+  return $false
+}
+function Get-MotionCommandProblems([string]$Design, [string]$Proto, [string]$KitClaude) {
+  $p = New-Object System.Collections.ArrayList
+  # ---- design.md, step 2c
+  $step = Get-CmdStepText $Design '^2c\.' '^\d+[a-z]?\.\s'
+  if (-not $step) {
+    [void]$p.Add("design.md has no step 2c")
+  } else {
+    $at = $step.IndexOf('motion', [System.StringComparison]::OrdinalIgnoreCase)
+    $passage = ''
+    if ($at -ge 0) { $passage = $step.Substring($at) }
+    $L = 'design.md step 2c lacks: '
+    foreach ($a in @('two or three motion directions', 'alongside the palette', '## Motion', 'Motion check minimum', '- Kind: no motion')) {
+      if (-not $step.Contains($a)) { [void]$p.Add($L + $a) }
+    }
+    if (-not [regex]::IsMatch($step, '- Kind:(?! no motion)')) { [void]$p.Add($L + '- Kind:') }
+    if (-not (Test-SentenceHolds $passage @('one-line rationale') @('recommend'))) { [void]$p.Add($L + 'one-line rationale and recommend in one sentence of the motion passage') }
+    if (-not $passage.Contains('WAIT')) { [void]$p.Add($L + 'WAIT in the motion passage') }
+    if (-not (Test-SentenceHolds $passage @('STYLE.md', 'editable', 'LOCKED') @())) { [void]$p.Add($L + 'one sentence with STYLE.md, editable and LOCKED') }
+  }
+  # ---- proto.md
+  $flat = ($Proto -replace '\s+', ' ')
+  $L = 'proto.md lacks: '
+  if (-not (Test-SentenceHolds $flat @('motion decision') @('(?i)\bdated\b'))) { [void]$p.Add($L + 'motion decision and dated in one sentence') }
+  if (-not (Test-SentenceHolds $flat @('docs/STYLE.md', '## Motion') @())) { [void]$p.Add($L + 'docs/STYLE.md and ## Motion in one sentence') }
+  if (-not (Test-SentenceHolds $flat @('motion', 'NOT', 'design doc') @())) { [void]$p.Add($L + 'motion, NOT and design doc in one sentence') }
+  if (-not $flat.Contains('dad motion-check')) { [void]$p.Add($L + 'dad motion-check') }
+  # ---- the kit's own CLAUDE.md
+  $line = ''
+  foreach ($l in @($KitClaude -split "\r?\n")) { if ($l.StartsWith('- `/proto`')) { $line = $l; break } }
+  if (-not $line) { [void]$p.Add("CLAUDE.md has no line starting '- ``/proto``'") }
+  elseif (-not $line.Contains('STYLE.md')) { [void]$p.Add("CLAUDE.md lacks: STYLE.md in the /proto line") }
+  return @($p)
+}
+
+Test-Case "S61 AC4 + AC5: step 2c of design.md, proto.md and the kit's CLAUDE.md hold the motion anchors (nine, four, one) and every anchor is seeded" {
+  $design = Get-Content (Join-Path $kit "global\commands\design.md") -Raw
+  $proto  = Get-Content (Join-Path $kit "global\commands\proto.md") -Raw
+  $claude = Get-Content (Join-Path $kit "CLAUDE.md") -Raw
+
+  # the real files first: no anchor missing
+  $real = @(Get-MotionCommandProblems $design $proto $claude)
+  Assert ($real.Count -eq 0) ("the real files lack: " + ($real -join " | "))
+
+  # a seed edits ONE copy; the check must report exactly that anchor and nothing else
+  $afterMotion = { param([string]$s, [string]$old, [string]$new)
+    $i = $s.IndexOf('motion', [System.StringComparison]::OrdinalIgnoreCase)
+    $s.Substring(0, $i) + $s.Substring($i).Replace($old, $new) }
+  $inStep = { param([string]$Text, [scriptblock]$Fn)   # collapse step 2c to one line, apply $Fn to that line
+    $lines = @($Text -split "\r?\n"); $s = -1; $e = $lines.Count
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($s -lt 0 -and $lines[$i] -match '^2c\.') { $s = $i } elseif ($s -ge 0 -and $lines[$i] -match '^\d+[a-z]?\.\s') { $e = $i; break } }
+    $step = (($lines[$s..($e - 1)] -join ' ') -replace '\s+', ' ').Trim()
+    $head = @(); if ($s -gt 0) { $head = $lines[0..($s - 1)] }
+    $tail = @(); if ($e -lt $lines.Count) { $tail = $lines[$e..($lines.Count - 1)] }
+    (@($head) + @(& $Fn $step) + @($tail)) -join "`n" }
+  $L = 'design.md step 2c lacks: '
+  $dSeeds = @(
+    @{ Want = $L + 'two or three motion directions'; Fn = { param($s) $s.Replace('two or three motion directions', 'some ways to move') } },
+    @{ Want = $L + 'alongside the palette'; Fn = { param($s) $s.Replace('alongside the palette', 'after the palette') } },
+    @{ Want = $L + 'one-line rationale and recommend in one sentence of the motion passage'; Fn = { param($s) & $afterMotion $s 'one-line rationale' 'reason' } },
+    @{ Want = $L + 'one-line rationale and recommend in one sentence of the motion passage'; Fn = { param($s) & $afterMotion $s 'recommend' 'suggest' } },
+    @{ Want = $L + 'WAIT in the motion passage'; Fn = { param($s) & $afterMotion $s 'WAIT' 'ask' } },
+    @{ Want = $L + '## Motion'; Fn = { param($s) $s.Replace('## Motion', '## Movement') } },
+    @{ Want = $L + '- Kind:'; Fn = { param($s) [regex]::Replace($s, '- Kind:(?! no motion)', '- Type:') } },
+    @{ Want = $L + 'Motion check minimum'; Fn = { param($s) $s.Replace('Motion check minimum', 'Minimum') } },
+    @{ Want = $L + '- Kind: no motion'; Fn = { param($s) $s.Replace('- Kind: no motion', '- Kind: static') } },
+    @{ Want = $L + 'one sentence with STYLE.md, editable and LOCKED'; Fn = { param($s) & $afterMotion $s 'editable' 'changeable' } },
+    @{ Want = $L + 'one sentence with STYLE.md, editable and LOCKED'; Fn = { param($s) & $afterMotion $s 'LOCKED' 'frozen' } },
+    @{ Want = $L + 'one sentence with STYLE.md, editable and LOCKED'; Fn = { param($s) & $afterMotion $s 'LOCKED' 'frozen. LOCKED' } }
+  )
+  foreach ($sd in $dSeeds) {
+    $seeded = & $inStep $design $sd.Fn
+    $r = @(Get-MotionCommandProblems $seeded $proto $claude)
+    Assert (($r.Count -eq 1) -and ($r[0] -ceq $sd.Want)) ("seed (design.md): want exactly [" + $sd.Want + "], got [" + ($r -join ' | ') + "]")
+  }
+
+  $flatP = ($proto -replace '\s+', ' ')
+  $L = 'proto.md lacks: '
+  $pSeeds = @(
+    @{ Want = $L + 'motion decision and dated in one sentence'; Text = $flatP.Replace('motion decision', 'motion choice') },
+    @{ Want = $L + 'motion decision and dated in one sentence'; Text = [regex]::Replace($flatP, '(?i)\bdated\b', 'stamped') },
+    @{ Want = $L + 'docs/STYLE.md and ## Motion in one sentence'; Text = $flatP.Replace('docs/STYLE.md', 'the style file') },
+    @{ Want = $L + 'docs/STYLE.md and ## Motion in one sentence'; Text = $flatP.Replace('## Motion', '## Movement') },
+    @{ Want = $L + 'motion, NOT and design doc in one sentence'; Text = [regex]::Replace($flatP, '\bNOT\b', 'never') },
+    @{ Want = $L + 'motion, NOT and design doc in one sentence'; Text = $flatP.Replace('does NOT go into the design doc', 'is kept out. It does NOT go into the design doc') },
+    @{ Want = $L + 'dad motion-check'; Text = $flatP.Replace('dad motion-check', 'the motion look') }
+  )
+  foreach ($sd in $pSeeds) {
+    Assert ($sd.Text -ne $flatP) ("seed (proto.md) changed nothing for [" + $sd.Want + "]")
+    $r = @(Get-MotionCommandProblems $design $sd.Text $claude)
+    Assert (($r.Count -eq 1) -and ($r[0] -ceq $sd.Want)) ("seed (proto.md): want exactly [" + $sd.Want + "], got [" + ($r -join ' | ') + "]")
+  }
+
+  # the kit's CLAUDE.md: the /proto line names STYLE.md
+  $cl = @($claude -split "\r?\n")
+  $idx = -1
+  for ($i = 0; $i -lt $cl.Count; $i++) { if ($cl[$i].StartsWith('- `/proto`')) { $idx = $i; break } }
+  Assert ($idx -ge 0) "the kit's CLAUDE.md has no line starting '- ``/proto``'"
+  $cl[$idx] = $cl[$idx].Replace('STYLE.md', 'the style file')
+  $r = @(Get-MotionCommandProblems $design $proto ($cl -join "`n"))
+  Assert (($r.Count -eq 1) -and ($r[0] -ceq 'CLAUDE.md lacks: STYLE.md in the /proto line')) ("seed (CLAUDE.md): got [" + ($r -join ' | ') + "]")
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

@@ -371,6 +371,8 @@ T46.29   (no dependency)
 T46.27 = items 10 + 14a/14d, T46.28 = items 11b + 15, T46.29 = items 13 + 12c. The owner wants T46.26-T46.29 built NEXT, before S56 (decided
 2026-11-28). None needs another open task or one of the others; all four add cases to `test-kit.ps1` (T46.27, T46.28 and T46.29 also edit
 `change-lib.ps1` / `change-apply.ps1`), so they are built one at a time, in any order.)
+T46.30   (no dependency) -> T46.31 (needs T46.30)
+(added 2026-12-02; Story S46 - approved by the owner in the retro of 2026-12-02. Chained because both add cases to test-kit.ps1.)
 T48.1 (needs T47.4) -> T48.2 (needs T48.1) -> T48.3 (needs T48.2) -> T48.4 (needs T48.3) -> T48.5 (needs T48.4) -> T48.6 (needs T48.5)
 (added 2026-11-24; Story S48 - release 0.62.0. Chained because every task adds a case to test-kit.ps1.)
 T49.1 (needs T48.6) -> T49.3 (needs T49.1)
@@ -1182,6 +1184,37 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** Open questions, OWNER QUEUE items 12 and 13 and the RESOLVED answer of 2026-11-28 ("(12) CONFIRMED (a) and (b); add the missing case for (c), a design path with spaces. (13) CONFIRMED the pathspec commit; also REFUSE the apply up front while anything under `docs/changes` is already staged, and check the exit code of the undo's `git reset`, with a case"); DESIGN R51 and C7 "Order" (unchanged; this task does not edit DESIGN.md).
 - **Context:** the commit is `commit ... -- <design> docs/changes` with the kit identity (change-apply.ps1 near line 352) - unchanged. Fixtures are throwaway git repositories under `%TEMP%`, never the kit tree. PowerShell 5.1; ASCII only.
 
+### [ ] T46.30 - grade-trends: a recurring suggestion is the same SUGGESTION, not the same keyword   (Story S46)
+- **Goal:** `dad grade-trends` stops reporting "44 cards" for a keyword that is in nearly every card, so the RECURRING SUGGESTIONS list and the RETRO DUE hold point at real repeats a convention or task can clear.
+- **Touches:** `grade-trends.ps1`, `test-kit.ps1` (cases near the existing grade-trends cases - find them with `Select-String -Path .\test-kit.ps1 -Pattern '^\s*Test-Case .*(grade-trends|RECURRING)'`), `CHANGELOG.md` (one line under the open release section).
+- **Do:**
+  1. Key a recurring suggestion on the suggestion's OWN text: normalise the first sentence (or the first 160 characters, whichever is shorter) - lower-case, strip markdown/backticks, collapse digits and `file:line` citations - and count a theme only when its keyword appears in THAT first sentence, not in the rest of the body.
+  2. A suggestion counts once per card per key.
+  3. The example printed for a key is the body that matched THAT key, and a body is shown under at most the one theme with the earliest keyword hit in its first sentence (no sentence listed under two themes).
+  4. Keep the output shape the parser in close-unit reads (`RECURRING SUGGESTIONS`, the `(N stor(y/ies) closed since the last retro...` line, `RETRO DUE`) byte-for-byte; read close-unit.ps1 for what it matches before changing anything.
+  5. The `Themes seen (any count)` table may stay as is.
+  6. Keep PowerShell 5.1 syntax (no ternary, `?.`, `??`, `&&`).
+  7. `CHANGELOG.md`: one line under the open release section.
+- **Acceptance:** suite cases, each named with `T46.30`, on a fixture `grades/` directory with hand-written cards: (a) a suggestion whose first sentence says "add a test" on 4 cards but whose bodies differ is reported under ONE key whose example is that suggestion's text; (b) a card whose first sentence has no theme keyword but whose later text says "test" does NOT count toward tests / coverage; (c) one body is never listed as the example of two different themes; (d) three cards with the same suggestion text still print RECURRING SUGGESTIONS and, with 5 stories since the last retro, the RETRO DUE line that close-unit's existing case reads still holds the close (the existing close-unit RETRO DUE cases pass unchanged); (e) on this repo, `dad grade-trends` prints a shorter RECURRING list than the 12 entries of 2026-12-02 and no example sentence appears under two keys. Each new case is shown FAILING against a seeded defect (the old whole-body match restored, then reverted) in the dev or qa report before the close (CLAUDE.md Validation gate). Filtered run: `.\test-kit.ps1 -SkipBuild -Only "grade-trends|RETRO|T46\.30"` prints `0 failed`.
+- **Depends on:** none
+- **Refs:** retro of 2026-12-02 (approved by the owner); grades/retro-log.md (the 2026-12-02 line once recorded); DESIGN R45 and the close-unit RETRO DUE hold (unchanged; this task does not edit DESIGN.md).
+- **Context:** `grade-trends.ps1` near lines 147-166 keys a suggestion on `[tag] theme`, where the theme is a keyword regex from `$themes` (near line 125) matched against the WHOLE suggestion body. "tests / coverage" matches 56 of 57 cards (the word "test" is in almost every suggestion), "contract adherence" 57 of 57. The printed example is just the first body that matched the key, so the same sentence ('Add a sandboxed test-kit.ps1 case that exercises the `.bak`-present branch of AC1: seed') is shown as the example for both `[dev] tests / coverage` and `[dev] contract adherence`. No convention can clear a count like that, so the retro had to be run on noise. The RETRO DUE hold itself (5 story closes since the last recorded retro, close-unit) is correct and stays. Fixtures live under `%TEMP%`, never the kit's own `grades/`. ASCII only.
+
+### [ ] T46.31 - close-unit: the grader's evidence file lists each task commit's `git show --stat`   (Story S46)
+- **Goal:** grade-agent (Read/Grep/Write/Edit only, no shell) no longer asks a human to run `git show --stat <sha>` or to confirm what a commit touched; it reads that from `grades/<story>_EVIDENCE.md`.
+- **Touches:** `close-unit.ps1` (where the evidence file is written), `global/agents/grade-agent.md` (one sentence), `test-kit.ps1` (cases near the existing evidence-file cases - find with `Select-String -Path .\test-kit.ps1 -Pattern '^\s*Test-Case .*(EVIDENCE|evidence)'`), `CHANGELOG.md` (one line).
+- **Do:**
+  1. When close-unit writes `grades/<story>_EVIDENCE.md`, append a section `## Task commits` listing, for each task of the story (commits whose subject starts with `<task id>:` or equals `<task id>`), one line `<sha7> <subject>` followed by the files changed with their +/- counts (the content of `git show --stat --format=` for that commit, indented, capped at 40 lines per commit with `... and N more files`).
+  2. The existing `Evidence (close-unit ...` line, the cap text and every other line stay byte-identical; the new section goes AFTER them.
+  3. When a task has no commit found, write `<task id>: no commit found` rather than skipping it.
+  4. `global/agents/grade-agent.md`: one sentence telling it to cite the `## Task commits` section for what a commit touched and not to hand a `git show` to the human. Keep the file's frontmatter and tool list unchanged.
+  5. PowerShell 5.1, ASCII only; the evidence file must stay ASCII (replace non-ASCII characters in subjects with `?`).
+  6. `CHANGELOG.md`: one line under the open release section.
+- **Acceptance:** suite cases, each named with `T46.31`, on a fixture git project closed through close-unit: (a) the evidence file holds `## Task commits` with one entry per task of the story, each with its changed files; (b) the `Evidence (close-unit ...` line and the cap are byte-identical to what they were before the change (compare against a golden text, or the existing grade-gate cases pass unchanged); (c) a task with no commit prints `<id>: no commit found`; (d) a card quoting the evidence line still passes `-RequireGrade` with the new section present; (e) a text check that `global/agents/grade-agent.md` mentions `## Task commits`. Each new case is shown FAILING against a seeded defect (the section not written, then restored) in the dev or qa report before the close (CLAUDE.md Validation gate). Filtered run: `.\test-kit.ps1 -SkipBuild -Only "EVIDENCE|evidence|T46\.31|grade card"` prints `0 failed`.
+- **Depends on:** T46.30 (both add cases to test-kit.ps1)
+- **Refs:** retro of 2026-12-02 (approved by the owner); DESIGN R42, R45 (the close evidence and its grade cap; unchanged, this task does not edit DESIGN.md); grades/S59_GRADE.md suggestion 1.
+- **Context:** `[human]` suggestions on S59 and others say "confirm ... not visible in grades/S59_EVIDENCE.md", and the grade-trends example reads 'Run `git show --stat e313aa0` (this assessor could not) and confirm only docs/TASKS.md (tick) and grades/ chan...'. close-unit writes the evidence file when the story rolls up (see `close evidence written for the grader` in close-unit.ps1). The card must quote that file's `Evidence (close-unit ...` line UNCHANGED and may not exceed the cap, so that line and the cap parse must not change. After editing `global/agents/grade-agent.md`, re-run `install.cmd` so the installed agent picks it up. Fixtures are throwaway git repositories under `%TEMP%`, never the kit tree.
+
 ### [x] T47.1 - tidy.ps1 compares tracked and swept files in one long-path form; a case with a real 8.3 short path   (Story S47)
 - archived: docs/archive/TASKS-S47.md (commit 9645bcd)
 
@@ -1408,7 +1441,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** Story S61 AC2, AC3 and Dev notes; DESIGN R53, contract C8 (""STYLE.md declares motion"", "Minimum", the worked example).
 - **Context:** this is the story's reachable path: the real entry point (`dad.cmd motion-check`) against the file a real `new-project` run writes. C8: motion is not declared when the `Kind` line still holds "the template's placeholder - a text that begins with `<` and ends with `>`. When motion is not declared the script still captures, reports every score and the result, adds a note that says which of these cases applied, and exits 0." That a model in `/design` really asks and waits is seen in the owner's run (S65), not here. Safety: fixture projects and pages in a sandbox under `%TEMP%` only; the template file in the repository is never edited by a case; do not edit `docs/DESIGN.md`; PowerShell 5.1 (no ternary, `?.`, `??`, `&&`); ASCII only.
 
-### [ ] T61.3 - `/design` step 2c proposes motion directions beside the palette and WAITS; `/proto` records a dated motion decision in STYLE.md, not in the design; the kit's own CLAUDE.md says so; CHANGELOG paragraph for S61   (Story S61)
+### [x] T61.3 - `/design` step 2c proposes motion directions beside the palette and WAITS; `/proto` records a dated motion decision in STYLE.md, not in the design; the kit's own CLAUDE.md says so; CHANGELOG paragraph for S61   (Story S61)
 - **Goal:** the two commands that shape a UI ask the owner for the motion and write the answer where it can be retuned without an unlock. Story S61 AC4, AC5.
 - **Touches:** `global/commands/design.md` (step 2c), `global/commands/proto.md`, `CLAUDE.md` (the kit repository's own, the `/proto` line of `## Modes / flow` only), `CHANGELOG.md`, `test-kit.ps1`.
 - **Do:**

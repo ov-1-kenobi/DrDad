@@ -24,7 +24,7 @@ This folder IS the **DrDad** kit (local, offline Claude Code). Editing it here m
 If I haven't said which, ASK first. DESIGN's `Status:` header is the source of truth (it is the contract).
 - `/design` - design-first: shape DESIGN - the STACK first (step 2), then the security review,
   requirements, epics, and contracts. No stories, no code.
-- `/proto` - co-design: greybox + record dated decisions into DESIGN (DRAFT).
+- `/proto` - co-design: greybox + record dated decisions into DESIGN (DRAFT); a motion decision goes to `docs/STYLE.md` (`## Motion`), not into DESIGN.
 - `/stories` - manage STORIES.md: expand epics into stories, normalize, migrate. Write ONE story at a time
   as a succinct block. Stories are managed ATOMICALLY - the whole story lands or none of it; never
   overwrite/delete parts of other stories; keep numbering and ordering sequential and sensible.
@@ -135,6 +135,10 @@ SUMMARY/COMPLETE/NOTES files at the project root; state belongs in TASKS/STORIES
   the top of `CHANGELOG.md`; every story close after it adds that story's paragraph, with its measured
   numbers, before the story-level close; the release replaces `in progress` with the date. Never keep the
   entry in a scratch file to assemble at the end - 0.62.0's sat outside the repo for two days.
+- **AC boxes in `docs/STORIES.md` are not ticked** (retro of 2026-12-02, approved by the owner): a story's
+  record is its DONE marker (written by close-unit) plus `grades/<story>_GRADE.md`. Leave every `- [ ]`
+  acceptance box as it is, and do not raise unticked boxes on a DONE story as a finding or a suggestion.
+  Seen on S54 and S55 and carried in STATUS since 2026-10-03.
 
 ## Proven recipes (docs/RECIPES.md - all sessions AND subagents follow this)
 - **Consult first:** before an unfamiliar shell operation, `search_datasheets` for it - RECIPES.md holds

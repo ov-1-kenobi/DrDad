@@ -4,3 +4,4 @@
 - 2026-11-24 baseline (no retro yet; counting story closes from here); stories DONE: 42
 - 2026-11-25 retro recorded; stories DONE: 47; owner approved 1 of 3: the CHANGELOG entry opens with a release's first story and grows at each story close (CLAUDE.md); not approved: task commits at roll-up, stale-install warning
 - 2026-11-28 retro recorded; stories DONE: 52; For owner queue #5 let's go with 'a', I like the idea of testing the validity of a test prior to chaining ourselves to it
+- 2026-12-02 retro recorded; stories DONE: 57; 3 of 3 approved: T46.30 (grade-trends keys on the suggestion's own first sentence), T46.31 (grader evidence lists task commits), CLAUDE.md AC boxes are not ticked; C7 stale line stays a /change item

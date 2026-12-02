@@ -15,6 +15,8 @@ Rules:
   - If no design doc exists (older project), ASK general (`docs/DESIGN.md`) vs experience (`docs/TEDD.md`),
     create it `Status: DRAFT` from `templates/_common/docs/`, then reindex.
 - Decisions go INTO the design doc (dated), not just into chat - it should accrete into a real spec.
+  - The exception is how the thing MOVES: a motion decision is recorded dated (YYYY-MM-DD) in `docs/STYLE.md`
+    under `## Motion` and does NOT go into the design doc, so it can be retuned without unlocking the design.
 
 Topic: **$ARGUMENTS**
 
@@ -34,6 +36,9 @@ Loop:
    re-run. If it is still red after two fixes, stop and show me the red output.
 6. Short "look at this" note (what to check) that quotes the check's last line verbatim - green
    (`proto-check OK`), yellow or red - then iterate. Never call a pass done on a red check.
+
+Before the command ends on a pass that built something that moves, OFFER a look at it: `dad motion-check <url>`
+(a page or an HTML file) captures frames and prints the path of a contact sheet I can open to judge the motion.
 
 When the spec feels solid, OFFER to set `Status: LOCKED` (on my OK, flip the header + reindex), then
 suggest `/taskmap` (optional task map) and `/spec` or `/build`.

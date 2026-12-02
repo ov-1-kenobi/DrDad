@@ -87,6 +87,17 @@ vision model transcribes it to text - and use that as design input.)
    what makes "complete UI" checkable: `ux-agent` reviews every surface against it, and `doc-stats` WARNs
    `[style]` when the CSS drifts off the palette. Do not LOCK on it - STYLE.md stays editable so I can retune
    the vibe (colors, branding) any time without unlocking DESIGN.
+   MOTION is mine to choose too, not the build's: alongside the palette, propose two or three motion
+   directions for how the UI moves - a one-line rationale each ("parallax conveyor": things drift across
+   the screen at speeds tied to depth; "slow sway with fade swaps": a gentle sway, items fade in and out;
+   "static": nothing moves) - recommend one, and WAIT for my pick, exactly as for the visual direction.
+   With the chosen direction, write the `## Motion` section of `docs/STYLE.md` - the `- Kind:` line first,
+   then depth (how speed, blur, size, opacity and haze vary), cycling, how an item enters and leaves,
+   reduced motion, and a worked example in plain words - and propose the `Motion check minimum` line that
+   `dad motion-check` reads (for example `- Motion check minimum: 2%` where travel across the screen was
+   chosen). A static UI gets the line `- Kind: no motion`. The DESIGN does not pin the motion: no formula,
+   easing, timing or coordinate goes into a requirement or a contract. STYLE.md stays editable while the
+   design is LOCKED, so I can retune the motion any time without an unlock.
 
 3. **Capture requirements** under `## Requirements` (numbered, testable - WHAT, not HOW; the stack is now
    known, so name real types where it sharpens a requirement). For open questions, propose 2-3 options with
