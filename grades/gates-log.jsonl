@@ -914,3 +914,4 @@
 {"v":1,"ts":"2026-12-02T14:44:14.706Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"6934e197-0318-4fc0-8ed7-a09255db01f2"}
 {"v":1,"ts":"2026-12-02T14:56:13.541Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 732, stories 66, tasks 248)","session":""}
 {"v":1,"ts":"2026-12-02T14:56:16.480Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T61.3","session":""}
+{"v":1,"ts":"2026-12-02T15:11:17.779Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 732, stories 66, tasks 249)","session":""}

@@ -11,7 +11,7 @@ fill them in with me before the first prototype - ASK, do not guess.
 Rules:
 - The design doc already exists (from `/scaffold`) as a living DRAFT - you MAY edit it.
   - If its header says `Status: LOCKED`, OFFER to unlock it to `DRAFT` and, on my OK, flip the header +
-    reindex before editing.
+    reindex before editing (a motion-only decision needs no unlock: STYLE.md stays editable while DESIGN is LOCKED).
   - If no design doc exists (older project), ASK general (`docs/DESIGN.md`) vs experience (`docs/TEDD.md`),
     create it `Status: DRAFT` from `templates/_common/docs/`, then reindex.
 - Decisions go INTO the design doc (dated), not just into chat - it should accrete into a real spec.
@@ -27,7 +27,7 @@ Loop:
    what goes to stdout (the result) and what to stderr (diagnostics); and the argument style (subcommands
    or flags; long and short forms).
 2. WAIT for my choice (don't assume).
-3. Record the dated (YYYY-MM-DD) decision into the design doc; re-index with `index_datasheets`.
+3. Record the dated (YYYY-MM-DD) decision into the design doc (a motion decision goes to docs/STYLE.md `## Motion`, not into DESIGN - see above); re-index with `index_datasheets`.
    The CLI conventions go in as ONE dated decision, so `/spec` and `/build` implement them instead of
    re-deciding.
 4. Prototype it minimally (per the project's placeholder convention) so I can run/see it fast.

@@ -19125,6 +19125,9 @@ function Get-MotionCommandProblems([string]$Design, [string]$Proto, [string]$Kit
   if (-not (Test-SentenceHolds $flat @('docs/STYLE.md', '## Motion') @())) { [void]$p.Add($L + 'docs/STYLE.md and ## Motion in one sentence') }
   if (-not (Test-SentenceHolds $flat @('motion', 'NOT', 'design doc') @())) { [void]$p.Add($L + 'motion, NOT and design doc in one sentence') }
   if (-not $flat.Contains('dad motion-check')) { [void]$p.Add($L + 'dad motion-check') }
+  # step 3 of the loop points at the motion exception; the lock sentence says a motion-only decision needs no unlock
+  if (-not (Test-SentenceHolds $flat @('Record the', 'docs/STYLE.md', '## Motion') @())) { [void]$p.Add($L + 'step 3 Record the with docs/STYLE.md and ## Motion in one sentence') }
+  if (-not (Test-SentenceHolds $flat @('OFFER to unlock', 'STYLE.md', 'editable') @())) { [void]$p.Add($L + 'the unlock offer with STYLE.md and editable in one sentence') }
   # ---- the kit's own CLAUDE.md
   $line = ''
   foreach ($l in @($KitClaude -split "\r?\n")) { if ($l.StartsWith('- `/proto`')) { $line = $l; break } }
@@ -19133,7 +19136,7 @@ function Get-MotionCommandProblems([string]$Design, [string]$Proto, [string]$Kit
   return @($p)
 }
 
-Test-Case "S61 AC4 + AC5: step 2c of design.md, proto.md and the kit's CLAUDE.md hold the motion anchors (nine, four, one) and every anchor is seeded" {
+Test-Case "S61 AC4 + AC5: step 2c of design.md, proto.md and the kit's CLAUDE.md hold the motion anchors (nine, six, one) and every anchor is seeded" {
   $design = Get-Content (Join-Path $kit "global\commands\design.md") -Raw
   $proto  = Get-Content (Join-Path $kit "global\commands\proto.md") -Raw
   $claude = Get-Content (Join-Path $kit "CLAUDE.md") -Raw
@@ -19179,16 +19182,29 @@ Test-Case "S61 AC4 + AC5: step 2c of design.md, proto.md and the kit's CLAUDE.md
   $pSeeds = @(
     @{ Want = $L + 'motion decision and dated in one sentence'; Text = $flatP.Replace('motion decision', 'motion choice') },
     @{ Want = $L + 'motion decision and dated in one sentence'; Text = [regex]::Replace($flatP, '(?i)\bdated\b', 'stamped') },
-    @{ Want = $L + 'docs/STYLE.md and ## Motion in one sentence'; Text = $flatP.Replace('docs/STYLE.md', 'the style file') },
-    @{ Want = $L + 'docs/STYLE.md and ## Motion in one sentence'; Text = $flatP.Replace('## Motion', '## Movement') },
+    # docs/STYLE.md and ## Motion are shared with the step 3 anchor, so a global seed reports both anchors
+    @{ Want = $L + 'docs/STYLE.md and ## Motion in one sentence'; Also = @($L + 'step 3 Record the with docs/STYLE.md and ## Motion in one sentence'); Text = $flatP.Replace('docs/STYLE.md', 'the style file') },
+    @{ Want = $L + 'docs/STYLE.md and ## Motion in one sentence'; Also = @($L + 'step 3 Record the with docs/STYLE.md and ## Motion in one sentence'); Text = $flatP.Replace('## Motion', '## Movement') },
     @{ Want = $L + 'motion, NOT and design doc in one sentence'; Text = [regex]::Replace($flatP, '\bNOT\b', 'never') },
     @{ Want = $L + 'motion, NOT and design doc in one sentence'; Text = $flatP.Replace('does NOT go into the design doc', 'is kept out. It does NOT go into the design doc') },
-    @{ Want = $L + 'dad motion-check'; Text = $flatP.Replace('dad motion-check', 'the motion look') }
+    @{ Want = $L + 'dad motion-check'; Text = $flatP.Replace('dad motion-check', 'the motion look') },
+    # step 3 pointer (S61 polish): remove the clause, or break one of its literals in step 3 only
+    @{ Want = $L + 'step 3 Record the with docs/STYLE.md and ## Motion in one sentence'; Text = $flatP.Replace(' (a motion decision goes to docs/STYLE.md `## Motion`, not into DESIGN - see above)', '') },
+    @{ Want = $L + 'step 3 Record the with docs/STYLE.md and ## Motion in one sentence'; Text = $flatP.Replace('goes to docs/STYLE.md `## Motion`', 'goes to the style file `## Motion`') },
+    @{ Want = $L + 'step 3 Record the with docs/STYLE.md and ## Motion in one sentence'; Text = $flatP.Replace('goes to docs/STYLE.md `## Motion`', 'goes to docs/STYLE.md `## Movement`') },
+    # lock sentence (S61 polish): remove the clause, or break one of its literals in that sentence only
+    @{ Want = $L + 'the unlock offer with STYLE.md and editable in one sentence'; Text = $flatP.Replace(' (a motion-only decision needs no unlock: STYLE.md stays editable while DESIGN is LOCKED)', '') },
+    @{ Want = $L + 'the unlock offer with STYLE.md and editable in one sentence'; Text = $flatP.Replace('needs no unlock: STYLE.md stays', 'needs no unlock: the style file stays') },
+    @{ Want = $L + 'the unlock offer with STYLE.md and editable in one sentence'; Text = $flatP.Replace('STYLE.md stays editable', 'STYLE.md stays changeable') },
+    @{ Want = $L + 'the unlock offer with STYLE.md and editable in one sentence'; Text = $flatP.Replace('OFFER to unlock', 'OFFER unlocking') }
   )
   foreach ($sd in $pSeeds) {
     Assert ($sd.Text -ne $flatP) ("seed (proto.md) changed nothing for [" + $sd.Want + "]")
+    $want = @($sd.Want) + @($sd.Also | Where-Object { $_ })
     $r = @(Get-MotionCommandProblems $design $sd.Text $claude)
-    Assert (($r.Count -eq 1) -and ($r[0] -ceq $sd.Want)) ("seed (proto.md): want exactly [" + $sd.Want + "], got [" + ($r -join ' | ') + "]")
+    $same = ($r.Count -eq $want.Count)
+    foreach ($w in $want) { if (-not ($r -ccontains $w)) { $same = $false } }
+    Assert $same ("seed (proto.md): want exactly [" + ($want -join ' | ') + "], got [" + ($r -join ' | ') + "]")
   }
 
   # the kit's CLAUDE.md: the /proto line names STYLE.md
