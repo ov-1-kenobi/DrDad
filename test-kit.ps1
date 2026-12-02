@@ -622,7 +622,7 @@ Test-Case "a MISTYPED parameter is an error, not a silent default" {
   $missing = @()
   foreach ($f in (Get-KitFiles @("*.ps1"))) {
     $t = Get-Content $f.FullName -Raw
-    if ($f.Name -in @("harness-versions.ps1","install-mode.ps1","change-lib.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
+    if ($f.Name -in @("harness-versions.ps1","install-mode.ps1","change-lib.ps1","feel-lib.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
     # motion-check.ps1 (C8, S59): plain string parameters ON PURPOSE - under -File a binding error exits with
     # PowerShell's own 1, which a caller reads as STATIC. It meets this case's purpose another way (T60.1): a mistyped
     # or unbound argument is left in $args and exits 2 with "unknown argument '<text>'" - held by the cases
@@ -1712,6 +1712,7 @@ Test-Case "every .ps1 has a .cmd wrapper" {
     if ($f.Name -eq "install-mode.ps1") { continue }   # dot-sourced library (S29), not a runnable command
     if ($f.Name -eq "verify-lib.ps1") { continue }   # dot-sourced library (S49), not a runnable command
     if ($f.Name -eq "change-lib.ps1") { continue }   # dot-sourced library (S53), not a runnable command
+    if ($f.Name -eq "feel-lib.ps1") { continue }   # dot-sourced library (S63), not a runnable command
     Assert (Test-Path (Join-Path $kit "$($f.BaseName).cmd")) "$($f.Name) has no .cmd wrapper"
   }
 }
@@ -19643,6 +19644,289 @@ Test-Case "S62 AC7: global\agents\architect-agent.md holds the five anchors of R
     $r = @(Get-ArchitectFeelProblems ($real + $nl + $row.Line))
     Assert (($r.Count -eq 1) -and ($r[0] -ceq $want)) ("seed (the line <" + $row.Line + ">): want exactly [" + $want + "], got [" + ($r -join ' | ') + "]")
   }
+}
+
+# ---------------------------------------------------------------- S63: the feel gate (DESIGN R55, contract C9)
+# C9's worked example as a fixture: story S12 of a general project, T12.1 and T12.2 ticked, T12.3 open and
+# tagged [feel]. Built the way New-CuGateFixture builds its project. T12.3 is the LAST open task of S12, so a
+# close that goes through also rolls the story up - the Test: command prints a count for that.
+# -T122Open leaves T12.2 open (and untagged).
+$feelFixtureHeading = '### [ ] T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes   (Story S12)'
+function New-FeelGateFixture([string]$sb, [switch]$T122Open) {
+  $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs","$p\tests" | Out-Null
+  $box122 = "x"; if ($T122Open) { $box122 = " " }
+  "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 1```n`n## Human-in-loop`n- Human-gate WIP limit: 3" |
+    Set-Content "$p\CLAUDE.md" -Encoding UTF8
+  "# Stories`n`n### Story S12: Photo wall   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+  $tm = @("# Task map", "", "## Tasks", "",
+          "### [x] T12.1 - the photo store   (Story S12)", "- **Goal:** x", "",
+          ("### [" + $box122 + "] T12.2 - the upload form   (Story S12)"), "- **Goal:** y", "",
+          $feelFixtureHeading, "- **Goal:** z")
+  ($tm -join "`n") | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+  $tests = (1..10 | ForEach-Object { "    [Fact]`r`n    public void Case$_() { }" }) -join "`r`n"
+  "public class T {`r`n$tests`r`n}" | Set-Content "$p\tests\ApiTests.cs" -Encoding UTF8
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git init -q; git config core.autocrlf false
+  git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+  $ErrorActionPreference = $prev; Pop-Location
+  return $p
+}
+# Commits everything the case changed in the fixture (a heading written another way, an exemption file).
+function Save-FeelFixture([string]$p, [string]$msg) {
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git add -A; git -c user.name=t -c user.email=t@t commit -q -m $msg
+  $ErrorActionPreference = $prev; Pop-Location
+}
+# Rewrites T12.3's heading in the fixture's TASKS.md and commits it.
+function Set-FeelFixtureHeading([string]$p, [string]$heading) {
+  $f = "$p\docs\TASKS.md"
+  $old = [System.IO.File]::ReadAllText($f)
+  $new = $old.Replace($feelFixtureHeading, $heading)
+  Assert ($new -cne $old) "fixture: T12.3's heading was not found in docs\TASKS.md, nothing was rewritten"
+  [System.IO.File]::WriteAllText($f, $new, (New-Object System.Text.UTF8Encoding($true)))
+  Save-FeelFixture $p "heading"
+}
+# Writes grades\feel-exempt.txt with these lines and commits it.
+function Set-FeelFixtureExemptions([string]$p, [string[]]$lines) {
+  New-Item -ItemType Directory -Force "$p\grades" | Out-Null
+  [System.IO.File]::WriteAllText("$p\grades\feel-exempt.txt", (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+  Save-FeelFixture $p "exemptions"
+}
+# "NOTHING CHANGED" in every S63 case: these are equal before and after - the four the task map names, and
+# (qa, T63.1) what git sees of the working tree. A refusal may write ONE file, its row in the gate log
+# (grades\gates-log.jsonl), and that file is left out of Dirty; a refusal that leaves any other file behind
+# has written something ("nothing may be ticked, written or staged"), and the next close's `git add -A`
+# would bank it.
+function Get-FeelState([string]$p) {
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $commits = ((git rev-list --count HEAD) | Out-String).Trim()
+  $staged = ((git diff --cached --name-only) | Out-String).Trim()
+  $dirty = (@(git status --porcelain -uall) | Where-Object { $_ -notmatch 'grades/gates-log\.jsonl$' } | Out-String).Trim()
+  $ErrorActionPreference = $prev; Pop-Location
+  return [pscustomobject]@{
+    Tasks   = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes("$p\docs\TASKS.md"))
+    Stories = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes("$p\docs\STORIES.md"))
+    Commits = $commits
+    Staged  = $staged
+    Dirty   = $dirty
+  }
+}
+function Assert-FeelUnchanged($before, [string]$p, [string]$label) {
+  $now = Get-FeelState $p
+  Assert ($now.Tasks -ceq $before.Tasks) "$label - docs\TASKS.md was changed:`n$([System.IO.File]::ReadAllText("$p\docs\TASKS.md"))"
+  Assert ($now.Stories -ceq $before.Stories) "$label - docs\STORIES.md was changed"
+  Assert ($now.Commits -ceq $before.Commits) "$label - the commit count went from $($before.Commits) to $($now.Commits)"
+  Assert ($now.Staged -ceq $before.Staged) "$label - something was staged: [$($now.Staged)] (before: [$($before.Staged)])"
+  Assert ($now.Dirty -ceq $before.Dirty) "$label - the working tree was written to (git status, the gate log left out): [$($now.Dirty)] (before: [$($before.Dirty)])"
+}
+# Runs the close: the script itself (Invoke-Cu, with -NoReindex), or with -ViaDad the real entry point.
+function Invoke-FeelClose([string]$p, [string[]]$more, [switch]$ViaDad) {
+  if (-not $ViaDad) { return (Invoke-Cu (Join-Path $kit "close-unit.ps1") $p $more) }
+  $tail = (@($more) | ForEach-Object { if ($_ -eq '' -or $_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+  $out = (& cmd /c "`"$kit\dad.cmd`" close-unit $tail -ProjectDir `"$p`" -NoReindex 2>&1" | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+# C9 "Without the flag", as S63 AC1 words it: exit 1; the message BEGINS with the FEEL GATE line; the sign-off
+# line stands on a line of its own, with the unit's id and the title that was given; the owner, the terminal,
+# and the word to an agent. The two lines are spelled here, not taken from feel-lib.ps1.
+function Assert-FeelRefused($x, [string]$label, [string]$id = "T12.3", [string]$title = "photo wall drift") {
+  Assert ($x.Code -eq 1) "$label - exit $($x.Code), expected 1 (the FEEL GATE refusal):`n$($x.Out)"
+  $lines = @($x.Out -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  $first = "[close-unit] FEEL GATE - '$id' is NOT closed. Nothing was ticked or committed."
+  Assert ($lines.Count -gt 0 -and $lines[0] -ceq $first) "$label - the output does not begin with the line <$first>:`n$($x.Out)"
+  $sign = 'dad close-unit -Id ' + $id + ' -Title "' + $title + '" -FeelReviewed -FeelNote "<what I saw>"'
+  Assert ($lines -ccontains $sign) "$label - the output has no line <$sign>:`n$($x.Out)"
+  Assert ($x.Out -match '(?i)\bperson\b') "$label - the refusal does not say that a person has to look at this unit:`n$($x.Out)"
+  Assert ($x.Out -match '(?i)\bowner\b') "$label - the refusal does not name the owner:`n$($x.Out)"
+  Assert ($x.Out -match '(?i)\bterminal\b') "$label - the refusal does not say that the line is typed in a terminal:`n$($x.Out)"
+  Assert ($x.Out -cmatch '\bSTOP\b') "$label - the refusal does not tell an agent to STOP:`n$($x.Out)"
+}
+
+Test-Case "S63 AC1 [e2e]: dad close-unit refuses a [feel] task without the sign-off - the FEEL GATE line, the sign-off line, exit 1, nothing changed, one block row in the gate log - also for [FEEL] and [ui] [feel]" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  foreach ($head in @($feelFixtureHeading, $feelFixtureHeading.Replace('[feel]', '[FEEL]'), $feelFixtureHeading.Replace('[feel]', '[ui] [feel]'))) {
+    $sb = New-Sandbox
+    try {
+      $p = New-FeelGateFixture $sb
+      if ($head -cne $feelFixtureHeading) { Set-FeelFixtureHeading $p $head }
+      $label = "dad close-unit -Id T12.3, heading <$head>"
+      $s0 = Get-FeelState $p
+      # the rows of close-unit's own gate: the first write to a new log also adds the log's genesis row
+      $g0 = @(Get-GL $p "close-unit-refusal").Count
+      $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift") -ViaDad
+      Assert-FeelRefused $x $label
+      Assert-FeelUnchanged $s0 $p $label
+      Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($head)) "$label - T12.3 is no longer open under its heading"
+      $g = @(Get-GL $p "close-unit-refusal")
+      Assert ($g.Count -eq $g0 + 1) "$label - the gate log has $($g.Count - $g0) more row(s), expected exactly 1"
+      Assert ($g[-1].gate -eq 'close-unit-refusal' -and $g[-1].decision -eq 'block' -and $g[-1].reason -match 'T12\.3') "$label - the new gate-log row is not a block of close-unit-refusal that names T12.3: $($g[-1] | ConvertTo-Json -Compress)"
+    } finally { Remove-Sandbox $sb }
+  }
+}
+
+Test-Case "S63 AC2: -SkipVerify does not skip the feel gate - the same refusal, exit 1, nothing changed; -NoCommit and -AcceptShrink do not turn it off either" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $s0 = Get-FeelState $p
+    foreach ($flags in @(@("-SkipVerify"), @("-SkipVerify", "-NoCommit"), @("-NoCommit", "-AcceptShrink", "-Reason", "x"))) {
+      $label = "close-unit -Id T12.3 $($flags -join ' ')"
+      $x = Invoke-FeelClose $p (@("-Id", "T12.3", "-Title", "photo wall drift") + $flags)
+      Assert-FeelRefused $x $label
+      Assert-FeelUnchanged $s0 $p $label
+      Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($feelFixtureHeading)) "$label - T12.3 was ticked"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC7: grades\feel-exempt.txt with a reason closes the [feel] task with a WARN and no Feel-reviewed: line; a line without a reason, a comment-only file and no file exempt nothing" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $reason = 'the wall shipped in 1.2 and the owner judged it then, before this gate existed'
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureExemptions $p @("T12.3   # $reason")
+    $s0 = Get-FeelState $p
+    $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift") -ViaDad
+    Assert ($x.Code -eq 0) "the exempt close: exit $($x.Code), expected 0:`n$($x.Out)"
+    $tasks = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+    Assert ($tasks.Contains($feelFixtureHeading.Replace('### [ ]', '### [x]'))) "the exempt close did not tick T12.3:`n$tasks"
+    $warn = @($x.Out -split "`r?`n" | Where-Object { $_ -match '^\s*WARN\b' -and $_ -match 'T12\.3' -and $_.Contains($reason) })
+    Assert ($warn.Count -eq 1) "the exempt close printed $($warn.Count) WARN line(s) that name T12.3 and quote the reason, expected 1:`n$($x.Out)"
+    Assert ($warn[0] -match '(?i)no feel review is recorded') "the WARN does not say that no feel review is recorded: $($warn[0])"
+    $s1 = Get-FeelState $p
+    Assert ([int]$s1.Commits -eq [int]$s0.Commits + 1) "the exempt close made $([int]$s1.Commits - [int]$s0.Commits) commit(s), expected 1"
+    Push-Location $p
+    $last = ((git log -1 --format=%B) | Out-String); $all = ((git log --format=%B) | Out-String)
+    Pop-Location
+    Assert ($last -match '(?m)^T12\.3: photo wall drift\s*$') "the last commit is not 'T12.3: photo wall drift':`n$last"
+    Assert ($all -notmatch '(?im)^\s*Feel-reviewed:') "an exempt close wrote a Feel-reviewed: line - no feel review happened:`n$all"
+  } finally { Remove-Sandbox $sb }
+
+  # the reason is REQUIRED: each of these exempts nothing, and the close is refused exactly as in AC1
+  $refused = @(
+    @{ What = "the line 'T12.3' alone";                   Lines = @("T12.3") },
+    @{ What = "the line 'T12.3   #'";                     Lines = @("T12.3   #") },
+    @{ What = "only a # comment line and a blank line";   Lines = @("# comment", "") },
+    @{ What = "no file";                                  Lines = $null },
+    # (qa, T63.1) an exemption is for ITS id: a longer id, a shorter one and the story's, each WITH a reason
+    @{ What = "reasons for OTHER ids only (T12.30, T12, S12)"; Lines = @("T12.30   # another unit, judged in 1.2", "T12   # a shorter id", "S12   # the story") }
+  )
+  foreach ($row in $refused) {
+    $sb = New-Sandbox
+    try {
+      $p = New-FeelGateFixture $sb
+      if ($null -ne $row.Lines) { Set-FeelFixtureExemptions $p $row.Lines }
+      $label = "grades\feel-exempt.txt: $($row.What)"
+      $s0 = Get-FeelState $p
+      $g0 = @(Get-GL $p "close-unit-refusal").Count
+      $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift") -ViaDad
+      Assert-FeelRefused $x $label
+      Assert-FeelUnchanged $s0 $p $label
+      $g = @(Get-GL $p "close-unit-refusal")
+      Assert ($g.Count -eq $g0 + 1 -and $g[-1].decision -eq 'block' -and $g[-1].reason -match 'T12\.3') "$label - expected exactly one more gate-log row, a block that names T12.3 (got $($g.Count - $g0))"
+    } finally { Remove-Sandbox $sb }
+  }
+}
+
+Test-Case "S63: Get-FeelExemptions keeps only the lines with an id AND a reason, Test-FeelTag reads the tag in any case, Get-FeelSignOffLine spells the sign-off (feel-lib.ps1)" {
+  . (Join-Path $kit "feel-lib.ps1")
+  $sb = New-Sandbox
+  try {
+    $none = Get-FeelExemptions $sb
+    Assert ($none.Count -eq 0) "no grades\feel-exempt.txt: the map has $($none.Count) entr(y/ies), expected none"
+    Assert (-not (Test-Path -LiteralPath "$sb\grades")) "Get-FeelExemptions created grades\ - it never writes"
+    New-Item -ItemType Directory -Force "$sb\grades" | Out-Null
+    $file = "$sb\grades\feel-exempt.txt"
+    [System.IO.File]::WriteAllText($file, ((@("# head", "", "T1.1 # one", "T1.2", "T1.3 #   ", "T1.4#two # three") -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $bytes0 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($file))
+    $map = Get-FeelExemptions $sb
+    Assert ((@($map.Keys) -join '|') -ceq 'T1.1|T1.4') "the map's ids are [$(@($map.Keys) -join '|')], expected exactly [T1.1|T1.4] in that order"
+    Assert ($map['T1.1'] -ceq 'one') "T1.1's reason is [$($map['T1.1'])], expected [one]"
+    Assert ($map['T1.4'] -ceq 'two # three') "T1.4's reason is [$($map['T1.4'])], expected [two # three] - the text after the FIRST #"
+    Assert (-not $map.Contains('T1.2') -and -not $map.Contains('T1.3')) "a line without a reason is in the map - it must exempt nothing"
+    Assert ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($file)) -ceq $bytes0) "Get-FeelExemptions changed the file"
+    # (qa, T63.1) "read as grades\e2e-exempt.txt is read": the file as PowerShell 5.1 and Notepad save it - a
+    # UTF-8 BOM and CRLF line ends - gives the same ids and reasons (no BOM in the first id, no CR in a reason)
+    [System.IO.File]::WriteAllText($file, "T2.1   # with a BOM and CRLF`r`nT2.2 # two`r`n", (New-Object System.Text.UTF8Encoding($true)))
+    $crlf = Get-FeelExemptions $sb
+    # ORDINAL on purpose: -ceq compares by culture, and a culture comparison does not see a U+FEFF in front of
+    # an id (a seed that kept the BOM in the first id passed this case while it used -ceq).
+    $crlfIds = (@($crlf.Keys) -join '|')
+    Assert ([string]::CompareOrdinal($crlfIds, 'T2.1|T2.2') -eq 0) "a file with a BOM and CRLF: the map's ids are [$crlfIds] ($($crlfIds.Length) chars), expected [T2.1|T2.2] (9 chars)"
+    Assert ([string]::CompareOrdinal([string]$crlf['T2.1'], 'with a BOM and CRLF') -eq 0 -and [string]::CompareOrdinal([string]$crlf['T2.2'], 'two') -eq 0) "a file with a BOM and CRLF: the reasons are [$($crlf['T2.1'])] ($(([string]$crlf['T2.1']).Length) chars, expected 19) and [$($crlf['T2.2'])] ($(([string]$crlf['T2.2']).Length) chars, expected 3)"
+  } finally { Remove-Sandbox $sb }
+
+  Assert (Test-FeelTag '### [ ] T1 - [Feel] x   (Story S1)') "Test-FeelTag does not see [Feel]"
+  Assert (Test-FeelTag '### [ ] T1 - [ui] [FEEL] x   (Story S1)') "Test-FeelTag does not see [FEEL] beside another tag"
+  Assert (-not (Test-FeelTag '### [ ] T1 - feel free   (Story S1)')) "Test-FeelTag takes the bare word 'feel' for the tag"
+
+  Assert ((Get-FeelSignOffLine 'T12.3' '' '') -ceq 'dad close-unit -Id T12.3 -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"') "the sign-off line with no title and no note: $(Get-FeelSignOffLine 'T12.3' '' '')"
+  Assert ((Get-FeelSignOffLine 'T12.3' 'photo wall drift' 'looks fine') -ceq 'dad close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine"') "the sign-off line with a title and a note: $(Get-FeelSignOffLine 'T12.3' 'photo wall drift' 'looks fine')"
+}
+
+# C9 invariant (iii): a [feel] task is ticked by a sign-off or by an exemption with a reason, and by nothing
+# else. close-unit also ticks a task whose heading has lost its '(Story ...)' part, so the gate reads the
+# HEADING of the task being closed and not the story it names.
+Test-Case "S63: a [feel] task whose heading has no (Story ...) part is refused as well, with -SkipVerify and without (C9 invariant iii)" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $bare = '### [ ] T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes'
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureHeading $p $bare
+    $s0 = Get-FeelState $p
+    foreach ($flags in @(@(), @("-SkipVerify"))) {
+      $label = "close-unit -Id T12.3 $($flags -join ' ') on a heading without its (Story ...) part"
+      $x = Invoke-FeelClose $p (@("-Id", "T12.3", "-Title", "photo wall drift") + $flags)
+      Assert-FeelRefused $x $label
+      Assert-FeelUnchanged $s0 $p $label
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+# (qa, T63.1) The other side of the same rule: the gate reads the heading of the task being CLOSED. A seed
+# that gated every task of a map holding a [feel] heading passed all five cases above.
+Test-Case "S63: an untagged task closes as before in a project that has an open [feel] task - no FEEL GATE, one commit, the [feel] task still open" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb -T122Open
+    $s0 = Get-FeelState $p
+    $x = Invoke-FeelClose $p @("-Id", "T12.2", "-Title", "upload form")
+    Assert ($x.Code -eq 0) "close-unit -Id T12.2 (untagged, beside the open [feel] task T12.3): exit $($x.Code), expected 0:`n$($x.Out)"
+    Assert ($x.Out -notmatch 'FEEL GATE') "the close of the untagged T12.2 speaks of the FEEL GATE:`n$($x.Out)"
+    $tasks = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+    Assert ($tasks.Contains('### [x] T12.2 - the upload form   (Story S12)')) "T12.2 was not ticked:`n$tasks"
+    Assert ($tasks.Contains($feelFixtureHeading)) "the close of T12.2 touched T12.3's heading:`n$tasks"
+    $s1 = Get-FeelState $p
+    Assert ($s1.Stories -ceq $s0.Stories) "the close of T12.2 changed docs\STORIES.md - S12 still has the open T12.3"
+    Assert ([int]$s1.Commits -eq [int]$s0.Commits + 1) "the close of T12.2 made $([int]$s1.Commits - [int]$s0.Commits) commit(s), expected 1"
+  } finally { Remove-Sandbox $sb }
+}
+
+# (qa, T63.1) The gate lives in a library. A kit copy that lost feel-lib.ps1 must close NOTHING: a fallback
+# that carried on without the tag test would tick a [feel] task with no sign-off (C9 invariant iii).
+Test-Case "S63: close-unit without feel-lib.ps1 beside it closes nothing - an incomplete kit copy does not tick a [feel] task, with -SkipVerify or without" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $k2 = Join-Path $sb "kit"; New-Item -ItemType Directory -Force $k2 | Out-Null
+    Get-ChildItem $kit -File -Filter *.ps1 | Where-Object { $_.Name -ne "feel-lib.ps1" -and $_.Name -ne "test-kit.ps1" } | Copy-Item -Destination $k2
+    $s0 = Get-FeelState $p
+    foreach ($flags in @(@(), @("-SkipVerify"))) {
+      $label = "close-unit -Id T12.3 $($flags -join ' ') from a kit copy without feel-lib.ps1"
+      $x = Invoke-Cu (Join-Path $k2 "close-unit.ps1") $p (@("-Id", "T12.3", "-Title", "photo wall drift") + $flags)
+      Assert ($x.Code -ne 0) "$label - exit 0: the close went through without the gate:`n$($x.Out)"
+      Assert ($x.Out -match 'feel-lib\.ps1') "$label - the output does not name the missing feel-lib.ps1:`n$($x.Out)"
+      Assert-FeelUnchanged $s0 $p $label
+    }
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- summary

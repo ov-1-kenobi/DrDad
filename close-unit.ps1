@@ -74,6 +74,9 @@ function Write-GateLog([string]$decision, [string]$why) {
 # (set above) exactly as they did when they were defined here.
 if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "verify-lib.ps1"))) { Write-Host "ERROR: verify-lib.ps1 is missing next to close-unit.ps1 - this kit copy is incomplete; recopy the kit or re-run install.cmd. Nothing was closed." -ForegroundColor Red; exit 1 }
 . (Join-Path $PSScriptRoot "verify-lib.ps1")
+# S63 (contract C9): the [feel] tag test, the exemption reader and the sign-off command line. doc-stats.ps1
+# reads the same three from the same file - there is no second copy.
+. (Join-Path $kit "feel-lib.ps1")
 
 # A file-lock build failure where the locked OUTPUT is already newer than every source input means the
 # build output is current (a running app holds it; nothing changed) - killing that app would be pointless.
@@ -390,6 +393,7 @@ function Set-StoryDone([string]$storyId) {
 # Will this close COMPLETE a story? Work it out BEFORE mutating anything, so tests can gate it.
 $predictedStory = $null
 $myTaskStory = $null          # set only for a TASK close: the story that task belongs to
+$mine = $null                 # set only for a TASK close: that task's heading line in TASKS.md (the feel gate, 0h, reads it)
 if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s*\[[ x]\]\s*$esc\b" -Quiet)) {
   $taskLines = @(Get-Content $tasksFile -Encoding UTF8 | Where-Object { $_ -match '^###\s*\[[ x]\]' })
   $mine = $taskLines | Where-Object { $_ -match "^###\s*\[[ x]\]\s*$esc\b" } | Select-Object -First 1
@@ -407,6 +411,31 @@ if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s
 }
 elseif ((Test-Path $storiesFile) -and (Select-String -Path $storiesFile -Pattern "\b$esc\b" -Quiet)) {
   $predictedStory = $Id
+}
+
+# --- 0h) FEEL GATE: a [feel] task closes only on the owner's sign-off (S63, DESIGN R55, contract C9) ---
+# A task whose heading carries [feel] is accepted by how it looks and moves, and no test, agent or standing
+# answer can see that. So its close is refused here, before anything is ticked, written or staged - unless
+# grades\feel-exempt.txt exempts the id WITH a reason, and then the close goes on with a WARN and no trailer.
+# This block stands OUTSIDE every 'if (-not $SkipVerify)' on purpose: -SkipVerify skips what it skipped
+# before and does NOT skip this gate (C9 "Without the flag", invariant iii); neither does any other flag.
+# It reads the HEADING of the task being closed ($mine: set only when $Id is a task of TASKS.md, never for a
+# story id), not the story the heading names: step 1 ticks a task whose heading has no '(Story ...)' part
+# too, and that one is a [feel] task like any other.
+if ($mine -and (Test-FeelTag $mine)) {
+  $feelExempt = Get-FeelExemptions $proj
+  if ($feelExempt.Contains($Id)) {
+    $warns.Add("FEEL GATE EXEMPT: '$Id' is tagged [feel] and is exempt by grades\feel-exempt.txt - reason: '$($feelExempt[$Id])'. No feel review is recorded for it.")
+  } else {
+    Write-Host "[close-unit] FEEL GATE - '$Id' is NOT closed. Nothing was ticked or committed." -ForegroundColor Red
+    Write-Host "             '$Id' is tagged [feel]: its acceptance is how it looks and moves, and a PERSON has to look at it." -ForegroundColor Red
+    Write-Host "             The sign-off that closes it:" -ForegroundColor Red
+    Write-Host "               $(Get-FeelSignOffLine $Id $Title '')" -ForegroundColor Yellow
+    Write-Host "             It must be typed by the OWNER in a TERMINAL (it refuses any input that is not a console)." -ForegroundColor Yellow
+    Write-Host "             If you are an agent: STOP here and hand that line to the owner." -ForegroundColor Yellow
+    Write-GateLog "block" "$Id not closed: feel gate - a [feel] task closes only on the owner's console sign-off (-FeelReviewed -FeelNote)"
+    exit 1
+  }
 }
 
 # --- 0a) is a story marked DONE on disk that close-unit did not close? (issue 2, 0.60.0) ---------

@@ -923,3 +923,6 @@
 {"v":1,"ts":"2026-12-02T17:00:35.489Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T62.2","session":""}
 {"v":1,"ts":"2026-12-02T17:00:47.975Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"6934e197-0318-4fc0-8ed7-a09255db01f2"}
 {"v":1,"ts":"2026-12-02T17:10:30.387Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 739, stories 66, tasks 249)","session":""}
+{"v":1,"ts":"2026-12-02T18:05:28.582Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T63.1 not closed: feel gate - a [feel] task closes only on the owner\u0027s console sign-off (-FeelReviewed -FeelNote)","session":""}
+{"v":1,"ts":"2026-12-02T18:36:24.807Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 746, stories 66, tasks 249)","session":""}
+{"v":1,"ts":"2026-12-02T18:36:26.364Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.1","session":""}

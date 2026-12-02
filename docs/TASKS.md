@@ -1435,7 +1435,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T62.2 - `architect-agent` is told what a contract pins and what belongs in STYLE.md `## Motion`, and that only the owner's own words pin a feel; CHANGELOG paragraph for S62   (Story S62)
 - archived: docs/archive/TASKS-S62.md (commit 1d51bd2)
 
-### [ ] T63.1 - [e2e] `dad close-unit` refuses a `[feel]` task without the sign-off - also with `-SkipVerify` - and closes an exempt one with a WARN; the shared library `feel-lib.ps1`   (Story S63)
+### [x] T63.1 - [e2e] `dad close-unit` refuses a `[feel]` task without the sign-off - also with `-SkipVerify` - and closes an exempt one with a WARN; the shared library `feel-lib.ps1`   (Story S63)
 - **Goal:** on C9's worked example, `dad close-unit -Id T12.3 -Title "photo wall drift"` is refused with the FEEL GATE line, exit 1, nothing ticked or committed, whatever else is on the command line - unless `grades/feel-exempt.txt` exempts T12.3 WITH a reason. Story S63 AC1, AC2, AC7.
 - **Touches:** `feel-lib.ps1` (new), `close-unit.ps1`, `test-kit.ps1`.
 - **Do:**

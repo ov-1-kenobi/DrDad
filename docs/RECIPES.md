@@ -173,6 +173,20 @@
 - **Gotcha:** `-File x.ps1 -Seeds a,b,c` hands a `[string[]]` parameter ONE string `a,b,c` (only `-Command` reads the comma as an array) - split it in the script: `$Seeds = @($Seeds | ForEach-Object { $_ -split ',' })`. A seed that rewords a phrase one of the case's OWN seeds looks for turns the case red with `seed changed nothing: [...] is not in the file` - red for another reason than the one probed; read the message, not the colour.
 - **Verified:** 2026-12-02, Fable 5.2 (T62.2: 17 seeds of `global\agents\architect-agent.md` and 2 of `test-kit.ps1`, every restore equal to the backup)
 
+### Seed a defect in a COPY of the kit and run the copy's own suite (the repository file is never written)
+- **Command:** a `.ps1` driver written with the Write tool into the scratchpad. Per seed: make `%TEMP%\dadkit_seed_<8 hex>`, `Get-ChildItem -LiteralPath <kit> -File | Copy-Item -Destination <copy>`, `Copy-Item -LiteralPath <kit>\global -Destination <copy>\global -Recurse`, replace the text in the COPY's file (check first that it occurs exactly once), run `powershell -NoProfile -ExecutionPolicy Bypass -File <copy>\test-kit.ps1 -SkipBuild -Only "<regex>"`, print the PASS / FAIL lines, delete the copy in `finally`.
+- **Does:** shows cases FAILING against a seeded defect of a script the kit itself depends on (`close-unit.ps1`, a dot-sourced library) without the repository copy ever holding the defect; `test-kit.ps1` takes `$kit` from its own folder, so every case - one that goes through `dad.cmd` included - runs the seeded copy. About 15 s per seed for five close-unit cases.
+- **When:** the file to seed is a gate (a weakened `close-unit.ps1` must not sit in the working tree, not even for a minute), or several files are seeded together. For a static file the in-place recipe above is shorter.
+- **Gotcha:** root files alone are not enough - `test-kit.ps1` reads `global\commands` while it LOADS and ends with `Cannot find path ...\global\commands` before the first case. Cases that need `docs\`, `templates\` or the built server are not served by this copy: keep `-Only` to cases that use root scripts. Hash the repository files before and after anyway; the two lists must be equal.
+- **Verified:** 2026-12-02, Fable 5.2 (T63.1: 12 seeds of `close-unit.ps1`, `feel-lib.ps1` and `test-kit.ps1`, repository hashes equal before and after)
+
+### Assert that a string holds NO invisible character (a BOM in an id, a CR in a reason): compare ORDINAL
+- **Command:** `Assert ([string]::CompareOrdinal($got, 'T2.1|T2.2') -eq 0) "... [$got] ($($got.Length) chars)"` in a `Test-Case` of `test-kit.ps1`.
+- **Does:** fails when `$got` differs from the expected text by a character a culture comparison ignores - a U+FEFF left in front of the first id of a file read without BOM detection, a zero-width character.
+- **When:** the case pins what a file reader returns (ids, reasons, keys of a map) and the file may carry a BOM or CRLF.
+- **Gotcha:** `-ceq` is case-sensitive but still compares by CULTURE: `([string][char]0xFEFF + 'T2.1') -ceq 'T2.1'` is True in PowerShell 5.1, and an `[ordered]@{}` map finds the key either way, so a seed that kept the BOM in the id passed the case until the comparison was ordinal. Print the length in the message - the stray character does not show in the console.
+- **Verified:** 2026-12-02, Fable 5.2 (T63.1 qa: the seed `BOM kept in feel-exempt` passed with `-ceq` and fails with `CompareOrdinal`)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |
