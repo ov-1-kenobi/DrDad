@@ -1429,7 +1429,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T61.3 - `/design` step 2c proposes motion directions beside the palette and WAITS; `/proto` records a dated motion decision in STYLE.md, not in the design; the kit's own CLAUDE.md says so; CHANGELOG paragraph for S61   (Story S61)
 - archived: docs/archive/TASKS-S61.md (commit 0b42f26)
 
-### [ ] T62.1 - [e2e] `doc-stats -Findings` reports `[feel]` for a contract that pins animation parameters - C9's four shapes, one finding per contract, skipped when the owner pinned it   (Story S62)
+### [x] T62.1 - [e2e] `doc-stats -Findings` reports `[feel]` for a contract that pins animation parameters - C9's four shapes, one finding per contract, skipped when the owner pinned it   (Story S62)
 - **Goal:** a contract that writes down a keyframes rule, an easing function, a timed transition or a drift formula is named with its id, line and text by `dad doc-stats -Findings`; the bare words and prose timings are not; and a contract carrying the owner's line is listed as pinned, not warned about. Story S62 AC1-AC6.
 - **Touches:** `doc-stats.ps1` (one block inside `if ($Findings) { ... }`), `test-kit.ps1`.
 - **Do:**

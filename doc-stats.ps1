@@ -823,6 +823,92 @@ if ($Findings) {
     }
   }
 
+  # --- [feel] A CONTRACT PINS ANIMATION PARAMETERS (R54; contract C9 "The two [feel] findings", 2; S62) - WARN ---
+  # A contract pins what must HOLD - behaviour and invariants. Once a keyframes rule, an easing function, a timed
+  # transition or a drift formula is a contract, everything downstream builds to it and the feel is no longer tunable.
+  # So: every contract of the design's '## Contracts' section ('### C<n>:' or '#### C<n><letter>:') is read line by
+  # line, fenced code blocks INCLUDED, against C9's four shapes. One finding per contract - its FIRST matching line,
+  # top to bottom. Each id owns only ITS OWN lines: a '### C<n>' down to its first '#### ' sub-contract, each
+  # sub-contract its own. A contract carrying the owner's dated line is skipped and listed as (info), which is not a
+  # finding ($feelInfo is printed with the findings and never added to $f). A fenced line never STARTS or ENDS a
+  # contract or the section (the kit's own design quotes contract headings inside fences), and the fence rule is
+  # change-lib.ps1's Get-ChangeFenceMask - there is no second copy of it here. A finding like [style] and [ux]: it
+  # changes no exit code and nothing else reads it.
+  $feelInfo = New-Object System.Collections.Generic.List[string]
+  try {
+    if ($designPath -and (Test-Path -LiteralPath $designPath -PathType Leaf)) {
+      # C9's list, copied character for character, each applied to ONE line with [regex]::Match and no extra options
+      # (the first two are case-sensitive, the last two carry their own (?i)). A fifth shape is a change to the
+      # contract, not a tweak here.
+      $feelShapes = @(
+        '@keyframes\s+[\w-]+\s*\{',
+        '(cubic-bezier|steps)\(\s*[\d.]',
+        '(?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b',
+        '(?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]'
+      )
+      $feelOwnerRx = '(?m)^\s*[-*+]\s*Feel pinned by the owner (\d{4}-\d{2}-\d{2}):\s*\S'
+      $feelLines = @([System.IO.File]::ReadAllLines($designPath))
+      $feelFenced = Get-ChangeFenceMask $feelLines
+      # THE SECTION: the first '## Contracts' heading outside a fence, to the next '## ' heading outside a fence.
+      $feelStart = -1
+      $feelEnd = $feelLines.Count
+      for ($fi = 0; $fi -lt $feelLines.Count; $fi++) {
+        if ($feelFenced[$fi]) { continue }
+        if ($feelStart -lt 0) {
+          if ([regex]::IsMatch([string]$feelLines[$fi], '^## Contracts\b')) { $feelStart = $fi }
+        } elseif ([regex]::IsMatch([string]$feelLines[$fi], '^## ')) {
+          $feelEnd = $fi
+          break
+        }
+      }
+      if ($feelStart -ge 0) {
+        # THE CONTRACTS: each with the 0-based indexes of its OWN lines (its heading line is the first of them).
+        $feelContracts = New-Object System.Collections.Generic.List[object]
+        $feelCur = $null
+        for ($fi = $feelStart + 1; $fi -lt $feelEnd; $fi++) {
+          $feelLine = [string]$feelLines[$fi]
+          if (-not $feelFenced[$fi]) {
+            $feelHead = [regex]::Match($feelLine, '^### (C\d+):')
+            if (-not $feelHead.Success) { $feelHead = [regex]::Match($feelLine, '^#### (C\d+[a-z]):') }
+            if ($feelHead.Success) {
+              $feelCur = [pscustomobject]@{ Id = $feelHead.Groups[1].Value; Rows = (New-Object System.Collections.Generic.List[int]) }
+              [void]$feelContracts.Add($feelCur)
+            } elseif ([regex]::IsMatch($feelLine, '^#{1,4} ')) {
+              $feelCur = $null   # a heading that is not a contract heading: the lines under it belong to no contract
+            }
+          }
+          if ($null -ne $feelCur) { $feelCur.Rows.Add($fi) }
+        }
+        foreach ($feelC in $feelContracts) {
+          # THE OWNER'S LINE: one of the contract's own lines, with a date and with text after the colon.
+          $feelPinned = ""
+          foreach ($fi in $feelC.Rows) {
+            $feelOwner = [regex]::Match([string]$feelLines[$fi], $feelOwnerRx)
+            if ($feelOwner.Success) { $feelPinned = $feelOwner.Groups[1].Value; break }
+          }
+          if ($feelPinned -ne "") {
+            [void]$feelInfo.Add("(info) contract $($feelC.Id): feel pinned by the owner $feelPinned - not reported")
+            continue
+          }
+          $feelHit = $null
+          $feelHitLine = 0
+          foreach ($fi in $feelC.Rows) {
+            foreach ($feelShape in $feelShapes) {
+              $feelM = [regex]::Match([string]$feelLines[$fi], $feelShape)
+              if ($feelM.Success) { $feelHit = $feelM.Value; $feelHitLine = $fi + 1; break }
+            }
+            if ($null -ne $feelHit) { break }
+          }
+          if ($null -ne $feelHit) {
+            $f.Add("[feel] contract $($feelC.Id) pins an animation parameter ($designName line ${feelHitLine}: '$feelHit') - contracts pin behaviour and invariants, not feel (R54). Move it to docs\STYLE.md '## Motion', or have the owner pin it with a contract line '- Feel pinned by the owner <YYYY-MM-DD>: <what was asked>' (WARN).")
+          }
+        }
+      }
+    }
+  } catch {
+    $f.Add("[feel] the contract check could not run: $($_.Exception.Message)")
+  }
+
   # [research] COARSE + informative (WARN): opinion-heavy / boilerplate tasks - OAuth, antiforgery, JWT,
   # SAML/SSO, payments, EF migrations, ASP.NET Identity - must carry a pinned APPROACH and `Refs:` (contract
   # / SOURCE / RECIPE ids) so dev implements a DECIDED how instead of inventing the mechanics. A real run
@@ -1045,6 +1131,8 @@ if ($Findings) {
   Write-Host "== STATE FINDINGS (generated; the librarian must not author this category) ==" -ForegroundColor Cyan
   if ($f.Count -eq 0) { Write-Host "  none - document state is consistent." -ForegroundColor Green }
   else { foreach ($x in $f) { Write-Host "  $x" -ForegroundColor Yellow } }
+  # S62: a contract whose feel the owner pinned is LISTED, not warned about - informational, never in $f, never counted.
+  foreach ($x in $feelInfo) { Write-Host "  $x" -ForegroundColor DarkGray }
   Write-Host ""
   Write-Host "Librarian's remit is what this CANNOT compute: scope contamination, traceability judgement," -ForegroundColor DarkGray
   Write-Host "mangled markup, prose quality. Stray/ad-hoc files, mangled dirs and navigation are computed above now." -ForegroundColor DarkGray

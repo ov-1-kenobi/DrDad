@@ -19217,6 +19217,300 @@ Test-Case "S61 AC4 + AC5: step 2c of design.md, proto.md and the kit's CLAUDE.md
   Assert (($r.Count -eq 1) -and ($r[0] -ceq 'CLAUDE.md lacks: STYLE.md in the /proto line')) ("seed (CLAUDE.md): got [" + ($r -join ' | ') + "]")
 }
 
+# ---------------------------------------------------------------- S62: [feel] for a contract that pins animation parameters (T62.1; R54, contract C9)
+# The finding reads the '## Contracts' section of the design. Every fixture is a sandbox project under %TEMP% whose
+# docs\DESIGN.md the case writes line by line, so the line numbers asserted are the case's own. The contract ids are ones
+# the kit's own design has. The runs go through the repository's dad.cmd, as a user's do.
+function Set-FeelDesign([string]$p, [string[]]$lines) {
+  New-Item -ItemType Directory -Force (Join-Path $p "docs") | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $p "docs\DESIGN.md"), ((@($lines) -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+}
+function New-FeelDesignFixture([string]$sb, [string[]]$contractLines) {
+  $p = Join-Path $sb "proj"
+  $lines = @('# Design', 'Status: DRAFT', '', '## Requirements', '- [ ] R1: **Wall.** Photos are shown.', '', '## Contracts') + @($contractLines) + @('', '## Components', '- one')
+  Set-FeelDesign $p $lines
+  return $p
+}
+# The 1-based number of the ONE line of the fixture's design that equals $text - found by the case, not by the script.
+function Get-FeelLineNo([string]$p, [string]$text) {
+  $all = @([System.IO.File]::ReadAllLines((Join-Path $p "docs\DESIGN.md")))
+  $hits = @()
+  for ($i = 0; $i -lt $all.Count; $i++) { if ($all[$i] -ceq $text) { $hits += ($i + 1) } }
+  Assert ($hits.Count -eq 1) "fixture error: '$text' is on $($hits.Count) line(s) of the design, want exactly 1"
+  return [int]$hits[0]
+}
+# Feel = every output line that starts [feel] (the 'could not run' line included); Info = every line holding (info).
+function Invoke-FeelFindings([string]$p) {
+  $out = (& "$kit\dad.cmd" doc-stats -Findings -ProjectDir $p 2>&1 | Out-String)
+  $code = $LASTEXITCODE
+  Assert ($out -match 'STATE FINDINGS') "dad doc-stats -Findings did not run on the fixture (exit $code): $out"
+  $ls = @($out -split "`r?`n")
+  return [pscustomobject]@{
+    Out  = $out
+    Code = $code
+    Feel = @($ls | Where-Object { $_ -match '^\s*\[feel\]' })
+    Info = @($ls | Where-Object { $_ -match '\(info\)' })
+  }
+}
+# AC1's five contracts: the line each holds, and the text C9's shape matches in it (the regex match itself, not the line).
+$script:feelRows = @(
+  @{ Id = 'C1'; Line = '@keyframes drift {';               Match = '@keyframes drift {' },
+  @{ Id = 'C2'; Line = 'cubic-bezier(0.2, 0.8, 0.2, 1)';   Match = 'cubic-bezier(0' },
+  @{ Id = 'C3'; Line = 'transition: transform 600ms ease'; Match = 'transition: transform 600ms' },
+  @{ Id = 'C5'; Line = 'dx = ((i*7)%5 - 2)*6';             Match = 'dx = ((i*7)%5 - 2)*' },
+  @{ Id = 'C8'; Line = 'steps(4, end)';                    Match = 'steps(4' }
+)
+function Get-FeelFiveContracts([string[]]$c1Extra = @(), [string[]]$c5Extra = @()) {
+  $l = @('### C1: the photo wall', '- **Decision:** every stored photo is shown.') + @($c1Extra) + @('@keyframes drift {', '')
+  $l += @('### C2: the easing', '- **Decision:** a photo slows before it stops.', 'cubic-bezier(0.2, 0.8, 0.2, 1)', '')
+  $l += @('### C3: the swap', '- **Decision:** the oldest photo gives way to the newest.', 'transition: transform 600ms ease', '')
+  $l += @('### C5: the drift', '- **Decision:** photos never overlap the caption.') + @($c5Extra) + @('dx = ((i*7)%5 - 2)*6', '')
+  $l += @('### C8: the cycle', '- **Decision:** reduced motion keeps every photo visible.', '```', 'steps(4, end)', '```')
+  return $l
+}
+# ONE [feel] line names this contract, with the line number the case computed and the matched text.
+function Assert-FeelRow($run, [string]$id, [int]$lineNo, [string]$match, [string]$label) {
+  $want = "[feel] contract $id pins an animation parameter (DESIGN.md line ${lineNo}: '$match')"
+  $got = @($run.Feel | Where-Object { $_.Contains($want) })
+  Assert ($got.Count -eq 1) "${label}: want ONE line holding <$want>, got $($got.Count). [feel] lines: $($run.Feel -join ' | ')"
+}
+
+Test-Case "S62 AC1 [e2e]: dad doc-stats -Findings prints ONE [feel] line per contract that pins an animation parameter - a keyframes rule, an easing function, a timed transition, a drift formula and a fenced steps() - each naming the contract's id, the line number and the matched text" {
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelDesignFixture $sb @(Get-FeelFiveContracts)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Code -eq 0) "dad doc-stats -Findings exit $($r.Code), want 0 (a finding changes no exit code)"
+    $named = @($r.Feel | Where-Object { $_ -match '^\s*\[feel\] contract' })
+    Assert ($named.Count -eq 5 -and $r.Feel.Count -eq 5) "want exactly FIVE lines starting '[feel] contract' and no other [feel] line, got $($named.Count) of $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    foreach ($row in $script:feelRows) {
+      Assert-FeelRow $r $row.Id (Get-FeelLineNo $p $row.Line) $row.Match "AC1 $($row.Id)"
+    }
+    # the whole line, once: what it says to do about it
+    $n1 = Get-FeelLineNo $p '@keyframes drift {'
+    $whole = "[feel] contract C1 pins an animation parameter (DESIGN.md line ${n1}: '@keyframes drift {') - contracts pin behaviour and invariants, not feel (R54). Move it to docs\STYLE.md '## Motion', or have the owner pin it with a contract line '- Feel pinned by the owner <YYYY-MM-DD>: <what was asked>' (WARN)."
+    Assert (@($r.Feel | Where-Object { $_.Trim() -ceq $whole }).Count -eq 1) "the C1 line is not exactly <$whole>: $($r.Feel -join ' | ')"
+    Assert ($r.Info.Count -eq 0) "an (info) line without any owner's line: $($r.Info -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S62 AC2: a contract that only NAMES keyframes, easing, drift, offset, animation and transition, gives prose timings (1 s, 6 s, 12 px over 24 s) and quotes C9's four pattern texts gets no [feel] line" {
+  $sb = New-Sandbox
+  try {
+    $body = @(
+      '### C1: the photo wall',
+      '- **Decision:** the wall has keyframes, easing, drift, offset, animation and transition, and this contract only names them.',
+      '- a new upload appears within 1 s',
+      '- replace the oldest slot every 6 s',
+      '- sway 12 px over 24 s',
+      '```',
+      '@keyframes\s+[\w-]+\s*\{',
+      '(cubic-bezier|steps)\(\s*[\d.]',
+      '(?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b',
+      '(?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]',
+      '```'
+    )
+    # C9's first two shapes carry no (?i): an upper-case at-rule or easing function is not the shape
+    $upper = @('', '### C2: the easing', '- **Decision:** written in upper case these are not the shape: @KEYFRAMES drift { and STEPS(4, end) and CUBIC-BEZIER(0.2, 0.8, 0.2, 1)')
+    $p = New-FeelDesignFixture $sb ($body + $upper)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "the bare words, the prose timings, the pattern texts or an upper-case at-rule gave a [feel] line: $($r.Feel -join ' | ')"
+    # control: the same contract IS read - one declaration with a duration under it and it is named
+    $p = New-FeelDesignFixture $sb ($body + @('transition: transform 600ms ease'))
+    $r2 = Invoke-FeelFindings $p
+    Assert ($r2.Feel.Count -eq 1) "control: want ONE [feel] line once the contract holds a timed transition, got $($r2.Feel.Count): $($r2.Out)"
+    Assert-FeelRow $r2 'C1' (Get-FeelLineNo $p 'transition: transform 600ms ease') 'transition: transform 600ms' "AC2 control"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S62 AC3: the four lines in a requirement, in ## Components and under a heading of ## Contracts that is no contract give no [feel] line; a contract-shaped heading outside the section is no contract; two matching lines give ONE line naming the first; a line under #### C3b names C3b and not C3; headings quoted in a fence start and end nothing" {
+  $sb = New-Sandbox
+  try {
+    $four = @('@keyframes drift {', 'cubic-bezier(0.2, 0.8, 0.2, 1)', 'transition: transform 600ms ease', 'dx = ((i*7)%5 - 2)*6')
+    $indented = @($four | ForEach-Object { '  ' + $_ })
+    # (i) a requirement's continuation lines, (ii) the ## Components section, (iii) under '### Notes on contracts',
+    # (iv) under a '#### ' heading INSIDE a contract that is no contract heading - it ends the contract's own lines
+    # (the kit's design has such headings: '#### C2 worked example - ...')
+    $p = Join-Path $sb "proj"
+    $d1 = @('# Design', 'Status: DRAFT', '', '## Requirements', '- [ ] R1: **Wall.** Photos are shown.') + $indented
+    $d1 += @('', '## Contracts', '### C1: the photo wall', '- **Decision:** every stored photo is shown.', '', '### Notes on contracts') + $four
+    $d1 += @('', '### C2: the easing', '- **Decision:** a photo slows before it stops.', '#### C2 worked example - the curve') + $four
+    $d1 += @('', '## Components', '- one') + $four
+    Set-FeelDesign $p $d1
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "lines outside a contract gave a [feel] line: $($r.Feel -join ' | ')"
+    # a heading shaped like a contract's, before the section and after it, starts no contract
+    $d2 = @('# Design', 'Status: DRAFT', '', '## Requirements', '- [ ] R1: **Wall.** Photos are shown.', '### C5: before the section', 'dx = ((i*7)%5 - 2)*6')
+    $d2 += @('', '## Contracts', '### C1: the photo wall', '- **Decision:** every stored photo is shown.')
+    $d2 += @('', '## Components', '### C2: after the section', 'cubic-bezier(0.2, 0.8, 0.2, 1)')
+    Set-FeelDesign $p $d2
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "a contract-shaped heading outside ## Contracts gave a [feel] line: $($r.Feel -join ' | ')"
+    # two matching lines in one contract: ONE line, naming the first; a lettered sub-contract is named by its own id
+    $p = New-FeelDesignFixture $sb @(
+      '### C2: the swap', '- **Decision:** the oldest photo gives way to the newest.', 'transition: transform 600ms ease', '- and then', '@keyframes drift {', '',
+      '### C3: the gate log', '- **Decision:** one row per decision.', '#### C3b: line schema', '- **Decision:** a row is one line.', 'dx = ((i*7)%5 - 2)*6'
+    )
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 2) "want TWO [feel] lines (one for C2, one for C3b), got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    Assert (@($r.Feel | Where-Object { $_ -match 'contract C2 ' }).Count -eq 1) "want ONE line for C2, which has two matching lines: $($r.Feel -join ' | ')"
+    Assert-FeelRow $r 'C2' (Get-FeelLineNo $p 'transition: transform 600ms ease') 'transition: transform 600ms' "AC3 the first of two"
+    Assert-FeelRow $r 'C3b' (Get-FeelLineNo $p 'dx = ((i*7)%5 - 2)*6') 'dx = ((i*7)%5 - 2)*' "AC3 the lettered id"
+    Assert (@($r.Feel | Where-Object { $_ -match 'contract C3 ' }).Count -eq 0) "a line names C3 for a match that stands under #### C3b: $($r.Feel -join ' | ')"
+    # a fenced line is CONTENT: a contract heading and a '## ' heading quoted in a fence start and end nothing, and the
+    # line after them still belongs to the contract the fence stands in
+    $p = New-FeelDesignFixture $sb @(
+      '### C8: the cycle', '- **Decision:** reduced motion keeps every photo visible.', '```', '### C5: a heading quoted in a fence', '## Components', 'steps(4, end)', '```'
+    )
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "fenced headings: want ONE [feel] line, for C8, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    Assert-FeelRow $r 'C8' (Get-FeelLineNo $p 'steps(4, end)') 'steps(4' "AC3 headings quoted in a fence"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S62 AC4: a contract with the bullet 'Feel pinned by the owner 2026-11-26: ...' is not reported and is listed ONCE as (info) with its id and the date; the bullet with no date, with nothing after the colon, or standing in another contract skips nothing" {
+  $sb = New-Sandbox
+  try {
+    $bullet = '- Feel pinned by the owner 2026-11-26: drift each photo by the formula I gave, do not retune it'
+    $p = New-FeelDesignFixture $sb @(Get-FeelFiveContracts -c5Extra @($bullet))
+    $r = Invoke-FeelFindings $p
+    Assert (@($r.Feel | Where-Object { $_ -match 'contract C5 ' }).Count -eq 0) "C5 carries the owner's line and is still reported: $($r.Feel -join ' | ')"
+    Assert ($r.Feel.Count -eq 4) "want the FOUR other contracts reported, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    foreach ($row in @($script:feelRows | Where-Object { $_.Id -ne 'C5' })) {
+      Assert-FeelRow $r $row.Id (Get-FeelLineNo $p $row.Line) $row.Match "AC4 pinned, $($row.Id)"
+    }
+    Assert ($r.Info.Count -eq 1) "want exactly ONE (info) line, got $($r.Info.Count): $($r.Info -join ' | ')`n$($r.Out)"
+    $info = [string]$r.Info[0]
+    Assert ($info.Contains('(info)') -and $info.Contains('C5') -and $info.Contains('pinned by the owner') -and $info.Contains('2026-11-26')) "the (info) line does not hold C5, 'pinned by the owner' and 2026-11-26: $info"
+    Assert ($info.Trim() -ceq '(info) contract C5: feel pinned by the owner 2026-11-26 - not reported') "the (info) line is not the pinned text: <$info>"
+    Assert ($info -notmatch '\[feel\]') "the (info) line carries the [feel] tag - it is not a finding: $info"
+
+    # what does NOT pin: C5 is reported exactly as in AC1
+    $c5 = @($script:feelRows | Where-Object { $_.Id -eq 'C5' })[0]
+    $notPins = [ordered]@{
+      'no date'                 = '- Feel pinned by the owner: drift each photo by the formula I gave, do not retune it'
+      'nothing after the colon' = '- Feel pinned by the owner 2026-11-26:'
+      'not a bullet'            = 'Feel pinned by the owner 2026-11-26: drift each photo by the formula I gave, do not retune it'
+    }
+    foreach ($k in $notPins.Keys) {
+      $p = New-FeelDesignFixture $sb @(Get-FeelFiveContracts -c5Extra @($notPins[$k]))
+      $r = Invoke-FeelFindings $p
+      Assert ($r.Feel.Count -eq 5) "${k}: want all FIVE contracts reported, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+      Assert-FeelRow $r 'C5' (Get-FeelLineNo $p $c5.Line) $c5.Match "AC4 $k"
+      Assert ($r.Info.Count -eq 0) "${k}: an (info) line for a bullet that pins nothing: $($r.Info -join ' | ')"
+    }
+    # the owner's line in C1 pins C1 - and nothing of C5
+    $p = New-FeelDesignFixture $sb @(Get-FeelFiveContracts -c1Extra @($bullet))
+    $r = Invoke-FeelFindings $p
+    Assert-FeelRow $r 'C5' (Get-FeelLineNo $p $c5.Line) $c5.Match "AC4 the bullet stands in C1"
+    Assert ($r.Feel.Count -eq 4 -and @($r.Feel | Where-Object { $_ -match 'contract C1 ' }).Count -eq 0) "the bullet in C1: want C2, C3, C5 and C8 reported and not C1: $($r.Feel -join ' | ')"
+    Assert ($r.Info.Count -eq 1 -and ([string]$r.Info[0]).Contains('contract C1:') -and -not ([string]$r.Info[0]).Contains('C5')) "the bullet in C1: want ONE (info) line, for C1: $($r.Info -join ' | ')"
+
+    # each id owns only ITS OWN lines (T62.1's reading of C9): the owner's line on the parent ### C3 does not pin its
+    # sub-contract #### C3b ...
+    $p = New-FeelDesignFixture $sb @(
+      '### C3: the gate log', '- **Decision:** one row per decision.', $bullet,
+      '#### C3b: line schema', '- **Decision:** a row is one line.', 'dx = ((i*7)%5 - 2)*6'
+    )
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "the parent C3 is pinned, C3b is not: want ONE [feel] line, for C3b, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    Assert-FeelRow $r 'C3b' (Get-FeelLineNo $p 'dx = ((i*7)%5 - 2)*6') 'dx = ((i*7)%5 - 2)*' "AC4 the parent is pinned, the sub-contract is not"
+    Assert ($r.Info.Count -eq 1 -and ([string]$r.Info[0]).Contains('contract C3:')) "the parent C3 is pinned: want ONE (info) line, for C3: $($r.Info -join ' | ')"
+    # ... and the owner's line in the sub-contract does not pin the parent
+    $p = New-FeelDesignFixture $sb @(
+      '### C3: the gate log', '- **Decision:** one row per decision.', 'transition: transform 600ms ease',
+      '#### C3b: line schema', '- **Decision:** a row is one line.', $bullet, 'dx = ((i*7)%5 - 2)*6'
+    )
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "the sub-contract C3b is pinned, C3 is not: want ONE [feel] line, for C3, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    Assert-FeelRow $r 'C3' (Get-FeelLineNo $p 'transition: transform 600ms ease') 'transition: transform 600ms' "AC4 the sub-contract is pinned, the parent is not"
+    Assert ($r.Info.Count -eq 1 -and ([string]$r.Info[0]).Contains('contract C3b:')) "the sub-contract C3b is pinned: want ONE (info) line, for C3b: $($r.Info -join ' | ')"
+
+    # the (info) line is not a finding and is not counted as one: a design whose ONLY remark is a pinned contract is
+    # still 'consistent'. The control (the same design without the owner's line and the formula) shows the fixture is quiet.
+    $quiet = @('# Design', 'Status: DRAFT', 'Security review: NOT-REQUIRED (a fixture: one static page, nothing stored, no network)', '',
+               '## Requirements', '- [ ] R1: **Wall.** Photos are shown.', '', '## Contracts', '### C5: the drift', '- **Decision:** photos never overlap the caption.')
+    $p = Join-Path $sb "quiet"
+    Set-FeelDesign $p ($quiet + @('', '## Components', '- one'))
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Out -match 'none - document state is consistent') "fixture error: the quiet design already has a finding - the next assertion would prove nothing:`n$($r.Out)"
+    Set-FeelDesign $p ($quiet + @($bullet, 'dx = ((i*7)%5 - 2)*6', '', '## Components', '- one'))
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0 -and $r.Info.Count -eq 1) "the quiet design with a pinned C5: want no [feel] line and ONE (info) line:`n$($r.Out)"
+    Assert ($r.Out -match 'none - document state is consistent') "the (info) line was counted as a finding - 'none - document state is consistent.' is gone:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S62 AC5: the finding over a COPY of the kit's own docs\DESIGN.md prints no [feel] line - and prints one, with the right line number, once a keyframes rule stands under a contract heading of that copy" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"
+    New-Item -ItemType Directory -Force (Join-Path $p "docs") | Out-Null
+    Copy-Item -LiteralPath (Join-Path $kit "docs\DESIGN.md") -Destination (Join-Path $p "docs\DESIGN.md")
+    $r = Invoke-FeelFindings $p
+    # The kit's design is LOCKED: it is NOT edited to make this pass. A line here is reported to the owner as it stands.
+    Assert ($r.Feel.Count -eq 0) ("the kit's own design gives [feel] line(s): " + ($r.Feel -join ' | '))
+    # control: the copy's contracts ARE read
+    $src = @([System.IO.File]::ReadAllLines((Join-Path $kit "docs\DESIGN.md")))
+    $idx = -1
+    for ($i = 0; $i -lt $src.Count; $i++) { if ($src[$i] -cmatch '^### C8:') { $idx = $i; break } }
+    Assert ($idx -ge 0 -and $idx -lt $src.Count - 1) "the kit's design has no '### C8:' heading line"
+    Set-FeelDesign $p (@($src[0..$idx]) + @('@keyframes probe {') + @($src[($idx + 1)..($src.Count - 1)]))
+    $r2 = Invoke-FeelFindings $p
+    Assert ($r2.Feel.Count -eq 1) "control: want ONE [feel] line for the seeded copy, got $($r2.Feel.Count): $($r2.Feel -join ' | ')"
+    Assert-FeelRow $r2 'C8' ($idx + 2) '@keyframes probe {' "AC5 control"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S62 AC6: the [feel] contract finding blocks nothing - close-unit closes T1.1 and source-stats -LockCheck exits the same with the five contracts in the design as without them; a design with no ## Contracts section gets no [feel] line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $cu = Join-Path $kit "close-unit.ps1"
+  $ss = Join-Path $kit "source-stats.ps1"
+  $sbA = New-Sandbox
+  $sbB = New-Sandbox
+  try {
+    $res = @{}
+    foreach ($k in @('with', 'without')) {
+      $sb = $sbA
+      $cl = @(Get-FeelFiveContracts)
+      if ($k -eq 'without') { $sb = $sbB; $cl = @() }
+      $p = New-CuGateFixture $sb
+      [void](New-FeelDesignFixture $sb $cl)
+      Save-CuFixtureCommit $p "design"
+      $fr = Invoke-FeelFindings $p
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -ProjectDir $p -LockCheck 2>&1 | Out-Null
+      $lock = $LASTEXITCODE
+      $x = Invoke-Cu $cu $p @("-Id","T1.1","-Title","a")
+      $tasks = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+      $res[$k] = [pscustomobject]@{ Feel = $fr.Feel.Count; FindCode = $fr.Code; Lock = $lock; Close = $x.Code; CloseOut = $x.Out; Ticked = ($tasks -match '(?m)^### \[x\] T1\.1 ') }
+    }
+    $w = $res['with']
+    $o = $res['without']
+    Assert ($w.Feel -eq 5) "fixture error: the design with the five contracts gives $($w.Feel) [feel] line(s), want 5 - the comparison would prove nothing"
+    Assert ($o.Feel -eq 0) "the design without the five contracts gives $($o.Feel) [feel] line(s), want 0"
+    Assert ($w.FindCode -eq 0 -and $o.FindCode -eq 0) "doc-stats -Findings exit: $($w.FindCode) with the contracts, $($o.FindCode) without - want 0 and 0"
+    Assert ($w.Lock -eq $o.Lock) "source-stats -LockCheck exit: $($w.Lock) with the contracts, $($o.Lock) without"
+    Assert ($w.Close -eq $o.Close) "close-unit -Id T1.1 exit: $($w.Close) with the contracts, $($o.Close) without:`n$($w.CloseOut)"
+    Assert ($o.Ticked) "control: T1.1 is not ticked on the fixture without the contracts (exit $($o.Close)):`n$($o.CloseOut)"
+    Assert ($w.Ticked) "T1.1 is not ticked with the five contracts in the design (exit $($w.Close)):`n$($w.CloseOut)"
+
+    # no ## Contracts section: no [feel] line at all, whatever the file holds
+    $p3 = Join-Path $sbA "nosection"
+    Set-FeelDesign $p3 @('# Design', 'Status: DRAFT', '', '## Requirements', '- [ ] R1: **Wall.** Photos are shown.', '', '### C1: a contract heading with no section above it', '@keyframes drift {', '', '## Components', '- one', 'dx = ((i*7)%5 - 2)*6')
+    $r3 = Invoke-FeelFindings $p3
+    Assert ($r3.Feel.Count -eq 0) "a design with no ## Contracts section gave a [feel] line: $($r3.Feel -join ' | ')"
+
+    # the check itself failing blocks nothing either: it costs ONE '[feel] ... could not run' line, the other findings
+    # are printed and the exit code stays 0. The design is held open FOR WRITING by another handle (sharing read and
+    # write): the rest of doc-stats reads through that, [System.IO.File]::ReadAllLines of the [feel] block does not.
+    $p4 = New-FeelDesignFixture (Join-Path $sbA "held") @(Get-FeelFiveContracts)
+    $hold = [System.IO.File]::Open((Join-Path $p4 "docs\DESIGN.md"), [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::ReadWrite)
+    try { $r4 = Invoke-FeelFindings $p4 } finally { $hold.Dispose() }
+    Assert ($r4.Code -eq 0) "doc-stats -Findings exit $($r4.Code) while the design is held open for writing, want 0:`n$($r4.Out)"
+    Assert ($r4.Feel.Count -eq 1 -and ([string]$r4.Feel[0]).Trim().StartsWith('[feel] the contract check could not run: ')) "want the ONE line '[feel] the contract check could not run: <message>' while the design is held open for writing, got $($r4.Feel.Count): $($r4.Feel -join ' | ')`n$($r4.Out)"
+  } finally { Remove-Sandbox $sbA; Remove-Sandbox $sbB }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
