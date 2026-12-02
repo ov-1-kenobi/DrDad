@@ -7,6 +7,8 @@
 #   close-unit.ps1 -Id T8.1 -Title "Add EncryptionKey to LeanHashConfig"
 #   close-unit.ps1 -Id S3   -Title "Automatic GC"          (no task map: closes the story)
 #   close-unit.ps1 -Id T8.1 -NoCommit -NoReindex           (bookkeeping only)
+#   close-unit.ps1 -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "<what I saw>"
+#                                                          (a [feel] task: the OWNER, at a console)
 #
 # Idempotent: re-running on an already-closed unit reports it and succeeds.
 
@@ -32,7 +34,14 @@ param(
   # "Playtested:" into the commit body. Feel is the part automated tests cannot reach, so the sign-off is
   # recorded rather than assumed - doc-stats -Findings flags an experience with a build but no such commit.
   [switch]$Playtested,
-  [string]$PlaytestNote = ""
+  [string]$PlaytestNote = "",
+  # A [feel] unit - a task whose acceptance is how it looks and moves - closes only on the OWNER's sign-off
+  # (DESIGN R55, contract C9): -FeelReviewed with -FeelNote "<what I saw>", typed at a console. The script
+  # refuses the pair when its input is not a console, and the close stamps "Feel-reviewed:" into the commit
+  # body - doc-stats -Findings flags a closed [feel] task that no such commit records. These two are ALL
+  # there is: no -Yes, no -Force and no environment variable reaches past the console check.
+  [switch]$FeelReviewed,
+  [string]$FeelNote = ""
 )
 $ErrorActionPreference = "Stop"
 $kit = $PSScriptRoot
@@ -394,9 +403,15 @@ function Set-StoryDone([string]$storyId) {
 $predictedStory = $null
 $myTaskStory = $null          # set only for a TASK close: the story that task belongs to
 $mine = $null                 # set only for a TASK close: that task's heading line in TASKS.md (the feel gate, 0h, reads it)
+$mineId = $null               # set only for a TASK close: the id as WRITTEN in that heading (see Get-FeelRefusal)
 if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s*\[[ x]\]\s*$esc\b" -Quiet)) {
   $taskLines = @(Get-Content $tasksFile -Encoding UTF8 | Where-Object { $_ -match '^###\s*\[[ x]\]' })
   $mine = $taskLines | Where-Object { $_ -match "^###\s*\[[ x]\]\s*$esc\b" } | Select-Object -First 1
+  # The pattern above ends in \b, so it also finds an id that goes ON after '.' or '-': -Id T12.3 finds the
+  # heading of T12.3.1 when that one stands first, and step 1 ticks the first heading found. The id below is
+  # the one that heading really carries (the same id shape Write-StoryEvidence reads); the feel gate, the
+  # exemption lookup and the sign-off act on IT and never on the id as typed (qa finding F1 on T63.1).
+  if ($mine) { $mineId = ([regex]::Match($mine, '^###\s*\[[ x]\]\s*([A-Za-z0-9._-]+)')).Groups[1].Value.TrimEnd('.', '-') }
   if ($mine -and $mine -match '\(Story\s+([A-Za-z0-9._-]+)\)') {
     $st = $Matches[1]
     $myTaskStory = $st
@@ -413,27 +428,94 @@ elseif ((Test-Path $storiesFile) -and (Select-String -Path $storiesFile -Pattern
   $predictedStory = $Id
 }
 
+# --- the feel refusals that do NOT depend on the console (S63, DESIGN R55, contract C9) -----------
+# ONE set of rules with two callers: the body at the end of this file, BEFORE its console check (C9 "Edge
+# cases": refused first, exit 1, whether or not the input is a console), and Invoke-CloseUnitSteps as its
+# first act, so that the function cannot be entered round them. Returns $null, or the lines of the message
+# (the first is the '[close-unit] <CAUSE> - ...' line; Stop-FeelRefusal prints them). It reads the HEADING of
+# the task that step 1 would tick ($mine, $mineId) and never the story that heading names.
+function Get-FeelRefusal {
+  $tagged = ($mine -and (Test-FeelTag $mine))
+  # -FeelReviewed belongs to a [feel] TASK and to nothing else (C9 "The sign-off").
+  if ($FeelReviewed -and -not $mine) {
+    $what = "is not a task of TASKS.md"
+    if ($predictedStory -and $predictedStory -eq $Id) { $what = "is a story id" }
+    return @("[close-unit] -FeelReviewed IS FOR A [feel] TASK - '$Id' $what. Nothing was ticked or committed.",
+             "A feel sign-off closes ONE task whose heading carries [feel]; close '$Id' without -FeelReviewed and -FeelNote.")
+  }
+  # The heading that would be ticked is ANOTHER task's (qa finding F1 on T63.1): the feel gate, an exemption
+  # and a sign-off are for the id that stands in the heading. Only where that heading is tagged, or the
+  # sign-off was asked for - a close that has nothing to do with [feel] is not touched by this.
+  if ($mine -and ($tagged -or $FeelReviewed) -and ($mineId -ine $Id)) {
+    $why = "'$mineId' is tagged [feel]: it closes under its OWN id only - no exemption for '$Id' and no sign-off for '$Id' closes it."
+    if (-not $tagged) { $why = "-FeelReviewed signs off the task whose id was typed, and '$mineId' is not that task." }
+    return @("[close-unit] FEEL GATE, ANOTHER TASK'S HEADING - '$Id' is NOT closed. Nothing was ticked or committed.",
+             "'$Id' finds the heading of task '$mineId' first in TASKS.md, and this close would tick THAT task:",
+             "  $mine",
+             $why,
+             "close-unit takes the first heading whose id begins with '$Id'. Until the heading of '$Id' stands above",
+             "that one in TASKS.md (or no task id begins with another), '$Id' cannot be closed.",
+             "If you are an agent: STOP here and tell the owner.")
+  }
+  if ($FeelReviewed -and -not $tagged) {
+    return @("[close-unit] -FeelReviewed IS FOR A [feel] TASK - '$mineId' is not tagged [feel]. Nothing was ticked or committed.",
+             "A sign-off is never recorded for a unit that has no feel gate: close '$mineId' without -FeelReviewed and -FeelNote.")
+  }
+  # -FeelNote is REQUIRED with -FeelReviewed: missing, empty or only spaces is refused (C9 "The sign-off").
+  if ($FeelReviewed -and [string]::IsNullOrWhiteSpace($FeelNote)) {
+    return @("[close-unit] -FeelReviewed NEEDS -FeelNote - '$mineId' is NOT closed. Nothing was ticked or committed.",
+             "Say what you saw:  $(Get-FeelSignOffLine $mineId $Title '')")
+  }
+  return $null
+}
+# Print a feel refusal, log it as every refusal of this script is logged, and end with exit 1.
+function Stop-FeelRefusal([string[]]$Lines) {
+  Write-Host $Lines[0] -ForegroundColor Red
+  foreach ($l in @($Lines | Select-Object -Skip 1)) { Write-Host "             $l" -ForegroundColor Yellow }
+  $cause = (($Lines[0] -replace '^\[close-unit\]\s*', '') -replace '\s*Nothing was ticked or committed\.\s*$', '')
+  Write-GateLog "block" "$Id not closed: $cause"
+  exit 1
+}
+
+# === EVERYTHING close-unit does once the feel refusals and the console check are behind it is THIS ONE
+# FUNCTION (S63; the owner's decision of 2026-11-26: the same seam as dad change-apply, C7 "Test seam").
+# The body at the end of the file calls it as its LAST statement. A suite case dot-sources this script in a
+# CHILD process and calls it, which is how the yes path of the sign-off (the tick, the commit, the
+# Feel-reviewed: paragraph) is held without a console. No flag and no environment variable leads here.
+# The code below was MOVED into the function, not rewritten, and is deliberately NOT re-indented, so that
+# the diff of the move is the function's first and last line. It keeps ending the process with its own
+# 'exit <code>': the function is only ever the last act of a process. What it assigns is local to the
+# function; every value a helper reads back through $script: is written through $script: here too.
+function Invoke-CloseUnitSteps {
+# The same refusals again, first: the seam cannot record a sign-off for a unit without a feel gate either.
+$feelRefusal = Get-FeelRefusal
+if ($feelRefusal) { Stop-FeelRefusal $feelRefusal }
+
 # --- 0h) FEEL GATE: a [feel] task closes only on the owner's sign-off (S63, DESIGN R55, contract C9) ---
 # A task whose heading carries [feel] is accepted by how it looks and moves, and no test, agent or standing
 # answer can see that. So its close is refused here, before anything is ticked, written or staged - unless
+# -FeelReviewed was given (and then the body's console check was passed before this function was called), or
 # grades\feel-exempt.txt exempts the id WITH a reason, and then the close goes on with a WARN and no trailer.
 # This block stands OUTSIDE every 'if (-not $SkipVerify)' on purpose: -SkipVerify skips what it skipped
 # before and does NOT skip this gate (C9 "Without the flag", invariant iii); neither does any other flag.
 # It reads the HEADING of the task being closed ($mine: set only when $Id is a task of TASKS.md, never for a
 # story id), not the story the heading names: step 1 ticks a task whose heading has no '(Story ...)' part
-# too, and that one is a [feel] task like any other.
+# too, and that one is a [feel] task like any other. The id is the one WRITTEN in that heading ($mineId).
 if ($mine -and (Test-FeelTag $mine)) {
   $feelExempt = Get-FeelExemptions $proj
-  if ($feelExempt.Contains($Id)) {
-    $warns.Add("FEEL GATE EXEMPT: '$Id' is tagged [feel] and is exempt by grades\feel-exempt.txt - reason: '$($feelExempt[$Id])'. No feel review is recorded for it.")
-  } else {
-    Write-Host "[close-unit] FEEL GATE - '$Id' is NOT closed. Nothing was ticked or committed." -ForegroundColor Red
-    Write-Host "             '$Id' is tagged [feel]: its acceptance is how it looks and moves, and a PERSON has to look at it." -ForegroundColor Red
+  if ($feelExempt.Contains($mineId) -and -not $FeelReviewed) {
+    $warns.Add("FEEL GATE EXEMPT: '$mineId' is tagged [feel] and is exempt by grades\feel-exempt.txt - reason: '$($feelExempt[$mineId])'. No feel review is recorded for it.")
+  } elseif ($feelExempt.Contains($mineId)) {
+    # C9: the id WITH its reason is printed at every close of that unit - also at one the owner signed off.
+    $warns.Add("FEEL GATE EXEMPT: '$mineId' is tagged [feel] and is exempt by grades\feel-exempt.txt - reason: '$($feelExempt[$mineId])'. This close carries the owner's sign-off all the same (-FeelReviewed) and records it.")
+  } elseif (-not $FeelReviewed) {
+    Write-Host "[close-unit] FEEL GATE - '$mineId' is NOT closed. Nothing was ticked or committed." -ForegroundColor Red
+    Write-Host "             '$mineId' is tagged [feel]: its acceptance is how it looks and moves, and a PERSON has to look at it." -ForegroundColor Red
     Write-Host "             The sign-off that closes it:" -ForegroundColor Red
-    Write-Host "               $(Get-FeelSignOffLine $Id $Title '')" -ForegroundColor Yellow
+    Write-Host "               $(Get-FeelSignOffLine $mineId $Title '')" -ForegroundColor Yellow
     Write-Host "             It must be typed by the OWNER in a TERMINAL (it refuses any input that is not a console)." -ForegroundColor Yellow
     Write-Host "             If you are an agent: STOP here and hand that line to the owner." -ForegroundColor Yellow
-    Write-GateLog "block" "$Id not closed: feel gate - a [feel] task closes only on the owner's console sign-off (-FeelReviewed -FeelNote)"
+    Write-GateLog "block" "$mineId not closed: feel gate - a [feel] task closes only on the owner's console sign-off (-FeelReviewed -FeelNote)"
     exit 1
   }
 }
@@ -1158,6 +1240,9 @@ if (-not $NoCommit) {
         $pnote = if ($PlaytestNote) { $PlaytestNote } else { "human playtest via playtest-agent protocol" }
         $trailers += @('-m', "Playtested: $pnote (human sign-off)")
       }
+      # C9 "The trailer": ONE paragraph of the commit body, the note as typed, nothing appended. Reached only
+      # for a task whose heading carries [feel]: Get-FeelRefusal refused every other use of the flag.
+      if ($FeelReviewed) { $trailers += @('-m', "Feel-reviewed: $FeelNote") }
       if ($script:shrinkAccepted -and $reasonText) { $trailers += @('-m', "Shrink-accepted: $reasonText (human)") }
 
       # (ii) A RE-RUN of a unit that already has its commit must not make another one. It always had
@@ -1200,6 +1285,7 @@ if (-not $NoCommit) {
           $notes.Add("committed: $last")
           if ($UxReviewed) { $notes.Add("UX pass recorded in the commit (UX-reviewed:)") }
           if ($Playtested) { $notes.Add("playtest recorded in the commit (Playtested:)") }
+          if ($FeelReviewed) { $notes.Add("feel sign-off recorded in the commit (Feel-reviewed:)") }
           if ($script:shrinkAccepted -and $reasonText) { $notes.Add("shrink acceptance recorded in the commit (Shrink-accepted:)") }
           $committed = $true
         }
@@ -1333,3 +1419,34 @@ try {
   if (Test-Path $ratchet) { & powershell -NoProfile -ExecutionPolicy Bypass -File $ratchet -ProjectDir $proj -Update | Out-Null }
 } catch { }
 Write-Host "close-unit OK" -ForegroundColor Green
+}   # === end of Invoke-CloseUnitSteps
+
+# Dot-sourced (a suite case, in a child process): the functions above are defined and NOTHING has run.
+if ($MyInvocation.InvocationName -eq '.') { return }
+
+# === THE BODY ===
+# C9's order, the order of the change flow (C7 "Order"): every refusal that does not depend on the console
+# comes first - the flag without a gate, the missing note - with exit 1, whether or not the input is a console.
+$feelRefusal = Get-FeelRefusal
+if ($feelRefusal) { Stop-FeelRefusal $feelRefusal }
+
+# THEN the console check, the one of source-tier.ps1: a feel sign-off is the owner's own look. A model's
+# input is never a console, so no agent, no unattended run and no standing answer gets past this line, and
+# an input that cannot be read counts as redirected. Exit 3, and NOTHING is written on this path - no tick,
+# no stage, no commit and no gate-log line. Nothing stands between this check and the call below.
+if ($FeelReviewed) {
+  $redirected = $false
+  try { $redirected = [Console]::IsInputRedirected } catch { $redirected = $true }
+  if ($redirected) {
+    $signOff = Get-FeelSignOffLine $mineId $Title $FeelNote
+    if ($UxReviewed) { $signOff += ' -UxReviewed' }
+    if ($UxNote) { $signOff += ' -UxNote "' + $UxNote + '"' }
+    if ($Playtested) { $signOff += ' -Playtested' }
+    if ($PlaytestNote) { $signOff += ' -PlaytestNote "' + $PlaytestNote + '"' }
+    Write-Host "NOT closed: a feel sign-off is the owner's own look, and input is not a console." -ForegroundColor Yellow
+    Write-Host "Run it yourself in a terminal:  $signOff" -ForegroundColor Yellow
+    exit 3
+  }
+}
+
+Invoke-CloseUnitSteps

@@ -1,0 +1,1077 @@
+<!doctype html>
+<!--
+  DrDad - what / why / how + cheat sheet. One self-contained page: inline CSS, inline SVG, inline JS.
+  No external requests of any kind; open it from the folder (file://). ASCII only, LF line endings.
+
+  OUTSIDE the kit's design contract: not a kit feature, not installed, no story or task (see site/README.md).
+  Look and motion were chosen by the owner on 2026-12-02: a terminal page in a vector-display style,
+  dynamic SVG animation, everything static and complete under prefers-reduced-motion and with JS off.
+
+  Content comes from README.md, CHEATSHEET.md, docs/GUIDE.md, CLAUDE.md and CHANGELOG.md (0.64.0);
+  refusal lines are the first lines close-unit.ps1 prints. Nothing here is a source of truth - those files are.
+
+  Verified 2026-12-02 (the commands and the numbers are in site/README.md):
+    dad motion-check site/index.html -ProjectDir .   ->  exit 0, RESULT: MOVING, reduced motion: 0% - stops.
+    Also looked at in headless Edge 158: 360, 390, 768 and 1280 px wide (no page-level horizontal overflow),
+    with scripts disabled, and with the print stylesheet emulated. The only request is the page itself.
+  Motion map: every CSS animation is applied in ONE block, "@media (prefers-reduced-motion: no-preference)",
+  and is also switched off by the class "motion-off" on <html> (the MOTION button). JS only types the gate
+  log, ticks the readouts, runs the scope clock and adds the copy buttons. The base state of every diagram
+  is the finished drawing, so reduced motion, no JS and print all show it complete.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="DrDad 0.64.0: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
+<title>DrDad 0.64.0 - what, why, how, cheat sheet</title>
+<script>document.documentElement.className += ' js';</script>
+<style>
+/* ---------- tokens ---------- */
+:root{
+  --bg:#06080b; --panel:#0b0f14;
+  --text:#e9dfc8; --muted:#a99c80;
+  --amber:#ffb347; --amber-dim:#c98a3a;
+  --green:#5df28f; --red:#ff6b5e; --cyan:#6fd6ff;
+  --rule:rgba(255,179,71,.34); --rule-cyan:rgba(111,214,255,.32);
+  --mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",Menlo,"DejaVu Sans Mono","Liberation Mono","Courier New",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:auto;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.62 var(--mono);-webkit-text-size-adjust:100%;overflow-x:hidden}
+a{color:var(--cyan);text-underline-offset:3px}
+a:hover{color:var(--amber)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+p{margin:0 0 1em}
+code{font:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:8px;top:-60px;background:var(--amber);color:#000;padding:8px 12px;z-index:90;text-decoration:none}
+.skip:focus{top:8px}
+.amber{color:var(--amber)} .green{color:var(--green)} .red{color:var(--red)} .cyan{color:var(--cyan)} .muted{color:var(--muted)}
+.up{text-transform:uppercase;letter-spacing:.09em}
+
+/* ---------- svg base (every graphic on the page is inline SVG) ---------- */
+svg{fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;display:block}
+svg text{stroke:none;font-family:var(--mono)}
+.s-amber{stroke:var(--amber)} .s-cyan{stroke:var(--cyan)} .s-green{stroke:var(--green)} .s-red{stroke:var(--red)} .s-dim{stroke:var(--amber-dim)}
+.s-cur{stroke:currentColor}
+.f-panel{fill:var(--panel)}
+.t{fill:var(--text)} .t-amber{fill:var(--amber)} .t-cyan{fill:var(--cyan)} .t-green{fill:var(--green)} .t-red{fill:var(--red)} .t-muted{fill:var(--muted)} .t-cur{fill:currentColor}
+.dash{stroke-dasharray:5 6} .dot{stroke-dasharray:1 5}
+.glow-a{filter:drop-shadow(0 0 3px rgba(255,179,71,.5))}
+.glow-c{filter:drop-shadow(0 0 3px rgba(111,214,255,.5))}
+.crt{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:80}
+
+/* ---------- top bar ---------- */
+.top{position:sticky;top:0;z-index:40;background:var(--bg);border-bottom:1px solid var(--rule)}
+.top .wrap{display:flex;align-items:center;gap:14px;min-height:48px}
+.brand{color:var(--amber);font-weight:700;letter-spacing:.14em;text-decoration:none;white-space:nowrap;text-shadow:0 0 8px rgba(255,179,71,.45)}
+.top nav{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+.top nav a{display:inline-block;padding:13px 9px;color:var(--text);text-decoration:none;font-size:13px;letter-spacing:.09em;text-transform:uppercase}
+.top nav a:hover,.top nav a:focus-visible{color:var(--amber)}
+.top nav a .n{color:var(--amber-dim);margin-right:5px}
+.btn{font:inherit;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--amber);background:transparent;border:1px solid var(--rule);padding:6px 10px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--amber);color:var(--amber)}
+.btn[aria-pressed="true"]{color:var(--cyan);border-color:var(--rule-cyan)}
+.btn[disabled]{color:var(--muted);cursor:default}
+
+/* ---------- sections ---------- */
+main section{padding:64px 0 28px}
+h1,h2,h3,h4{font-weight:700;margin:0;line-height:1.25}
+h2{font-size:22px;color:var(--amber);letter-spacing:.12em;text-transform:uppercase;text-shadow:0 0 8px rgba(255,179,71,.4);display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding-bottom:12px;border-bottom:1px solid var(--rule);margin-bottom:22px}
+h2 .n{color:var(--amber-dim);font-size:14px;letter-spacing:.1em}
+h2 .sub{color:var(--muted);font-size:13px;font-weight:400;letter-spacing:.07em;text-shadow:none}
+h3{font-size:15px;color:var(--amber);letter-spacing:.1em;text-transform:uppercase}
+.lead{max-width:76ch;font-size:16px}
+.note{max-width:86ch;color:var(--muted);font-size:13.5px}
+.panel{position:relative;border:1px solid var(--rule);background:var(--panel);padding:16px 18px}
+.panel::before,.panel::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--amber)}
+.panel::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+.panel::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.panel.c{border-color:var(--rule-cyan)} .panel.c::before,.panel.c::after{border-color:var(--cyan)}
+.lab{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber-dim);display:block;margin-bottom:2px}
+.tag{display:inline-block;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor;padding:0 6px;line-height:1.6;vertical-align:1px}
+
+/* ---------- hero ---------- */
+#what{padding-top:22px}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:center}
+.kicker{color:var(--amber-dim);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:14px}
+h1{font-size:clamp(26px,3.8vw,40px);color:var(--amber);letter-spacing:.02em;text-shadow:0 0 12px rgba(255,179,71,.42);margin-bottom:18px}
+.idea{border-left:2px solid var(--green);padding:6px 0 6px 14px;margin:18px 0;color:var(--green);font-size:16.5px;max-width:60ch}
+.idea .lab{color:var(--muted)}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.cta .btn{font-size:13px;padding:9px 14px}
+.cta .btn.pri{background:rgba(255,179,71,.12);border-color:var(--amber)}
+.scope{width:100%;max-width:440px;margin:0 auto;height:auto;color:var(--cyan)}
+.scope text{font-size:11.5px;letter-spacing:.1em}
+.mer{transform-origin:220px 215px;transform:scaleX(var(--s));vector-effect:non-scaling-stroke}
+.lock{transform-origin:220px 215px}
+.floor{position:relative;height:150px;margin-top:10px;overflow:hidden;border-top:1px solid var(--rule-cyan);perspective:300px;perspective-origin:50% 0}
+.floor svg{position:absolute;left:-40%;width:180%;bottom:-12%;height:330%;transform-origin:50% 100%;transform:rotateX(72deg);color:var(--cyan)}
+.floor::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--bg),rgba(6,8,11,0) 62%)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--rule);margin-top:0}
+.stat{padding:12px 16px;border-left:1px solid var(--rule)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-size:26px;color:var(--amber);font-variant-numeric:tabular-nums;text-shadow:0 0 8px rgba(255,179,71,.4);line-height:1.2}
+.stat>span{font-size:12.5px;color:var(--muted);display:block}
+.tick{display:inline-block;text-align:right}
+
+/* ---------- why ---------- */
+.gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin:22px 0;padding:0;list-style:none}
+.gate{display:flex;flex-direction:column;gap:8px}
+.gate header{display:flex;align-items:center;gap:12px}
+.gate svg{width:40px;height:40px;flex:none;color:var(--amber)}
+.gate p{margin:0;font-size:14px}
+.gate .fail{color:var(--text)}
+.gate .fail b{color:var(--red);font-variant-numeric:tabular-nums}
+.gate .does{color:var(--text)}
+.term{font-size:13.5px;line-height:1.7;overflow-wrap:anywhere}
+.term .bar{display:flex;justify-content:space-between;gap:10px;color:var(--amber-dim);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:10px}
+.term .ln{display:block;margin:0;white-space:pre-wrap}
+.term .ln.cmd{color:var(--amber)}
+.term .ln.cmd::before{content:"> ";color:var(--amber-dim)}
+.term .ln.out{color:var(--red);margin-bottom:10px}
+.term .ln.ok{color:var(--green)}
+.term .un{color:transparent}
+.term .ln .verdict{font-weight:700}
+
+/* ---------- diagrams ---------- */
+.diagram{overflow-x:auto;border:1px solid var(--rule-cyan);background:var(--panel);margin:18px 0}
+.diagram svg{width:100%;min-width:980px;height:auto}
+.diagram text{font-size:11px}
+.diagram .nm{font-size:12px;font-weight:700;letter-spacing:.06em}
+.diagram .hd{font-size:12px;font-weight:700;letter-spacing:.1em}
+.hint{display:none;color:var(--muted);font-size:12px;margin:-10px 0 14px}
+.unit{color:var(--amber)}
+.unit text{font-size:11.5px;font-weight:700}
+.ua{transform:translate(733px,470px);color:var(--green)}
+.ub{transform:translate(590px,570px);color:var(--red)}
+.gate-lock{transform-origin:610px 470px;color:var(--amber)}
+.scanline{transform:translateY(20px)}
+.flow{opacity:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0}
+ol.steps{margin:18px 0;padding:0;list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px 26px}
+ol.steps li{counter-increment:s;position:relative;padding-left:40px;font-size:14px}
+ol.steps li::before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:0;color:var(--amber-dim);font-weight:700}
+ol.steps code,.cols code,.lead code,.note code,.new code,.gate code,li code,dd code,p code{color:var(--amber);white-space:nowrap}
+.nb{white-space:nowrap}
+
+/* ---------- new in 0.64.0 ---------- */
+.new{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px;margin:20px 0;padding:0;list-style:none}
+.new li{font-size:14px}
+.new h3{margin-bottom:8px}
+.new p{margin:0 0 .7em}
+.next{border:1px dashed var(--amber-dim);padding:12px 16px;color:var(--muted);font-size:14px;margin-top:6px}
+.fr{stroke-width:1.3}
+
+/* ---------- cheat sheet ---------- */
+.cs-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
+.cs-group{margin:0 0 30px}
+.cs-group>h3{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;border-bottom:1px solid var(--rule);padding-bottom:7px;margin-bottom:4px}
+.cs-group>h3 small{color:var(--muted);font-weight:400;font-size:12.5px;letter-spacing:.04em;text-transform:none}
+dl.cs{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 30px}
+dl.cs .row{padding:10px 0;border-bottom:1px solid rgba(255,179,71,.16);break-inside:avoid}
+dl.cs dt{display:flex;align-items:flex-start;gap:8px}
+dl.cs dt code{flex:1;min-width:0;color:var(--amber);background:rgba(255,179,71,.07);border:1px solid rgba(255,179,71,.22);padding:5px 9px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px}
+dl.cs dd{margin:6px 0 0;font-size:13.5px;color:var(--text)}
+.copy{font:inherit;font-size:11px;letter-spacing:.08em;color:var(--cyan);background:transparent;border:1px solid var(--rule-cyan);padding:5px 7px;cursor:pointer;flex:none;min-width:58px}
+.copy:hover{border-color:var(--cyan)}
+.copy.done{color:var(--green);border-color:var(--green)}
+.v{color:var(--green);font-size:11px;border:1px solid var(--green);padding:0 5px;letter-spacing:.06em;white-space:nowrap}
+.ref{font-size:13.5px}
+.ref ul{margin:6px 0 0;padding-left:18px}
+.ref li{margin-bottom:4px}
+footer{border-top:1px solid var(--rule);margin-top:40px;padding:22px 0 60px;color:var(--muted);font-size:13px}
+footer p{max-width:96ch}
+
+/* ---------- responsive ---------- */
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr}
+  .scope{max-width:300px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat:nth-child(3){border-left:0}
+  .stat:nth-child(n+3){border-top:1px solid var(--rule)}
+  .hint{display:block}
+  main section{padding-top:48px}
+}
+@media (max-width:520px){
+  body{font-size:14px}
+  .wrap{padding:0 14px}
+  .top .wrap{gap:0 8px;flex-wrap:wrap;justify-content:space-between;padding-top:6px}
+  .top nav{order:3;flex-basis:100%}
+  html{scroll-padding-top:100px}
+  .top nav a{padding:10px 8px 11px 0;font-size:12px}
+  .top nav a .n{display:none}
+  h2{font-size:18px}
+  dl.cs dt{flex-wrap:wrap}
+  dl.cs dt code{flex-basis:100%}
+}
+
+/* ---------- motion: ALL of it lives here; reduced motion and the MOTION button leave the static page ---------- */
+@keyframes spin{from{transform:scaleX(1)}to{transform:scaleX(-1)}}
+@keyframes drift{from{transform:rotateX(72deg) translateY(0)}to{transform:rotateX(72deg) translateY(-6.25%)}}
+@keyframes lockon{from{transform:scale(1.22);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes flow{from{stroke-dashoffset:0}to{stroke-dashoffset:-158}}
+@keyframes scan{from{transform:translateY(0)}to{transform:translateY(52px)}}
+@keyframes ua{
+  0%{transform:translate(150px,470px);opacity:0;color:var(--amber)}
+  2%{opacity:1}
+  10%{transform:translate(370px,470px)}
+  20%{transform:translate(610px,470px)}
+  25%{color:var(--amber)}
+  27%{color:var(--green)}
+  30%{transform:translate(610px,470px)}
+  38%{transform:translate(830px,470px)}
+  43%{transform:translate(985px,470px)}
+  47%{transform:translate(1090px,470px);opacity:1}
+  49%,100%{transform:translate(1090px,470px);opacity:0;color:var(--green)}
+}
+@keyframes ub{
+  0%,50%{transform:translate(150px,470px);opacity:0;color:var(--amber)}
+  52%{opacity:1}
+  60%{transform:translate(370px,470px)}
+  70%{transform:translate(610px,470px)}
+  75%{color:var(--amber)}
+  77%{color:var(--red)}
+  80%{transform:translate(610px,470px)}
+  85%{transform:translate(610px,570px)}
+  95%{transform:translate(150px,570px)}
+  98%{transform:translate(150px,470px);opacity:1}
+  100%{transform:translate(150px,470px);opacity:0;color:var(--red)}
+}
+@keyframes gatelock{
+  0%,17%{transform:scale(1.18);color:var(--amber);opacity:.55}
+  21%{transform:scale(1);opacity:1}
+  25%{color:var(--amber)}
+  27%{color:var(--green)}
+  31%{transform:scale(1);color:var(--green);opacity:1}
+  35%,67%{transform:scale(1.18);color:var(--amber);opacity:.55}
+  71%{transform:scale(1);opacity:1}
+  75%{color:var(--amber)}
+  77%{color:var(--red)}
+  81%{transform:scale(1);color:var(--red);opacity:1}
+  85%,100%{transform:scale(1.18);color:var(--amber);opacity:.55}
+}
+@keyframes mark1{0%,26%{opacity:0}28%,49%{opacity:1}52%,100%{opacity:0}}
+@keyframes mark2{0%,76%{opacity:0}78%,99%{opacity:1}100%{opacity:0}}
+@keyframes head{from{transform:translateX(0)}to{transform:translateX(980px)}}
+@keyframes cap{0%{stroke-width:3.2}10%,100%{stroke-width:1.3}}
+@media (prefers-reduced-motion:no-preference){
+  html:not(.motion-off) .mer{animation:spin 14s cubic-bezier(.37,0,.63,1) infinite alternate;animation-delay:calc(var(--p) * -14s)}
+  html:not(.motion-off) .floor svg{animation:drift 5s linear infinite}
+  html.js:not(.motion-off) .reveal:not(.in) .lock{opacity:0}
+  html.js:not(.motion-off) .reveal.in .lock{animation:lockon 1.4s ease-out .5s both}
+  html.js:not(.motion-off) .reveal .draw{stroke-dasharray:1}
+  html.js:not(.motion-off) .reveal:not(.in) .draw{stroke-dashoffset:1}
+  html.js:not(.motion-off) .reveal.in .draw{animation:draw 1.8s ease-out both}
+  html.js:not(.motion-off) .reveal.in .draw.d2{animation-delay:.5s}
+  html.js:not(.motion-off) .reveal.in .draw.d3{animation-delay:1s}
+  html:not(.motion-off) .term .ln.cur .ty::after{content:"_";animation:caret 1.2s linear infinite}
+  html:not(.motion-off) .flow{opacity:1;animation:flow 6s linear infinite}
+  html:not(.motion-off) .scanline{animation:scan 2.4s ease-in-out infinite alternate}
+  html:not(.motion-off) .ua{animation:ua 24s ease-in-out infinite}
+  html:not(.motion-off) .ub{animation:ub 24s ease-in-out infinite}
+  html:not(.motion-off) .gate-lock{animation:gatelock 24s ease-in-out infinite}
+  html:not(.motion-off) .mark1{animation:mark1 24s linear infinite}
+  html:not(.motion-off) .mark2{animation:mark2 24s linear infinite}
+  html:not(.motion-off) .head{animation:head 12s linear infinite}
+  html:not(.motion-off) .fr{animation:cap 12s linear infinite;animation-delay:var(--d)}
+}
+
+/* ---------- print: black on white, no glow, diagrams drawn, cheat sheet first-class ---------- */
+@page{margin:14mm 12mm}
+@media print{
+  :root{--bg:#fff;--panel:#fff;--text:#000;--muted:#000;--amber:#000;--amber-dim:#000;--green:#000;--red:#000;--cyan:#000;--rule:#000;--rule-cyan:#000}
+  *,*::before,*::after{animation:none!important;transition:none!important;text-shadow:none!important;filter:none!important;box-shadow:none!important}
+  html,body{background:#fff;color:#000}
+  body{font-size:10.5pt;line-height:1.45;overflow:visible}
+  .crt,.top,.skip,.copy,.floor,.scope,.cta,.cs-nav,.hint,#motion-toggle{display:none!important}
+  .wrap{max-width:none;padding:0}
+  main section{padding:14pt 0 4pt}
+  .hero{display:block}
+  a{color:#000;text-decoration:underline}
+  .draw{stroke-dasharray:none!important;stroke-dashoffset:0!important}
+  .lock{opacity:1!important}
+  .flow{display:none}
+  .term .un{color:#000!important}
+  .diagram{overflow:visible;border:1px solid #000;break-inside:avoid}
+  .diagram svg{min-width:0;width:100%}
+  .panel,.gate,.new li,.cs-group>h3,.ref{break-inside:avoid}
+  .panel{border:1px solid #000}
+  .panel::before,.panel::after{display:none}
+  dl.cs{display:block;columns:2;column-gap:18pt}
+  dl.cs .row{border-bottom:1px solid #999;padding:5pt 0}
+  dl.cs dt code{background:none;border:1px solid #000;font-weight:700}
+  #sheet{break-before:page}
+  .v,.tag{border-color:#000}
+  .stat b{font-size:16pt}
+  h1{font-size:20pt} h2{font-size:14pt}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- CRT texture: scanlines + vignette. Decorative. -->
+<svg class="crt" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="scanp" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity=".2"/></pattern>
+    <radialGradient id="vig" cx="50%" cy="50%" r="75%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".5"/></radialGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#scanp)"/>
+  <rect width="100%" height="100%" fill="url(#vig)"/>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#what">DRDAD</a>
+    <nav aria-label="Sections">
+      <a href="#what"><span class="n">01</span>What</a>
+      <a href="#why"><span class="n">02</span>Why</a>
+      <a href="#how"><span class="n">03</span>How</a>
+      <a href="#new"><span class="n">04</span>New in 0.64.0</a>
+      <a href="#sheet"><span class="n">05</span>Cheat sheet</a>
+    </nav>
+    <button class="btn" id="motion-toggle" type="button" aria-pressed="false" hidden>Motion: on</button>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ====================== 01 WHAT ====================== -->
+<section id="what" class="reveal" aria-labelledby="h-what">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <p class="kicker">DrDad // Design Research Document, Agentic Development</p>
+        <h1 id="h-what">A design-first, gated loop for building with Claude Code.</h1>
+        <p class="lead">DrDad wraps the real Claude Code agent loop in scripts the model cannot skip. The design document is the contract. A unit is done when a script has built it, tested it and committed it - not when a model says so.</p>
+        <p class="idea"><span class="lab">The single idea</span>The gates are real, tested, and each one was earned from a measured failure.</p>
+        <p class="up amber" style="font-size:13px">Version 0.64.0 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
+        <p class="cta">
+          <a class="btn pri" href="#sheet">Cheat sheet</a>
+          <a class="btn" href="#how">How it runs</a>
+          <a class="btn" href="https://github.com/ov-1-kenobi/DrDad">GitHub repository</a>
+        </p>
+      </div>
+      <!-- Decorative: a wireframe sphere under a reticle. Generic shapes only. -->
+      <svg class="scope glow-c" viewBox="0 0 440 440" aria-hidden="true" focusable="false">
+        <circle class="s-cyan draw" pathLength="1" cx="220" cy="215" r="140"/>
+        <g class="s-cyan" opacity=".8">
+          <line x1="80" y1="215" x2="360" y2="215"/>
+          <line x1="98.8" y1="145" x2="341.2" y2="145"/><line x1="98.8" y1="285" x2="341.2" y2="285"/>
+          <line x1="150" y1="93.8" x2="290" y2="93.8"/><line x1="150" y1="336.2" x2="290" y2="336.2"/>
+          <ellipse class="mer" style="--s:.966;--p:.0833" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:.707;--p:.25" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:.259;--p:.4167" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:-.259;--p:.5833" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:-.707;--p:.75" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:-.966;--p:.9167" cx="220" cy="215" rx="140" ry="140"/>
+        </g>
+        <g class="s-amber">
+          <line x1="220" y1="52" x2="220" y2="66"/><line x1="220" y1="364" x2="220" y2="378"/>
+          <line x1="57" y1="215" x2="71" y2="215"/><line x1="369" y1="215" x2="383" y2="215"/>
+        </g>
+        <g class="lock s-amber" stroke-width="1.6">
+          <path d="M46 72V46H72"/><path d="M368 46H394V72"/><path d="M394 358V384H368"/><path d="M72 384H46V358"/>
+        </g>
+        <text class="t-amber" x="46" y="30">UNIT UNDER SCAN</text>
+        <text class="t-amber" id="hud-t" x="394" y="30" text-anchor="end">T+ 00:00</text>
+        <text class="t-cyan" id="hud-b" x="46" y="412">BRG 000</text>
+        <text class="t-green" x="394" y="412" text-anchor="end">LOCK</text>
+      </svg>
+    </div>
+  </div>
+  <!-- Decorative: a perspective grid that drifts toward the horizon. -->
+  <div class="floor" aria-hidden="true">
+    <svg viewBox="0 0 1600 800" preserveAspectRatio="none" focusable="false">
+      <defs><pattern id="fg" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="currentColor" stroke-width="1.6" fill="none"/></pattern></defs>
+      <rect width="1600" height="800" fill="url(#fg)"/>
+    </svg>
+  </div>
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b>&gt;<span class="tick" data-to="550">550</span></b><span>checks in the kit's own suite. It must print <code>0 failed</code>.</span></div>
+      <div class="stat"><b><span class="tick" data-to="18">18</span></b><span>slash commands on top of the gates.</span></div>
+      <div class="stat"><b><span class="tick" data-to="18">18</span></b><span>sub-agents. The gates are the point.</span></div>
+      <div class="stat"><b><span class="tick" data-to="3">3</span></b><span>modes: Cloud, Hybrid, Local. One set of gates.</span></div>
+    </div>
+    <p class="note" style="margin-top:14px">The same commands, agents and gates run in all three modes: Cloud (the default), Hybrid (the cloud loop plus your GPU as a co-processor) and Local (your own GPU, no network).</p>
+  </div>
+</section>
+
+<!-- ====================== 02 WHY ====================== -->
+<section id="why" class="reveal" aria-labelledby="h-why">
+  <div class="wrap">
+    <h2 id="h-why"><span class="n">02</span>Why <span class="sub">each gate, and the failure it was earned from</span></h2>
+    <p class="lead">Models, driven hard, delete tests to make a suite pass, report work they did not do, write a task list no tool can parse, and loop one failing command a thousand times. Prompting against this does not hold. Across many graded runs, every prose rule failed at least once and every deterministic gate held.</p>
+    <p class="lead amber">So the rule is: if a script can check it, a script checks it, and the model does not get a vote.</p>
+
+    <ul class="gates">
+      <li class="gate panel">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M12 6H6V38H12M32 6H38V38H32"/><path class="s-green" d="M14 23L20 29L31 15"/></svg>
+          <h3>close-unit</h3>
+        </header>
+        <p class="fail"><span class="lab">Measured failure</span>Models report work they did not do, and a green run of <b>zero</b> tests verifies nothing.</p>
+        <p class="does"><span class="lab">The gate</span>A unit is not done by assertion. The script builds it, runs the tests, confirms the tests actually ran, commits, and only then ticks the box.</p>
+      </li>
+      <li class="gate panel">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M5 37H13V29H21V21H29V13H39"/><path class="s-red dash" d="M39 13V37H13"/><path class="s-cur" d="M29 13L34 8"/></svg>
+          <h3>The ratchet</h3>
+        </header>
+        <p class="fail"><span class="lab">Measured failure</span>A run rewrote a test file. <b><span class="tick" data-to="15">15</span> of 16</b> tests silently vanished and the suite went green.</p>
+        <p class="does"><span class="lab">The gate</span>Refuses a shrinking verification surface. It counts tests, stories, tasks, contracts, sources, the <code>Build:</code> line and grade-card bytes; <code>close-unit</code> refuses a close if any fell.</p>
+      </li>
+      <li class="gate panel">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M34 12A15 15 0 1 0 37 24"/><path class="s-cur" d="M27 11H35V3"/><path class="s-red" d="M15 22H29"/></svg>
+          <h3>The loop guard</h3>
+        </header>
+        <p class="fail"><span class="lab">Measured failure</span>One run repeated a single search <b><span class="tick" data-to="1023">1023</span></b> times. Another looped a shell probe <b><span class="tick" data-to="920">920</span></b> times.</p>
+        <p class="does"><span class="lab">The gate</span>A <code>PreToolUse</code> hook that breaks a command or search spiral. It blocks the 4th consecutive identical shell command.</p>
+      </li>
+      <li class="gate panel">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M5 38H39M9 38V24H16V38M19 38V10H26V38M29 38V18H36V38"/></svg>
+          <h3>doc-stats -Findings</h3>
+        </header>
+        <p class="fail"><span class="lab">Failure</span>A model narrates a project status that is not true.</p>
+        <p class="does"><span class="lab">The gate</span>The project's real state is computed, not narrated. <code>STATUS.md</code> is derived from it.</p>
+      </li>
+      <li class="gate panel">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M7 6V38M37 6V38M7 14H37M7 30H37"/><path class="s-red" d="M12 30L20 14M20 30L28 14M28 30L36 14"/></svg>
+          <h3>Environment-block detector</h3>
+        </header>
+        <p class="fail"><span class="lab">Measured failure</span>Windows App Control / WDAC refused to run a build. A real run tried to disable the machine's security to get past it.</p>
+        <p class="does"><span class="lab">The gate</span>The kit stops and reports it, and forbids agents from disabling your security to get a build to pass.</p>
+      </li>
+      <li class="gate panel">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><rect class="s-cur" x="5" y="8" width="34" height="28"/><path class="s-cur" d="M11 16L18 22L11 28M21 29H32"/></svg>
+          <h3>The shell door</h3>
+        </header>
+        <p class="fail"><span class="lab">Measured failure</span>The search tool <code>search_datasheets</code> was called <b>zero</b> times across <b>nine</b> graded runs, while shell commands were called constantly.</p>
+        <p class="does"><span class="lab">The answer</span><code>dad docs-find</code> reaches the same indexed corpus from the shell, and works even when the MCP server is not connected.</p>
+      </li>
+      <li class="gate panel">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M10 4H4V40H10M34 4H40V40H34"/><path class="s-cur" d="M19 13H14V31H19M25 13H30V31H25"/><circle class="s-red" cx="22" cy="22" r="2"/></svg>
+          <h3>Gates need gates</h3>
+        </header>
+        <p class="fail"><span class="lab">Measured failure</span>The kit's own suite held <b><span class="tick" data-to="17">17</span></b> tests that passed without ever running, because a variable was read before it was set.</p>
+        <p class="does"><span class="lab">The answer</span>The kit is run on itself. The same gates found it, and a gate has to show it fired: <code>dad gates-smoke</code> provokes three gates and reports whether each one intercepted.</p>
+      </li>
+      <li class="gate panel c">
+        <header>
+          <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false" style="color:var(--cyan)"><path class="s-cur" d="M4 22C10 11 34 11 40 22C34 33 10 33 4 22Z"/><circle class="s-cur" cx="22" cy="22" r="5.5"/><path class="s-amber" d="M22 3V8M22 36V41"/></svg>
+          <h3 class="cyan">The feel gate <span class="tag green">0.64.0</span></h3>
+        </header>
+        <p class="fail"><span class="lab">Measured failure</span>Two DrDad runs built a near-static slideshow where a person expected drift and depth. <b><span class="tick" data-to="538">538</span></b> unit tests pinned it. No human ever judged the feel.</p>
+        <p class="does"><span class="lab">The gate</span>A task tagged <code>[feel]</code> closes only when the owner has looked. See <a href="#new">New in 0.64.0</a>.</p>
+      </li>
+    </ul>
+
+    <h3 style="margin:30px 0 12px">Refused at the gate</h3>
+    <div class="panel term" data-type>
+      <div class="bar"><span>gate log // close-unit</span><span class="red">3 refusals</span></div>
+      <p class="ln cmd">dad close-unit -Id T1.1 -Title "short title"</p>
+      <p class="ln out"><span class="verdict">REFUSED</span>  [close-unit] VERIFICATION SURFACE SHRANK - 'T1.1' is NOT closed. Nothing was ticked or committed.</p>
+      <p class="ln cmd">dad close-unit -Id T1.1 -Title "short title"</p>
+      <p class="ln out"><span class="verdict">REFUSED</span>  [close-unit] FAST TESTS RAN ZERO TESTS - 'T1.1' is NOT closed. Nothing was ticked or committed.</p>
+      <p class="ln cmd">dad close-unit -Id T1.1 -Title "short title"</p>
+      <p class="ln out" style="margin-bottom:0"><span class="verdict">REFUSED</span>  [close-unit] FEEL GATE - 'T1.1' is NOT closed. Nothing was ticked or committed.</p>
+    </div>
+    <p class="note" style="margin-top:12px">Each bracketed line is the first line <code>close-unit</code> prints for that refusal; <code>T1.1</code> is the example id from <code>dad</code>'s own usage text, and the word REFUSED in front is this page's label. Every block a gate makes is written to <code>grades\gates-log.jsonl</code>, committed with the project. The incident numbers come from the author's own runs and are recorded in the CHANGELOG and the grade cards, not in an independent benchmark.</p>
+  </div>
+</section>
+
+<!-- ====================== 03 HOW ====================== -->
+<section id="how" class="reveal" aria-labelledby="h-how">
+  <div class="wrap">
+    <h2 id="h-how"><span class="n">03</span>How <span class="sub">the workflow, one unit at a time</span></h2>
+    <p class="lead">The design document carries a <code>Status:</code> header, and that header is the source of truth. While it says DRAFT you shape it. Once it says LOCKED the kit builds it, one task at a time, and every task has to get through <code>close-unit</code>.</p>
+
+    <div class="diagram" id="how-map" role="region" aria-label="Workflow diagram, scrolls sideways on a narrow screen" tabindex="0">
+      <svg viewBox="0 0 1180 668" role="img" aria-labelledby="how-t how-d">
+        <title id="how-t">The DrDad workflow as a pipeline</title>
+        <desc id="how-d">Scaffold, design, stories, optional taskmap, lock the design, then build or spec, then you verify. The design is DRAFT until it is locked. Proto is an alternative lane for a small job. Change is the route for changing a locked design. In the build detail a unit travels dev, qa and the close-unit gate: unit T1.1 passes in green and goes on to commit, grade and hygiene; unit T1.2 is refused in red with its reason and goes back to dev. The same steps are listed as text below the diagram.</desc>
+
+        <!-- status band -->
+        <g class="glow-a">
+          <text class="t-amber hd" x="40" y="30">DESIGN STATUS: DRAFT</text>
+          <line class="s-amber dash" x1="40" y1="42" x2="736" y2="42"/>
+          <text class="t-muted" x="40" y="60">/design and /proto may edit it</text>
+        </g>
+        <g class="glow-c">
+          <text class="t-cyan hd" x="748" y="30">DESIGN STATUS: LOCKED</text>
+          <line class="s-cyan draw" pathLength="1" x1="736" y1="42" x2="1140" y2="42" stroke-width="1.8"/>
+          <text class="t-muted" x="748" y="60">/spec and /build implement it; the doc is read-only</text>
+          <line class="s-cyan" x1="736" y1="42" x2="736" y2="108"/>
+        </g>
+
+        <!-- main track -->
+        <path class="flow s-amber" d="M164 130H992" stroke-width="5" stroke-dasharray="1 78"/>
+        <g class="glow-a">
+          <g class="s-amber">
+            <path class="draw" pathLength="1" d="M164 130H202"/><path d="M195 125L202 130L195 135"/>
+            <path class="draw" pathLength="1" d="M322 130H360"/><path d="M353 125L360 130L353 135"/>
+            <path class="draw d2" pathLength="1" d="M480 130H518"/><path d="M511 125L518 130L511 135"/>
+            <path class="draw d2" pathLength="1" d="M638 130H676"/><path d="M669 125L676 130L669 135"/>
+          </g>
+          <rect class="s-amber f-panel" x="44" y="108" width="120" height="44"/>
+          <text class="t-amber nm" x="104" y="135" text-anchor="middle">/SCAFFOLD</text>
+          <rect class="s-amber f-panel" x="202" y="108" width="120" height="44"/>
+          <text class="t-amber nm" x="262" y="135" text-anchor="middle">/DESIGN</text>
+          <rect class="s-amber f-panel" x="360" y="108" width="120" height="44"/>
+          <text class="t-amber nm" x="420" y="135" text-anchor="middle">/STORIES</text>
+          <rect class="s-amber f-panel dash" x="518" y="108" width="120" height="44"/>
+          <text class="t-amber nm" x="578" y="135" text-anchor="middle">/TASKMAP</text>
+        </g>
+        <g class="glow-c">
+          <g class="s-cyan">
+            <path class="draw d3" pathLength="1" d="M796 130H834"/><path d="M827 125L834 130L827 135"/>
+            <path class="draw d3" pathLength="1" d="M954 130H992"/><path d="M985 125L992 130L985 135"/>
+          </g>
+          <rect class="s-cyan f-panel" x="676" y="108" width="120" height="44" stroke-width="1.8"/>
+          <text class="t-cyan nm" x="736" y="135" text-anchor="middle">LOCK DESIGN</text>
+          <rect class="s-cyan f-panel" x="834" y="108" width="120" height="44"/>
+          <text class="t-cyan nm" x="894" y="135" text-anchor="middle">/BUILD | /SPEC</text>
+          <rect class="s-cyan f-panel" x="992" y="108" width="120" height="44"/>
+          <text class="t-cyan nm" x="1052" y="135" text-anchor="middle">YOU VERIFY</text>
+        </g>
+        <g class="t-muted" text-anchor="middle">
+          <text x="104" y="170">design doc created,</text><text x="104" y="184">Status: DRAFT</text>
+          <text x="262" y="170">stack first, then</text><text x="262" y="184">reqs, epics, contracts</text>
+          <text x="420" y="170">epics into stories:</text><text x="420" y="184">STORIES.md</text>
+          <text x="578" y="170">optional: TASKS.md,</text><text x="578" y="184">tasks + deps</text>
+          <text x="736" y="170">on your</text><text x="736" y="184">confirmation</text>
+          <text x="894" y="170">implement the</text><text x="894" y="184">LOCKED design</text><text class="t-cyan" x="894" y="198">(detail below)</text>
+          <text x="1052" y="170">run it;</text><text x="1052" y="184">report back</text>
+        </g>
+
+        <!-- /proto lane -->
+        <g class="glow-a">
+          <path class="s-dim dash" d="M183 130V252H198"/><path class="s-dim" d="M191 247L198 252L191 257"/>
+          <rect class="s-amber dash" x="198" y="232" width="472" height="40"/>
+          <text class="t-amber nm" x="212" y="257">/PROTO</text>
+          <text class="t" x="284" y="257">co-design: greybox + dated decisions into DESIGN (DRAFT)</text>
+          <path class="s-dim" d="M670 252H700"/><path class="s-dim" d="M693 247L700 252L693 257"/>
+          <rect class="s-amber f-panel" x="700" y="232" width="150" height="40"/>
+          <text class="t-amber nm" x="775" y="257" text-anchor="middle">dad proto-check</text>
+        </g>
+        <text class="t-muted" x="198" y="290">the lightweight alt to /design + /stories for a small job;</text>
+        <text class="t-muted" x="198" y="304">switch to /design when the job grows past one sitting</text>
+        <text class="t-muted" x="775" y="290" text-anchor="middle">build, test,</text>
+        <text class="t-muted" x="775" y="304" text-anchor="middle">commit on green</text>
+
+        <!-- /change lane -->
+        <g class="glow-c">
+          <path class="s-cyan" d="M1124 42V232"/><path class="s-cyan" d="M1119 225L1124 232L1129 225"/>
+          <path class="s-cyan" d="M1136 232V42"/><path class="s-cyan" d="M1131 49L1136 42L1141 49"/>
+          <rect class="s-cyan f-panel" x="930" y="232" width="210" height="40"/>
+          <text class="t-cyan nm" x="1035" y="257" text-anchor="middle">/CHANGE &lt;summary&gt;</text>
+        </g>
+        <g class="t-muted" text-anchor="end">
+          <text x="1140" y="290">writes docs/changes/&lt;name&gt;/proposal.md</text>
+          <text x="1140" y="304">dad change-impact &lt;name&gt; validates it</text>
+          <text x="1140" y="318">dad change-apply &lt;name&gt;: owner, console</text>
+          <text class="t-cyan" x="1140" y="332">the design stays LOCKED</text>
+        </g>
+
+        <!-- build detail -->
+        <rect class="s-cyan dot" x="40" y="350" width="1100" height="306" opacity=".7"/>
+        <text class="t-cyan hd" x="56" y="372">DETAIL: /BUILD - ONE UNIT AT A TIME THROUGH THE GATE</text>
+        <g class="s-dim"><path d="M110 402V394H870V402"/><path d="M945 402V394H1125V402"/></g>
+        <text class="t-muted" x="490" y="388" text-anchor="middle">PER TASK</text>
+        <text class="t-muted" x="1035" y="388" text-anchor="middle">PER STORY</text>
+
+        <g class="glow-a">
+          <path class="s-amber draw" pathLength="1" d="M90 470H584"/>
+          <g class="t-amber nm" text-anchor="middle">
+            <text x="150" y="444">DEV</text><text x="370" y="444">QA</text><text x="610" y="416">GATE: CLOSE-UNIT</text>
+          </g>
+          <path class="s-amber" d="M584 440V500M636 440V500" stroke-width="2"/>
+          <path class="s-amber scanline" d="M588 444H632" opacity=".85"/>
+          <g class="gate-lock" stroke-width="1.8">
+            <path class="s-cur" d="M570 444V432H582"/><path class="s-cur" d="M638 432H650V444"/><path class="s-cur" d="M650 496V508H638"/><path class="s-cur" d="M582 508H570V496"/>
+          </g>
+        </g>
+        <g style="filter:drop-shadow(0 0 3px rgba(93,242,143,.5))">
+          <path class="s-green draw d2" pathLength="1" d="M636 470H1128"/><path class="s-green" d="M1121 465L1128 470L1121 475"/>
+          <text class="t-green nm" x="733" y="456" text-anchor="middle">PASS</text>
+          <g class="t-green nm" text-anchor="middle">
+            <text x="830" y="444">COMMIT + TICK</text><text x="985" y="444">GRADE</text><text x="1090" y="444">HYGIENE</text>
+          </g>
+          <circle class="s-green f-panel" cx="830" cy="470" r="6"/><circle class="s-green f-panel" cx="985" cy="470" r="6"/><circle class="s-green f-panel" cx="1090" cy="470" r="6"/>
+        </g>
+        <circle class="s-amber f-panel" cx="150" cy="470" r="6"/><circle class="s-amber f-panel" cx="370" cy="470" r="6"/>
+        <g style="filter:drop-shadow(0 0 3px rgba(255,107,94,.5))">
+          <path class="s-red dash" d="M610 508V570H150V478"/><path class="s-red" d="M145 485L150 478L155 485"/>
+          <text class="t-red nm" x="176" y="560">REFUSED: nothing ticked or committed. Back to dev.</text>
+        </g>
+
+        <!-- the two units -->
+        <g class="unit ua"><path class="s-cur f-panel" d="M0 -9L9 0L0 9L-9 0Z" stroke-width="1.8"/><rect class="f-panel" x="-17" y="15" width="34" height="16" stroke="none"/><text class="t-cur" y="27" text-anchor="middle">T1.1</text></g>
+        <g class="unit ub"><path class="s-cur f-panel" d="M0 -9L9 0L0 9L-9 0Z" stroke-width="1.8"/><rect class="f-panel" x="-17" y="15" width="34" height="16" stroke="none"/><text class="t-cur" y="27" text-anchor="middle">T1.2</text></g>
+
+        <!-- gate readout: the meaning in text, always present -->
+        <path class="mark1 s-green" d="M44 613L50 618L44 623"/>
+        <text class="t-green nm" x="56" y="622">T1.1</text><text class="t-green nm" x="104" y="622">PASS</text>
+        <text class="t" x="180" y="622">built, tests ran, nothing shrank: committed, then ticked</text>
+        <path class="mark2 s-red" d="M44 631L50 636L44 641"/>
+        <text class="t-red nm" x="56" y="640">T1.2</text><text class="t-red nm" x="104" y="640">REFUSED</text>
+        <text class="t" x="180" y="640">[close-unit] VERIFICATION SURFACE SHRANK - 'T1.2' is NOT closed. Nothing was ticked or committed.</text>
+      </svg>
+    </div>
+    <p class="hint">The diagram scrolls sideways. The same steps follow as text.</p>
+
+    <ol class="steps">
+      <li><code>/scaffold &lt;general|experience&gt;</code> lays down <code>CLAUDE.md</code>, <code>.mcp.json</code>, <code>docs/</code> and the design doc as <code>Status: DRAFT</code>. No stack is chosen yet.</li>
+      <li><code>/design</code> shapes the design: the stack first, then the security review, requirements, epics and contracts. No stories, no code.</li>
+      <li><code>/stories</code> expands the epics into stories in <code>docs/STORIES.md</code>, one story at a time.</li>
+      <li><code>/taskmap</code> is optional: it shards the stories into <code>docs/TASKS.md</code>, bite-sized tasks with their dependencies.</li>
+      <li>Lock the design. <code>/design</code> and <code>/proto</code> flip <code>Status:</code> between DRAFT and LOCKED on your confirmation.</li>
+      <li><code>/build [scope]</code> runs it. Per task: dev -&gt; qa -&gt; <code>close-unit</code>, which verifies the build, ticks and commits. Per story: grade -&gt; hygiene. <code>/spec</code> implements the locked design too, one task or story at a time.</li>
+      <li>You verify: run it and report back.</li>
+    </ol>
+
+    <div class="cols">
+      <div class="panel">
+        <h3>Draft / locked</h3>
+        <p class="ref" style="margin:8px 0 0"><span class="amber">DRAFT</span>: <code>/design</code> and <code>/proto</code> may edit the design. <code>/spec</code> will offer to lock first; never <code>/spec</code> a DRAFT design.<br><span class="cyan">LOCKED</span>: <code>/spec</code> and <code>/build</code> implement it and the doc is read-only. Only the design carries <code>Status:</code>; <code>STORIES.md</code> and <code>TASKS.md</code> stay editable.</p>
+      </div>
+      <div class="panel">
+        <h3>/proto: the co-design mode</h3>
+        <p class="ref" style="margin:8px 0 0">For a script, a one-file tool, a spike, or a change that fits in one sitting. You and the agent decide as you go, and each decision is written, dated, into the DRAFT design doc. It gives up the locked contract, the task map and the per-unit grade. A pass that changed code ends with <code>dad proto-check</code>.</p>
+      </div>
+      <div class="panel c">
+        <h3 class="cyan">/change: a locked design changes without unlocking</h3>
+        <p class="ref" style="margin:8px 0 0"><code>/change &lt;summary&gt;</code> writes a proposal under <code>docs/changes/</code>. <code>dad change-impact</code> validates it. <code>dad change-apply</code> is the owner's, run at a console: all or nothing, one commit. The design stays LOCKED throughout.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 04 NEW ====================== -->
+<section id="new" class="reveal" aria-labelledby="h-new">
+  <div class="wrap">
+    <h2 id="h-new"><span class="n">04</span>New in 0.64.0 <span class="sub">motion and feel are judged by a person</span></h2>
+    <p class="lead">The incident, measured on 2026-11-24: a three-way bake-off built the same photo CMS. The brief asked for photos "slightly blurred in the distance" on a background that rotates the stock. Plain Claude built continuous drift with speed tied to depth. Both DrDad runs built a near-static slideshow in fixed slots, and the person judged only the plain run's motion correct.</p>
+    <p class="note">Why the kit produced it: the feel had been pinned as a contract, so everything downstream built to the formula; testability pushed the scene toward the static; the review looked at single screenshots, and a still frame cannot show motion; and no human ever judged the feel. 0.64.0 ships four answers.</p>
+
+    <div class="diagram" id="mc-map" role="region" aria-label="dad motion-check illustration, scrolls sideways on a narrow screen" tabindex="0">
+      <svg viewBox="0 0 1100 318" role="img" aria-labelledby="mc-t mc-d">
+        <title id="mc-t">How dad motion-check reads a page</title>
+        <desc id="mc-d">One page load. Four frames are captured over time; a block sits further right in each one. Every pair of frames is scored by the share of changed pixels: 4.1927 percent, three times. The result is MOVING, exit 0. Two more frames are captured under reduced motion; the block does not move between them: 0 percent, stops.</desc>
+        <text class="t-cyan hd" x="50" y="24">ONE PAGE LOAD</text>
+        <text class="t-muted" x="1050" y="24" text-anchor="end">frames over time, then the same page under prefers-reduced-motion</text>
+        <g class="glow-c">
+          <path class="s-cyan draw" pathLength="1" d="M50 48H1050"/>
+          <path class="s-cyan" d="M120 42V54M292 42V54M464 42V54M636 42V54M808 42V54M980 42V54"/>
+          <path class="s-cyan dot" d="M120 54V88M292 54V88M464 54V88M636 54V88M808 54V88M980 54V88" opacity=".7"/>
+        </g>
+        <g class="t-muted" text-anchor="middle">
+          <text x="120" y="72" dx="34">0 ms</text><text x="292" y="72" dx="38">1300 ms</text><text x="464" y="72" dx="38">2800 ms</text><text x="636" y="72" dx="38">4500 ms</text>
+          <text class="t-cyan" x="808" y="72" dx="40">REDUCED</text><text class="t-cyan" x="980" y="72" dx="40">REDUCED</text>
+        </g>
+        <g class="head"><path class="s-amber f-panel" d="M50 40L58 48L50 56L42 48Z" stroke-width="1.8"/></g>
+
+        <g class="glow-a">
+          <rect class="fr s-amber" style="--d:.86s" x="50" y="90" width="140" height="79"/>
+          <rect class="fr s-amber" style="--d:2.96s" x="222" y="90" width="140" height="79"/>
+          <rect class="fr s-amber" style="--d:5.07s" x="394" y="90" width="140" height="79"/>
+          <rect class="fr s-amber" style="--d:7.18s" x="566" y="90" width="140" height="79"/>
+          <g class="s-amber" stroke-width="1.6">
+            <rect x="60" y="117" width="26" height="26"/><rect x="262" y="117" width="26" height="26"/><rect x="464" y="117" width="26" height="26"/><rect x="666" y="117" width="26" height="26"/>
+          </g>
+        </g>
+        <g class="glow-c">
+          <rect class="fr s-cyan dash" style="--d:9.28s" x="738" y="90" width="140" height="79"/>
+          <rect class="fr s-cyan dash" style="--d:11.39s" x="910" y="90" width="140" height="79"/>
+          <g class="s-cyan" stroke-width="1.6"><rect x="838" y="117" width="26" height="26"/><rect x="1010" y="117" width="26" height="26"/></g>
+        </g>
+        <g class="t-muted" text-anchor="middle">
+          <text x="120" y="187">frame-00.png</text><text x="292" y="187">frame-01.png</text><text x="464" y="187">frame-02.png</text><text x="636" y="187">frame-03.png</text>
+          <text x="808" y="187">frame-04-reduced.png</text><text x="980" y="187">frame-05-reduced.png</text>
+        </g>
+        <g class="s-dim"><path d="M120 198V206H292V198M292 206H464V198M464 206H636V198"/><path class="s-cyan" d="M808 198V206H980V198"/></g>
+        <g text-anchor="middle">
+          <text class="t" x="206" y="224">pair 1-2: 4.1927%</text><text class="t" x="378" y="224">pair 2-3: 4.1927%</text><text class="t" x="550" y="224">pair 3-4: 4.1927%</text>
+          <text class="t-cyan" x="894" y="224">reduced motion: 0% - stops</text>
+        </g>
+        <path class="s-dim" d="M50 244H1050" opacity=".6"/>
+        <text class="t-green" x="50" y="278" style="font-size:20px;font-weight:700;letter-spacing:.1em">RESULT: MOVING</text>
+        <text class="t-green nm" x="262" y="277">exit 0</text>
+        <text class="t-muted" x="50" y="300">minimum: 0.05% (default); 3 of 3 pairs reach it (2 needed)</text>
+        <text class="t-muted" x="1050" y="277" text-anchor="end">a page whose three pairs score 0%, 0%, 0% is STATIC:</text>
+        <text class="t-muted" x="1050" y="300" text-anchor="end">exit 1 where STYLE.md declares motion</text>
+      </svg>
+    </div>
+    <p class="hint">The illustration scrolls sideways.</p>
+    <p class="note">The scores shown are the kit's own fixture page <code>drift.html</code> as measured for the CHANGELOG (Edge 158). The capture times are the default schedule.</p>
+
+    <ul class="new">
+      <li class="panel">
+        <h3><span class="tag green">shipped</span> dad motion-check</h3>
+        <p>Loads a page once in a headless Edge or Chrome, captures frames over time from that single load, scores each pair by the share of changed pixels, and says MOVING or STATIC. It then emulates <code>prefers-reduced-motion: reduce</code> on the same page and reports <code>stops</code> or <code>still moves</code>.</p>
+        <p>It writes the frames, a <code>contact-sheet.png</code> and a <code>summary.json</code>. A single screenshot cannot show motion; this can.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">shipped</span> STYLE.md ## Motion: the owner chooses</h3>
+        <p>The motion of a UI is chosen by a person. <code>/design</code> proposes two or three motion directions alongside the palette and waits for the owner's pick, then writes the <code>## Motion</code> section of <code>docs/STYLE.md</code>.</p>
+        <p><code>/proto</code> records a dated motion decision there too, not in the design doc. <code>STYLE.md</code> stays editable while the design is LOCKED.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">shipped</span> Contracts pin behaviour, not feel</h3>
+        <p><code>dad doc-stats -Findings</code> reports <code>[feel]</code> for a contract that pins an animation parameter: a keyframes rule, an easing function, an animation or transition duration, a drift or offset formula. It is a WARN; it blocks no close and no lock.</p>
+        <p>architect-agent's rule: a contract pins what must hold - behaviour and invariants. Tunable values belong in <code>STYLE.md</code> under <code>## Motion</code>, unless the owner asks for exactly that.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">shipped</span> The [feel] tag and the FEEL GATE</h3>
+        <p>A task whose heading carries <code>[feel]</code> is accepted by how it looks and moves, so <code>dad close-unit</code> refuses to close it: a person has to look. <code>-SkipVerify</code> does not skip this gate.</p>
+        <p>It closes on the owner's sign-off, typed in a terminal: <code>-FeelReviewed</code> <code>-FeelNote "&lt;what I saw&gt;"</code>. Or the owner exempts the task with a reason in <code>grades\feel-exempt.txt</code>; a line with no reason exempts nothing.</p>
+      </li>
+    </ul>
+    <p class="next"><span class="tag">next - not in 0.64.0</span> Planned for 0.64.1 or later: the <code>/build</code> routing of a <code>[feel]</code> unit, taskmap tagging of <code>[feel]</code> tasks, the human-gates listing for <code>[feel]</code>, and <code>dad dashboard</code>.</p>
+  </div>
+</section>
+
+<!-- ====================== 05 CHEAT SHEET ====================== -->
+<section id="sheet" aria-labelledby="h-sheet">
+  <div class="wrap">
+    <h2 id="h-sheet"><span class="n">05</span>Cheat sheet <span class="sub">which command when</span></h2>
+    <p class="note">Commands that start with <code>/</code> are typed inside Claude Code. Commands that start with <code>dad</code> or end in <code>.cmd</code> are typed in a shell; <code>dad</code> with no arguments lists every subcommand. Angle brackets mark a value you supply; square brackets mark an optional part.</p>
+    <ul class="cs-nav" aria-label="Cheat sheet groups">
+      <li><a class="btn" href="#cs-start">Starting</a></li>
+      <li><a class="btn" href="#cs-design">Shaping the design</a></li>
+      <li><a class="btn" href="#cs-build">Building</a></li>
+      <li><a class="btn" href="#cs-state">Checking state</a></li>
+      <li><a class="btn" href="#cs-break">When something breaks</a></li>
+      <li><a class="btn" href="#cs-change">Changing a locked design</a></li>
+      <li><a class="btn" href="#cs-release">Releasing</a></li>
+      <li><a class="btn" href="#cs-ref">Reference</a></li>
+    </ul>
+
+    <div class="cs-group" id="cs-start">
+      <h3>Starting a project <small>install once, scaffold per project</small></h3>
+      <dl class="cs">
+        <div class="row"><dt><code>powershell <span class="nb">-ExecutionPolicy</span> Bypass <span class="nb">-File</span> .\install.ps1</code></dt><dd>Install the kit. No flag is the Cloud install. Add <code>-Hybrid</code> or <code>-Local</code> for the other modes; a no-flag re-run keeps an installed Local or Hybrid mode.</dd></div>
+        <div class="row"><dt><code>dad doctor</code></dt><dd>In a new shell: confirms the install and reports which mode is active. Prints the fix commands.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">new-project</span> general C:\src\myapp</code></dt><dd>Scaffold a project. The kind (<code>general</code> or <code>experience</code>) is required and comes first.</dd></div>
+        <div class="row"><dt><code>/scaffold &lt;kind&gt;</code></dt><dd>The same scaffold from inside Claude Code: <code>CLAUDE.md</code>, <code>.mcp.json</code>, <code>docs/</code> and the design doc as DRAFT. Stack-agnostic.</dd></div>
+        <div class="row"><dt><code>/document [area]</code></dt><dd>Brownfield: reverse-engineer an existing codebase into a design doc and stories, every claim cited to a real file. Run it before <code>/design</code> on a project the kit did not create.</dd></div>
+        <div class="row"><dt><code>/assess <span class="nb">[project-dir]</span> [top N]</code></dt><dd>A grounded assessment of an existing project: architecture, security, implementation and the top-N issues, each cited file:line.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">upgrade-project</span> [dir]</code></dt><dd>Retrofit an existing project to the current kit. Run it after kit updates.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">use-model</span> &lt;alias&gt;</code></dt><dd>Switch the model tier in any mode, then start a new Claude Code session. Aliases: <code>dev</code>, <code>coder</code>, <code>oss</code>, <code>fast</code>, <code>quality</code>, <code>gemma</code>.</dd></div>
+      </dl>
+    </div>
+
+    <div class="cs-group" id="cs-design">
+      <h3>Shaping the design <small>while Status: DRAFT</small></h3>
+      <dl class="cs">
+        <div class="row"><dt><code>/research [topic]</code></dt><dd>Optional and online: builds <code>docs/sources/</code> and the <code>SOURCES.md</code> ledger with provenance. Before <code>/design</code>, when the design needs evidence. You tier each source.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">source-tier</span> S12 primary</code></dt><dd>You set a source's tier (<code>primary</code> or <code>secondary</code>). It asks at the console; <code>-List</code> shows what still waits.</dd></div>
+        <div class="row"><dt><code>/design [topic]</code></dt><dd>Design-first: the stack first, then requirements, epics and contracts. No stories, no code. It offers to lock. <code>/design contracts</code> runs just the contracts step.</dd></div>
+        <div class="row"><dt><code>/stories [arg]</code></dt><dd>Manage <code>STORIES.md</code>: expand epics into stories, normalize and dedupe. <code>/stories migrate</code> lifts old in-doc stories out of the design doc.</dd></div>
+        <div class="row"><dt><code>/taskmap [story]</code></dt><dd>Optional: shard <code>STORIES.md</code> into a dependency-ordered task map, <code>docs/TASKS.md</code>. After <code>/stories</code>, before <code>/build</code> or <code>/spec</code>.</dd></div>
+        <div class="row"><dt><code>/proto [idea]</code></dt><dd>The small-job mode: build as you go, each decision written, dated, into the DRAFT design doc. A motion decision goes to <code>docs/STYLE.md</code> under <code>## Motion</code>.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">proto-check</span> <span class="nb">-Title</span> "&lt;topic&gt;"</code></dt><dd>The one check a <code>/proto</code> pass ends on: build, test, and on green a commit <code>proto: &lt;topic&gt;</code>. Red commits nothing.</dd></div>
+        <div class="row"><dt><code><span class="nb">source-stats.cmd</span> <span class="nb">-LockCheck</span></code></dt><dd>May the design be LOCKED? Fails while a cited source is unknown, unstamped or missing from the ledger. <code>/design</code> runs it before it offers LOCKED.</dd></div>
+        <div class="row"><dt><code>/diagram [focus]</code></dt><dd>A Mermaid architecture view of the design doc, written to <code>docs/ARCHITECTURE.md</code>. Offline.</dd></div>
+      </dl>
+    </div>
+
+    <div class="cs-group" id="cs-build">
+      <h3>Building <small>once Status: LOCKED</small></h3>
+      <dl class="cs">
+        <div class="row"><dt><code>/build [scope]</code></dt><dd>Hands-off build and test. Per task: dev -&gt; qa -&gt; <code>close-unit</code>. Per story: grade -&gt; hygiene. Gated on the design being LOCKED.</dd></div>
+        <div class="row"><dt><code>/spec [item]</code></dt><dd>Implement the LOCKED design faithfully, one task or story. Gaps become questions.</dd></div>
+        <div class="row"><dt><code>dad watch</code></dt><dd>In a second terminal during a long pass: alerts when nothing has been written for 3 minutes - the signature of a spiralling sub-agent.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">close-unit</span> <span class="nb">-Id</span> T1.1 <span class="nb">-Title</span> "short title"</code></dt><dd>The only closer. It builds, runs the tests, confirms they ran, commits, and ticks the task. A non-zero exit means not closed.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">close-unit</span> <span class="nb">-Id</span> &lt;id&gt; <span class="nb">-Title</span> "&lt;short title&gt;" <span class="nb">-FeelReviewed</span> <span class="nb">-FeelNote</span> "&lt;what I saw&gt;"</code></dt><dd><span class="v">0.64.0</span> The sign-off that closes a <code>[feel]</code> task. The owner types it in a terminal; it refuses any input that is not a console.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">motion-check</span> <span class="nb">&lt;url-or-file.html&gt;</span> <span class="nb">-ProjectDir</span> &lt;project&gt;</code></dt><dd><span class="v">0.64.0</span> Does the page move? Frames over time from one load, MOVING or STATIC, a contact sheet, and a reduced-motion check. Needs Edge or Chrome. Do not run two at once.</dd></div>
+        <div class="row"><dt><code>/tidy [scope]</code></dt><dd>hygiene-agent: lint and format, project-file and dependency integrity, re-build.</dd></div>
+        <div class="row"><dt><code>/grade [unit id]</code></dt><dd>Grade one completed unit into <code>grades/&lt;id&gt;_GRADE.md</code>. With no id it lists DONE units that have no card.</dd></div>
+        <div class="row"><dt><code>/retro [apply]</code></dt><dd>After several stories close: read the grade trends and propose convention changes; they are applied on your approval.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">archive-tasks</span> <span class="nb">-AllDone</span></code></dt><dd>Move the bodies of closed stories' tasks out of <code>TASKS.md</code>; headings and counts stay. Add <code>-DryRun</code> first to see what would move.</dd></div>
+      </dl>
+    </div>
+
+    <div class="cs-group" id="cs-state">
+      <h3>Checking state <small>computed, not narrated; read-only unless noted</small></h3>
+      <dl class="cs">
+        <div class="row"><dt><code>dad <span class="nb">doc-stats</span></code></dt><dd>The real counts. Never estimate these.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">doc-stats</span> <span class="nb">-Findings</span></code></dt><dd>Computed state findings. They include a <code>[change]</code> line for a change proposal or follow-up that needs attention, and <code>[feel]</code> for a contract that pins an animation parameter.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">doc-stats</span> <span class="nb">-HumanGates</span></code></dt><dd>Every open task only a human can do, as one checklist, with the human-gate WIP limit.</dd></div>
+        <div class="row"><dt><code>/audit status</code></dt><dd>Refresh <code>docs/STATUS.md</code>, the derived dashboard: done, next ready, blockers. Read it first when resuming work; never hand-edit it.</dd></div>
+        <div class="row"><dt><code>/audit</code></dt><dd>Cross-document audit of design, stories, tasks and grade cards, with findings routed to their owner agents. After a <code>/build</code> scope, or a messy session.</dd></div>
+        <div class="row"><dt><code><span class="nb">dad-doctor.cmd</span> <span class="nb">-ProjectDir</span> &lt;path&gt;</code></dt><dd>Readiness check including one project's wiring. Tells you when a project has fallen behind the kit.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">gates-smoke</span></code></dt><dd>Prove the gates fire: provokes three gates and reports INTERCEPTED, SILENT-FAIL or SKIP for each.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">gates-log</span> <span class="nb">-Query</span> <span class="nb">[-Gate</span> g] <span class="nb">[-Decision</span> block] <span class="nb">[-Last</span> n] <span class="nb">[-Count]</span></code></dt><dd>Read the gate-decision log, <code>grades\gates-log.jsonl</code>.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">run-summary</span> <span class="nb">[-SinceCommit</span> r] <span class="nb">[-StartTime</span> t]</code></dt><dd>What a run cost: wall-clock, files, findings, gate hits, tokens - each figure with its source.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">docs-find</span> "question"</code></dt><dd>Search the indexed corpus from the shell. Falls back to a literal scan if Ollama is down.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">grade-trends</span></code></dt><dd>Grade direction over time, and suggestions that recur across grade cards.</dd></div>
+        <div class="row"><dt><code>/mcp</code></dt><dd>Inside Claude Code: check that <code>local-tools</code> is connected, and list its tools.</dd></div>
+      </dl>
+    </div>
+
+    <div class="cs-group" id="cs-break">
+      <h3>When something breaks <small>recovering</small></h3>
+      <dl class="cs">
+        <div class="row"><dt><code>/audit recover &lt;file&gt;</code></dt><dd>Git triage for a mangled file. Restore it from git; never hand-reconstruct a broken file from memory.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">recover-lost</span></code></dt><dd>What did a rewrite drop? It tells MOVED from LOST. Add <code>-Restore</code> to put the vanished units back while keeping what the change added.</dd></div>
+        <div class="row"><dt><code>dad ratchet</code></dt><dd>Has the verification surface shrunk?</dd></div>
+        <div class="row"><dt><code><span class="nb">-AcceptShrink</span> <span class="nb">-Reason</span> "&lt;who approved it, when, why&gt;"</code></dt><dd>On <code>close-unit</code>, records a deliberate removal. It is the human's decision; the flag without a reason is refused.</dd></div>
+        <div class="row"><dt><code><span class="nb">dad-guard.cmd</span> <span class="nb">-Check</span></code></dt><dd>Stop guard: would a turn be blocked for unverified code? <code>dad-guard.cmd -Ack</code> accepts it anyway.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">free-locks</span></code></dt><dd>Clear a build lock that a left-over app process holds (MSB3026).</dd></div>
+        <div class="row"><dt><code>dad tidy</code></dt><dd>List project-root junk and the <code>_tmp\</code> scratch folder. <code>dad tidy -Fix</code> clears them.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">scan-secrets</span></code></dt><dd>Credential scan. It is also installed as each project's pre-commit hook; if it blocks a commit, fix the file.</dd></div>
+        <div class="row"><dt><code>install.cmd</code></dt><dd>Re-install the kit globally. Re-run it after the kit's commands, agents or server change.</dd></div>
+        <div class="row"><dt><code>reindex.cmd &lt;docsDir&gt;</code></dt><dd>Rebuild a project's search index from the command line.</dd></div>
+      </dl>
+    </div>
+
+    <div class="cs-group" id="cs-change">
+      <h3>Changing a locked design <small>the design stays LOCKED</small></h3>
+      <dl class="cs">
+        <div class="row"><dt><code>/change &lt;summary&gt;</code></dt><dd>Writes a proposal, <code>docs/changes/&lt;name&gt;/proposal.md</code>, and nothing else. Use it when a requirement or contract of the LOCKED design must change.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">change-impact</span> &lt;name&gt;</code></dt><dd>Validates the proposal and writes its <code>Base:</code> lines and its Impact block.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">change-apply</span> &lt;name&gt;</code></dt><dd>The owner's, at a console: applies the proposal, re-locks, archives it, one commit - all or nothing. An agent cannot run it and no flag skips the question.</dd></div>
+        <div class="row"><dt><code>/change <span class="nb">follow-up</span> &lt;name&gt;</code></dt><dd>After the apply: decides each DONE story to review (a rework task, or no rework and why) and each added id's story, in one commit.</dd></div>
+      </dl>
+    </div>
+
+    <div class="cs-group" id="cs-release">
+      <h3>Releasing <small>the kit itself; the full runbook is docs/PUBLISHING.md</small></h3>
+      <dl class="cs">
+        <div class="row"><dt><code><span class="nb">test-kit.cmd</span></code></dt><dd>The full suite, the validation gate. It must print <code>0 failed</code>. <code>test-kit.cmd -Only &lt;regex&gt;</code> runs just the cases whose name matches.</dd></div>
+        <div class="row"><dt><code>git add <span class="nb">-A</span> &amp;&amp; git commit <span class="nb">-m</span> "release: v&lt;x.y.z&gt;"</code></dt><dd>After the release replaces <code>in progress</code> with the date in the CHANGELOG's top entry. <code>VERSION</code> is the single source of truth and the top entry must match it.</dd></div>
+        <div class="row"><dt><code>git tag <span class="nb">-a</span> v&lt;x.y.z&gt; <span class="nb">-m</span> "DrDad v&lt;x.y.z&gt;"</code></dt><dd>Tag the release.</dd></div>
+        <div class="row"><dt><code>git push <span class="nb">-u</span> origin main <span class="nb">--tags</span></code></dt><dd>CI runs <code>test-kit.ps1</code> on Windows.</dd></div>
+        <div class="row"><dt><code><span class="nb">package-kit.cmd</span> <span class="nb">-OutDir</span> &lt;dir&gt;</code></dt><dd>Builds <code>DrDad-v&lt;x.y.z&gt;.zip</code> for the GitHub release. It leaves out build output, the RAG index and <code>.git</code>, and refuses to ship when <code>scan-secrets</code> finds anything.</dd></div>
+      </dl>
+    </div>
+
+    <div class="cs-group" id="cs-ref">
+      <h3>Reference <small>the rules the commands enforce</small></h3>
+      <div class="cols">
+        <div class="panel ref">
+          <h4 class="amber up">The pipeline</h4>
+          <ul>
+            <li><code>/scaffold</code> -&gt; <code>/design</code> -&gt; <code>/stories</code> -&gt; (optional) <code>/taskmap</code> -&gt; lock DESIGN -&gt; <code>/spec</code> or <code>/build</code>.</li>
+            <li><code>/research</code> is optional, before <code>/design</code>, and needs the internet.</li>
+            <li><code>/proto</code> is the lightweight alternative to <code>/design</code> + <code>/stories</code>.</li>
+          </ul>
+        </div>
+        <div class="panel ref">
+          <h4 class="amber up">Task tags the gates read</h4>
+          <ul>
+            <li><code>[e2e]</code> - every story gets exactly one task whose acceptance runs the real entry point.</li>
+            <li><code>[human]</code> - a task only a human can do: a live smoke test, a hardware check, a decision.</li>
+            <li><code>[feel]</code> - <span class="v">0.64.0</span> accepted by how it looks and moves; closes only on the owner's sign-off.</li>
+          </ul>
+        </div>
+        <div class="panel ref">
+          <h4 class="amber up">motion-check exit codes</h4>
+          <ul>
+            <li><code>0</code> MOVING, or STATIC while <code>STYLE.md</code> declares no motion.</li>
+            <li><code>1</code> STATIC and <code>STYLE.md</code> declares motion.</li>
+            <li><code>2</code> a bad call. <code>3</code> no browser found. <code>4</code> any other failure.</li>
+            <li>Exit 3 and 4 mean UNVERIFIED and are never a pass.</li>
+          </ul>
+        </div>
+        <div class="panel ref">
+          <h4 class="amber up">Backend modes</h4>
+          <ul>
+            <li>Cloud - the default: <code>install.ps1</code> with no flag.</li>
+            <li>Hybrid - <code>install.ps1 -Hybrid</code>: the cloud loop plus the <code>local_generate</code> tool on your GPU.</li>
+            <li>Local - <code>install.ps1 -Local</code>: the loop runs on Ollama on this machine. A resilience mode.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Sources for everything on this page: <a href="../README.md">README.md</a>, <a href="../CHEATSHEET.md">CHEATSHEET.md</a>, <a href="../docs/GUIDE.md">docs/GUIDE.md</a> and <a href="../CHANGELOG.md">CHANGELOG.md</a> in this repository. Those files are the truth; this page is a summary of them for version 0.64.0.</p>
+    <p>This page is outside the kit's design contract: it is not installed and is not a kit feature. It makes no network requests. It was checked with the kit's own <code>dad motion-check</code>: MOVING, and still under reduced motion. Repository: <a href="https://github.com/ov-1-kenobi/DrDad">github.com/ov-1-kenobi/DrDad</a>. MIT licensed.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var toggle = document.getElementById('motion-toggle');
+  var finishers = [];          // functions that jump a JS-driven effect to its finished state
+  var clock = null;
+
+  function motionOK() { return !mq.matches && !root.classList.contains('motion-off'); }
+  function finishAll() { finishers.forEach(function (f) { f(); }); }
+
+  /* ---- readouts that tick (count up once, then stand) ---- */
+  function tickUp(el) {
+    var to = parseInt(el.getAttribute('data-to'), 10), t0 = null, done = false;
+    el.style.minWidth = String(to).length + 'ch';
+    function end() { done = true; el.textContent = String(to); }
+    finishers.push(end);
+    function step(ts) {
+      if (done) { return; }
+      if (t0 === null) { t0 = ts; }
+      var k = Math.min(1, (ts - t0) / 1300);
+      el.textContent = String(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) { window.requestAnimationFrame(step); } else { end(); }
+    }
+    el.textContent = '0';
+    window.requestAnimationFrame(step);
+  }
+
+  /* ---- the typed gate log (the text stays in the page; typing only reveals it) ---- */
+  function typeLog(term) {
+    var lines = Array.prototype.slice.call(term.querySelectorAll('.ln'));
+    var timer = null, done = false;
+    var parts = lines.map(function (ln) {
+      var ty = document.createElement('span'), un = document.createElement('span');
+      ty.className = 'ty'; un.className = 'un';
+      while (ln.firstChild) { un.appendChild(ln.firstChild); }
+      ln.appendChild(ty); ln.appendChild(un);
+      return { ln: ln, ty: ty, un: un };
+    });
+    function showAll(p) { while (p.un.firstChild) { p.ty.appendChild(p.un.firstChild); } }
+    function end() {
+      done = true; window.clearTimeout(timer);
+      parts.forEach(function (p) { showAll(p); p.ln.classList.remove('cur'); });
+    }
+    finishers.push(end);
+    function run(i) {
+      if (done) { return; }
+      if (i >= parts.length) { end(); return; }
+      var p = parts[i];
+      p.ln.classList.add('cur');
+      if (!p.ln.classList.contains('cmd')) {            // output lines appear at once
+        showAll(p); p.ln.classList.remove('cur');
+        timer = window.setTimeout(function () { run(i + 1); }, 1500);
+        return;
+      }
+      var node = p.un.firstChild;                        // a command is a single text node
+      var text = node ? node.nodeValue : '', n = 0;
+      var tyNode = document.createTextNode('');
+      p.ty.appendChild(tyNode);
+      (function key() {
+        if (done) { return; }
+        n += 1;
+        tyNode.nodeValue = text.slice(0, n);
+        if (node) { node.nodeValue = text.slice(n); }
+        if (n < text.length) { timer = window.setTimeout(key, 45); }
+        else { p.ln.classList.remove('cur'); timer = window.setTimeout(function () { run(i + 1); }, 600); }
+      }());
+    }
+    timer = window.setTimeout(function () { run(0); }, 500);
+  }
+
+  /* ---- the scope's clock and bearing (decorative) ---- */
+  function startClock() {
+    var t = document.getElementById('hud-t'), b = document.getElementById('hud-b');
+    if (!t || !b || clock) { return; }
+    var s = 0;
+    function pad(n, w) { n = String(n); while (n.length < w) { n = '0' + n; } return n; }
+    clock = window.setInterval(function () {
+      s += 1;
+      t.textContent = 'T+ ' + pad(Math.floor(s / 60) % 100, 2) + ':' + pad(s % 60, 2);
+      b.textContent = 'BRG ' + pad(Math.round((s % 28) / 28 * 360) % 360, 3);
+    }, 1000);
+  }
+  function stopClock() { if (clock) { window.clearInterval(clock); clock = null; } }
+
+  /* ---- reveal on scroll: a section draws its line work; a readout or the gate log starts when IT is in view ---- */
+  function reveal(sec) {
+    if (sec.classList.contains('in')) { return; }
+    sec.classList.add('in');
+  }
+  function once(el) {
+    if (!motionOK()) { return; }
+    if (el.hasAttribute('data-type')) { typeLog(el); } else { tickUp(el); }
+  }
+  var secs = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { reveal(e.target); io.unobserve(e.target); } });
+    }, { threshold: 0.08 });
+    secs.forEach(function (s) { io.observe(s); });
+    var io2 = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { io2.unobserve(e.target); once(e.target); } });
+    }, { threshold: 0.35 });
+    Array.prototype.forEach.call(document.querySelectorAll('.tick, [data-type]'), function (el) { io2.observe(el); });
+  } else { secs.forEach(reveal); }
+  window.addEventListener('beforeprint', function () { finishAll(); secs.forEach(function (s) { s.classList.add('in'); }); });
+
+  /* ---- the MOTION button and the system setting ---- */
+  function sync() {
+    var off = !motionOK();
+    if (off) { finishAll(); stopClock(); } else { startClock(); }
+    if (!toggle) { return; }
+    if (mq.matches) { toggle.textContent = 'Motion: off (system)'; toggle.disabled = true; toggle.setAttribute('aria-pressed', 'true'); }
+    else { toggle.disabled = false; toggle.textContent = off ? 'Motion: off' : 'Motion: on'; toggle.setAttribute('aria-pressed', off ? 'true' : 'false'); }
+  }
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.addEventListener('click', function () {
+      root.classList.toggle('motion-off');
+      try { window.localStorage.setItem('drdad-site-motion', root.classList.contains('motion-off') ? 'off' : 'on'); } catch (e) { /* storage is optional */ }
+      sync();
+    });
+  }
+  try { if (window.localStorage.getItem('drdad-site-motion') === 'off') { root.classList.add('motion-off'); } } catch (e) { /* storage is optional */ }
+  if (mq.addEventListener) { mq.addEventListener('change', sync); } else if (mq.addListener) { mq.addListener(sync); }
+  sync();
+
+  /* ---- copy buttons (added by script, so no dead buttons without it) ---- */
+  function copyText(code, btn) {
+    var text = code.textContent, label = 'Copy command: ' + text;
+    function say(word, spoken, cls) {
+      btn.textContent = word; btn.setAttribute('aria-label', spoken);
+      if (cls) { btn.classList.add(cls); }
+      window.setTimeout(function () { btn.textContent = 'COPY'; btn.classList.remove('done'); btn.setAttribute('aria-label', label); }, 1800);
+    }
+    function ok() { say('COPIED', 'Copied', 'done'); }
+    function selectIt() {                      // the browser refused both ways: leave the command selected
+      try { window.getSelection().selectAllChildren(code); } catch (e) { /* nothing more to try */ }
+      say('SELECTED', 'Not copied. The command is selected: copy it with the keyboard.', '');
+    }
+    function fallback() {
+      var ta = document.createElement('textarea'), done = false;
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-200px';
+      document.body.appendChild(ta); ta.select();
+      try { done = document.execCommand('copy'); } catch (e) { done = false; }
+      document.body.removeChild(ta); btn.focus();
+      if (done) { ok(); } else { selectIt(); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(ok, fallback); }
+    else { fallback(); }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('dl.cs dt'), function (dt) {
+    var code = dt.querySelector('code');
+    if (!code) { return; }
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'copy'; btn.textContent = 'COPY';
+    btn.setAttribute('aria-label', 'Copy command: ' + code.textContent);
+    btn.setAttribute('aria-live', 'polite');
+    btn.addEventListener('click', function () { copyText(code, btn); });
+    dt.appendChild(btn);
+  });
+}());
+</script>
+</body>
+</html>

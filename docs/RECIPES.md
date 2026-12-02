@@ -187,6 +187,13 @@
 - **Gotcha:** `-ceq` is case-sensitive but still compares by CULTURE: `([string][char]0xFEFF + 'T2.1') -ceq 'T2.1'` is True in PowerShell 5.1, and an `[ordered]@{}` map finds the key either way, so a seed that kept the BOM in the id passed the case until the comparison was ordinal. Print the length in the message - the stray character does not show in the console.
 - **Verified:** 2026-12-02, Fable 5.2 (T63.1 qa: the seed `BOM kept in feel-exempt` passed with `-ceq` and fails with `CompareOrdinal`)
 
+### Test a console-only script and its function seam from a suite case (input not a console; an EMPTY argument; `exit` in a dot-sourced script)
+- **Command:** refusal: `$o = ('y' | & powershell -NoProfile -ExecutionPolicy Bypass -File <script.ps1> <args> 2>&1 | Out-String)`, then `$LASTEXITCODE`. Yes path: `& powershell -NoProfile -ExecutionPolicy Bypass -Command ". '<script.ps1>' <args>; <Invoke-TheOneFunction>"` in a CHILD process. An empty string as an argument: pass `'""'` (the two quote characters), not `""`.
+- **Does:** the pipe makes `[Console]::IsInputRedirected` true in the child whatever the suite was started from, so the console refusal (exit 3) is the same at the owner's terminal and under an agent; the dot-source defines the script's functions without running its body, and the function's own `exit <code>` becomes the child's exit code.
+- **When:** a case on `source-tier`, `change-apply` or `close-unit -FeelReviewed`, or any script that asks `[Console]::IsInputRedirected` before it writes.
+- **Gotcha:** (1) WITHOUT the pipe a child started from a real terminal HAS a console - a case that leaves the pipe out passes under an agent and runs the yes path at the owner's desk. (2) PowerShell 5.1 DROPS a bare `""` on the way to a native command: `-FeelNote ""` arrives as `-FeelNote` with no value and PowerShell's own binder answers (`Missing an argument for parameter`, exit 1) - the script's check never ran. (3) `exit <n>` in a DOT-SOURCED script ends only that script: the `-Command` line goes on to its next statement. A body that runs on dot-sourcing and "refuses with exit 3" therefore does not stop the seam call that follows - guard the body with `if ($MyInvocation.InvocationName -eq '.') { return }` and assert in the case that the seam's output does not hold the refusal.
+- **Verified:** 2026-12-02, Fable 5.2 (T63.2: `S63 AC3`, `S63 AC4`, `S63 AC13 (seam)`; the seed without the guard passed the seam case until its output was asserted)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |

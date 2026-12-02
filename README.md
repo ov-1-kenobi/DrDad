@@ -122,7 +122,7 @@ together, and each item names its evidence.
   and `STATUS.md` is derived from it. `close-unit` is the only closer: it builds, runs the tests, confirms they
   ran, and commits. When a story rolls up to DONE it stamps the story heading in `docs/STORIES.md` with
   `closed:close-unit`, and when they apply it adds commit trailers (`UX-reviewed:`, `Playtested:`,
-  `Shrink-accepted:`). The stamp is only text, so the status guard (`dad-status-guard.ps1`) does not rely
+  `Feel-reviewed:`, `Shrink-accepted:`). The stamp is only text, so the status guard (`dad-status-guard.ps1`) does not rely
   on it: where the project's pre-commit hook is installed, the hook runs the guard after the secret scan and
   a commit that marks a story DONE outside `close-unit` is refused,
   and `close-unit` itself refuses a close while such a marker sits in the working tree, unless that close is

@@ -1,0 +1,78 @@
+# site/ - the DrDad what / why / how page and cheat sheet
+
+One static page, `index.html`: what the kit is, why its gates exist, how the workflow runs, what 0.64.0
+adds, and a cheat sheet of which command to use when. It is meant for a newcomer to open once and for a
+user to keep open.
+
+## Status: OUTSIDE the design contract
+
+This folder is not a kit feature. It is not installed by `install.cmd`, no requirement or contract in
+`docs/DESIGN.md` describes it, and it has no story or task. Nothing in the kit reads it.
+
+Two consequences:
+
+- The page is written by hand from `README.md`, `CHEATSHEET.md`, `docs/GUIDE.md`, `CLAUDE.md` and
+  `CHANGELOG.md` as they stood at 0.64.0. Those files are the truth. When they change, this page does not
+  follow by itself - update it by hand, or delete it.
+- No suite case holds its content. The suite's general sweeps read this README like any other kit markdown
+  (ASCII-only text, line endings, script names that must exist) and read `index.html` only for the
+  previous product name. Keep both files ASCII with LF line endings anyway.
+
+## How to open it
+
+Open `site/index.html` in a browser, straight from the folder. It is one file with inline CSS, SVG and
+JavaScript. It needs no server and makes no network request; the only links that leave the page are plain
+links to the repository and to the source documents beside it.
+
+## The direction (the owner's choice, 2026-12-02)
+
+- Look: a computer-terminal page drawn like a vector display - a near-black screen, thin glowing line work
+  in amber, green for PASS, red for REFUSED, cyan for schematics, a faint scanline texture, upper-case
+  monospace labels. Every graphic is inline SVG. No raster image, no icon font, no web font.
+- Motion: dynamic SVG animation - line work that draws itself, units that travel the pipeline, a gate scan
+  with a bracket lock-on, a typed gate log, readouts that tick, a rotating wireframe, a drifting grid.
+- Reduced motion: with `prefers-reduced-motion: reduce`, or with the MOTION button off, every animation
+  stops and every diagram is shown complete. With JavaScript disabled no content is hidden.
+- Print: black on white, no glow, the diagrams drawn, the cheat sheet in two columns.
+
+The look and the motion were chosen by the owner. Whether they are right is the owner's judgement, not a
+check's.
+
+## How it was verified (2026-12-02, Edge 158)
+
+The kit's own tool, from the repository root:
+
+```
+dad motion-check site/index.html -ProjectDir .
+```
+
+Result of the last run: exit 0, `RESULT: MOVING`; pair scores 5.5307%, 5.4104% and 2.6811% against the
+default minimum of 0.05% (3 of 3 pairs reach it, 2 needed); `reduced motion: 0% - stops (the page saw the
+emulation: yes)`. The scores differ a little from run to run. The frames and the contact sheet are written
+under `_tmp\motion-check\`, which is not committed.
+
+The same tool on the page scrolled to a diagram (`file:///<path>/site/index.html#how-map`, with
+`-Frames 8 -IntervalMs 3000` to cover the 24 second loop) reported MOVING on 7 of 7 pairs and reduced
+motion `stops`.
+
+Also checked in a headless Edge: no horizontal page scroll at 360, 390, 768 and 1280 px; the page with
+scripts disabled; the page with the print stylesheet. The only request the page makes is for itself.
+
+What no tool checked: whether it looks right. That needs a person.
+
+## If this becomes a kit feature (a later /change)
+
+Today the page is a one-off. Making it part of the kit is a change to the LOCKED design and goes through
+`/change`. A proposal would have to pin:
+
+- **The requirement.** Every project gets a generated what / why / how page with a cheat sheet - who
+  generates it, when, and where it is written.
+- **Where its content comes from.** The project's own documents (its README and guide, or its design doc,
+  stories and task map) - named exactly, so the page cannot state something the documents do not.
+- **The motion rules.** The page follows the project's `docs/STYLE.md` `## Motion` section; reduced motion
+  shows everything complete and still; `dad motion-check` is its check, with the exit code that counts as a
+  pass.
+- **Who chooses the look.** The look and the motion stay the owner's choice per project. A contract pins
+  what must hold (self-contained, accessible, printable), not the feel.
+- **What stays out.** No network request, no installed asset, no second server, nothing copied into
+  `%USERPROFILE%\.claude\`.

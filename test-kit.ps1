@@ -1104,8 +1104,10 @@ Test-Case "line endings are consistent per file (LF, CRLF for batch)" {
   # .claude\ excluded: it is gitignored runtime state (e.g. .dad-ratchet.json), not source - this kit
   # dogfoods itself as a project, so close-unit/ratchet write there against the kit's own repo root.
   # Scanning it made this a "does a runtime artifact happen to be LF" check, not a source-hygiene one.
+  # _tmp\ excluded for the same reason (T63.2), as Get-KitFiles excludes it: gitignored scratch, not source -
+  # dad motion-check writes _tmp\motion-check\<stamp>\summary.json with CRLF by design.
   $files = Get-ChildItem $kit -Recurse -File -Include *.ps1,*.cmd,*.md,*.json,*.cs |
-           Where-Object { $_.FullName -notmatch '\\(_tempReference|bin|obj|\.git|\.claude|node_modules|examples)\\' }
+           Where-Object { $_.FullName -notmatch '\\(_tempReference|bin|obj|\.git|\.claude|node_modules|examples|_tmp)\\' }
   foreach ($f in $files) {
     $t = [System.IO.File]::ReadAllText($f.FullName)
     $crlf = ([regex]::Matches($t, "`r`n")).Count
@@ -1150,6 +1152,60 @@ Test-Case "kit text is ASCII-only" {
     $bad = ([System.IO.File]::ReadAllBytes($f.FullName) | Where-Object { $_ -gt 127 }).Count
     Assert ($bad -eq 0) "$($f.Name) has $bad non-ASCII byte(s)"
   }
+}
+
+# T63.2: _tmp\ is the kit's gitignored scratch folder, and tools of the kit write there by design - dad
+# motion-check leaves _tmp\motion-check\<stamp>\summary.json with CRLF, a headless browser leaves its profile.
+# The static scans walk the kit tree; one that reads _tmp\ turns the Fast test red, and close-unit then refuses
+# every task close of the kit for a file that is not kit text (seen 2026-12-02 on the line-ending case).
+# Held on a COPY of the kit - nothing is planted in this tree - by running the copy's own suite: the scans
+# pass with five such files under the copy's _tmp\, and (the control) two of them fail the moment the same
+# files stand beside the copy's scripts.
+Test-Case "T63.2: files under the kit's own _tmp\ scratch folder do not fail the static scans - a CRLF json, a non-ASCII markdown file, a json and a script that do not parse (on a COPY of the kit, with a control outside _tmp\)" {
+  $scans = @('all .ps1 parse', 'no multi-line if-EXPRESSION assignments (they parse, then fail at runtime)',
+             'no variable is READ that this file never assigns (the silent-nothing bug)', 'config JSON parses',
+             'kit text is ASCII-only', 'line endings are consistent per file (LF, CRLF for batch)')
+  $only = 'all \.ps1 parse|if-EXPRESSION|variable is READ|config JSON parses|kit text is ASCII-only|line endings are consistent per file'
+  $sb = New-Sandbox
+  try {
+    $k2 = Join-Path $sb "kit"; New-Item -ItemType Directory -Force $k2 | Out-Null
+    Get-ChildItem -LiteralPath $kit -File | Copy-Item -Destination $k2
+    Copy-Item -LiteralPath (Join-Path $kit "global") -Destination (Join-Path $k2 "global") -Recurse
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $crlfJson = "{`r`n  `"result`": `"MOVING`"`r`n}`r`n"
+    $nonAscii = [byte[]](0x63, 0x61, 0x66, 0xC3, 0xA9, 0x20, 0xE2, 0x80, 0x94, 0x0A)       # 'caf', e acute, space, em dash, LF
+    $plant = {
+      param([string]$dir)
+      New-Item -ItemType Directory -Force $dir | Out-Null
+      [System.IO.File]::WriteAllText((Join-Path $dir "summary.json"), $crlfJson, $enc)
+      [System.IO.File]::WriteAllBytes((Join-Path $dir "notes.md"), $nonAscii)
+    }
+    $runScans = {
+      param([string]$pattern)
+      $o = (& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $k2 "test-kit.ps1") -SkipBuild -Only $pattern 2>&1 | Out-String)
+      return [pscustomobject]@{ Out = $o; Code = $LASTEXITCODE }
+    }
+    # under _tmp\, where motion-check and a browser profile put them
+    & $plant (Join-Path $k2 "_tmp\motion-check\20261202-101500")
+    New-Item -ItemType Directory -Force (Join-Path $k2 "_tmp\site-shots\profile") | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $k2 "_tmp\site-shots\profile\Local State.json"), "{ `"a`": [1, `n", $enc)
+    # a script that does not parse, with MIXED line ends, an if-expression across lines and a variable never assigned
+    [System.IO.File]::WriteAllText((Join-Path $k2 "_tmp\scratch.ps1"), "`$x = if (`$never) { 1 }`r`nelse { 2 }`nfunction {`n", $enc)
+    # and one that DOES parse and reads a variable it never assigns (the analyser of that scan skips a file that does not parse)
+    [System.IO.File]::WriteAllText((Join-Path $k2 "_tmp\probe.ps1"), "Get-ChildItem `$neverAssignedHere`n", $enc)
+    $r = & $runScans $only
+    Assert ($r.Code -eq 0) "with five scratch files under _tmp\ the copy's static scans exit $($r.Code), expected 0:`n$($r.Out)"
+    Assert ($r.Out -match "(?m)^-Only '.*': ran $($scans.Count) of \d+ case\(s\)") "the copy's run did not select exactly the $($scans.Count) static scans - the pattern or a case name changed:`n$($r.Out)"
+    foreach ($name in $scans) {
+      Assert ($r.Out -match ('(?m)^\s*PASS\s+' + [regex]::Escape($name) + '\s*$')) "the static scan '$name' is not on a PASS line with files under _tmp\:`n$($r.Out)"
+    }
+    # the control: the same two files BESIDE the scripts are reported - the copy's scans do read such files
+    & $plant $k2
+    $c = & $runScans 'kit text is ASCII-only|line endings are consistent per file'
+    Assert ($c.Code -eq 1) "the control (the same files outside _tmp\): the copy's scans exit $($c.Code), expected 1:`n$($c.Out)"
+    Assert ($c.Out -match '(?m)^\s*FAIL\s+kit text is ASCII-only\b' -and $c.Out -match 'notes\.md has \d+ non-ASCII byte') "the control: the ASCII scan did not report notes.md outside _tmp\:`n$($c.Out)"
+    Assert ($c.Out -match '(?m)^\s*FAIL\s+line endings are consistent per file\b' -and $c.Out -match 'summary\.json is CRLF but should be LF') "the control: the line-ending scan did not report summary.json outside _tmp\:`n$($c.Out)"
+  } finally { Remove-Sandbox $sb }
 }
 
 Test-Case "python helpers compile" {
@@ -19926,6 +19982,360 @@ Test-Case "S63: close-unit without feel-lib.ps1 beside it closes nothing - an in
       Assert ($x.Out -match 'feel-lib\.ps1') "$label - the output does not name the missing feel-lib.ps1:`n$($x.Out)"
       Assert-FeelUnchanged $s0 $p $label
     }
+  } finally { Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- S63, T63.2: the sign-off (-FeelReviewed -FeelNote)
+# The close as Invoke-Cu runs it, with 'y' piped in: the input of the child is then NOT a console, whatever
+# the suite itself was started from. Every case that gives -FeelReviewed uses this (or the pipe in front of
+# dad.cmd) and never the bare Invoke-Cu: at the owner's own terminal a child without the pipe HAS a console.
+function Invoke-FeelPiped([string]$p, [string[]]$more) {
+  $out = ('y' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "close-unit.ps1") -ProjectDir $p -NoReindex @more 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+# The seam (the owner's decision of 2026-11-26; C7 "Test seam" is the model): a CHILD process dot-sources
+# close-unit.ps1 with the close's arguments - which runs nothing - and calls Invoke-CloseUnitSteps, the one
+# function that holds everything close-unit does after its console check. The function's 'exit' is the
+# child's exit. No flag and no environment variable is involved; the suite's own process is untouched.
+function Invoke-FeelSeam([string]$p, [string[]]$closeArgs) {
+  $tail = (@($closeArgs) | ForEach-Object { if ($_ -cmatch '^-[A-Za-z]+$') { $_ } else { "'" + ([string]$_).Replace("'", "''") + "'" } }) -join ' '
+  $cmd = ". '$kit\close-unit.ps1' $tail -ProjectDir '$p' -NoReindex; Invoke-CloseUnitSteps"
+  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -Command $cmd 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+function Get-FeelOutLines($x) { return @($x.Out -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+function Get-FeelLog([string]$p, [switch]$Last) {
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  if ($Last) { $t = ((git log -1 --format=%B) | Out-String) } else { $t = ((git log --format=%B) | Out-String) }
+  $ErrorActionPreference = $prev; Pop-Location
+  return $t
+}
+$feelNotConsole = "NOT closed: a feel sign-off is the owner's own look, and input is not a console."
+
+Test-Case "S63 AC3: the sign-off with 'y' piped in is refused with exit 3 from cmd.exe and from PowerShell - the two lines of C9, nothing changed, no gate-log row; param() gained -FeelReviewed and -FeelNote and nothing else; nothing stands between the console check and Invoke-CloseUnitSteps" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $dadCmd = Join-Path $kit "dad.cmd"
+    $s0 = Get-FeelState $p
+    $check = {
+      param([string]$shell, [string]$o, [int]$code, [string]$want)
+      $lines = @($o -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+      Assert ($code -eq 3) "${shell}: exit $code, expected 3 (input is not a console):`n$o"
+      Assert ($lines.Count -gt 0 -and $lines[0] -ceq $feelNotConsole) "${shell}: the output does not begin with the line <$feelNotConsole>:`n$o"
+      $run = "Run it yourself in a terminal:  $want"
+      Assert ($lines -ccontains $run) "${shell}: the output has no line <$run>:`n$o"
+      Assert ($lines.Count -eq 2) "${shell}: the refusal printed $($lines.Count) lines, expected the two of C9's worked example and nothing else (no build, no test, no report):`n$o"
+      Assert-FeelUnchanged $s0 $p "${shell}: the sign-off with redirected input"
+      Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($feelFixtureHeading)) "${shell}: T12.3 is no longer [ ]"
+      Assert (@(Get-GL $p).Count -eq 0 -and -not (Test-Path -LiteralPath "$p\grades")) "${shell}: the console refusal wrote to the project - NOTHING is written on this path, the gate log included ($(@(Get-GL $p).Count) row(s))"
+    }
+    $signOff = 'dad close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine"'
+    # the standing-answer exclusion: an answer piped in is an input that is not a console
+    $o = ('y' | & cmd /c "`"$dadCmd`" close-unit -Id T12.3 -Title `"photo wall drift`" -FeelReviewed -FeelNote `"looks fine`" -ProjectDir `"$p`" -NoReindex 2>&1" | Out-String)
+    & $check 'cmd.exe' $o $LASTEXITCODE $signOff
+    $o = ('y' | & $dadCmd close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine" -ProjectDir $p -NoReindex 2>&1 | Out-String)
+    & $check 'PowerShell' $o $LASTEXITCODE $signOff
+    # -SkipVerify and -NoCommit change nothing about it, and the other two sign-offs given are repeated on the line
+    $o = ('y' | & $dadCmd close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine" -UxReviewed -UxNote "nav ok" -Playtested -PlaytestNote "sat with it" -SkipVerify -NoCommit -ProjectDir $p -NoReindex 2>&1 | Out-String)
+    & $check 'PowerShell, with -UxReviewed -UxNote -Playtested -PlaytestNote -SkipVerify -NoCommit' $o $LASTEXITCODE ($signOff + ' -UxReviewed -UxNote "nav ok" -Playtested -PlaytestNote "sat with it"')
+  } finally { Remove-Sandbox $sb }
+
+  # the script itself: two new parameters and nothing else, and no way round the check
+  $path = Join-Path $kit "close-unit.ps1"
+  $tok = $null; $perr = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tok, [ref]$perr)
+  Assert (@($perr).Count -eq 0) "close-unit.ps1 does not parse: $(@($perr | ForEach-Object { $_.Message }) -join '; ')"
+  $have = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+  $wantParams = @('Id', 'Title', 'ProjectDir', 'BuildCommand', 'NoCommit', 'NoReindex', 'SkipVerify', 'RequireGrade', 'AcceptShrink', 'Reason', 'UxReviewed', 'UxNote', 'Playtested', 'PlaytestNote', 'FeelReviewed', 'FeelNote')
+  Assert (($have -join ',') -ceq ($wantParams -join ',')) "close-unit.ps1's param() block declares [$($have -join ', ')], expected exactly [$($wantParams -join ', ')] - the sign-off added -FeelReviewed and -FeelNote and NOTHING else"
+  $text = [System.IO.File]::ReadAllText($path)
+  $needle = '[Console]::IsInputRedirected'
+  $iChk = $text.IndexOf($needle)
+  Assert ($iChk -ge 0) "close-unit.ps1 has no console check ($needle)"
+  Assert ($text.IndexOf($needle, $iChk + 1) -lt 0) "close-unit.ps1 holds $needle more than once - there is ONE console check, in the body"
+  $stmts = @($ast.EndBlock.Statements)
+  $last = $stmts[-1]
+  Assert ($last.Extent.Text.Trim() -ceq 'Invoke-CloseUnitSteps') "the last statement of close-unit.ps1 is not the bare call of Invoke-CloseUnitSteps: <$($last.Extent.Text)>"
+  $calls = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-CloseUnitSteps' }, $true))
+  Assert ($calls.Count -eq 1) "close-unit.ps1 calls Invoke-CloseUnitSteps $($calls.Count) times, expected once - the last statement, behind the console check"
+  $guard = $stmts[-2]
+  Assert ($guard -is [System.Management.Automation.Language.IfStatementAst] -and $guard.Extent.StartOffset -le $iChk -and $guard.Extent.EndOffset -ge $iChk) "the statement directly before the call of Invoke-CloseUnitSteps is not the one that holds the console check: <$($guard.Extent.Text.Split("`n")[0])>"
+  Assert ($guard.Clauses.Count -eq 1 -and $null -eq $guard.ElseClause -and $guard.Clauses[0].Item1.Extent.Text.Trim() -ceq '$FeelReviewed') "the console check is not asked for by -FeelReviewed alone: if (<$($guard.Clauses[0].Item1.Extent.Text)>)"
+  Assert ($guard.Extent.Text -cmatch '(?m)^\s*try \{ \$redirected = \[Console\]::IsInputRedirected \} catch \{ \$redirected = \$true \}\s*$') "the console check is not the one of source-tier.ps1 (an input that cannot be read counts as redirected)"
+  Assert ($guard.Extent.Text -cmatch '(?m)^\s*if \(\$redirected\) \{\s*$' -and $guard.Extent.Text -cmatch '(?m)^\s*exit 3\s*$') "the console check does not end in 'if (`$redirected) { ... exit 3 }'"
+  $lineStart = $text.LastIndexOf("`n", $iChk) + 1
+  $between = $text.Substring($lineStart, $last.Extent.StartOffset - $lineStart)
+  Assert ($between -notmatch '(?i)env:|GetEnvironmentVariable|\[Environment\]') "an environment variable is read between the console check and the call of Invoke-CloseUnitSteps:`n$between"
+}
+
+Test-Case "S63 AC4: -FeelReviewed without -FeelNote, with an empty one and with one of only spaces is refused with exit 1 - not 3, also with redirected input - by a message naming -FeelNote; nothing changed" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $s0 = Get-FeelState $p
+    $first = "[close-unit] -FeelReviewed NEEDS -FeelNote - 'T12.3' is NOT closed. Nothing was ticked or committed."
+    $say = 'Say what you saw:  dad close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "<what I saw>"'
+    # '""' is how an EMPTY string reaches a native command from PowerShell 5.1 (a bare "" is dropped on the way)
+    $rows = @(
+      @{ What = "no -FeelNote";              More = @("-FeelReviewed") },
+      @{ What = "-FeelNote <empty>";         More = @("-FeelReviewed", "-FeelNote", '""') },
+      @{ What = "-FeelNote <three spaces>";  More = @("-FeelReviewed", "-FeelNote", "   ") },
+      @{ What = "-FeelNote <a tab>, -SkipVerify"; More = @("-FeelReviewed", "-FeelNote", "`t", "-SkipVerify") }
+    )
+    foreach ($row in $rows) {
+      $label = "close-unit -Id T12.3 -FeelReviewed, $($row.What), 'y' piped in"
+      $g0 = @(Get-GL $p "close-unit-refusal").Count
+      $x = Invoke-FeelPiped $p (@("-Id", "T12.3", "-Title", "photo wall drift") + $row.More)
+      Assert ($x.Code -eq 1) "$label - exit $($x.Code), expected 1 (refused FIRST, before the console check):`n$($x.Out)"
+      $lines = Get-FeelOutLines $x
+      Assert ($lines.Count -gt 0 -and $lines[0] -ceq $first) "$label - the output does not begin with the line <$first>:`n$($x.Out)"
+      Assert ($lines -ccontains $say) "$label - the output has no line <$say>:`n$($x.Out)"
+      Assert (-not $x.Out.Contains('input is not a console')) "$label - the console refusal spoke; the missing note is refused first:`n$($x.Out)"
+      Assert-FeelUnchanged $s0 $p $label
+      if ($row.More -notcontains "-SkipVerify") {
+        $g = @(Get-GL $p "close-unit-refusal")
+        Assert ($g.Count -eq $g0 + 1 -and $g[-1].decision -eq 'block' -and $g[-1].reason -match 'T12\.3' -and $g[-1].reason -match 'FeelNote') "$label - expected exactly one more gate-log row, a block that names T12.3 and -FeelNote (got $($g.Count - $g0))"
+      }
+    }
+    # the same through the real entry point, typed at a cmd.exe prompt
+    foreach ($note in @("", "   ")) {
+      $label = "dad close-unit -Id T12.3 -FeelReviewed -FeelNote <$note> (cmd.exe)"
+      $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", $note) -ViaDad
+      Assert ($x.Code -eq 1) "$label - exit $($x.Code), expected 1:`n$($x.Out)"
+      Assert ((Get-FeelOutLines $x)[0] -ceq $first) "$label - the output does not begin with the line <$first>:`n$($x.Out)"
+      Assert-FeelUnchanged $s0 $p $label
+    }
+    # -FeelNote as the last word, its value dropped (what PowerShell 5.1 makes of a bare ""): PowerShell's own
+    # binder refuses it. Not this script's message, but still exit 1, -FeelNote named, nothing changed.
+    $x = Invoke-FeelPiped $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'FeelNote') "-FeelNote with its value dropped: exit $($x.Code), expected 1 and a message naming FeelNote:`n$($x.Out)"
+    Assert-FeelUnchanged $s0 $p "-FeelNote with its value dropped"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($feelFixtureHeading)) "a sign-off without a note ticked T12.3"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC5: -FeelReviewed on an untagged task, on a story id and on an id that is no task is refused FIRST - exit 1, not 3, also with 'y' piped in - and says which it is; nothing changed, no Feel-reviewed: line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $rows = @(
+    @{ Id = "T12.2"; Open = $true;  Says = "'T12.2' is not tagged [feel]."; Also = 'never recorded for a unit that has no feel gate' },
+    @{ Id = "S12";   Open = $false; Says = "'S12' is a story id.";          Also = '' },
+    @{ Id = "T99.9"; Open = $false; Says = "'T99.9' is not a task of TASKS.md."; Also = '' }
+  )
+  foreach ($row in $rows) {
+    $sb = New-Sandbox
+    try {
+      if ($row.Open) { $p = New-FeelGateFixture $sb -T122Open } else { $p = New-FeelGateFixture $sb }
+      $s0 = Get-FeelState $p
+      $first = "[close-unit] -FeelReviewed IS FOR A [feel] TASK - $($row.Says) Nothing was ticked or committed."
+      $closeArgs = @("-Id", $row.Id, "-Title", "x", "-FeelReviewed", "-FeelNote", "fine")
+      $runs = [ordered]@{
+        "as Invoke-Cu runs it"                      = { Invoke-Cu (Join-Path $kit "close-unit.ps1") $p $closeArgs }
+        "'y' piped in"                              = { Invoke-FeelPiped $p $closeArgs }
+        "'y' piped in, -SkipVerify"                 = { Invoke-FeelPiped $p ($closeArgs + @("-SkipVerify")) }
+        "through the seam (Invoke-CloseUnitSteps)"  = { Invoke-FeelSeam $p $closeArgs }
+      }
+      foreach ($how in $runs.Keys) {
+        $label = "close-unit -Id $($row.Id) -FeelReviewed -FeelNote fine, $how"
+        $x = & $runs[$how]
+        Assert ($x.Code -eq 1) "$label - exit $($x.Code), expected 1 (refused FIRST; 3 is the console check, which comes after):`n$($x.Out)"
+        $lines = Get-FeelOutLines $x
+        Assert ($lines.Count -gt 0 -and $lines[0] -ceq $first) "$label - the output does not begin with the line <$first>:`n$($x.Out)"
+        if ($row.Also) { Assert ($x.Out.Contains($row.Also)) "$label - the output does not say that a sign-off is $($row.Also):`n$($x.Out)" }
+        Assert (-not $x.Out.Contains('input is not a console')) "$label - the console refusal spoke; the flag without a gate is refused first:`n$($x.Out)"
+        Assert-FeelUnchanged $s0 $p $label
+        Assert ((Get-FeelLog $p) -notmatch '(?im)^\s*Feel-reviewed:') "$label - a commit holds a Feel-reviewed: line"
+      }
+    } finally { Remove-Sandbox $sb }
+  }
+}
+
+Test-Case "S63 AC13 (seam): the yes path ticks, commits and writes the paragraph - Feel-reviewed: <the note as typed>, beside UX-reviewed: when both are given - and the seam is no way round the gate" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $note = 'far photos drift slower than near ones; new upload develops in; reduced motion holds still'
+  $ticked = $feelFixtureHeading.Replace('### [ ]', '### [x]')
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $s0 = Get-FeelState $p
+    $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", $note)
+    Assert ($x.Code -eq 0) "the seam's yes path: exit $($x.Code), expected 0:`n$($x.Out)"
+    Assert ($x.Out -match '(?m)^close-unit OK\s*$') "the seam's yes path did not end in 'close-unit OK':`n$($x.Out)"
+    Assert ($x.Out -match '(?m)^\s*ok\s+feel sign-off recorded in the commit \(Feel-reviewed:\)\s*$') "the report of the seam's yes path has no 'ok   feel sign-off recorded in the commit (Feel-reviewed:)' line (qa, T63.2):`n$($x.Out)"
+    # dot-sourcing ran NOTHING of the body: an 'exit' in a dot-sourced script only ends that script, so a body
+    # that ran its console check would print the refusal and the function would close the task all the same
+    Assert (-not $x.Out.Contains('input is not a console') -and (Get-FeelOutLines $x)[0] -ceq '[close-unit] build: exit 0') "the seam's output does not begin with the function's first step - the dot-sourced script ran its body:`n$($x.Out)"
+    $tasks = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+    Assert ($tasks.Contains($ticked)) "T12.3 is not [x]:`n$tasks"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\STORIES.md") -match '(?m)^### Story S12: Photo wall\s+<!-- Status: DONE closed:close-unit -->\s*$') "S12 was not rolled up to DONE (T12.3 was its last open task):`n$([System.IO.File]::ReadAllText("$p\docs\STORIES.md"))"
+    $s1 = Get-FeelState $p
+    Assert ([int]$s1.Commits -eq [int]$s0.Commits + 1) "the sign-off made $([int]$s1.Commits - [int]$s0.Commits) commit(s), expected 1"
+    Push-Location $p
+    $subject = ((git log -1 --format=%s) | Out-String).Trim(); $who = ((git log -1 --format="%an <%ae>") | Out-String).Trim()
+    Pop-Location
+    Assert ($subject -ceq 'T12.3: photo wall drift') "the commit's subject is <$subject>, expected <T12.3: photo wall drift>"
+    Assert ($who -ceq 'DrDad <drdad@local>') "the commit was made by <$who>, expected <DrDad <drdad@local>>"
+    $bodyLines = @((Get-FeelLog $p -Last) -split "`r?`n")
+    Assert ($bodyLines -ccontains "Feel-reviewed: $note") "the commit body has no line <Feel-reviewed: $note> - the note as typed, nothing appended:`n$($bodyLines -join "`n")"
+    Assert (@($bodyLines | Where-Object { $_ -match '(?i)^\s*Feel-reviewed:' }).Count -eq 1) "the commit body holds more than ONE Feel-reviewed: paragraph:`n$($bodyLines -join "`n")"
+    Assert (@($bodyLines | Where-Object { $_ -match '(?i)^\s*(UX-reviewed|Playtested):' }).Count -eq 0) "a UX-reviewed: or Playtested: paragraph was written although neither flag was given:`n$($bodyLines -join "`n")"
+  } finally { Remove-Sandbox $sb }
+
+  # with -UxReviewed -UxNote on the same line: both paragraphs
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-UxReviewed", "-UxNote", "nav", "-FeelReviewed", "-FeelNote", $note)
+    Assert ($x.Code -eq 0) "the seam with -UxReviewed -UxNote: exit $($x.Code), expected 0:`n$($x.Out)"
+    $bodyLines = @((Get-FeelLog $p -Last) -split "`r?`n")
+    Assert ($bodyLines -ccontains "Feel-reviewed: $note") "with -UxReviewed: the commit body has no line <Feel-reviewed: $note>:`n$($bodyLines -join "`n")"
+    Assert (@($bodyLines | Where-Object { $_ -cmatch '^UX-reviewed: nav\b' }).Count -eq 1) "with -UxReviewed -UxNote nav: the commit body has no UX-reviewed: paragraph:`n$($bodyLines -join "`n")"
+  } finally { Remove-Sandbox $sb }
+
+  # an EXEMPT [feel] task the owner signs off all the same: the trailer is written, and the WARN still puts the
+  # exemption and its reason in front of the owner - without saying that no review is recorded
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureExemptions $p @("T12.3   # shipped in 1.2")
+    $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", "looked again")
+    Assert ($x.Code -eq 0) "the seam on an exempt task: exit $($x.Code), expected 0:`n$($x.Out)"
+    Assert (@((Get-FeelLog $p -Last) -split "`r?`n") -ccontains "Feel-reviewed: looked again") "a sign-off on an exempt task wrote no Feel-reviewed: paragraph"
+    $warn = @($x.Out -split "`r?`n" | Where-Object { $_ -match '^\s*WARN\b' -and $_ -match 'T12\.3' -and $_.Contains('shipped in 1.2') })
+    Assert ($warn.Count -eq 1) "a sign-off on an exempt task printed $($warn.Count) WARN line(s) naming T12.3 with its reason, expected 1 (C9: at every close of that unit):`n$($x.Out)"
+    Assert ($warn[0] -notmatch '(?i)no feel review is recorded') "the WARN says that no feel review is recorded, on the close that records one: $($warn[0])"
+  } finally { Remove-Sandbox $sb }
+
+  # the seam does not open a way round: the function refuses what the body refuses
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $s0 = Get-FeelState $p
+    foreach ($flags in @(@(), @("-SkipVerify"), @("-NoCommit"))) {
+      $label = "the seam WITHOUT -FeelReviewed on T12.3 $($flags -join ' ')"
+      $x = Invoke-FeelSeam $p (@("-Id", "T12.3", "-Title", "photo wall drift") + $flags)
+      Assert-FeelRefused $x $label
+      Assert-FeelUnchanged $s0 $p $label
+    }
+    foreach ($more in @(@("-FeelReviewed"), @("-FeelReviewed", "-FeelNote", "   "))) {
+      $label = "the seam with $($more -join ' ') on T12.3 (no note)"
+      $x = Invoke-FeelSeam $p (@("-Id", "T12.3", "-Title", "photo wall drift") + $more)
+      Assert ($x.Code -eq 1 -and (Get-FeelOutLines $x)[0] -ceq "[close-unit] -FeelReviewed NEEDS -FeelNote - 'T12.3' is NOT closed. Nothing was ticked or committed.") "$label - exit $($x.Code), expected 1 and the NEEDS -FeelNote line:`n$($x.Out)"
+      Assert-FeelUnchanged $s0 $p $label
+    }
+    Assert ((Get-FeelLog $p) -notmatch '(?im)^\s*Feel-reviewed:') "a refused seam call left a Feel-reviewed: line"
+  } finally { Remove-Sandbox $sb }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb -T122Open
+    $s0 = Get-FeelState $p
+    $x = Invoke-FeelSeam $p @("-Id", "T12.2", "-Title", "upload form", "-FeelReviewed", "-FeelNote", "x")
+    Assert ($x.Code -eq 1 -and $x.Out.Contains("'T12.2' is not tagged [feel].")) "the seam with -FeelReviewed on the untagged T12.2: exit $($x.Code), expected 1 and 'not tagged [feel]':`n$($x.Out)"
+    Assert-FeelUnchanged $s0 $p "the seam with -FeelReviewed on the untagged T12.2"
+    Assert ((Get-FeelLog $p) -notmatch '(?im)^\s*Feel-reviewed:') "the seam recorded a sign-off for a unit that has no feel gate"
+    # (qa, T63.2) -FeelNote WITHOUT -FeelReviewed is not a sign-off: the untagged T12.2 closes as any task does
+    # and the note writes no paragraph - the trailer hangs on the flag, and the flag on the console check
+    $x = Invoke-FeelPiped $p @("-Id", "T12.2", "-Title", "upload form", "-FeelNote", "x")
+    Assert ($x.Code -eq 0) "close-unit -Id T12.2 -FeelNote x (no -FeelReviewed): exit $($x.Code), expected 0 - a plain close:`n$($x.Out)"
+    Assert ((Get-FeelLog $p) -notmatch '(?im)^\s*Feel-reviewed:') "-FeelNote WITHOUT -FeelReviewed wrote a Feel-reviewed: paragraph (C9 invariant i: only where close-unit ran with -FeelReviewed):`n$(Get-FeelLog $p -Last)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63: dot-sourcing close-unit.ps1 runs nothing - Invoke-CloseUnitSteps is defined, no refusal is printed, nothing changed, with the sign-off's flags on the line too" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $s0 = Get-FeelState $p
+    foreach ($more in @("", " -FeelReviewed -FeelNote 'looks fine'", " -FeelReviewed")) {
+      $label = "dot-sourcing close-unit.ps1 -Id T12.3$more"
+      $o = ('y' | & powershell -NoProfile -ExecutionPolicy Bypass -Command ". '$kit\close-unit.ps1' -Id T12.3 -ProjectDir '$p'$more; if (Get-Command Invoke-CloseUnitSteps -ErrorAction SilentlyContinue) { exit 0 } else { exit 9 }" 2>&1 | Out-String)
+      Assert ($LASTEXITCODE -eq 0) "$label - exit $LASTEXITCODE, expected 0 (9: Invoke-CloseUnitSteps is not defined; 1 or 3: the script ran):`n$o"
+      Assert ($o.Trim() -eq '') "$label - printed something; a dot-sourced close-unit.ps1 defines its functions and runs nothing:`n$o"
+      Assert-FeelUnchanged $s0 $p $label
+      Assert (@(Get-GL $p).Count -eq 0) "$label - wrote a gate-log row"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+# (qa finding F1 on T63.1) close-unit finds its heading with '^### [ ] <id>\b', and \b also stands before '.' and
+# '-': -Id T12.3 finds the heading of T12.3.1 or T12.3-b when that one stands first, and step 1 ticks the first
+# heading found. The feel gate looked the exemption up under the id as TYPED, so an exemption for T12.3 ticked
+# the [feel] task T12.3.1. The gate, the exemption and the sign-off are for the id WRITTEN in the heading.
+Test-Case "S63: the feel gate acts on the id WRITTEN in the heading that would be ticked - -Id T12.3 does not close the [feel] task T12.3.1 (or T12.3-b) that stands before it, by T12.3's exemption or by a sign-off" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $reason = 'the wall shipped in 1.2'
+  foreach ($other in @('T12.3.1', 'T12.3-b')) {
+    $sb = New-Sandbox
+    try {
+      $p = New-FeelGateFixture $sb
+      $otherHead = "### [ ] $other - [feel] the lightbox eases open   (Story S12)"
+      $f = "$p\docs\TASKS.md"
+      $old = [System.IO.File]::ReadAllText($f)
+      [System.IO.File]::WriteAllText($f, $old.Replace($feelFixtureHeading, ($otherHead + "`n- **Goal:** w`n`n" + $feelFixtureHeading)), (New-Object System.Text.UTF8Encoding($true)))
+      Set-FeelFixtureExemptions $p @("T12.3   # $reason")
+      $s0 = Get-FeelState $p
+      $first = "[close-unit] FEEL GATE, ANOTHER TASK'S HEADING - 'T12.3' is NOT closed. Nothing was ticked or committed."
+      $closeArgs = @("-Id", "T12.3", "-Title", "photo wall drift")
+      $runs = [ordered]@{
+        "no flag"                             = { Invoke-FeelClose $p $closeArgs }
+        "-SkipVerify"                         = { Invoke-FeelClose $p ($closeArgs + @("-SkipVerify")) }
+        "-FeelReviewed -FeelNote x, 'y' piped in" = { Invoke-FeelPiped $p ($closeArgs + @("-FeelReviewed", "-FeelNote", "x")) }
+        "the seam, no flag"                   = { Invoke-FeelSeam $p $closeArgs }
+        "the seam, -FeelReviewed -FeelNote x" = { Invoke-FeelSeam $p ($closeArgs + @("-FeelReviewed", "-FeelNote", "x")) }
+      }
+      foreach ($how in $runs.Keys) {
+        $label = "close-unit -Id T12.3 with the [feel] task $other standing before it and an exemption for T12.3, $how"
+        $x = & $runs[$how]
+        Assert ($x.Code -eq 1) "$label - exit $($x.Code), expected 1:`n$($x.Out)"
+        $lines = Get-FeelOutLines $x
+        Assert ($lines.Count -gt 0 -and $lines[0] -ceq $first) "$label - the output does not begin with the line <$first>:`n$($x.Out)"
+        Assert ($x.Out.Contains("'$other'") -and $lines -ccontains $otherHead) "$label - the refusal does not name $other and show its heading:`n$($x.Out)"
+        Assert ($x.Out -cmatch '\bSTOP\b') "$label - the refusal does not tell an agent to STOP:`n$($x.Out)"
+        Assert ($x.Out -notmatch 'FEEL GATE EXEMPT') "$label - $other was taken for exempt by the line for T12.3:`n$($x.Out)"
+        Assert-FeelUnchanged $s0 $p $label
+        $tasks = [System.IO.File]::ReadAllText($f)
+        Assert ($tasks.Contains($otherHead) -and $tasks.Contains($feelFixtureHeading)) "$label - a [feel] heading was ticked:`n$tasks"
+        Assert ((Get-FeelLog $p) -notmatch '(?im)^\s*Feel-reviewed:') "$label - a commit holds a Feel-reviewed: line"
+      }
+      # under its OWN id the task is what it is: gated, and not exempt by another id's line
+      $x = Invoke-FeelClose $p @("-Id", $other, "-Title", "lightbox")
+      Assert-FeelRefused $x "close-unit -Id $other (its own id; the exemption is T12.3's)" $other "lightbox"
+      Assert-FeelUnchanged $s0 $p "close-unit -Id $other (its own id; the exemption is T12.3's)"
+    } finally { Remove-Sandbox $sb }
+  }
+
+  # the other heading UNTAGGED and the sign-off asked for: T12.3's sign-off is not recorded on $other's close
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $otherHead = "### [ ] T12.3.1 - the lightbox   (Story S12)"
+    $f = "$p\docs\TASKS.md"
+    [System.IO.File]::WriteAllText($f, [System.IO.File]::ReadAllText($f).Replace($feelFixtureHeading, ($otherHead + "`n- **Goal:** w`n`n" + $feelFixtureHeading)), (New-Object System.Text.UTF8Encoding($true)))
+    Save-FeelFixture $p "an untagged T12.3.1 before T12.3"
+    $s0 = Get-FeelState $p
+    foreach ($how in @("piped", "seam")) {
+      $label = "close-unit -Id T12.3 -FeelReviewed -FeelNote x with the UNTAGGED T12.3.1 standing before it ($how)"
+      $closeArgs = @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", "x")
+      if ($how -eq "piped") { $x = Invoke-FeelPiped $p $closeArgs } else { $x = Invoke-FeelSeam $p $closeArgs }
+      Assert ($x.Code -eq 1 -and (Get-FeelOutLines $x)[0] -ceq "[close-unit] FEEL GATE, ANOTHER TASK'S HEADING - 'T12.3' is NOT closed. Nothing was ticked or committed.") "$label - exit $($x.Code), expected 1 and the ANOTHER TASK'S HEADING line:`n$($x.Out)"
+      Assert-FeelUnchanged $s0 $p $label
+      Assert ((Get-FeelLog $p) -notmatch '(?im)^\s*Feel-reviewed:') "$label - a commit holds a Feel-reviewed: line"
+    }
+  } finally { Remove-Sandbox $sb }
+
+  # control: the id as written counts, in whatever case it was typed - t12.3 IS T12.3, and its exemption holds
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureExemptions $p @("T12.3   # $reason")
+    $x = Invoke-FeelClose $p @("-Id", "t12.3", "-Title", "photo wall drift")
+    Assert ($x.Code -eq 0) "close-unit -Id t12.3 (lower case) with an exemption for T12.3: exit $($x.Code), expected 0:`n$($x.Out)"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($feelFixtureHeading.Replace('### [ ]', '### [x]'))) "close-unit -Id t12.3 did not tick T12.3"
+    Assert (@($x.Out -split "`r?`n" | Where-Object { $_ -match '^\s*WARN\b' -and $_.Contains("'T12.3' is tagged [feel]") -and $_.Contains($reason) }).Count -eq 1) "the exemption WARN does not name the id as WRITTEN in the heading ('T12.3') with its reason:`n$($x.Out)"
   } finally { Remove-Sandbox $sb }
 }
 
