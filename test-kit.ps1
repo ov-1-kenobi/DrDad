@@ -19511,6 +19511,140 @@ Test-Case "S62 AC6: the [feel] contract finding blocks nothing - close-unit clos
   } finally { Remove-Sandbox $sbA; Remove-Sandbox $sbB }
 }
 
+# ---------------------------------------------------------------- T62.2: architect-agent is told what a contract pins (R54) - S62 AC7
+# An agent file is prose for a model: this holds its ANCHORS, not that the model obeys. Takes the file's text and returns one
+# string per missing anchor and per broken static fact. The five sentence anchors are matched on the text with whitespace
+# collapsed (Test-SentenceHolds of T61.3, so a wrapped sentence still counts); the three static facts - the first four lines,
+# ASCII, no line that one of C9's four shapes matches - are read on the lines as they stand. The four shapes stand here in a
+# table, character for character as in doc-stats.ps1 ($feelShapes): the agent file describes them in words, so that nothing
+# copied out of it into a contract is a line the [feel] finding reports.
+$script:feelShapeTable = @(
+  @{ Name = 'a keyframes at-rule with its name and opening brace';            Rx = '@keyframes\s+[\w-]+\s*\{' },
+  @{ Name = 'an easing function with its first argument';                     Rx = '(cubic-bezier|steps)\(\s*[\d.]' },
+  @{ Name = 'an animation or transition declaration that carries a duration'; Rx = '(?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b' },
+  @{ Name = 'an offset or drift variable assigned an arithmetic expression';  Rx = '(?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]' }
+)
+# qa on T62.2: the literal alone let the line lose its date, its bullet or its text and the case stayed green - and C9 reads
+# the owner's line as a BULLET with a DATE and text after the colon (S62 AC4: without one of the three it pins nothing).
+# So the file must give the agent the line in R54's form, whole; reported only when the literal itself is there.
+$script:feelOwnerForm = '- Feel pinned by the owner <YYYY-MM-DD>: <what was asked>'
+function Get-ArchitectFeelProblems([string]$Text) {
+  $p = New-Object System.Collections.ArrayList
+  $flat = ($Text -replace '\s+', ' ')
+  $L = 'architect-agent.md lacks: '
+  if (-not (Test-SentenceHolds $flat @('invariants') @('behaviou?r', '(?i)\bpin(s|ned)?\b'))) { [void]$p.Add($L + 'behaviour, invariants and pin in one sentence') }
+  if (-not (Test-SentenceHolds $flat @('animation formulas', 'easing', 'exact timings', 'layout coordinates', 'owner', 'explicitly') @('(?i)\bnot\b'))) { [void]$p.Add($L + 'animation formulas, easing, exact timings and layout coordinates with not, owner and explicitly in one sentence') }
+  if (-not (Test-SentenceHolds $flat @('STYLE.md', '## Motion') @())) { [void]$p.Add($L + 'STYLE.md and ## Motion in one sentence') }
+  if (-not $flat.Contains('Feel pinned by the owner')) { [void]$p.Add($L + 'the literal Feel pinned by the owner') }
+  elseif (-not $flat.Contains($script:feelOwnerForm)) { [void]$p.Add($L + "the owner's line in R54's form: " + $script:feelOwnerForm) }
+  if (-not (Test-SentenceHolds $flat @("owner's own words") @('(?i)\bonly\b'))) { [void]$p.Add($L + "only and owner's own words in one sentence") }
+  # ---- the three static facts
+  $lines = @($Text -split "\r?\n")
+  $fm = ($lines.Count -ge 4) -and ([string]$lines[0] -ceq '---') -and ([string]$lines[1] -ceq 'name: architect-agent') -and ([string]$lines[2] -cmatch '^description:') -and ([string]$lines[3] -cmatch '^tools:')
+  if (-not $fm) { [void]$p.Add("architect-agent.md: the first four lines are not ---, name: architect-agent, a description: line and a tools: line, in that order") }
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $line = [string]$lines[$i]
+    if ([regex]::IsMatch($line, '[^\x00-\x7F]')) { [void]$p.Add("architect-agent.md line $($i + 1) is not ASCII") }
+    foreach ($row in $script:feelShapeTable) {
+      $m = [regex]::Match($line, $row.Rx)
+      if ($m.Success) { [void]$p.Add("architect-agent.md line $($i + 1) matches C9's shape ($($row.Name)): '$($m.Value)'") }
+    }
+  }
+  return @($p)
+}
+
+Test-Case "S62 AC7: global\agents\architect-agent.md holds the five anchors of R54 - behaviour and invariants are pinned; animation formulas, easing, exact timings and layout coordinates are not unless the owner asks explicitly; STYLE.md ## Motion is their place; the literal Feel pinned by the owner; only the owner's own words - with its first four lines in order, ASCII, and no line that one of C9's four shapes matches; every anchor and fact is seeded" {
+  $path = Join-Path $kit "global\agents\architect-agent.md"
+  $real = [System.IO.File]::ReadAllText($path)
+
+  # the table is C9's list as doc-stats.ps1 holds it - a fifth shape, or a changed one, is a change to the contract
+  $ds = [System.IO.File]::ReadAllText((Join-Path $kit "doc-stats.ps1"))
+  Assert ($script:feelShapeTable.Count -eq 4) "the shape table holds $($script:feelShapeTable.Count) rows, want C9's four"
+  foreach ($row in $script:feelShapeTable) { Assert ($ds.Contains("'" + $row.Rx + "'")) "doc-stats.ps1 does not hold the shape <$($row.Rx)> character for character" }
+  # the form the agent is given, filled in with C9's own example, is a line the finding reads as the owner's (C9's pattern)
+  $ownerRx = '(?m)^\s*[-*+]\s*Feel pinned by the owner (\d{4}-\d{2}-\d{2}):\s*\S'
+  Assert ($ds.Contains("'" + $ownerRx + "'")) "doc-stats.ps1 does not hold C9's pattern for the owner's line character for character"
+  $filled = $script:feelOwnerForm.Replace('<YYYY-MM-DD>', '2026-11-26').Replace('<what was asked>', 'drift each photo by the formula I gave, do not retune it')
+  Assert ([regex]::IsMatch($filled, $ownerRx)) "the owner's line in R54's form, filled in as C9's example, is not a line C9's pattern reads: <$filled>"
+
+  # the real file first: no anchor missing, no static fact broken
+  $r0 = @(Get-ArchitectFeelProblems $real)
+  Assert ($r0.Count -eq 0) ("the real file: " + ($r0 -join " | "))
+
+  # a seed edits ONE copy of the text; the check must report exactly that anchor and nothing else. $old is found with any
+  # whitespace between its words (the file wraps its sentences), and only its first occurrence is replaced.
+  $swap = { param([string]$t, [string]$old, [string]$new)
+    $rx = New-Object System.Text.RegularExpressions.Regex (([regex]::Escape($old)) -replace '\\ ', '\s+')
+    $rx.Replace($t, $new, 1) }
+  $L = 'architect-agent.md lacks: '
+  $a1 = $L + 'behaviour, invariants and pin in one sentence'
+  $a2 = $L + 'animation formulas, easing, exact timings and layout coordinates with not, owner and explicitly in one sentence'
+  $a3 = $L + 'STYLE.md and ## Motion in one sentence'
+  $a4 = $L + 'the literal Feel pinned by the owner'
+  $a4b = $L + "the owner's line in R54's form: " + $script:feelOwnerForm
+  $a5 = $L + "only and owner's own words in one sentence"
+  $seeds = @(
+    @{ Want = $a1; Old = 'behaviour and invariants'; New = 'conduct and invariants' },
+    @{ Want = $a1; Old = 'behaviour and invariants'; New = 'behaviour and limits' },
+    @{ Want = $a1; Old = 'A contract pins what MUST HOLD'; New = 'A contract holds what MUST HOLD' },
+    @{ Want = $a1; Old = 'behaviour and invariants'; New = 'behaviour. And invariants' },
+    @{ Want = $a2; Old = 'animation formulas, easing'; New = 'formulas, easing' },
+    @{ Want = $a2; Old = 'formulas, easing, exact'; New = 'formulas, exact' },
+    @{ Want = $a2; Old = 'exact timings'; New = 'timings' },
+    @{ Want = $a2; Old = 'layout coordinates'; New = 'positions' },
+    @{ Want = $a2; Old = 'A contract does NOT pin animation'; New = 'A contract seldom pins animation' },
+    @{ Want = $a2; Old = 'unless the owner asks'; New = 'unless somebody asks' },
+    @{ Want = $a2; Old = 'exactly that explicitly'; New = 'exactly that' },
+    @{ Want = $a2; Old = 'layout coordinates, unless the owner'; New = 'layout coordinates. Unless the owner' },
+    @{ Want = $a3; Old = '`docs/STYLE.md` under'; New = 'the style file under' },
+    @{ Want = $a3; Old = 'under `## Motion`'; New = 'under `## Movement`' },
+    @{ Want = $a3; Old = '`docs/STYLE.md` under'; New = '`docs/STYLE.md`. Look under' },
+    @{ Want = $a4; Old = 'Feel pinned by the owner'; New = 'Feel fixed by the owner' },
+    @{ Want = $a4b; Old = 'the owner <YYYY-MM-DD>: <what'; New = 'the owner: <what' },
+    @{ Want = $a4b; Old = '`- Feel pinned by the owner <YYYY'; New = '`Feel pinned by the owner <YYYY' },
+    @{ Want = $a4b; Old = '<YYYY-MM-DD>: <what was asked>`'; New = '<YYYY-MM-DD>:`' },
+    @{ Want = $a5; Old = 'that line ONLY with'; New = 'that line with' },
+    @{ Want = $a5; Old = "the owner's own words after the colon"; New = "the owner's wording after the colon" },
+    @{ Want = $a5; Old = "ONLY with the owner's own words"; New = "ONLY so. Use the owner's own words" }
+  )
+  foreach ($sd in $seeds) {
+    $seeded = & $swap $real $sd.Old $sd.New
+    Assert ($seeded -cne $real) ("seed changed nothing: [" + $sd.Old + "] is not in the file")
+    $r = @(Get-ArchitectFeelProblems $seeded)
+    Assert (($r.Count -eq 1) -and ($r[0] -ceq $sd.Want)) ("seed [" + $sd.Old + "] -> [" + $sd.New + "]: want exactly [" + $sd.Want + "], got [" + ($r -join ' | ') + "]")
+  }
+
+  # the first four lines: description: and tools: swapped; another name; a line standing between name: and description:
+  $fmWant = "architect-agent.md: the first four lines are not ---, name: architect-agent, a description: line and a tools: line, in that order"
+  $nl = "`n"; if ($real.Contains("`r`n")) { $nl = "`r`n" }
+  $ls = @($real -split "\r?\n")
+  $rest = @($ls[4..($ls.Count - 1)])
+  $fmSeeds = @(
+    @{ What = 'description: and tools: swapped'; Lines = @($ls[0], $ls[1], $ls[3], $ls[2]) + $rest },
+    @{ What = 'another name';                    Lines = @($ls[0], 'name: architect', $ls[2], $ls[3]) + $rest },
+    @{ What = 'a line between name: and description:'; Lines = @($ls[0], $ls[1], 'model: x', $ls[2], $ls[3]) + $rest },
+    @{ What = 'no opening --- line';             Lines = @($ls[1..($ls.Count - 1)]) }
+  )
+  foreach ($sd in $fmSeeds) {
+    $r = @(Get-ArchitectFeelProblems ($sd.Lines -join $nl))
+    Assert (($r.Count -eq 1) -and ($r[0] -ceq $fmWant)) ("seed (" + $sd.What + "): want exactly [" + $fmWant + "], got [" + ($r -join ' | ') + "]")
+  }
+
+  # ASCII: one character above 0x7F on the last line is reported with that line's number
+  $last = $ls.Count
+  $r = @(Get-ArchitectFeelProblems ($real + ' ' + [char]0x2014))
+  Assert (($r.Count -eq 1) -and ($r[0] -ceq "architect-agent.md line $last is not ASCII")) ("seed (a dash above 0x7F on line $last): got [" + ($r -join ' | ') + "]")
+
+  # the four shapes: each of AC1's five lines, added as a new last line, is reported with its line number and the matched text
+  $shapeOf = @{ 'C1' = 0; 'C2' = 1; 'C3' = 2; 'C5' = 3; 'C8' = 1 }
+  foreach ($row in $script:feelRows) {
+    $name = $script:feelShapeTable[$shapeOf[$row.Id]].Name
+    $want = "architect-agent.md line $($last + 1) matches C9's shape ($name): '$($row.Match)'"
+    $r = @(Get-ArchitectFeelProblems ($real + $nl + $row.Line))
+    Assert (($r.Count -eq 1) -and ($r[0] -ceq $want)) ("seed (the line <" + $row.Line + ">): want exactly [" + $want + "], got [" + ($r -join ' | ') + "]")
+  }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

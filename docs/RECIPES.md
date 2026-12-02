@@ -166,6 +166,13 @@
 - **Gotcha:** exit 0 MOVING (or STATIC while STYLE.md declares no motion), exit 1 STATIC and STYLE.md declares motion, exit 2 a bad call (a wrong argument, a `-Selector` that matches nothing, a bad `Motion check minimum` line), exit 3 no browser found or it did not start, exit 4 any other failure (the navigation, the protocol, the file system). Exit 3 and exit 4 mean UNVERIFIED and are never a pass. Exit 1 only when STYLE.md declares motion (a `- Kind:` line that is not `no motion`, `static` or a placeholder). Needs Edge or Chrome. The page must be reachable: start the app first - a refused address is exit 4. At the start of every run it stops the browsers an earlier killed run left behind, found by the `dad-motion-` profile name on their command line and nothing else (never a browser you started); do not run two at once, they sweep each other.
 - **Verified:** 2026-11-30, Sonnet 5.5 (Edg/158.0.4370.45: `sway.html` about 0.098% / 0.1352% / 0.1602% MOVING at the default minimum, STATIC exit 1 under `Motion check minimum: 2%`)
 
+### Seed a defect in a kit file, run ONE case, restore it byte-identical (qa seeding)
+- **Command:** a `.ps1` harness written with the Write tool into the scratchpad and run from Git Bash as `powershell -NoProfile -ExecutionPolicy Bypass -File <harness.ps1> -Seeds a,b,c`. Per seed: copy the file to a backup once, `[System.IO.File]::WriteAllText($target, $seeded, (New-Object System.Text.UTF8Encoding($false)))`, run `test-kit.ps1 -SkipBuild -Only "<case name>"`, and in `finally` `[System.IO.File]::Copy($backup, $target, $true)`; then print `(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash` beside the backup's.
+- **Does:** shows a case FAILING against a seeded defect and proves the restore by sha256 - about 1 s per seed for a static case, the seeds one after another (never two suite runs at once).
+- **When:** qa has to show that a new or extended case can fail (CLAUDE.md, validation gate), with several seeds in a row.
+- **Gotcha:** `-File x.ps1 -Seeds a,b,c` hands a `[string[]]` parameter ONE string `a,b,c` (only `-Command` reads the comma as an array) - split it in the script: `$Seeds = @($Seeds | ForEach-Object { $_ -split ',' })`. A seed that rewords a phrase one of the case's OWN seeds looks for turns the case red with `seed changed nothing: [...] is not in the file` - red for another reason than the one probed; read the message, not the colour.
+- **Verified:** 2026-12-02, Fable 5.2 (T62.2: 17 seeds of `global\agents\architect-agent.md` and 2 of `test-kit.ps1`, every restore equal to the backup)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |

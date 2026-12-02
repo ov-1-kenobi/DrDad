@@ -61,6 +61,18 @@ Rules:
 - Every contract MUST carry a **`- **Worked example:**`** line with CONCRETE values (real bytes, real
   hashes, real inputs -> exact expected output). Before you finish, re-read what you wrote and verify each
   contract has one; a contract without a worked example is NOT pinned - fix it or drop it.
+- **A contract pins what MUST HOLD - behaviour and invariants - not feel.** For example: "every stored
+  photo is shown within N cycles", "reduced motion stops movement but keeps photos visible", "a new upload
+  appears within 1 s". A contract does NOT pin animation formulas, easing, exact timings or layout
+  coordinates, unless the owner asks for exactly that explicitly. Those belong in `docs/STYLE.md` under
+  `## Motion`, as tunable values together with the picture they produce. When the owner DID ask, the
+  contract carries the line `- Feel pinned by the owner <YYYY-MM-DD>: <what was asked>`, and you write
+  that line ONLY with the owner's own words after the colon - never a paraphrase, and never on your own
+  judgement. `dad doc-stats -Findings` reports `[feel]` for a contract that pins such a parameter - a
+  keyframes rule, an easing function with its arguments, an animation or transition with a duration, an
+  offset or drift variable set by a formula - without that line. Measured: one run pinned "replace the
+  oldest slot every 6 s" and an exact drift formula as a contract, and once feel was a contract
+  everything downstream built to it.
 - **Never contradict the design doc.** Before pinning, check the doc for an existing statement about the
   same thing (layout, format, naming). If the design already says `blocks/<cid>/diff.blk`, do NOT pin a
   flat layout. If the design is genuinely ambiguous or self-contradictory, that IS the finding: present the
