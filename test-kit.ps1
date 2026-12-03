@@ -3635,11 +3635,14 @@ Test-Case "S25: the Copilot stamp check covers EVERY MEASURED stamp, not just th
 # reversed it). Quoted text is provenance ("this used to say ...") and is excluded: first *(Reworded ...)* notes
 # (they may span lines), then `backtick spans`, then "double-quoted spans". Blanking keeps every newline, so
 # line numbers stay exact. Pure text in, finding strings out (empty = clean); no git, no filesystem.
-function Get-OfflineDefaultClaims([string]$Text) {
-  $blank = [System.Text.RegularExpressions.MatchEvaluator]{ param($m) [regex]::Replace($m.Value, '[^\r\n]', ' ') }
-  $t = [regex]::Replace($Text, '\*\(Reworded[\s\S]*?\)\*', $blank)
-  $t = [regex]::Replace($t, '`[^`\r\n]*`', $blank)
-  $t = [regex]::Replace($t, '"[^"\r\n]*"', $blank)
+function Get-OfflineDefaultClaims([string]$Text, [bool]$Blank = $true) {
+  $blankEval = [System.Text.RegularExpressions.MatchEvaluator]{ param($m) [regex]::Replace($m.Value, '[^\r\n]', ' ') }
+  $t = $Text
+  if ($Blank) {
+    $t = [regex]::Replace($t, '\*\(Reworded[\s\S]*?\)\*', $blankEval)
+    $t = [regex]::Replace($t, '`[^`\r\n]*`', $blankEval)
+    $t = [regex]::Replace($t, '"[^"\r\n]*"', $blankEval)
+  }
   $found = @()
   $pats = @(
     'Offline is the DEFAULT',
@@ -3696,6 +3699,21 @@ Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the
   $mixed = "# D`n*(Reworded 2026-10-06, Story S28: this used to say ${q}$fullOff${q}.)*`n`n$offDef backend.`n"
   $rm = @(Get-OfflineDefaultClaims $mixed)
   Assert (($rm.Count -eq 1) -and ($rm[0] -like 'DESIGN.md:4 live claim *')) ("mixed seed must give exactly 1 finding naming line 4, got: [" + ($rm -join '; ') + "]")
+
+  # T37.1 (a): a live claim appended to the REAL DESIGN text is caught, on the right line.
+  $base = $d.TrimEnd("`r","`n")
+  $expectedLine = ([regex]::Matches($base, "`n")).Count + 2
+  $seeded = $base + "`n" + $offDef + " backend.`n"
+  $rs = @(Get-OfflineDefaultClaims $seeded)
+  Assert (($rs.Count -eq $real.Count + 1) -and ($rs[$rs.Count - 1] -like "DESIGN.md:$expectedLine live claim *")) ("a live claim appended to the real DESIGN text must add exactly 1 finding naming line $expectedLine, got: [" + ($rs -join '; ') + "]")
+
+  # T37.1 (b): with blanking disabled the two known provenance notes ARE hit (the exclusion step keeps the real file at 0).
+  $raw = @(Get-OfflineDefaultClaims $d $false)
+  $goalLine = ([regex]::Matches($d.Substring(0, $d.IndexOf('fully offline')), "`n")).Count + 1
+  $oosLine  = ([regex]::Matches($d.Substring(0, $d.IndexOf($cloudDef)), "`n")).Count + 1
+  $hitGoal = @($raw | Where-Object { $_ -like "DESIGN.md:$goalLine live claim *" })
+  $hitOos  = @($raw | Where-Object { $_ -like "DESIGN.md:$oosLine live claim *" })
+  Assert (($raw.Count -ge 2) -and ($hitGoal.Count -ge 1) -and ($hitOos.Count -ge 1)) ("blanking disabled variant must report the known provenance-note hits (the exclusion step is what keeps the real file at 0); expected lines $goalLine and $oosLine, got: [" + ($raw -join '; ') + "]")
 }
 
 # S48 / AC5 + AC6 (T48.3): SIBLING cases of the S34 case above. They widen WHICH FILES are held; the helper

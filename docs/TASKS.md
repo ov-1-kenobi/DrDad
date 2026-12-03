@@ -798,7 +798,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T36.2 - test-kit: four stub-tool sandbox cases (`-Cloud`, `-Local`, `-Hybrid`, `-CopilotCli`), temp-copy mutation, CHANGELOG entry   (Story S36)
 - archived: docs/archive/TASKS-S36.md (commit 190c591)
 
-### [ ] T37.1 - test-kit: S34 offline-claim case proves itself in-suite (seeded claim appended to the real DESIGN text, exclusion-disabled variant, mutation shown)   (Story S37)
+### [x] T37.1 - test-kit: S34 offline-claim case proves itself in-suite (seeded claim appended to the real DESIGN text, exclusion-disabled variant, mutation shown)   (Story S37)
 - **Goal:** the S34 case can fail without a hand run: a live claim appended to the REAL `docs/DESIGN.md` text is caught, and a variant of the function with blanking disabled reports the known provenance-note hits.
 - **Touches:** `test-kit.ps1` only (function `Get-OfflineDefaultClaims` and the case `"S34: DESIGN.md makes no LIVE claim that offline is the default or the thesis; quoted provenance notes are excluded (AC2)"`; find both by text, line numbers drift).
 - **Do:**
