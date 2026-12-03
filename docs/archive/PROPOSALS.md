@@ -243,3 +243,10 @@ is yours to decide (keep, gitignore `docs/web/`, or keep only the ledger).
   feedback reads S73's last entry as a failed close. The roll-up was in fact a passing close 51
   minutes later. Adding "(story S73 -> DONE)" to that log line is a one-line change; not done
   yet, to keep the deployed tools stable.
+
+## Owner decisions of 2026-12-03 (T46.13, T46.17)
+- 7B+ (section 7, WIP limit on /design and /stories): NO. Planning stays allowed while human gates are open.
+- 9D (section 9, no task of story B while story A has open non-human tasks): NO. Stories may interleave.
+- S38-S45 closed by hand: ACCEPTED as closed.
+- Recurring-suggestion rule: too broad; T46.30 narrows it to the same suggestion, not the same keyword.
+- Routes around close-unit (--no-verify, deleting .claude\.dad-story-open, a hand <story>: commit): ACCEPTED as residual risk; doc-stats [integrity] flags the hand-tick shape.
