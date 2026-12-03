@@ -1,5 +1,5 @@
 # Change: upgrade-discard-notice
-Status: PROPOSED
+Status: APPLIED 2026-12-03 (human)
 Design: docs/DESIGN.md
 Created: 2026-12-03
 

@@ -309,14 +309,23 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       (R33) makes the silence loud in minutes instead of hours, because a spiral writes nothing.
       The rule generalises: **a step that needs a gate cannot run where the gates do not reach - so keep
       each delegated step small enough that its failure is cheap, and verify the moment it returns.**
-- [x] R15: Project upgrade path: `upgrade-project.ps1`/`.cmd` retrofits an EXISTING project to the current
+- [ ] R15: Project upgrade path: `upgrade-project.ps1`/`.cmd` retrofits an EXISTING project to the current
       kit deterministically - adds missing `docs/STATUS.md`/`RECIPES.md`, git safety net if absent, and
-      refreshes CLAUDE.md's kit-owned sections (Modes/Design docs/Proven recipes/Web/Working agreement)
-      by header-prefix splice while preserving user sections (Stack/Build/test/Placeholder/Human-in-loop).
-      Run after kit updates; a stale project CLAUDE.md makes local models improvise.
+      refreshes CLAUDE.md's kit-owned sections (Modes/Design doc/Proven recipes/Secrets/Web / grounding/
+      Hybrid/Working agreement) by header-prefix splice while preserving user sections (Stack/Build/test/
+      Placeholder/Human-in-loop). Run after kit updates; a stale project CLAUDE.md makes local models improvise.
       Amended 2026-11-24 (human), S50: when the project's CLAUDE.md has no `Human-gate WIP limit` line the
       upgrade adds `- Human-gate WIP limit: 10` (R46a); a line that is already there - a number, or `off` to
       decline - is never changed.
+      A refresh never discards a line SILENTLY (S68): before a kit-owned section is replaced, every
+      non-blank line of the project's section that is not in the template's section (compared trimmed,
+      line endings ignored) is project-local content. The upgrade prints a WARN per such section naming
+      it and quoting those lines, says that project rules belong under a heading the kit does not own,
+      and writes the full discarded text to `_tmp\upgrade-discarded-<yyyymmdd-hhmmss>.md` (path printed)
+      BEFORE the replacement. The replacement itself is unchanged - the kit section wins; nothing is
+      merged or kept in place. A project with nothing to discard gets no WARN and no file; a failure to
+      write the copy is a WARN, never fatal.
+      Amended 2026-12-03 (human), change upgrade-discard-notice.
 - [x] R21: **Model manifest + doctor** (closing the install / model-management gaps versus other local dev
       frameworks). `models.json` is the SINGLE SOURCE OF TRUTH - alias, `-cc` variant name, base tag, role,
       approx VRAM, autoPull, default, plus `numCtx` and the embed/vision/smallFast support models.
