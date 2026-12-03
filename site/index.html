@@ -16,7 +16,7 @@
     with scripts disabled, and with the print stylesheet emulated. The only request is the page itself.
   Motion map: every CSS animation is applied in ONE block, "@media (prefers-reduced-motion: no-preference)",
   and is also switched off by the class "motion-off" on <html> (the MOTION button). JS only types the gate
-  log, ticks the readouts, runs the scope clock and adds the copy buttons. The base state of every diagram
+  log, runs the scope clock, drives the flow map and adds the copy buttons. The base state of every diagram
   is the finished drawing, so reduced motion, no JS and print all show it complete.
 -->
 <html lang="en">
@@ -116,7 +116,7 @@ h1{font-size:clamp(26px,3.8vw,40px);color:var(--amber);letter-spacing:.02em;text
 .stat:first-child{border-left:0}
 .stat b{display:block;font-size:26px;color:var(--amber);font-variant-numeric:tabular-nums;text-shadow:0 0 8px rgba(255,179,71,.4);line-height:1.2}
 .stat>span{font-size:12.5px;color:var(--muted);display:block}
-.tick{display:inline-block;text-align:right}
+.tick{display:inline-block}
 
 /* ---------- why ---------- */
 .gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin:22px 0;padding:0;list-style:none}
@@ -158,6 +158,70 @@ ol.steps li::before{content:counter(s,decimal-leading-zero);position:absolute;le
 ol.steps code,.cols code,.lead code,.note code,.new code,.gate code,li code,dd code,p code{color:var(--amber);white-space:nowrap}
 .nb{white-space:nowrap}
 
+/* ---------- flow: the playable layered map (pieces and lines carry data-s; the script sets off / seen / cur) ---------- */
+.wrap.wide{max-width:1790px}
+.fx-map{margin:0 0 10px}
+.fx-map svg{min-width:1746px}
+.fx.fit .fx-map svg{min-width:0}
+.fx-map text{font-size:10px}
+.fx-band{fill:var(--amber);opacity:.04;stroke:none}
+.fx-band.b2{fill:var(--cyan)}
+.fx-map .fx-bl{fill:var(--amber);font-size:11px;font-weight:700;letter-spacing:.08em}
+.fx-map .fx-bs{fill:var(--muted);font-size:9.5px}
+.pc .sh,.pc .tg{fill:var(--panel)}
+.pc .lb{font-weight:700}
+.p-you .sh{stroke:var(--text)} .p-you text{fill:var(--text)}
+.p-cmd .sh{stroke:var(--amber)} .p-cmd text{fill:var(--amber)}
+.p-agt .sh{stroke:var(--amber-dim)} .p-agt text{fill:var(--amber)}
+.p-scr .sh,.p-scr .x{stroke:var(--cyan)} .p-scr text{fill:var(--cyan)}
+.p-doc .sh,.p-doc .x{stroke:var(--cyan)} .p-doc text{fill:var(--text)}
+.p-git .sh,.p-git .x{stroke:var(--green)} .p-git text{fill:var(--green)}
+.pc.alt .sh{stroke-dasharray:4 3}
+.pc.gate .sh{stroke-width:2}
+.pc .st-d,.pc .st-l{display:none}
+.pc .st-d{fill:var(--amber)} .pc .st-l{fill:var(--cyan)}
+.ln .w,.ln .ah{stroke-width:1.2;opacity:.7}
+.ln .dt{display:none;stroke-width:5}
+.k-run path{stroke:var(--amber)} .k-doc path{stroke:var(--cyan)} .k-ok path{stroke:var(--green)} .k-no path{stroke:var(--red)}
+.ln.alt .w{stroke-dasharray:5 4}
+.fx-map .fx-tag{font-size:9.5px;font-weight:700}
+.k-no .fx-tag{fill:var(--red)} .k-ok .fx-tag{fill:var(--green)}
+.fx-live .pc.off,.fx-live .ln.off{visibility:hidden}
+.fx-live .pc.seen .sh,.fx-live .pc.seen .x{opacity:.45}
+.fx-live .pc.seen text{fill:var(--muted)}
+.fx-live .ln.seen .w,.fx-live .ln.seen .ah{opacity:.2}
+.fx-live .ln.seen .fx-tag{opacity:.55}
+.fx-live .pc.cur{filter:drop-shadow(0 0 4px rgba(255,179,71,.6))}
+.fx-live .pc.cur .sh{stroke-width:2.2;fill:#1a1408}
+.fx-live .ln.cur .w,.fx-live .ln.cur .ah{opacity:1;stroke-width:1.9}
+.fx-live .pc .st-both{display:none}
+.fx-live[data-lock="0"] .pc .st-d,.fx-live[data-lock="1"] .pc .st-l{display:inline}
+.fx-live[data-lock="0"] .pc .tg{stroke:var(--amber);stroke-dasharray:4 3}
+.fx-strip{list-style:none;margin:0 0 12px;padding:2px;display:flex;flex-wrap:wrap;gap:6px}
+.fx-strip button{font:inherit;font-size:11.5px;letter-spacing:.06em;color:var(--muted);background:transparent;border:1px solid var(--rule);padding:6px 9px;cursor:pointer;white-space:nowrap}
+.fx-strip button b{color:var(--amber-dim);margin-right:6px}
+.fx-strip button:hover{border-color:var(--amber)}
+.fx-strip button.done{color:var(--text)}
+.fx-strip li.alt button{border-style:dashed}
+.fx-strip button[aria-current]{color:#000;background:var(--amber);border-color:var(--amber);border-style:solid}
+.fx-strip button[aria-current] b{color:#000}
+.fx-cap{min-height:10.4em;margin-bottom:12px}
+.fx-cap h4,.fx-list h4{font-size:15px;color:var(--amber);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.fx-cap h4 small,.fx-list h4 small{color:var(--muted);font-weight:400;font-size:12px;letter-spacing:.04em;text-transform:none;margin-left:6px}
+.fx-n{color:var(--amber-dim);margin-right:8px}
+.fx-cap p,.fx-list p{margin:0 0 .5em;font-size:14px;max-width:118ch}
+.fx-you .lab{display:inline;margin-right:10px;color:var(--green)}
+.fx-piece{color:var(--cyan)}
+.fx-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.fx-bar .btn{font-size:12.5px;padding:8px 13px}
+.fx-bar .btn.pri{background:rgba(255,179,71,.12);border-color:var(--amber);min-width:86px}
+.fx-count{color:var(--muted);font-size:12px;letter-spacing:.1em;margin:0 10px;font-variant-numeric:tabular-nums}
+.fx-list{margin:16px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px 28px}
+.fx-list li{border-top:1px solid var(--rule);padding-top:10px}
+.fx-list li[data-alt]{border-top-style:dashed}
+.fx-live .fx-list{display:none}
+.fx-live .fx-list.open{display:grid}
+
 /* ---------- new in 0.64.0 ---------- */
 .new{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px;margin:20px 0;padding:0;list-style:none}
 .new li{font-size:14px}
@@ -195,6 +259,8 @@ footer p{max-width:96ch}
   .stat:nth-child(n+3){border-top:1px solid var(--rule)}
   .hint{display:block}
   main section{padding-top:48px}
+  .fx-strip{flex-wrap:nowrap;overflow-x:auto}
+  .fx-cap{min-height:15em}
 }
 @media (max-width:520px){
   body{font-size:14px}
@@ -214,6 +280,9 @@ footer p{max-width:96ch}
 @keyframes drift{from{transform:rotateX(72deg) translateY(0)}to{transform:rotateX(72deg) translateY(-6.25%)}}
 @keyframes lockon{from{transform:scale(1.22);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes readin{from{opacity:.3}to{opacity:1}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-1}}
 @keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
 @keyframes flow{from{stroke-dashoffset:0}to{stroke-dashoffset:-158}}
 @keyframes scan{from{transform:translateY(0)}to{transform:translateY(52px)}}
@@ -280,10 +349,17 @@ footer p{max-width:96ch}
   html:not(.motion-off) .mark2{animation:mark2 24s linear infinite}
   html:not(.motion-off) .head{animation:head 12s linear infinite}
   html:not(.motion-off) .fr{animation:cap 12s linear infinite;animation-delay:var(--d)}
+  html:not(.motion-off) .tick.on{animation:readin 1.4s ease-out both}
+  html:not(.motion-off) .fx-live .pc.new:not(.alt) .sh{stroke-dasharray:1;animation:draw .8s ease-out both}
+  html:not(.motion-off) .fx-live .pc.new text,html:not(.motion-off) .fx-live .pc.new .x,html:not(.motion-off) .fx-live .pc.new.alt .sh{animation:fadein .5s ease-out .3s both}
+  html:not(.motion-off) .fx-live .ln.cur:not(.alt) .w{stroke-dasharray:1;animation:draw .9s ease-out .2s both}
+  html:not(.motion-off) .fx-live .ln.cur.alt .w,html:not(.motion-off) .fx-live .ln.cur .ah,html:not(.motion-off) .fx-live .ln.cur .fx-tag{animation:fadein .5s ease-out .9s both}
+  html:not(.motion-off) .fx-live .ln.cur .dt{display:inline;stroke-dasharray:.001 .999;animation:travel 2.4s linear 1.1s infinite both}
 }
 
 /* ---------- print: black on white, no glow, diagrams drawn, cheat sheet first-class ---------- */
 @page{margin:14mm 12mm}
+@page flowmap{size:A4 landscape;margin:10mm}
 @media print{
   :root{--bg:#fff;--panel:#fff;--text:#000;--muted:#000;--amber:#000;--amber-dim:#000;--green:#000;--red:#000;--cyan:#000;--rule:#000;--rule-cyan:#000}
   *,*::before,*::after{animation:none!important;transition:none!important;text-shadow:none!important;filter:none!important;box-shadow:none!important}
@@ -298,6 +374,18 @@ footer p{max-width:96ch}
   .lock{opacity:1!important}
   .flow{display:none}
   .term .un{color:#000!important}
+  .fx-ui,.fx-legend{display:none!important}
+  .fx-list{display:block!important}
+  .fx-list li{break-inside:avoid;margin-bottom:6pt}
+  .fx-live .pc.off,.fx-live .ln.off{visibility:visible!important}
+  .pc .sh,.pc .x,.pc .tg,.ln .w,.ln .ah{opacity:1!important}
+  .pc .sh,.pc .tg{fill:#fff!important;stroke-width:1.3!important}
+  .pc text,.fx-tag{fill:#000!important;opacity:1!important}
+  .pc .st-both{display:inline!important}
+  .pc .st-d,.pc .st-l,.ln .dt{display:none!important}
+  .fx-band{display:none}
+  .fx-map svg{min-width:0!important}
+  .fx-map{page:flowmap}
   .diagram{overflow:visible;border:1px solid #000;break-inside:avoid}
   .diagram svg{min-width:0;width:100%}
   .panel,.gate,.new li,.cs-group>h3,.ref{break-inside:avoid}
@@ -333,8 +421,9 @@ footer p{max-width:96ch}
       <a href="#what"><span class="n">01</span>What</a>
       <a href="#why"><span class="n">02</span>Why</a>
       <a href="#how"><span class="n">03</span>How</a>
-      <a href="#new"><span class="n">04</span>New in 0.64.0</a>
-      <a href="#sheet"><span class="n">05</span>Cheat sheet</a>
+      <a href="#flow"><span class="n">04</span>Flow</a>
+      <a href="#new"><span class="n">05</span>New in 0.64.0</a>
+      <a href="#sheet"><span class="n">06</span>Cheat sheet</a>
     </nav>
     <button class="btn" id="motion-toggle" type="button" aria-pressed="false" hidden>Motion: on</button>
   </div>
@@ -395,10 +484,10 @@ footer p{max-width:96ch}
   </div>
   <div class="wrap">
     <div class="stats">
-      <div class="stat"><b>&gt;<span class="tick" data-to="550">550</span></b><span>checks in the kit's own suite. It must print <code>0 failed</code>.</span></div>
-      <div class="stat"><b><span class="tick" data-to="18">18</span></b><span>slash commands on top of the gates.</span></div>
-      <div class="stat"><b><span class="tick" data-to="18">18</span></b><span>sub-agents. The gates are the point.</span></div>
-      <div class="stat"><b><span class="tick" data-to="3">3</span></b><span>modes: Cloud, Hybrid, Local. One set of gates.</span></div>
+      <div class="stat"><b>&gt;<span class="tick">550</span></b><span>checks in the kit's own suite. It must print <code>0 failed</code>.</span></div>
+      <div class="stat"><b><span class="tick">18</span></b><span>slash commands on top of the gates.</span></div>
+      <div class="stat"><b><span class="tick">18</span></b><span>sub-agents. The gates are the point.</span></div>
+      <div class="stat"><b><span class="tick">3</span></b><span>modes: Cloud, Hybrid, Local. One set of gates.</span></div>
     </div>
     <p class="note" style="margin-top:14px">The same commands, agents and gates run in all three modes: Cloud (the default), Hybrid (the cloud loop plus your GPU as a co-processor) and Local (your own GPU, no network).</p>
   </div>
@@ -418,14 +507,14 @@ footer p{max-width:96ch}
           <h3>close-unit</h3>
         </header>
         <p class="fail"><span class="lab">Measured failure</span>Models report work they did not do, and a green run of <b>zero</b> tests verifies nothing.</p>
-        <p class="does"><span class="lab">The gate</span>A unit is not done by assertion. The script builds it, runs the tests, confirms the tests actually ran, commits, and only then ticks the box.</p>
+        <p class="does"><span class="lab">The gate</span>A unit is not done by assertion. The script builds it, runs the tests and confirms the tests actually ran. Only then is the box ticked and the unit committed; a close whose commit fails puts its own tick back.</p>
       </li>
       <li class="gate panel">
         <header>
           <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M5 37H13V29H21V21H29V13H39"/><path class="s-red dash" d="M39 13V37H13"/><path class="s-cur" d="M29 13L34 8"/></svg>
           <h3>The ratchet</h3>
         </header>
-        <p class="fail"><span class="lab">Measured failure</span>A run rewrote a test file. <b><span class="tick" data-to="15">15</span> of 16</b> tests silently vanished and the suite went green.</p>
+        <p class="fail"><span class="lab">Measured failure</span>A run rewrote a test file. <b><span class="tick">15</span> of 16</b> tests silently vanished and the suite went green.</p>
         <p class="does"><span class="lab">The gate</span>Refuses a shrinking verification surface. It counts tests, stories, tasks, contracts, sources, the <code>Build:</code> line and grade-card bytes; <code>close-unit</code> refuses a close if any fell.</p>
       </li>
       <li class="gate panel">
@@ -433,7 +522,7 @@ footer p{max-width:96ch}
           <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M34 12A15 15 0 1 0 37 24"/><path class="s-cur" d="M27 11H35V3"/><path class="s-red" d="M15 22H29"/></svg>
           <h3>The loop guard</h3>
         </header>
-        <p class="fail"><span class="lab">Measured failure</span>One run repeated a single search <b><span class="tick" data-to="1023">1023</span></b> times. Another looped a shell probe <b><span class="tick" data-to="920">920</span></b> times.</p>
+        <p class="fail"><span class="lab">Measured failure</span>One run repeated a single search <b><span class="tick">1023</span></b> times. Another looped a shell probe <b><span class="tick">920</span></b> times.</p>
         <p class="does"><span class="lab">The gate</span>A <code>PreToolUse</code> hook that breaks a command or search spiral. It blocks the 4th consecutive identical shell command.</p>
       </li>
       <li class="gate panel">
@@ -465,7 +554,7 @@ footer p{max-width:96ch}
           <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="s-cur" d="M10 4H4V40H10M34 4H40V40H34"/><path class="s-cur" d="M19 13H14V31H19M25 13H30V31H25"/><circle class="s-red" cx="22" cy="22" r="2"/></svg>
           <h3>Gates need gates</h3>
         </header>
-        <p class="fail"><span class="lab">Measured failure</span>The kit's own suite held <b><span class="tick" data-to="17">17</span></b> tests that passed without ever running, because a variable was read before it was set.</p>
+        <p class="fail"><span class="lab">Measured failure</span>The kit's own suite held <b><span class="tick">17</span></b> tests that passed without ever running, because a variable was read before it was set.</p>
         <p class="does"><span class="lab">The answer</span>The kit is run on itself. The same gates found it, and a gate has to show it fired: <code>dad gates-smoke</code> provokes three gates and reports whether each one intercepted.</p>
       </li>
       <li class="gate panel c">
@@ -473,7 +562,7 @@ footer p{max-width:96ch}
           <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false" style="color:var(--cyan)"><path class="s-cur" d="M4 22C10 11 34 11 40 22C34 33 10 33 4 22Z"/><circle class="s-cur" cx="22" cy="22" r="5.5"/><path class="s-amber" d="M22 3V8M22 36V41"/></svg>
           <h3 class="cyan">The feel gate <span class="tag green">0.64.0</span></h3>
         </header>
-        <p class="fail"><span class="lab">Measured failure</span>Two DrDad runs built a near-static slideshow where a person expected drift and depth. <b><span class="tick" data-to="538">538</span></b> unit tests pinned it. No human ever judged the feel.</p>
+        <p class="fail"><span class="lab">Measured failure</span>Two DrDad runs built a near-static slideshow where a person expected drift and depth. <b><span class="tick">538</span></b> unit tests pinned it. No human ever judged the feel.</p>
         <p class="does"><span class="lab">The gate</span>A task tagged <code>[feel]</code> closes only when the owner has looked. See <a href="#new">New in 0.64.0</a>.</p>
       </li>
     </ul>
@@ -624,7 +713,7 @@ footer p{max-width:96ch}
         <!-- gate readout: the meaning in text, always present -->
         <path class="mark1 s-green" d="M44 613L50 618L44 623"/>
         <text class="t-green nm" x="56" y="622">T1.1</text><text class="t-green nm" x="104" y="622">PASS</text>
-        <text class="t" x="180" y="622">built, tests ran, nothing shrank: committed, then ticked</text>
+        <text class="t" x="180" y="622">built, tests ran, nothing shrank: ticked and committed</text>
         <path class="mark2 s-red" d="M44 631L50 636L44 641"/>
         <text class="t-red nm" x="56" y="640">T1.2</text><text class="t-red nm" x="104" y="640">REFUSED</text>
         <text class="t" x="180" y="640">[close-unit] VERIFICATION SURFACE SHRANK - 'T1.2' is NOT closed. Nothing was ticked or committed.</text>
@@ -659,10 +748,298 @@ footer p{max-width:96ch}
   </div>
 </section>
 
-<!-- ====================== 04 NEW ====================== -->
+<!-- FLOW:BEGIN (the map below is generated static markup: pieces carry data-s = the steps that use them) -->
+<section id="flow" class="reveal" aria-labelledby="h-flow">
+  <div class="wrap">
+    <h2 id="h-flow"><span class="n">04</span>Flow <span class="sub">the whole process, layer by layer, step by step</span></h2>
+    <p class="lead">The gate above is the close-up. This is the big picture: who starts what, which agent writes which document, which script checks or refuses, and what gets committed. Play it, or step through it.</p>
+  </div>
+  <div class="wrap wide">
+    <div class="fx" id="fx" data-lock="0">
+      <span id="flow-play"></span>
+      <div class="fx-ui" hidden>
+        <ol class="fx-strip" aria-label="Steps"></ol>
+        <div class="fx-cap panel" aria-live="polite" aria-atomic="true"></div>
+        <div class="fx-bar">
+          <button class="btn" type="button" data-fx="restart">Restart</button>
+          <button class="btn" type="button" data-fx="prev">Previous</button>
+          <button class="btn pri" type="button" data-fx="play" aria-pressed="false">Play</button>
+          <button class="btn" type="button" data-fx="next">Next</button>
+          <span class="fx-count" aria-hidden="true"></span>
+          <button class="btn" type="button" data-fx="fit" aria-pressed="false">Whole map</button>
+          <button class="btn" type="button" data-fx="list" aria-expanded="false" aria-controls="fx-list">All steps as text</button>
+        </div>
+      </div>
+      <div class="diagram fx-map" role="region" aria-label="Layered workflow map, scrolls sideways" tabindex="0">
+      <svg viewBox="0 0 1746 514" role="img" aria-labelledby="fx-t fx-d">
+        <title id="fx-t">The whole DrDad process as a layered map</title>
+        <desc id="fx-d">Six layers, top to bottom: you, the commands, the agents, the scripts and gates, the documents, and git. Time runs left to right, from scaffold to release. Each piece sits in its layer, and lines show who starts what, which agent writes which document, which script checks or refuses, and what is committed. The steps are listed as text after the map.</desc>
+        <rect class="fx-band" x="0" y="14" width="1746" height="82"/><text class="fx-bl" x="12" y="42">YOU</text><text class="fx-bs" x="12" y="57">the owner</text>
+        <rect class="fx-band b2" x="0" y="96" width="1746" height="82"/><text class="fx-bl" x="12" y="124">COMMANDS</text><text class="fx-bs" x="12" y="139">typed in Claude Code</text>
+        <rect class="fx-band" x="0" y="178" width="1746" height="82"/><text class="fx-bl" x="12" y="206">AGENTS</text><text class="fx-bs" x="12" y="221">spawned by a command</text>
+        <rect class="fx-band b2" x="0" y="260" width="1746" height="82"/><text class="fx-bl" x="12" y="288">SCRIPTS + GATES</text><text class="fx-bs" x="12" y="303">dad ... and the hooks</text>
+        <rect class="fx-band" x="0" y="342" width="1746" height="82"/><text class="fx-bl" x="12" y="370">DOCUMENTS</text><text class="fx-bs" x="12" y="385">the state on disk</text>
+        <rect class="fx-band b2" x="0" y="424" width="1746" height="82"/><text class="fx-bl" x="12" y="452">GIT</text><text class="fx-bs" x="12" y="467">the restore points</text>
+        <g class="fx-lines">
+          <g class="ln k-run" data-s="1"><path class="w" pathLength="1" d="M184 50V108"/><path class="ah" d="M180 103L184 108L188 103"/><path class="dt" pathLength="1" d="M184 50V108"/></g>
+          <g class="ln k-run" data-s="1"><path class="w" pathLength="1" d="M184 132V272"/><path class="ah" d="M180 267L184 272L188 267"/><path class="dt" pathLength="1" d="M184 132V272"/></g>
+          <g class="ln k-doc" data-s="1"><path class="w" pathLength="1" d="M214 296V354"/><path class="ah" d="M210 349L214 354L218 349"/><path class="dt" pathLength="1" d="M214 296V354"/></g>
+          <g class="ln k-doc" data-s="1"><path class="w" pathLength="1" d="M255 284H271V346H405V366H411"/><path class="ah" d="M406 362L411 366L406 370"/><path class="dt" pathLength="1" d="M255 284H271V346H405V366H411"/></g>
+          <g class="ln k-ok" data-s="1"><path class="w" pathLength="1" d="M255 284H266V448H255"/><path class="ah" d="M260 444L255 448L260 452"/><path class="dt" pathLength="1" d="M255 284H266V448H255"/></g>
+          <g class="ln k-run" data-s="1"><path class="w" pathLength="1" d="M255 284H261V418H797V448H813"/><path class="ah" d="M808 444L813 448L808 452"/><path class="dt" pathLength="1" d="M255 284H261V418H797V448H813"/></g>
+          <g class="ln k-run" data-s="2"><path class="w" pathLength="1" d="M318 50V108"/><path class="ah" d="M314 103L318 108L322 103"/><path class="dt" pathLength="1" d="M318 50V108"/></g>
+          <g class="ln k-run" data-s="2"><path class="w" pathLength="1" d="M318 132V190"/><path class="ah" d="M314 185L318 190L322 185"/><path class="dt" pathLength="1" d="M318 132V190"/></g>
+          <g class="ln k-doc" data-s="2"><path class="w" pathLength="1" d="M389 202H405V398H389"/><path class="ah" d="M394 394L389 398L394 402"/><path class="dt" pathLength="1" d="M389 202H405V398H389"/></g>
+          <g class="ln k-doc" data-s="2"><path class="w" pathLength="1" d="M389 202H405V366H389"/><path class="ah" d="M394 362L389 366L394 370"/><path class="dt" pathLength="1" d="M389 202H405V366H389"/></g>
+          <g class="ln k-run" data-s="2"><path class="w" pathLength="1" d="M389 38H395V284H389"/><path class="ah" d="M394 280L389 284L394 288"/><path class="dt" pathLength="1" d="M389 38H395V284H389"/></g>
+          <g class="ln k-doc" data-s="2"><path class="w" pathLength="1" d="M277 284H271V366H277"/><path class="ah" d="M272 362L277 366L272 370"/><path class="dt" pathLength="1" d="M277 284H271V366H277"/></g>
+          <g class="ln k-doc" data-s="2"><path class="w" pathLength="1" d="M389 120H405V366H411"/><path class="ah" d="M406 362L411 366L406 370"/><path class="dt" pathLength="1" d="M389 120H405V366H411"/></g>
+          <g class="ln k-ok" data-s="2 7"><path class="w" pathLength="1" d="M389 316H400V366H411"/><path class="ah" d="M406 362L411 366L406 370"/><path class="dt" pathLength="1" d="M389 316H400V366H411"/></g>
+          <g class="ln k-run" data-s="3"><path class="w" pathLength="1" d="M452 50V108"/><path class="ah" d="M448 103L452 108L456 103"/><path class="dt" pathLength="1" d="M452 50V108"/></g>
+          <g class="ln k-run" data-s="3"><path class="w" pathLength="1" d="M411 120H395V202H411"/><path class="ah" d="M406 198L411 202L406 206"/><path class="dt" pathLength="1" d="M411 120H395V202H411"/></g>
+          <g class="ln k-run" data-s="3"><path class="w" pathLength="1" d="M411 120H395V234H411"/><path class="ah" d="M406 230L411 234L406 238"/><path class="dt" pathLength="1" d="M411 120H395V234H411"/></g>
+          <g class="ln k-doc" data-s="3"><path class="w" pathLength="1" d="M523 202H539V366H523"/><path class="ah" d="M528 362L523 366L528 370"/><path class="dt" pathLength="1" d="M523 202H539V366H523"/></g>
+          <g class="ln k-doc" data-s="3"><path class="w" pathLength="1" d="M523 234H539V366H523"/><path class="ah" d="M528 362L523 366L528 370"/><path class="dt" pathLength="1" d="M523 234H539V366H523"/></g>
+          <g class="ln k-doc" data-s="3"><path class="w" pathLength="1" d="M411 120H409V350H275V366H255"/><path class="ah" d="M260 362L255 366L260 370"/><path class="dt" pathLength="1" d="M411 120H409V350H275V366H255"/></g>
+          <g class="ln k-doc" data-s="3"><path class="w" pathLength="1" d="M523 120H539V398H545"/><path class="ah" d="M540 394L545 398L540 402"/><path class="dt" pathLength="1" d="M523 120H539V398H545"/></g>
+          <g class="ln k-run alt" data-s="4"><path class="w" pathLength="1" d="M523 38H525V152H523"/><path class="ah" d="M528 148L523 152L528 156"/><path class="dt" pathLength="1" d="M523 38H525V152H523"/></g>
+          <g class="ln k-doc alt" data-s="4"><path class="w" pathLength="1" d="M523 152H543V366H523"/><path class="ah" d="M528 362L523 366L528 370"/><path class="dt" pathLength="1" d="M523 152H543V366H523"/></g>
+          <g class="ln k-doc alt" data-s="4"><path class="w" pathLength="1" d="M523 152H543V398H545"/><path class="ah" d="M540 394L545 398L540 402"/><path class="dt" pathLength="1" d="M523 152H543V398H545"/></g>
+          <g class="ln k-run alt" data-s="4"><path class="w" pathLength="1" d="M523 152H525V316H523"/><path class="ah" d="M528 312L523 316L528 320"/><path class="dt" pathLength="1" d="M523 152H525V316H523"/></g>
+          <g class="ln k-ok alt" data-s="4"><path class="w" pathLength="1" d="M523 316H534V448H523"/><path class="ah" d="M528 444L523 448L528 452"/><path class="dt" pathLength="1" d="M523 316H534V448H523"/></g>
+          <g class="ln k-run" data-s="5"><path class="w" pathLength="1" d="M586 50V108"/><path class="ah" d="M582 103L586 108L590 103"/><path class="dt" pathLength="1" d="M586 50V108"/></g>
+          <g class="ln k-run" data-s="5"><path class="w" pathLength="1" d="M586 132V190"/><path class="ah" d="M582 185L586 190L590 185"/><path class="dt" pathLength="1" d="M586 132V190"/></g>
+          <g class="ln k-doc" data-s="5"><path class="w" pathLength="1" d="M523 366H539V202H545"/><path class="ah" d="M540 198L545 202L540 206"/><path class="dt" pathLength="1" d="M523 366H539V202H545"/></g>
+          <g class="ln k-doc" data-s="5"><path class="w" pathLength="1" d="M657 202H673V366H657"/><path class="ah" d="M662 362L657 366L662 370"/><path class="dt" pathLength="1" d="M657 202H673V366H657"/></g>
+          <g class="ln k-ok" data-s="5"><path class="w" pathLength="1" d="M601 296V354"/><path class="ah" d="M597 349L601 354L605 349"/><path class="dt" pathLength="1" d="M601 296V354"/></g>
+          <g class="ln k-run" data-s="6"><path class="w" pathLength="1" d="M720 132V190"/><path class="ah" d="M716 185L720 190L724 185"/><path class="dt" pathLength="1" d="M720 132V190"/></g>
+          <g class="ln k-doc" data-s="6"><path class="w" pathLength="1" d="M657 366H673V202H679"/><path class="ah" d="M674 198L679 202L674 206"/><path class="dt" pathLength="1" d="M657 366H673V202H679"/></g>
+          <g class="ln k-doc" data-s="6"><path class="w" pathLength="1" d="M750 214V354"/><path class="ah" d="M746 349L750 354L754 349"/><path class="dt" pathLength="1" d="M750 214V354"/></g>
+          <g class="ln k-ok" data-s="6 12"><path class="w" pathLength="1" d="M657 284H668V366H679"/><path class="ah" d="M674 362L679 366L674 370"/><path class="dt" pathLength="1" d="M657 284H668V366H679"/></g>
+          <g class="ln k-run" data-s="7"><path class="w" pathLength="1" d="M679 38H663V90H529V120H523"/><path class="ah" d="M528 116L523 120L528 124"/><path class="dt" pathLength="1" d="M679 38H663V90H529V120H523"/></g>
+          <g class="ln k-run" data-s="7"><path class="w" pathLength="1" d="M411 120H395V316H389"/><path class="ah" d="M394 312L389 316L394 320"/><path class="dt" pathLength="1" d="M411 120H395V316H389"/></g>
+          <g class="ln k-ok" data-s="7"><path class="w" pathLength="1" d="M523 120H534V366H523"/><path class="ah" d="M528 362L523 366L528 370"/><path class="dt" pathLength="1" d="M523 120H534V366H523"/></g>
+          <g class="ln k-run" data-s="8"><path class="w" pathLength="1" d="M854 50V108"/><path class="ah" d="M850 103L854 108L858 103"/><path class="dt" pathLength="1" d="M854 50V108"/></g>
+          <g class="ln k-doc" data-s="8"><path class="w" pathLength="1" d="M791 366H807V120H813"/><path class="ah" d="M808 116L813 120L808 124"/><path class="dt" pathLength="1" d="M791 366H807V120H813"/></g>
+          <g class="ln k-doc" data-s="8"><path class="w" pathLength="1" d="M523 366H539V182H807V120H813"/><path class="ah" d="M808 116L813 120L808 124"/><path class="dt" pathLength="1" d="M523 366H539V182H807V120H813"/></g>
+          <g class="ln k-run" data-s="8 9"><path class="w" pathLength="1" d="M925 120H931V202H925"/><path class="ah" d="M930 198L925 202L930 206"/><path class="dt" pathLength="1" d="M925 120H931V202H925"/></g>
+          <g class="ln k-run" data-s="8 9"><path class="w" pathLength="1" d="M925 202H947"/><path class="ah" d="M942 198L947 202L942 206"/><path class="dt" pathLength="1" d="M925 202H947"/></g>
+          <g class="ln k-run" data-s="8 9"><path class="w" pathLength="1" d="M988 214V272"/><path class="ah" d="M984 267L988 272L992 267"/><path class="dt" pathLength="1" d="M988 214V272"/></g>
+          <g class="ln k-run" data-s="8"><path class="w" pathLength="1" d="M813 120H797V284H813"/><path class="ah" d="M808 280L813 284L808 288"/><path class="dt" pathLength="1" d="M813 120H797V284H813"/></g>
+          <g class="ln k-run" data-s="8"><path class="w" pathLength="1" d="M813 120H797V316H813"/><path class="ah" d="M808 312L813 316L808 320"/><path class="dt" pathLength="1" d="M813 120H797V316H813"/></g>
+          <g class="ln k-ok" data-s="8"><path class="w" pathLength="1" d="M1003 296V304"/><path class="ah" d="M999 299L1003 304L1007 299"/><path class="dt" pathLength="1" d="M1003 296V304"/></g>
+          <g class="ln k-doc" data-s="8"><path class="w" pathLength="1" d="M947 284H941V346H807V366H791"/><path class="ah" d="M796 362L791 366L796 370"/><path class="dt" pathLength="1" d="M947 284H941V346H807V366H791"/></g>
+          <g class="ln k-ok" data-s="8 11 12"><path class="w" pathLength="1" d="M947 284H936V448H925"/><path class="ah" d="M930 444L925 448L930 452"/><path class="dt" pathLength="1" d="M947 284H936V448H925"/></g>
+          <g class="ln k-ok" data-s="8 11 12"><path class="w" pathLength="1" d="M925 448H947"/><path class="ah" d="M942 444L947 448L942 452"/><path class="dt" pathLength="1" d="M925 448H947"/></g>
+          <g class="ln k-no" data-s="9"><path class="w" pathLength="1" d="M1012 296V304"/><path class="ah" d="M1008 299L1012 304L1016 299"/><path class="dt" pathLength="1" d="M1012 296V304"/></g>
+          <g class="ln k-no" data-s="9"><path class="w" pathLength="1" d="M1059 284H1070V366H1059"/><path class="ah" d="M1064 362L1059 366L1064 370"/><path class="dt" pathLength="1" d="M1059 284H1070V366H1059"/></g>
+          <g class="ln k-run" data-s="9"><path class="w" pathLength="1" d="M1059 284H1081"/><path class="ah" d="M1076 280L1081 284L1076 288"/><path class="dt" pathLength="1" d="M1059 284H1081"/></g>
+          <g class="ln k-no alt" data-s="9"><path class="w" pathLength="1" d="M947 284H940V202H925"/><path class="ah" d="M930 198L925 202L930 206"/><path class="dt" pathLength="1" d="M947 284H940V202H925"/></g>
+          <g class="ln k-run" data-s="10"><path class="w" pathLength="1" d="M925 120H931V172H1065V202H1081"/><path class="ah" d="M1076 198L1081 202L1076 206"/><path class="dt" pathLength="1" d="M925 120H931V172H1065V202H1081"/></g>
+          <g class="ln k-run" data-s="10"><path class="w" pathLength="1" d="M925 120H931V172H1065V234H1081"/><path class="ah" d="M1076 230L1081 234L1076 238"/><path class="dt" pathLength="1" d="M925 120H931V172H1065V234H1081"/></g>
+          <g class="ln k-doc" data-s="10"><path class="w" pathLength="1" d="M1059 284H1075V366H1081"/><path class="ah" d="M1076 362L1081 366L1076 370"/><path class="dt" pathLength="1" d="M1059 284H1075V366H1081"/></g>
+          <g class="ln k-doc" data-s="10"><path class="w" pathLength="1" d="M1193 202H1209V366H1193"/><path class="ah" d="M1198 362L1193 366L1198 370"/><path class="dt" pathLength="1" d="M1193 202H1209V366H1193"/></g>
+          <g class="ln k-run" data-s="10"><path class="w" pathLength="1" d="M1081 234H1065V284H1059"/><path class="ah" d="M1064 280L1059 284L1064 288"/><path class="dt" pathLength="1" d="M1081 234H1065V284H1059"/></g>
+          <g class="ln k-doc" data-s="10"><path class="w" pathLength="1" d="M947 284H941V346H673V366H657"/><path class="ah" d="M662 362L657 366L662 370"/><path class="dt" pathLength="1" d="M947 284H941V346H673V366H657"/></g>
+          <g class="ln k-doc" data-s="10"><path class="w" pathLength="1" d="M1059 284H1075V398H1081"/><path class="ah" d="M1076 394L1081 398L1076 402"/><path class="dt" pathLength="1" d="M1059 284H1075V398H1081"/></g>
+          <g class="ln k-ok" data-s="10"><path class="w" pathLength="1" d="M1059 284H1070V448H1081"/><path class="ah" d="M1076 444L1081 448L1076 452"/><path class="dt" pathLength="1" d="M1059 284H1070V448H1081"/></g>
+          <g class="ln k-run" data-s="10"><path class="w" pathLength="1" d="M925 120H931V90H1065V38H1081"/><path class="ah" d="M1076 34L1081 38L1076 42"/><path class="dt" pathLength="1" d="M925 120H931V90H1065V38H1081"/></g>
+          <g class="ln k-run alt" data-s="11"><path class="w" pathLength="1" d="M925 152H931V234H925"/><path class="ah" d="M930 230L925 234L930 238"/><path class="dt" pathLength="1" d="M925 152H931V234H925"/></g>
+          <g class="ln k-doc alt" data-s="11"><path class="w" pathLength="1" d="M813 234H807V346H539V366H523"/><path class="ah" d="M528 362L523 366L528 370"/><path class="dt" pathLength="1" d="M813 234H807V346H539V366H523"/></g>
+          <g class="ln k-run alt" data-s="11"><path class="w" pathLength="1" d="M925 152H931V284H947"/><path class="ah" d="M942 280L947 284L942 288"/><path class="dt" pathLength="1" d="M925 152H931V284H947"/></g>
+          <g class="ln k-run alt" data-s="11"><path class="w" pathLength="1" d="M925 152H927V86H1061V38H1081"/><path class="ah" d="M1076 34L1081 38L1076 42"/><path class="dt" pathLength="1" d="M925 152H927V86H1061V38H1081"/></g>
+          <g class="ln k-doc" data-s="12"><path class="w" pathLength="1" d="M791 366H807V346H941V284H947"/><path class="ah" d="M942 280L947 284L942 288"/><path class="dt" pathLength="1" d="M791 366H807V346H941V284H947"/></g>
+          <g class="ln k-no" data-s="12"><path class="w" pathLength="1" d="M1059 284H1070V95H1204V38H1215"/><path class="ah" d="M1210 34L1215 38L1210 42"/><path class="dt" pathLength="1" d="M1059 284H1070V95H1204V38H1215"/></g>
+          <g class="ln k-doc" data-s="12"><path class="w" pathLength="1" d="M1215 284H1209V346H673V398H657"/><path class="ah" d="M662 394L657 398L662 402"/><path class="dt" pathLength="1" d="M1215 284H1209V346H673V398H657"/></g>
+          <g class="ln k-run" data-s="12"><path class="w" pathLength="1" d="M1256 272V50"/><path class="ah" d="M1252 55L1256 50L1260 55"/><path class="dt" pathLength="1" d="M1256 272V50"/></g>
+          <g class="ln k-ok" data-s="12"><path class="w" pathLength="1" d="M1215 38H1195V250H1061V284H1059"/><path class="ah" d="M1064 280L1059 284L1064 288"/><path class="dt" pathLength="1" d="M1215 38H1195V250H1061V284H1059"/></g>
+          <g class="ln k-run" data-s="12"><path class="w" pathLength="1" d="M657 284H659V86H1195V38H1215"/><path class="ah" d="M1210 34L1215 38L1210 42"/><path class="dt" pathLength="1" d="M657 284H659V86H1195V38H1215"/></g>
+          <g class="ln k-run" data-s="13"><path class="w" pathLength="1" d="M1390 132V272"/><path class="ah" d="M1386 267L1390 272L1394 267"/><path class="dt" pathLength="1" d="M1390 132V272"/></g>
+          <g class="ln k-doc" data-s="13"><path class="w" pathLength="1" d="M1461 120H1477V366H1461"/><path class="ah" d="M1466 362L1461 366L1466 370"/><path class="dt" pathLength="1" d="M1461 120H1477V366H1461"/></g>
+          <g class="ln k-doc" data-s="13"><path class="w" pathLength="1" d="M1349 284H1343V366H1349"/><path class="ah" d="M1344 362L1349 366L1344 370"/><path class="dt" pathLength="1" d="M1349 284H1343V366H1349"/></g>
+          <g class="ln k-run" data-s="13"><path class="w" pathLength="1" d="M1349 38H1333V316H1349"/><path class="ah" d="M1344 312L1349 316L1344 320"/><path class="dt" pathLength="1" d="M1349 38H1333V316H1349"/></g>
+          <g class="ln k-doc" data-s="13"><path class="w" pathLength="1" d="M1349 316H1347V350H543V366H523"/><path class="ah" d="M528 362L523 366L528 370"/><path class="dt" pathLength="1" d="M1349 316H1347V350H543V366H523"/></g>
+          <g class="ln k-ok" data-s="13"><path class="w" pathLength="1" d="M1461 316H1472V448H1461"/><path class="ah" d="M1466 444L1461 448L1466 452"/><path class="dt" pathLength="1" d="M1461 316H1472V448H1461"/></g>
+          <g class="ln k-run" data-s="14"><path class="w" pathLength="1" d="M1524 50V108"/><path class="ah" d="M1520 103L1524 108L1528 103"/><path class="dt" pathLength="1" d="M1524 50V108"/></g>
+          <g class="ln k-run" data-s="14"><path class="w" pathLength="1" d="M1595 38H1601V152H1595"/><path class="ah" d="M1600 148L1595 152L1600 156"/><path class="dt" pathLength="1" d="M1595 38H1601V152H1595"/></g>
+          <g class="ln k-run" data-s="14"><path class="w" pathLength="1" d="M1483 120H1467V254H663V284H657"/><path class="ah" d="M662 280L657 284L662 288"/><path class="dt" pathLength="1" d="M1483 120H1467V254H663V284H657"/></g>
+          <g class="ln k-run" data-s="14"><path class="w" pathLength="1" d="M1483 120H1467V202H1483"/><path class="ah" d="M1478 198L1483 202L1478 206"/><path class="dt" pathLength="1" d="M1483 120H1467V202H1483"/></g>
+          <g class="ln k-doc" data-s="14"><path class="w" pathLength="1" d="M1483 202H1477V346H1209V398H1193"/><path class="ah" d="M1198 394L1193 398L1198 402"/><path class="dt" pathLength="1" d="M1483 202H1477V346H1209V398H1193"/></g>
+          <g class="ln k-run" data-s="14"><path class="w" pathLength="1" d="M1483 152H1467V284H1483"/><path class="ah" d="M1478 280L1483 284L1478 288"/><path class="dt" pathLength="1" d="M1483 152H1467V284H1483"/></g>
+          <g class="ln k-doc" data-s="14"><path class="w" pathLength="1" d="M1193 366H1209V346H1477V284H1483"/><path class="ah" d="M1478 280L1483 284L1478 288"/><path class="dt" pathLength="1" d="M1193 366H1209V346H1477V284H1483"/></g>
+          <g class="ln k-doc" data-s="14"><path class="w" pathLength="1" d="M1595 152H1611V366H1595"/><path class="ah" d="M1600 362L1595 366L1600 370"/><path class="dt" pathLength="1" d="M1595 152H1611V366H1595"/></g>
+          <g class="ln k-doc" data-s="14"><path class="w" pathLength="1" d="M1483 152H1481V432H275V366H255"/><path class="ah" d="M260 362L255 366L260 370"/><path class="dt" pathLength="1" d="M1483 152H1481V432H275V366H255"/></g>
+          <g class="ln k-run" data-s="15"><path class="w" pathLength="1" d="M1658 50V272"/><path class="ah" d="M1654 267L1658 272L1662 267"/><path class="dt" pathLength="1" d="M1658 50V272"/></g>
+          <g class="ln k-ok" data-s="15"><path class="w" pathLength="1" d="M1729 284H1740V366H1729"/><path class="ah" d="M1734 362L1729 366L1734 370"/><path class="dt" pathLength="1" d="M1729 284H1740V366H1729"/></g>
+          <g class="ln k-ok" data-s="15"><path class="w" pathLength="1" d="M1729 284H1740V398H1729"/><path class="ah" d="M1734 394L1729 398L1734 402"/><path class="dt" pathLength="1" d="M1729 284H1740V398H1729"/></g>
+          <g class="ln k-run" data-s="15"><path class="w" pathLength="1" d="M1617 38H1601V448H1617"/><path class="ah" d="M1612 444L1617 448L1612 452"/><path class="dt" pathLength="1" d="M1617 38H1601V448H1617"/></g>
+          <g class="ln k-ok" data-s="15"><path class="w" pathLength="1" d="M1673 460V468"/><path class="ah" d="M1669 463L1673 468L1677 463"/><path class="dt" pathLength="1" d="M1673 460V468"/></g>
+          <g class="ln k-run" data-s="15"><path class="w" pathLength="1" d="M1617 38H1597V316H1617"/><path class="ah" d="M1612 312L1617 316L1612 320"/><path class="dt" pathLength="1" d="M1617 38H1597V316H1617"/></g>
+          <g class="ln k-no" data-s="9"><path class="w" pathLength="1" d="M1059 290H1078V422"/><path class="ah" d="M1073 417L1083 427M1083 417L1073 427"/><path class="dt" pathLength="1" d="M1059 290H1078V422"/><text class="fx-tag" x="1088" y="425.5">REFUSED: no commit</text></g>
+          <g class="ln k-ok" data-s="8 11 12"><text class="fx-tag" x="936" y="431" text-anchor="middle">PASS</text></g>
+        </g>
+        <g class="fx-pieces">
+          <g class="pc p-you" id="fx-y_kind" data-s="1"><title>choose the kind - You say which kind of project: general (DESIGN.md) or experience (TEDD.md).</title><path class="sh" pathLength="1" d="M155 26H243A12 12 0 0 1 243 50H155A12 12 0 0 1 155 26Z"/><text class="lb" x="199" y="41.5" text-anchor="middle">choose the kind</text></g>
+          <g class="pc p-you" id="fx-y_tier" data-s="2"><title>tier the sources - You approve the questions and set each source's tier yourself, in your own terminal.</title><path class="sh" pathLength="1" d="M289 26H377A12 12 0 0 1 377 50H289A12 12 0 0 1 289 26Z"/><text class="lb" x="333" y="41.5" text-anchor="middle">tier the sources</text></g>
+          <g class="pc p-you" id="fx-y_pick" data-s="3 4"><title>pick + approve - You pick between the proposed options: the stack, the look, the motion, each contract.</title><path class="sh" pathLength="1" d="M423 26H511A12 12 0 0 1 511 50H423A12 12 0 0 1 423 26Z"/><text class="lb" x="467" y="41.5" text-anchor="middle">pick + approve</text></g>
+          <g class="pc p-you" id="fx-y_scope" data-s="5"><title>build or scope? - After each epic you answer: build what is scoped, or keep scoping.</title><path class="sh" pathLength="1" d="M557 26H645A12 12 0 0 1 645 50H557A12 12 0 0 1 557 26Z"/><text class="lb" x="601" y="41.5" text-anchor="middle">build or scope?</text></g>
+          <g class="pc p-you" id="fx-y_lock" data-s="7"><title>confirm the lock - The Status: header flips to LOCKED only on your confirmation.</title><path class="sh" pathLength="1" d="M691 26H779A12 12 0 0 1 779 50H691A12 12 0 0 1 691 26Z"/><text class="lb" x="735" y="41.5" text-anchor="middle">confirm the lock</text></g>
+          <g class="pc p-you" id="fx-y_watch" data-s="8"><title>start + dad watch - You start the build; dad watch in a second terminal alerts when nothing has been written for 3 minutes.</title><path class="sh" pathLength="1" d="M825 26H913A12 12 0 0 1 913 50H825A12 12 0 0 1 825 26Z"/><text class="lb" x="869" y="41.5" text-anchor="middle">start + dad watch</text></g>
+          <g class="pc p-you" id="fx-y_verify" data-s="10 11"><title>run it + confirm - You run it, go through the manual steps, and confirm.</title><path class="sh" pathLength="1" d="M1093 26H1181A12 12 0 0 1 1181 50H1093A12 12 0 0 1 1093 26Z"/><text class="lb" x="1137" y="41.5" text-anchor="middle">run it + confirm</text></g>
+          <g class="pc p-you" id="fx-y_look" data-s="12"><title>look + sign off - You look at how it looks and moves, then type the sign-off at a console.</title><path class="sh" pathLength="1" d="M1227 26H1315A12 12 0 0 1 1315 50H1227A12 12 0 0 1 1227 26Z"/><text class="lb" x="1271" y="41.5" text-anchor="middle">look + sign off</text></g>
+          <g class="pc p-you" id="fx-y_apply" data-s="13"><title>apply at console - You read the proposal and run dad change-apply in a terminal. An agent cannot.</title><path class="sh" pathLength="1" d="M1361 26H1449A12 12 0 0 1 1449 50H1361A12 12 0 0 1 1361 26Z"/><text class="lb" x="1405" y="41.5" text-anchor="middle">apply at console</text></g>
+          <g class="pc p-you" id="fx-y_approve" data-s="14"><title>approve / reject - You approve or reject each finding and each proposed change.</title><path class="sh" pathLength="1" d="M1495 26H1583A12 12 0 0 1 1583 50H1495A12 12 0 0 1 1495 26Z"/><text class="lb" x="1539" y="41.5" text-anchor="middle">approve / reject</text></g>
+          <g class="pc p-you" id="fx-y_go" data-s="15"><title>release it - The release steps are yours to run.</title><path class="sh" pathLength="1" d="M1629 26H1717A12 12 0 0 1 1717 50H1629A12 12 0 0 1 1629 26Z"/><text class="lb" x="1673" y="41.5" text-anchor="middle">release it</text></g>
+          <g class="pc p-cmd" id="fx-c_scaffold" data-s="1"><title>/scaffold - Runs dad new-project: the project structure and the design doc as DRAFT.</title><path class="sh" pathLength="1" d="M143 108H255V132H143Z"/><text class="lb" x="199" y="123.5" text-anchor="middle">/scaffold</text></g>
+          <g class="pc p-cmd" id="fx-c_research" data-s="2"><title>/research - Optional and online: builds the evidence corpus with provenance, before /design.</title><path class="sh" pathLength="1" d="M277 108H389V132H277Z"/><text class="lb" x="333" y="123.5" text-anchor="middle">/research</text></g>
+          <g class="pc p-cmd" id="fx-c_design" data-s="3 7"><title>/design - Design-first: stack, security review, look and motion, requirements, epics, contracts. Offers to lock.</title><path class="sh" pathLength="1" d="M411 108H523V132H411Z"/><text class="lb" x="467" y="123.5" text-anchor="middle">/design</text></g>
+          <g class="pc p-cmd alt" id="fx-c_proto" data-s="4"><title>/proto - Branch for a small job: co-design, dated decisions into the DRAFT design doc.</title><path class="sh" pathLength="1" d="M411 140H523V164H411Z"/><text class="lb" x="467" y="155.5" text-anchor="middle">/proto</text></g>
+          <g class="pc p-cmd" id="fx-c_stories" data-s="5"><title>/stories - Expands the epics into stories in STORIES.md, one epic per agent.</title><path class="sh" pathLength="1" d="M545 108H657V132H545Z"/><text class="lb" x="601" y="123.5" text-anchor="middle">/stories</text></g>
+          <g class="pc p-cmd" id="fx-c_taskmap" data-s="6"><title>/taskmap - Optional: shards STORIES.md into the task map, TASKS.md, one story per agent.</title><path class="sh" pathLength="1" d="M679 108H791V132H679Z"/><text class="lb" x="735" y="123.5" text-anchor="middle">/taskmap</text></g>
+          <g class="pc p-cmd" id="fx-c_build" data-s="8 9 10"><title>/build - Per task: dev, qa, close-unit. Per story: grade, hygiene. Gated on the design being LOCKED.</title><path class="sh" pathLength="1" d="M813 108H925V132H813Z"/><text class="lb" x="869" y="123.5" text-anchor="middle">/build</text></g>
+          <g class="pc p-cmd alt" id="fx-c_spec" data-s="11"><title>/spec - Branch: implements one task or story of the LOCKED design in the main session.</title><path class="sh" pathLength="1" d="M813 140H925V164H813Z"/><text class="lb" x="869" y="155.5" text-anchor="middle">/spec</text></g>
+          <g class="pc p-cmd" id="fx-c_change" data-s="13"><title>/change - Writes a change proposal for a LOCKED design, and nothing else.</title><path class="sh" pathLength="1" d="M1349 108H1461V132H1349Z"/><text class="lb" x="1405" y="123.5" text-anchor="middle">/change</text></g>
+          <g class="pc p-cmd" id="fx-c_audit" data-s="14"><title>/audit - Cross-document audit; findings are routed to their owner agents on your OK.</title><path class="sh" pathLength="1" d="M1483 108H1595V132H1483Z"/><text class="lb" x="1539" y="123.5" text-anchor="middle">/audit</text></g>
+          <g class="pc p-cmd" id="fx-c_retro" data-s="14"><title>/retro - Reads the grade trends and proposes at most three convention changes.</title><path class="sh" pathLength="1" d="M1483 140H1595V164H1483Z"/><text class="lb" x="1539" y="155.5" text-anchor="middle">/retro</text></g>
+          <g class="pc p-agt" id="fx-a_research" data-s="2"><title>research-agent - Answers ONE research question from the web and captures the sources with provenance.</title><path class="sh" pathLength="1" d="M283 190H383L389 196V208L383 214H283L277 208V196Z"/><text class="lb" x="333" y="205.5" text-anchor="middle">research-agent</text></g>
+          <g class="pc p-agt" id="fx-a_security" data-s="3"><title>security-agent - Pins current, cited security guidance for the chosen stack into the design doc. Online.</title><path class="sh" pathLength="1" d="M417 190H517L523 196V208L517 214H417L411 208V196Z"/><text class="lb" x="467" y="205.5" text-anchor="middle">security-agent</text></g>
+          <g class="pc p-agt" id="fx-a_architect" data-s="3"><title>architect-agent - Hunts underspecified contracts and pins each, on your choice, with a worked example.</title><path class="sh" pathLength="1" d="M417 222H517L523 228V240L517 246H417L411 240V228Z"/><text class="lb" x="467" y="237.5" text-anchor="middle">architect-agent</text></g>
+          <g class="pc p-agt" id="fx-a_scribe" data-s="5"><title>scribe-agent - Writes the stories of ONE epic into STORIES.md with small edits.</title><path class="sh" pathLength="1" d="M551 190H651L657 196V208L651 214H551L545 208V196Z"/><text class="lb" x="601" y="205.5" text-anchor="middle">scribe-agent</text></g>
+          <g class="pc p-agt" id="fx-a_taskmap" data-s="6"><title>taskmap-agent - Shards ONE story into small tasks with dependencies in TASKS.md.</title><path class="sh" pathLength="1" d="M685 190H785L791 196V208L785 214H685L679 208V196Z"/><text class="lb" x="735" y="205.5" text-anchor="middle">taskmap-agent</text></g>
+          <g class="pc p-agt" id="fx-a_dev" data-s="8 9"><title>dev-agent - Implements one unit in the project's stack.</title><path class="sh" pathLength="1" d="M819 190H919L925 196V208L919 214H819L813 208V196Z"/><text class="lb" x="869" y="205.5" text-anchor="middle">dev-agent</text></g>
+          <g class="pc p-agt alt" id="fx-a_docres" data-s="11"><title>doc-researcher - Looks up exact facts from the project's indexed docs.</title><path class="sh" pathLength="1" d="M819 222H919L925 228V240L919 246H819L813 240V228Z"/><text class="lb" x="869" y="237.5" text-anchor="middle">doc-researcher</text></g>
+          <g class="pc p-agt" id="fx-a_qa" data-s="8 9"><title>qa-agent - Writes and runs the tests for the unit; reports PASS or FAIL.</title><path class="sh" pathLength="1" d="M953 190H1053L1059 196V208L1053 214H953L947 208V196Z"/><text class="lb" x="1003" y="205.5" text-anchor="middle">qa-agent</text></g>
+          <g class="pc p-agt" id="fx-a_grade" data-s="10"><title>grade-agent - Grades a completed story into grades/&lt;story id&gt;_GRADE.md. Read-only on source.</title><path class="sh" pathLength="1" d="M1087 190H1187L1193 196V208L1187 214H1087L1081 208V196Z"/><text class="lb" x="1137" y="205.5" text-anchor="middle">grade-agent</text></g>
+          <g class="pc p-agt" id="fx-a_hygiene" data-s="10"><title>hygiene-agent - Format and lint, project-file and dependency integrity, then a rebuild.</title><path class="sh" pathLength="1" d="M1087 222H1187L1193 228V240L1187 246H1087L1081 240V228Z"/><text class="lb" x="1137" y="237.5" text-anchor="middle">hygiene-agent</text></g>
+          <g class="pc p-agt" id="fx-a_librarian" data-s="14"><title>librarian-agent - Audits the documents against each other and composes the STATUS.md narrative. It edits nothing.</title><path class="sh" pathLength="1" d="M1489 190H1589L1595 196V208L1589 214H1489L1483 208V196Z"/><text class="lb" x="1539" y="205.5" text-anchor="middle">librarian-agent</text></g>
+          <g class="pc p-scr" id="fx-s_newproj" data-s="1"><title>dad new-project - The deterministic scaffolder: no model writes these files.</title><path class="sh" pathLength="1" d="M143 272H255V296H143Z"/><path class="x" d="M147 272V296"/><text class="lb" x="201" y="287.5" text-anchor="middle">dad new-project</text></g>
+          <g class="pc p-scr" id="fx-s_tier" data-s="2"><title>dad source-tier - You set a source's tier; it asks at the console and stamps the row.</title><path class="sh" pathLength="1" d="M277 272H389V296H277Z"/><path class="x" d="M281 272V296"/><text class="lb" x="335" y="287.5" text-anchor="middle">dad source-tier</text></g>
+          <g class="pc p-scr" id="fx-s_srcstats" data-s="2 7"><title>dad source-stats - Citation integrity: do the design doc's cites resolve? With -LockCheck: may the design be LOCKED?</title><path class="sh" pathLength="1" d="M277 304H389V328H277Z"/><path class="x" d="M281 304V328"/><text class="lb" x="335" y="319.5" text-anchor="middle">dad source-stats</text></g>
+          <g class="pc p-scr alt" id="fx-s_protocheck" data-s="4"><title>dad proto-check - The one check a /proto pass ends on: build, test, commit on green.</title><path class="sh" pathLength="1" d="M411 304H523V328H411Z"/><path class="x" d="M415 304V328"/><text class="lb" x="469" y="319.5" text-anchor="middle">dad proto-check</text></g>
+          <g class="pc p-scr" id="fx-s_docstats" data-s="5 6 12 14"><title>dad doc-stats - The real counts and the computed findings. -HumanGates lists the open human tasks.</title><path class="sh" pathLength="1" d="M545 272H657V296H545Z"/><path class="x" d="M549 272V296"/><text class="lb" x="603" y="287.5" text-anchor="middle">dad doc-stats</text></g>
+          <g class="pc p-scr" id="fx-s_loop" data-s="8"><title>loop guard (hook) - A PreToolUse hook: blocks the 4th consecutive identical shell command.</title><path class="sh" pathLength="1" d="M813 272H925V296H813Z"/><path class="x" d="M817 272V296"/><text class="lb" x="871" y="287.5" text-anchor="middle">loop guard (hook)</text></g>
+          <g class="pc p-scr" id="fx-s_stop" data-s="8"><title>stop guard (hook) - A Stop hook: a turn may not end with uncommitted code nothing has built or tested.</title><path class="sh" pathLength="1" d="M813 304H925V328H813Z"/><path class="x" d="M817 304V328"/><text class="lb" x="871" y="319.5" text-anchor="middle">stop guard (hook)</text></g>
+          <g class="pc p-scr gate" id="fx-s_close" data-s="8 9 10 11 12"><title>dad close-unit - THE GATE. Verifies the build and the tests, then ticks and commits. Non-zero exit = not closed.</title><path class="sh" pathLength="1" d="M947 272H1059V296H947Z"/><path class="x" d="M951 272V296"/><path class="x gb" d="M942 276V267H951M1055 267H1064V276M1064 292V301H1055M951 301H942V292"/><text class="lb" x="1005" y="287.5" text-anchor="middle">dad close-unit</text></g>
+          <g class="pc p-scr" id="fx-s_ratchet" data-s="8 9"><title>dad ratchet - Refuses a shrinking verification surface: fewer tests, contracts, sources than before.</title><path class="sh" pathLength="1" d="M947 304H1059V328H947Z"/><path class="x" d="M951 304V328"/><text class="lb" x="1005" y="319.5" text-anchor="middle">dad ratchet</text></g>
+          <g class="pc p-scr" id="fx-s_recover" data-s="9"><title>dad recover-lost - What did a rewrite drop? Tells MOVED from LOST; -Restore puts the lost units back.</title><path class="sh" pathLength="1" d="M1081 272H1193V296H1081Z"/><path class="x" d="M1085 272V296"/><text class="lb" x="1139" y="287.5" text-anchor="middle">dad recover-lost</text></g>
+          <g class="pc p-scr" id="fx-s_motion" data-s="12"><title>dad motion-check - Does the page move? Frames over time from one load, and a contact sheet to look at.</title><path class="sh" pathLength="1" d="M1215 272H1327V296H1215Z"/><path class="x" d="M1219 272V296"/><text class="lb" x="1273" y="287.5" text-anchor="middle">dad motion-check</text></g>
+          <g class="pc p-scr" id="fx-s_impact" data-s="13"><title>dad change-impact - Validates the proposal and writes its Base: lines and its Impact block.</title><path class="sh" pathLength="1" d="M1349 272H1461V296H1349Z"/><path class="x" d="M1353 272V296"/><text class="lb" x="1407" y="287.5" text-anchor="middle">dad change-impact</text></g>
+          <g class="pc p-scr" id="fx-s_apply" data-s="13"><title>dad change-apply - The owner's, at a console: applies the proposal, re-locks, archives, one commit.</title><path class="sh" pathLength="1" d="M1349 304H1461V328H1349Z"/><path class="x" d="M1353 304V328"/><text class="lb" x="1407" y="319.5" text-anchor="middle">dad change-apply</text></g>
+          <g class="pc p-scr" id="fx-s_trends" data-s="14"><title>dad grade-trends - Grade direction over time and the themes that recur across grade cards.</title><path class="sh" pathLength="1" d="M1483 272H1595V296H1483Z"/><path class="x" d="M1487 272V296"/><text class="lb" x="1541" y="287.5" text-anchor="middle">dad grade-trends</text></g>
+          <g class="pc p-scr" id="fx-s_testkit" data-s="15"><title>test-kit - The kit's own suite. It must print 0 failed.</title><path class="sh" pathLength="1" d="M1617 272H1729V296H1617Z"/><path class="x" d="M1621 272V296"/><text class="lb" x="1675" y="287.5" text-anchor="middle">test-kit</text></g>
+          <g class="pc p-scr" id="fx-s_package" data-s="15"><title>package-kit - Builds the release zip; refuses to ship when the secret scan finds anything.</title><path class="sh" pathLength="1" d="M1617 304H1729V328H1617Z"/><path class="x" d="M1621 304V328"/><text class="lb" x="1675" y="319.5" text-anchor="middle">package-kit</text></g>
+          <g class="pc p-doc" id="fx-d_claude" data-s="1 3 14"><title>CLAUDE.md - The project's conventions and its build and test commands.</title><path class="sh" pathLength="1" d="M143 354H247L255 362V378H143Z"/><path class="x" d="M247 354V362H255"/><text class="lb" x="199" y="369.5" text-anchor="middle">CLAUDE.md</text></g>
+          <g class="pc p-doc" id="fx-d_sources" data-s="2"><title>SOURCES.md - The ledger of captured sources: id, tier, dates, url.</title><path class="sh" pathLength="1" d="M277 354H381L389 362V378H277Z"/><path class="x" d="M381 354V362H389"/><text class="lb" x="333" y="369.5" text-anchor="middle">SOURCES.md</text></g>
+          <g class="pc p-doc" id="fx-d_srcdir" data-s="2"><title>docs/sources/ - The captured sources themselves, one file per source.</title><path class="sh" pathLength="1" d="M277 386H381L389 394V410H277Z"/><path class="x" d="M381 386V394H389"/><text class="lb" x="333" y="401.5" text-anchor="middle">docs/sources/</text></g>
+          <g class="pc p-doc" id="fx-d_design" data-s="1 2 3 4 5 7 8 11 13"><title>DESIGN.md - The contract: requirements, epics, stack, contracts. The only document that carries Status:.</title><path class="sh" pathLength="1" d="M411 354H515L523 362V378H411Z"/><path class="x" d="M515 354V362H523"/><path class="x" d="M467 378V386"/><path class="x tg" d="M419 386H515V410H419Z"/><text class="st-both" x="467" y="401.5" text-anchor="middle">DRAFT -&gt; LOCKED</text><text class="st-d" x="467" y="401.5" text-anchor="middle">Status: DRAFT</text><text class="st-l" x="467" y="401.5" text-anchor="middle">Status: LOCKED</text><text class="lb" x="467" y="369.5" text-anchor="middle">DESIGN.md</text></g>
+          <g class="pc p-doc" id="fx-d_stories" data-s="5 6 10"><title>STORIES.md - The story backlog. Editable even while the design is LOCKED.</title><path class="sh" pathLength="1" d="M545 354H649L657 362V378H545Z"/><path class="x" d="M649 354V362H657"/><text class="lb" x="601" y="369.5" text-anchor="middle">STORIES.md</text></g>
+          <g class="pc p-doc" id="fx-d_style" data-s="3 4 12"><title>STYLE.md - The visual contract: palette, type, and the ## Motion section. Never locked.</title><path class="sh" pathLength="1" d="M545 386H649L657 394V410H545Z"/><path class="x" d="M649 386V394H657"/><text class="lb" x="601" y="401.5" text-anchor="middle">STYLE.md</text></g>
+          <g class="pc p-doc" id="fx-d_tasks" data-s="6 8 12"><title>TASKS.md - The task map: bite-sized tasks with dependencies, ticked by close-unit.</title><path class="sh" pathLength="1" d="M679 354H783L791 362V378H679Z"/><path class="x" d="M783 354V362H791"/><text class="lb" x="735" y="369.5" text-anchor="middle">TASKS.md</text></g>
+          <g class="pc p-doc" id="fx-d_gateslog" data-s="9"><title>gates-log.jsonl - grades/gates-log.jsonl: every block a gate makes, committed with the project.</title><path class="sh" pathLength="1" d="M947 354H1051L1059 362V378H947Z"/><path class="x" d="M1051 354V362H1059"/><text class="lb" x="1003" y="369.5" text-anchor="middle">gates-log.jsonl</text></g>
+          <g class="pc p-doc" id="fx-d_grades" data-s="10 14"><title>grades/ cards - Per story: the close evidence file and the grade card.</title><path class="sh" pathLength="1" d="M1081 354H1185L1193 362V378H1081Z"/><path class="x" d="M1185 354V362H1193"/><text class="lb" x="1137" y="369.5" text-anchor="middle">grades/ cards</text></g>
+          <g class="pc p-doc" id="fx-d_statusmd" data-s="10 14"><title>STATUS.md - The derived dashboard: done, next ready, blockers. Never hand-edited.</title><path class="sh" pathLength="1" d="M1081 386H1185L1193 394V410H1081Z"/><path class="x" d="M1185 386V394H1193"/><text class="lb" x="1137" y="401.5" text-anchor="middle">STATUS.md</text></g>
+          <g class="pc p-doc" id="fx-d_changes" data-s="13"><title>docs/changes/ - docs/changes/&lt;name&gt;/proposal.md: an active change proposal; archived when applied.</title><path class="sh" pathLength="1" d="M1349 354H1453L1461 362V378H1349Z"/><path class="x" d="M1453 354V362H1461"/><text class="lb" x="1405" y="369.5" text-anchor="middle">docs/changes/</text></g>
+          <g class="pc p-doc" id="fx-d_recipes" data-s="14"><title>RECIPES.md - Commands that actually worked on this machine.</title><path class="sh" pathLength="1" d="M1483 354H1587L1595 362V378H1483Z"/><path class="x" d="M1587 354V362H1595"/><text class="lb" x="1539" y="369.5" text-anchor="middle">RECIPES.md</text></g>
+          <g class="pc p-doc" id="fx-d_changelog" data-s="15"><title>CHANGELOG.md - The kit's record; its top entry must match VERSION.</title><path class="sh" pathLength="1" d="M1617 354H1721L1729 362V378H1617Z"/><path class="x" d="M1721 354V362H1729"/><text class="lb" x="1673" y="369.5" text-anchor="middle">CHANGELOG.md</text></g>
+          <g class="pc p-doc" id="fx-d_version" data-s="15"><title>VERSION - The single source of truth for the kit's version.</title><path class="sh" pathLength="1" d="M1617 386H1721L1729 394V410H1617Z"/><path class="x" d="M1721 386V394H1729"/><text class="lb" x="1673" y="401.5" text-anchor="middle">VERSION</text></g>
+          <g class="pc p-git" id="fx-g_init" data-s="1"><title>initial commit - The scaffold's first commit: the first restore point.</title><path class="sh" pathLength="1" d="M143 436H255V460H143Z"/><circle class="x" cx="152" cy="448" r="3"/><text class="lb" x="205" y="451.5" text-anchor="middle">initial commit</text></g>
+          <g class="pc p-git" id="fx-g_proto" data-s="4"><title>proto commit - proto: &lt;topic&gt; - made by dad proto-check on green.</title><path class="sh" pathLength="1" d="M411 436H523V460H411Z"/><circle class="x" cx="420" cy="448" r="3"/><text class="lb" x="473" y="451.5" text-anchor="middle">proto commit</text></g>
+          <g class="pc p-git" id="fx-g_hook" data-s="1 8 11 12"><title>pre-commit hook - Runs the secret scan, then the status guard; a refusal from either aborts the commit.</title><path class="sh" pathLength="1" d="M813 436H925V460H813Z"/><circle class="x" cx="822" cy="448" r="3"/><text class="lb" x="875" y="451.5" text-anchor="middle">pre-commit hook</text></g>
+          <g class="pc p-git" id="fx-g_task" data-s="8 11 12"><title>task commit - One commit per closed task: &lt;id&gt;: &lt;title&gt;.</title><path class="sh" pathLength="1" d="M947 436H1059V460H947Z"/><circle class="x" cx="956" cy="448" r="3"/><text class="lb" x="1009" y="451.5" text-anchor="middle">task commit</text></g>
+          <g class="pc p-git" id="fx-g_story" data-s="10"><title>story commit - The story-level close: the story's own commit, grade card required.</title><path class="sh" pathLength="1" d="M1081 436H1193V460H1081Z"/><circle class="x" cx="1090" cy="448" r="3"/><text class="lb" x="1143" y="451.5" text-anchor="middle">story commit</text></g>
+          <g class="pc p-git" id="fx-g_change" data-s="13"><title>change commit - One commit for an applied change: all or nothing.</title><path class="sh" pathLength="1" d="M1349 436H1461V460H1349Z"/><circle class="x" cx="1358" cy="448" r="3"/><text class="lb" x="1411" y="451.5" text-anchor="middle">change commit</text></g>
+          <g class="pc p-git" id="fx-g_release" data-s="15"><title>commit + tag - release: v&lt;x.y.z&gt;, then the tag.</title><path class="sh" pathLength="1" d="M1617 436H1729V460H1617Z"/><circle class="x" cx="1626" cy="448" r="3"/><text class="lb" x="1679" y="451.5" text-anchor="middle">commit + tag</text></g>
+          <g class="pc p-git" id="fx-g_push" data-s="15"><title>push -&gt; CI - The push; CI runs the full suite on Windows.</title><path class="sh" pathLength="1" d="M1617 468H1729V492H1617Z"/><circle class="x" cx="1626" cy="480" r="3"/><text class="lb" x="1679" y="483.5" text-anchor="middle">push -&gt; CI</text></g>
+        </g>
+      </svg>
+      </div>
+      <p class="note fx-legend">Lines: <span class="amber">amber</span> = starts, spawns or runs; <span class="cyan">cyan</span> = reads or writes a document; <span class="green">green</span> = a check passed, or a commit; <span class="red">red</span> = refused. A dashed line or box is a branch (<code>/proto</code>, <code>/spec</code>), not a step everyone takes. With the pointer on a piece, its one-line description shows. Left and Right arrow keys step.</p>
+      <ol class="fx-list" id="fx-list">
+      <li data-n="01" data-short="SCAFFOLD" data-x="333">
+        <h4><span class="fx-n">01</span> /scaffold</h4>
+        <p class="fx-what"><code>/scaffold</code> runs the kit's own script, <code>dad new-project</code>: no model writes these files. It lays down <code>CLAUDE.md</code>, <code>.mcp.json</code>, <code>docs/</code> and the design doc as <code>Status: DRAFT</code>, makes the first commit and installs the pre-commit hook. No stack is chosen yet.</p>
+        <p class="fx-you"><span class="lab">You</span>Say which kind of project: <code>general</code> (DESIGN.md) or <code>experience</code> (TEDD.md).</p>
+      </li>
+      <li data-n="02" data-short="RESEARCH" data-x="333">
+        <h4><span class="fx-n">02</span> /research <small>optional, online</small></h4>
+        <p class="fx-what">Optional, and the only online mode. research-agent answers one question per spawn and captures each source into <code>docs/sources/</code> with a row in <code>SOURCES.md</code>. The conclusions go into the DRAFT design doc with a citation on every claim, and <code>dad source-stats</code> checks that each citation resolves.</p>
+        <p class="fx-you"><span class="lab">You</span>Approve the question list, then set each source's tier yourself with <code>dad source-tier</code> in your own terminal. No agent sets a tier.</p>
+      </li>
+      <li data-n="03" data-short="DESIGN" data-x="494">
+        <h4><span class="fx-n">03</span> /design</h4>
+        <p class="fx-what">Design-first. The stack is decided first, which fills the build and test commands in <code>CLAUDE.md</code>. Then the security review (security-agent pins current, cited guidance), the look and the motion into <code>STYLE.md</code>, requirements, epics, and the contracts that architect-agent pins with worked examples. No stories, no code.</p>
+        <p class="fx-you"><span class="lab">You</span>Pick the stack, the visual direction and the motion direction from the options, and choose each contract.</p>
+      </li>
+      <li data-n="ALT" data-short="PROTO" data-x="467" data-alt="1">
+        <h4><span class="fx-n">ALT</span> /proto <small>branch: a small job</small></h4>
+        <p class="fx-what">A branch for a script, a one-file tool, a spike. You and the agent decide as you go: each dated decision goes into the DRAFT design doc, a motion decision into <code>STYLE.md</code>. A pass that changed code ends on <code>dad proto-check</code>: build, test, and on green the commit <code>proto: &lt;topic&gt;</code>. Red commits nothing.</p>
+        <p class="fx-you"><span class="lab">You</span>Choose between the two or three options it proposes each time.</p>
+      </li>
+      <li data-n="04" data-short="STORIES" data-x="601">
+        <h4><span class="fx-n">04</span> /stories</h4>
+        <p class="fx-what">The epics of the design become stories in <code>STORIES.md</code>. scribe-agent expands one epic per spawn, and after each one <code>dad doc-stats -Findings</code> must show that the story count has risen.</p>
+        <p class="fx-you"><span class="lab">You</span>After each epic it asks: build what is already scoped, or keep scoping? It waits for your answer.</p>
+      </li>
+      <li data-n="05" data-short="TASKMAP" data-x="735">
+        <h4><span class="fx-n">05</span> /taskmap <small>optional</small></h4>
+        <p class="fx-what">Optional. taskmap-agent shards one story per spawn into small tasks with their dependencies in <code>TASKS.md</code>, and <code>dad doc-stats -Findings</code> must show the task count rising. <code>/build</code> then pulls one tight task at a time.</p>
+        <p class="fx-you"><span class="lab">You</span>No decision at this step.</p>
+      </li>
+      <li data-n="06" data-short="LOCK" data-x="735">
+        <h4><span class="fx-n">06</span> Lock the design</h4>
+        <p class="fx-what"><code>/design</code> runs <code>dad source-stats -LockCheck</code> and, when it passes and no load-bearing contract is unpinned, offers to set <code>Status: LOCKED</code>. From then on the design doc is read-only. <code>STORIES.md</code>, <code>TASKS.md</code> and <code>STYLE.md</code> stay editable.</p>
+        <p class="fx-you"><span class="lab">You</span>Say yes. The header flips only on your confirmation.</p>
+      </li>
+      <li data-n="07" data-short="BUILD: TASK" data-x="929">
+        <h4><span class="fx-n">07</span> /build: one task</h4>
+        <p class="fx-what">Gated on the design being LOCKED. <code>/build</code> reads the next ready task; dev-agent implements it, qa-agent writes and runs the tests, and <code>dad close-unit</code> closes it: it verifies the build and the quick tests, asks the ratchet whether anything shrank, ticks the task and commits. <b class="green">PASS.</b> Two hooks stand by throughout: the loop guard and the stop guard.</p>
+        <p class="fx-you"><span class="lab">You</span>Start it. On a long pass keep <code>dad watch</code> running in a second terminal.</p>
+      </li>
+      <li data-n="08" data-short="REFUSED" data-x="1070">
+        <h4><span class="fx-n">08</span> A unit is refused</h4>
+        <p class="fx-what"><b class="red">REFUSED.</b> The close of the next unit finds fewer tests than before: <span class="red">[close-unit] VERIFICATION SURFACE SHRANK - 'T1.2' is NOT closed. Nothing was ticked or committed.</span> The block is written to <code>grades/gates-log.jsonl</code>, <code>dad recover-lost</code> reports what vanished, and the unit goes back to dev.</p>
+        <p class="fx-you"><span class="lab">You</span>Nothing - unless the removal was deliberate. Then you say so, and your reason goes into the commit and the gate log.</p>
+      </li>
+      <li data-n="09" data-short="BUILD: STORY" data-x="1137">
+        <h4><span class="fx-n">09</span> /build: the story</h4>
+        <p class="fx-what">When a story's last task closes, close-unit runs the full test suite, rolls the story up to DONE, writes its evidence file and rewrites the Snapshot in <code>STATUS.md</code>. grade-agent grades the story against that evidence, hygiene-agent tidies and rebuilds, and the story-level close refuses a missing or stub grade card before it makes the story commit.</p>
+        <p class="fx-you"><span class="lab">You</span>Run it, go through the manual steps it lists, and confirm.</p>
+      </li>
+      <li data-n="ALT" data-short="SPEC" data-x="869" data-alt="1">
+        <h4><span class="fx-n">ALT</span> /spec <small>branch: you lead, one item</small></h4>
+        <p class="fx-what">A branch: <code>/spec</code> implements one task or story of the LOCKED design in the main session, pulling the exact spec with doc-researcher. It closes through the same <code>dad close-unit</code>. Gaps become numbered questions, never the agent's own decisions.</p>
+        <p class="fx-you"><span class="lab">You</span>Answer the questions, and confirm before the next item.</p>
+      </li>
+      <li data-n="10" data-short="HUMAN GATES" data-x="1271">
+        <h4><span class="fx-n">10</span> The human gates</h4>
+        <p class="fx-what">Some tasks are yours. <code>dad doc-stats -HumanGates</code> lists every open <code>[human]</code> task. A <code>[feel]</code> task - accepted by how it looks and moves - is refused by close-unit: <span class="red">[close-unit] FEEL GATE</span>, and the refusal hands you the sign-off line. <code>dad motion-check</code> gives you frames over time and a contact sheet to look at.</p>
+        <p class="fx-you"><span class="lab">You</span>Look. Then type the sign-off in a terminal: <code>dad close-unit ... -FeelReviewed -FeelNote "&lt;what I saw&gt;"</code>. It is refused from an agent's shell.</p>
+      </li>
+      <li data-n="11" data-short="CHANGE" data-x="1405">
+        <h4><span class="fx-n">11</span> /change</h4>
+        <p class="fx-what">A LOCKED design changes through a proposal, not an unlock. <code>/change</code> writes <code>docs/changes/&lt;name&gt;/proposal.md</code> and nothing else; <code>dad change-impact</code> validates it and writes its Impact block. <code>/build</code> goes on meanwhile.</p>
+        <p class="fx-you"><span class="lab">You</span>Read the proposal, then run <code>dad change-apply &lt;name&gt;</code> in a terminal: all or nothing, one commit, and the design stays LOCKED. An agent cannot run it.</p>
+      </li>
+      <li data-n="12" data-short="AUDIT + RETRO" data-x="1539">
+        <h4><span class="fx-n">12</span> /audit and /retro</h4>
+        <p class="fx-what"><code>/audit</code> first generates the computed findings with <code>dad doc-stats -Findings</code>; then librarian-agent checks the documents against each other, and each finding goes to its owner agent. <code>/audit status</code> refreshes the narrative of <code>STATUS.md</code>. <code>/retro</code> reads <code>dad grade-trends</code> and proposes at most three changes: a convention for <code>CLAUDE.md</code> or a proven command for <code>RECIPES.md</code>.</p>
+        <p class="fx-you"><span class="lab">You</span>Approve or reject each finding and each proposed change. Nothing is applied before you do.</p>
+      </li>
+      <li data-n="13" data-short="RELEASE" data-x="1673">
+        <h4><span class="fx-n">13</span> Release <small>the kit itself</small></h4>
+        <p class="fx-what">The sources describe one release: the kit's own. The full suite, <code>test-kit</code>, must print <code>0 failed</code>. The CHANGELOG's top entry gets its date and has to match <code>VERSION</code>. Then commit, tag and push - CI runs the suite again on Windows - and <code>package-kit</code> builds the zip, refusing if the secret scan finds anything.</p>
+        <p class="fx-you"><span class="lab">You</span>These steps are yours: run them when the suite is green.</p>
+      </li>
+      </ol>
+    </div>
+  </div>
+</section>
+<!-- FLOW:END -->
+
+<!-- ====================== 05 NEW ====================== -->
 <section id="new" class="reveal" aria-labelledby="h-new">
   <div class="wrap">
-    <h2 id="h-new"><span class="n">04</span>New in 0.64.0 <span class="sub">motion and feel are judged by a person</span></h2>
+    <h2 id="h-new"><span class="n">05</span>New in 0.64.0 <span class="sub">motion and feel are judged by a person</span></h2>
     <p class="lead">The incident, measured on 2026-11-24: a three-way bake-off built the same photo CMS. The brief asked for photos "slightly blurred in the distance" on a background that rotates the stock. Plain Claude built continuous drift with speed tied to depth. Both DrDad runs built a near-static slideshow in fixed slots, and the person judged only the plain run's motion correct.</p>
     <p class="note">Why the kit produced it: the feel had been pinned as a contract, so everything downstream built to the formula; testability pushed the scene toward the static; the review looked at single screenshots, and a still frame cannot show motion; and no human ever judged the feel. 0.64.0 ships four answers.</p>
 
@@ -736,17 +1113,17 @@ footer p{max-width:96ch}
       <li class="panel">
         <h3><span class="tag green">shipped</span> The [feel] tag and the FEEL GATE</h3>
         <p>A task whose heading carries <code>[feel]</code> is accepted by how it looks and moves, so <code>dad close-unit</code> refuses to close it: a person has to look. <code>-SkipVerify</code> does not skip this gate.</p>
-        <p>It closes on the owner's sign-off, typed in a terminal: <code>-FeelReviewed</code> <code>-FeelNote "&lt;what I saw&gt;"</code>. Or the owner exempts the task with a reason in <code>grades\feel-exempt.txt</code>; a line with no reason exempts nothing.</p>
+        <p>It closes on the owner's sign-off, typed in a terminal: <code>-FeelReviewed</code> <code>-FeelNote "&lt;what I saw&gt;"</code>. Or the owner exempts the task with a reason in <code>grades/feel-exempt.txt</code>; a line with no reason exempts nothing.</p>
       </li>
     </ul>
     <p class="next"><span class="tag">next - not in 0.64.0</span> Planned for 0.64.1 or later: the <code>/build</code> routing of a <code>[feel]</code> unit, taskmap tagging of <code>[feel]</code> tasks, the human-gates listing for <code>[feel]</code>, and <code>dad dashboard</code>.</p>
   </div>
 </section>
 
-<!-- ====================== 05 CHEAT SHEET ====================== -->
+<!-- ====================== 06 CHEAT SHEET ====================== -->
 <section id="sheet" aria-labelledby="h-sheet">
   <div class="wrap">
-    <h2 id="h-sheet"><span class="n">05</span>Cheat sheet <span class="sub">which command when</span></h2>
+    <h2 id="h-sheet"><span class="n">06</span>Cheat sheet <span class="sub">which command when</span></h2>
     <p class="note">Commands that start with <code>/</code> are typed inside Claude Code. Commands that start with <code>dad</code> or end in <code>.cmd</code> are typed in a shell; <code>dad</code> with no arguments lists every subcommand. Angle brackets mark a value you supply; square brackets mark an optional part.</p>
     <ul class="cs-nav" aria-label="Cheat sheet groups">
       <li><a class="btn" href="#cs-start">Starting</a></li>
@@ -794,7 +1171,7 @@ footer p{max-width:96ch}
         <div class="row"><dt><code>/build [scope]</code></dt><dd>Hands-off build and test. Per task: dev -&gt; qa -&gt; <code>close-unit</code>. Per story: grade -&gt; hygiene. Gated on the design being LOCKED.</dd></div>
         <div class="row"><dt><code>/spec [item]</code></dt><dd>Implement the LOCKED design faithfully, one task or story. Gaps become questions.</dd></div>
         <div class="row"><dt><code>dad watch</code></dt><dd>In a second terminal during a long pass: alerts when nothing has been written for 3 minutes - the signature of a spiralling sub-agent.</dd></div>
-        <div class="row"><dt><code>dad <span class="nb">close-unit</span> <span class="nb">-Id</span> T1.1 <span class="nb">-Title</span> "short title"</code></dt><dd>The only closer. It builds, runs the tests, confirms they ran, commits, and ticks the task. A non-zero exit means not closed.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">close-unit</span> <span class="nb">-Id</span> T1.1 <span class="nb">-Title</span> "short title"</code></dt><dd>The only closer. It builds, runs the tests, confirms they ran, then ticks the task and commits. A non-zero exit means not closed.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">close-unit</span> <span class="nb">-Id</span> &lt;id&gt; <span class="nb">-Title</span> "&lt;short title&gt;" <span class="nb">-FeelReviewed</span> <span class="nb">-FeelNote</span> "&lt;what I saw&gt;"</code></dt><dd><span class="v">0.64.0</span> The sign-off that closes a <code>[feel]</code> task. The owner types it in a terminal; it refuses any input that is not a console.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">motion-check</span> <span class="nb">&lt;url-or-file.html&gt;</span> <span class="nb">-ProjectDir</span> &lt;project&gt;</code></dt><dd><span class="v">0.64.0</span> Does the page move? Frames over time from one load, MOVING or STATIC, a contact sheet, and a reduced-motion check. Needs Edge or Chrome. Do not run two at once.</dd></div>
         <div class="row"><dt><code>/tidy [scope]</code></dt><dd>hygiene-agent: lint and format, project-file and dependency integrity, re-build.</dd></div>
@@ -875,7 +1252,7 @@ footer p{max-width:96ch}
           <ul>
             <li><code>[e2e]</code> - every story gets exactly one task whose acceptance runs the real entry point.</li>
             <li><code>[human]</code> - a task only a human can do: a live smoke test, a hardware check, a decision.</li>
-            <li><code>[feel]</code> - <span class="v">0.64.0</span> accepted by how it looks and moves; closes only on the owner's sign-off.</li>
+            <li><code>[feel]</code> - <span class="v">0.64.0</span> accepted by how it looks and moves; closes only on the owner's sign-off, or the owner's exemption with a reason.</li>
           </ul>
         </div>
         <div class="panel ref">
@@ -884,7 +1261,7 @@ footer p{max-width:96ch}
             <li><code>0</code> MOVING, or STATIC while <code>STYLE.md</code> declares no motion.</li>
             <li><code>1</code> STATIC and <code>STYLE.md</code> declares motion.</li>
             <li><code>2</code> a bad call. <code>3</code> no browser found. <code>4</code> any other failure.</li>
-            <li>Exit 3 and 4 mean UNVERIFIED and are never a pass.</li>
+            <li>3 and 4 are never a pass.</li>
           </ul>
         </div>
         <div class="panel ref">
@@ -920,23 +1297,6 @@ footer p{max-width:96ch}
 
   function motionOK() { return !mq.matches && !root.classList.contains('motion-off'); }
   function finishAll() { finishers.forEach(function (f) { f(); }); }
-
-  /* ---- readouts that tick (count up once, then stand) ---- */
-  function tickUp(el) {
-    var to = parseInt(el.getAttribute('data-to'), 10), t0 = null, done = false;
-    el.style.minWidth = String(to).length + 'ch';
-    function end() { done = true; el.textContent = String(to); }
-    finishers.push(end);
-    function step(ts) {
-      if (done) { return; }
-      if (t0 === null) { t0 = ts; }
-      var k = Math.min(1, (ts - t0) / 1300);
-      el.textContent = String(Math.round(to * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) { window.requestAnimationFrame(step); } else { end(); }
-    }
-    el.textContent = '0';
-    window.requestAnimationFrame(step);
-  }
 
   /* ---- the typed gate log (the text stays in the page; typing only reveals it) ---- */
   function typeLog(term) {
@@ -1002,7 +1362,7 @@ footer p{max-width:96ch}
   }
   function once(el) {
     if (!motionOK()) { return; }
-    if (el.hasAttribute('data-type')) { typeLog(el); } else { tickUp(el); }
+    if (el.hasAttribute('data-type')) { typeLog(el); } else { el.classList.add('on'); }   // a readout lights up; its figure never changes
   }
   var secs = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
   if ('IntersectionObserver' in window) {
@@ -1017,10 +1377,121 @@ footer p{max-width:96ch}
   } else { secs.forEach(reveal); }
   window.addEventListener('beforeprint', function () { finishAll(); secs.forEach(function (s) { s.classList.add('in'); }); });
 
+
+  /* ---- the playable flow map: every piece and line is in the page; this only sets which are off / seen / current ---- */
+  var fxSync = null;
+  (function () {
+    var fx = document.getElementById('fx');
+    if (!fx) { return; }
+    var ui = fx.querySelector('.fx-ui'), strip = fx.querySelector('.fx-strip'), cap = fx.querySelector('.fx-cap');
+    var map = fx.querySelector('.fx-map'), svg = map.querySelector('svg'), list = fx.querySelector('.fx-list');
+    var items = Array.prototype.slice.call(list.children), N = items.length, PACE = 5000, LOCK_AT = 7;
+    var els = Array.prototype.map.call(svg.querySelectorAll('[data-s]'), function (el) {
+      return { el: el, s: el.getAttribute('data-s').split(' ').map(Number) };
+    });
+    var count = fx.querySelector('.fx-count'), cur = 0, timer = null, playing = false;
+    function ctl(name) { return fx.querySelector('[data-fx="' + name + '"]'); }
+    var bPlay = ctl('play'), bPrev = ctl('prev'), bNext = ctl('next'), bFit = ctl('fit'), bList = ctl('list');
+    var btns = items.map(function (li, i) {
+      var holder = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b');
+      var alt = li.hasAttribute('data-alt'), name = li.getAttribute('data-short');
+      b.type = 'button'; n.textContent = li.getAttribute('data-n');
+      b.appendChild(n); b.appendChild(document.createTextNode(name));
+      b.setAttribute('aria-label', 'Step ' + (i + 1) + ' of ' + N + ': ' + name + (alt ? ' (a branch)' : ''));
+      if (alt) { holder.className = 'alt'; }
+      b.addEventListener('click', function () { stop(); show(i); });
+      holder.appendChild(b); strip.appendChild(holder);
+      return b;
+    });
+    function pan(x) {
+      if (fx.classList.contains('fit')) { return; }
+      var scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      var left = Math.max(0, x * scale - map.clientWidth / 2);
+      if (motionOK() && map.scrollTo) { map.scrollTo({ left: left, behavior: 'smooth' }); } else { map.scrollLeft = left; }
+    }
+    function show(i) {
+      var step = i + 1;
+      cur = i;
+      els.forEach(function (o) {
+        var isCur = o.s.indexOf(step) >= 0, seen = o.s.some(function (v) { return v < step; }), c = o.el.classList;
+        c.toggle('cur', isCur); c.toggle('new', isCur && !seen); c.toggle('seen', !isCur && seen); c.toggle('off', !isCur && !seen);
+      });
+      fx.setAttribute('data-lock', step >= LOCK_AT ? '1' : '0');
+      cap.innerHTML = items[i].innerHTML;                 // the caption is the page's own step text
+      btns.forEach(function (b, k) {
+        if (k === i) { b.setAttribute('aria-current', 'step'); } else { b.removeAttribute('aria-current'); }
+        b.classList.toggle('done', k < i);
+      });
+      count.textContent = 'STEP ' + (i + 1) + ' / ' + N;
+      bPrev.disabled = i === 0; bNext.disabled = i === N - 1;
+      if (strip.scrollWidth > strip.clientWidth) { strip.scrollLeft = Math.max(0, btns[i].parentNode.offsetLeft - strip.offsetLeft - strip.clientWidth / 2 + 40); }
+      pan(Number(items[i].getAttribute('data-x')));
+    }
+    function stop() {
+      playing = false; window.clearTimeout(timer);
+      bPlay.textContent = 'Play'; bPlay.setAttribute('aria-pressed', 'false');
+    }
+    function tick() {
+      if (!playing) { return; }
+      if (cur >= N - 1) { stop(); return; }               // it stops at the end: no endless loop
+      show(cur + 1);
+      if (cur >= N - 1) { stop(); return; }
+      timer = window.setTimeout(tick, PACE);
+    }
+    function play() {
+      if (!motionOK()) { return; }
+      if (cur >= N - 1) { show(0); }
+      playing = true; bPlay.textContent = 'Pause'; bPlay.setAttribute('aria-pressed', 'true');
+      timer = window.setTimeout(tick, PACE);
+    }
+    bPlay.addEventListener('click', function () { if (playing) { stop(); } else { play(); } });
+    bPrev.addEventListener('click', function () { stop(); if (cur > 0) { show(cur - 1); } });
+    bNext.addEventListener('click', function () { stop(); if (cur < N - 1) { show(cur + 1); } });
+    ctl('restart').addEventListener('click', function () { stop(); show(0); });
+    bFit.addEventListener('click', function () {
+      var on = fx.classList.toggle('fit');
+      bFit.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (!on) { pan(Number(items[cur].getAttribute('data-x'))); }
+    });
+    bList.addEventListener('click', function () {
+      var open = list.classList.toggle('open');
+      bList.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    fx.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) { return; }
+      var to = -1;
+      if (e.key === 'ArrowRight') { to = Math.min(N - 1, cur + 1); }
+      else if (e.key === 'ArrowLeft') { to = Math.max(0, cur - 1); }
+      else if (e.key === 'Home') { to = 0; }
+      else if (e.key === 'End') { to = N - 1; }
+      if (to < 0) { return; }
+      e.preventDefault(); stop(); show(to);
+    });
+    svg.addEventListener('click', function (e) {
+      var pc = e.target.closest ? e.target.closest('.pc') : null, t = pc ? pc.querySelector('title') : null;
+      if (!t) { return; }
+      var line = cap.querySelector('.fx-piece');
+      if (!line) { line = document.createElement('p'); line.className = 'fx-piece'; cap.appendChild(line); }
+      line.textContent = t.textContent;
+    });
+    fxSync = function () {                                 // reduced motion or MOTION off: stepping stays, playing does not
+      var off = !motionOK();
+      if (off) { stop(); }
+      bPlay.disabled = off;
+      bPlay.textContent = off ? 'Play (motion is off)' : (playing ? 'Pause' : 'Play');
+    };
+    finishers.push(stop);
+    fx.classList.add('fx-live');
+    ui.hidden = false;
+    show(0);
+    if (window.location.hash === '#flow-play') { play(); } // a link that starts playing; otherwise it starts paused
+  }());
+
   /* ---- the MOTION button and the system setting ---- */
   function sync() {
     var off = !motionOK();
     if (off) { finishAll(); stopClock(); } else { startClock(); }
+    if (fxSync) { fxSync(); }
     if (!toggle) { return; }
     if (mq.matches) { toggle.textContent = 'Motion: off (system)'; toggle.disabled = true; toggle.setAttribute('aria-pressed', 'true'); }
     else { toggle.disabled = false; toggle.textContent = off ? 'Motion: off' : 'Motion: on'; toggle.setAttribute('aria-pressed', off ? 'true' : 'false'); }

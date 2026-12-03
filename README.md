@@ -58,6 +58,10 @@ A few of the gates, each from a real incident:
   status that is not true.
 - **the environment-block detector** - when Windows App Control / WDAC refuses to run a build, the kit
   STOPS and reports it, and forbids agents from disabling your security to get past it (a real run tried).
+- **the feel gate** - a task tagged `[feel]` is accepted by how it looks and moves, so `close-unit` refuses
+  to close it (`[close-unit] FEEL GATE`) until the owner has looked and signed off at a console. Two kit
+  runs once built a near-static slideshow where a person expected drift and depth: 538 unit tests pinned
+  the scene, the review looked at single screenshots, and no human ever judged the feel.
 - **gate evidence** - `dad gates-smoke` provokes three gates (`loop-guard`, `ratchet-close-refusal`,
   `dad-guard-stop`) and reports whether each actually fired; every block a gate makes is written to a log
   committed with the project (`grades\gates-log.jsonl`); `dad run-summary` reports what a run cost (time,
@@ -251,6 +255,18 @@ and its Impact block; `dad change-apply <name>` is the owner's, run at a console
 and there is no flag to skip the question): all or nothing, and one commit.
 
 `dad doc-stats -Findings` reports a `[change]` line in four cases: an active proposal names an id the design lacks, an active proposal's `Base:` is stale, an applied change has a DONE story still undecided, or an applied change has an ADDED id no story cites. The last two are answered by `/change follow-up <name>`, which turns the Impact list into stories, rework tasks or recorded "no rework" decisions in one commit. `close-unit` prints a WARN, never a refusal, when the unit it closes cites an id an active proposal modifies or removes.
+
+How a UI moves is chosen by a person and judged by a person (0.64.0). `/design` step 2c proposes two or
+three motion directions and waits for your pick, then writes the `## Motion` section of `docs/STYLE.md`;
+`/proto` records a dated motion decision there. STYLE.md is never locked, so the motion is retuned without
+unlocking the design. A contract pins behaviour and invariants, not feel: that is architect-agent's rule, and
+`dad doc-stats -Findings` reports a `[feel]` line for a contract that pins an animation parameter.
+`dad motion-check <url>` loads a page once in a headless Edge or Chrome, captures frames over time and says
+MOVING or STATIC; it leaves a contact sheet and a `summary.json` to look at. It tells you whether the page
+moves, not whether the motion is the right kind. A task whose heading carries `[feel]` closes only on the
+owner's sign-off, typed at a console - `dad close-unit ... -FeelReviewed -FeelNote "<what I saw>"`, refused
+with exit 3 from an agent's shell - or on an exemption with a reason in `grades/feel-exempt.txt`. The
+details and the limits are in the GUIDE, "Motion and feel".
 
 Full manual: **[docs/GUIDE.md](docs/GUIDE.md)**. Every subcommand: run `dad` with no arguments.
 

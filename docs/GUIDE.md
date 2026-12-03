@@ -94,7 +94,8 @@ On a Local install you can unplug the internet after step 2 - everything from he
 | `source-tier.ps1` / `.cmd` | **The human sets a source's tier.** `dad source-tier <ids> primary\|secondary` (ranges such as `S10-S20` work) shows the sources, asks at the console, and writes the tier plus `human <date>` into that row's `tiered` cell; it refuses when input is not a console, so this command cannot stamp a tier from an agent's shell. `-List` shows the sources that still wait: unknown, or tiered without a stamp. |
 | `data-stats.ps1` / `.cmd` | **Dataset integrity gate** - the counterpart to `source-stats`. Declare each dataset in `docs/DATASETS.md` (file, key, min rows, columns with type/required/range) and this checks the real `.csv`/`.tsv`/`.json` against it: missing file, missing or undeclared column, empty required value, wrong type, out-of-range or out-of-set value, short row count, duplicate keys. A column that vanishes or a unit that changes from kg to lb is otherwise invisible - the code still compiles and the tests still pass. Checks SHAPE, not truth. |
 | `api-surface.ps1` / `.cmd` | **The signature registry.** Reflects over the project's built assemblies AND its NuGet packages, writing exact public signatures to `.claude/API-SURFACE.md` (since 0.60.0: outside `docs/`, not indexed, not committed; test projects are skipped) - regenerated after every successful build, so it cannot drift. `-Lookup <Type>` answers one question. A build failure prints the relevant signatures automatically. |
-| `close-unit.ps1` | **Deterministic unit close-out** used by `/build` and `/spec`: ticks the task in TASKS.md, rolls the parent story up to DONE when all its tasks are `[x]`, reindexes, commits, and verifies. Non-zero exit = not closed. Mechanical bookkeeping is scripted because models skip prose checklists. On every task close that does not complete its story it also runs the optional `Fast test:` line of the project's CLAUDE.md (a quick subset, such as the source-scan tests) and refuses the close when that fails or runs zero tests; the close that completes a story, and the story-level close, run the full `Test:` command instead. When a story turns DONE it writes the close evidence file `grades\<story>_EVIDENCE.md`: one line stating what the story's tests did, how many closes of its units were blocked for failing tests or a failing build, how many open findings name it, and a grade cap (B when closes were blocked for failing tests, findings are open, or the findings could not be read). The story-level close (`-RequireGrade`) then refuses a grade card that does not quote that line unchanged or that grades above the cap. |
+| `close-unit.ps1` | **Deterministic unit close-out** used by `/build` and `/spec`: ticks the task in TASKS.md, rolls the parent story up to DONE when all its tasks are `[x]`, reindexes, commits, and verifies. Non-zero exit = not closed. Mechanical bookkeeping is scripted because models skip prose checklists. On every task close that does not complete its story it also runs the optional `Fast test:` line of the project's CLAUDE.md (a quick subset, such as the source-scan tests) and refuses the close when that fails or runs zero tests; the close that completes a story, and the story-level close, run the full `Test:` command instead. When a story turns DONE it writes the close evidence file `grades\<story>_EVIDENCE.md`: one line stating what the story's tests did, how many closes of its units were blocked for failing tests or a failing build, how many open findings name it, and a grade cap (B when closes were blocked for failing tests, findings are open, or the findings could not be read). The story-level close (`-RequireGrade`) then refuses a grade card that does not quote that line unchanged or that grades above the cap. Since 0.64.0 it also refuses to close a task whose heading carries `[feel]` until the owner's console sign-off (`-FeelReviewed -FeelNote`) or an exemption with a reason in `grades/feel-exempt.txt` - see "Motion and feel" under the build-and-test loop; `feel-lib.ps1` holds the tag test and the exemption reader. |
+| `motion-check.ps1` / `.cmd` | **Does the page MOVE?** `dad motion-check <url-or-html-file> [-ProjectDir <dir>] [-Frames 4] [-IntervalMs 1500] [-SettleMs 1000] [-Selector <css>] [-Out <dir>] [-Browser auto\|edge\|chrome\|<path.exe>]` loads the page ONCE in a headless Edge or Chrome, captures `-Frames` frames over time from that single load, scores each consecutive pair by the share of changed pixels and says MOVING or STATIC against the minimum (0.05% unless the `## Motion` section of the project's `docs/STYLE.md` holds a `- Motion check minimum: <n>%` line); then it emulates `prefers-reduced-motion: reduce` on the same page, captures two more frames and reports `stops` or `still moves`, which never changes the exit code. It writes the frames, `contact-sheet.png` and `summary.json` to `<project>\_tmp\motion-check\<timestamp>\`, or to `-Out`; `-Selector` clips every frame to the first matching element. Exit 0 MOVING (or STATIC while STYLE.md declares no motion), 1 STATIC where STYLE.md declares motion, 2 a bad call, 3 no browser found or it did not start, 4 any other failure - the page must be reachable, so start the app first; 3 and 4 are never a pass. At the start of every run it stops the browsers an earlier, killed run left behind (matched by its own `dad-motion-` profile name, never a browser you started), so do not run two at once. It judges whether the page moves, not whether the motion is the right kind. See "Motion and feel" under the build-and-test loop. |
 | `archive-tasks.ps1` / `.cmd` | **Stops TASKS.md from only growing.** Moves the bodies of ticked tasks whose story is DONE to `docs\archive\TASKS-<story>.md` and leaves each heading where it is with a one-line `archived:` pointer, so no count changes and nothing is deleted. `close-unit` runs it at the story-level close; `dad archive-tasks -AllDone` is the one-time catch-up for an older project (add `-DryRun` to see what would move and change nothing). |
 | `proto-check.ps1` / `.cmd` | **The one check a `/proto` pass ends on**: `dad proto-check -Title "<topic>"` runs CLAUDE.md's `Build:` command, then `Fast test:` when the file has that line (else `Test:`), and on green commits the pass as `proto: <topic>`. A red build, red tests or zero tests reported means no commit and exit 1; with no test line it runs the build only and says nothing was tested. Its last line is the result: green (`proto-check OK`) = the build and the tests ran; yellow (`proto-check YELLOW`) = the tests exited clean with no test count, or the project has no test command; it still commits and says so; red (`proto-check RED`) = nothing committed. Not a unit close: it ticks nothing and writes no story marker. `verify-lib.ps1` holds the three functions it shares with `close-unit.ps1` (read the command, run it, count the tests). |
 | `voice.py` / `voice.cmd` | **Push-to-talk voice loop** (optional): mic -> faster-whisper (GPU STT) -> headless `claude -p --continue` -> Windows TTS. Run from your project folder; needs `uv` (winget install astral-sh.uv). First run downloads deps + the whisper model; offline after. |
@@ -338,6 +339,72 @@ Two tags in a task's title, written by `/taskmap`, are read by the gates:
   N stories are built and waiting only on human tasks, `close-unit` refuses to close the first task of a
   NEW story; tasks of stories already started still close. With no such line, or with `off` in place of
   the number, nothing is enforced. New projects start at 3.
+- `[feel]` - a third tag the gates read, since 0.64.0, typed into the heading (`/taskmap` does not write
+  this one): a task accepted by how it looks and moves. `close-unit` refuses to close it until the owner
+  has looked. It is described in the next section, with the things it belongs with.
+
+### Motion and feel: STYLE.md `## Motion`, `dad motion-check` and the `[feel]` gate
+How a UI moves is chosen by a person and judged by a person. Two kit runs once built a near-static slideshow
+where a person expected drift and depth: the feel had been pinned as a contract, the review looked at single
+screenshots, and no human ever judged the motion (the record, with its numbers, is the 0.64.0 entry of
+`CHANGELOG.md`). Four things answer that.
+
+- **STYLE.md `## Motion` - you choose the motion.** `docs/STYLE.md`, the project's visual contract, has a
+  `## Motion` section: the kind of motion on a `- Kind:` line, then in plain words how depth changes speed,
+  blur, size, opacity and haze, what cycling looks like, how an item enters and leaves, and what happens
+  under reduced motion. Words a person can picture - no formulas and no timings written as code. `/design`
+  step 2c proposes two or three motion directions alongside the palette, recommends one and WAITS for your
+  pick, then writes the section (a UI that should not move gets `- Kind: no motion`). `/proto` records a
+  dated motion decision there and not in the design doc. STYLE.md is never locked, so the motion is retuned
+  at any time without unlocking the design. A project that has no such section simply declares no motion.
+- **Contracts pin behaviour, not feel.** architect-agent, which pins the contracts for `/design`, works to
+  one rule: a contract pins what must HOLD - behaviour and invariants, such as "reduced motion stops
+  movement but keeps photos visible" - and not feel: no animation formula, easing, exact timing or layout
+  coordinate, unless the owner asks for exactly that; those values belong in STYLE.md `## Motion`.
+  `dad doc-stats -Findings` holds the design to it with a `[feel]` line for each contract of the
+  `## Contracts` section that pins an animation parameter - a keyframes rule, an easing function with its
+  arguments, an animation or transition with a duration, an offset or drift variable set by a formula -
+  naming the contract, the line and the matched text. It is a WARN: it changes no exit code and blocks no
+  close and no lock. A contract that carries the owner's line
+  `- Feel pinned by the owner <YYYY-MM-DD>: <what was asked>` is listed as `(info)` and not reported.
+- **`dad motion-check <url-or-html-file> [-ProjectDir <dir>]` - does the page move?** A single screenshot
+  cannot show motion. This loads the page ONCE in a headless Edge or Chrome, captures frames over time from
+  that one load, scores each pair of frames by the share of pixels that changed, and prints
+  `RESULT: MOVING` or `RESULT: STATIC`; then it switches reduced motion on in the same page and reports
+  `stops` or `still moves`. It leaves the frames, a `contact-sheet.png` (every frame side by side, labelled
+  with its time, the reduced-motion ones marked REDUCED) and a `summary.json` (the scores, the result, the
+  minimum in use and where it came from, the browser) under the project's `_tmp\motion-check\<timestamp>\`,
+  and prints the path of the contact sheet. It reads two lines of `## Motion`: the `- Kind:` line, which
+  declares motion unless it reads `no motion` or `static` or is still the `<...>` placeholder, and an
+  optional `- Motion check minimum: <n>%` (the share of pixels that must change; the default is 0.05%).
+  Exit 0 moving (or static where STYLE.md declares no motion), 1 static where STYLE.md declares motion,
+  2 a bad call, 3 no browser found or it did not start, 4 any other failure - 3 and 4 are never a pass.
+  It answers WHETHER the page moves. Whether it is the right kind of motion is the look a person takes at
+  the contact sheet. The other arguments are in the `motion-check.ps1` row of the Files table.
+- **The `[feel]` tag and the FEEL GATE.** A task whose heading in `docs/TASKS.md` carries `[feel]` is
+  accepted by how it looks and moves, and no test, agent or standing answer can see that. `close-unit`
+  refuses to close it with the line beginning `[close-unit] FEEL GATE`: nothing is ticked or committed, and
+  the sign-off line to hand to the owner is printed with it. `-SkipVerify` does not skip this gate; only
+  the owner's sign-off or the owner's exemption gets a `[feel]` task past it.
+  - **The sign-off** is the owner's, typed at a console:
+    `dad close-unit -Id <task> -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"`. It is refused
+    with exit 1 on a task without the tag, on a story id, and without a note (`-FeelNote` missing, empty or
+    only spaces); and with exit 3, nothing written, when input is not a console - which is what an agent's
+    shell, a pipe and an unattended run are. The close that passes writes the paragraph
+    `Feel-reviewed: <the note as typed>` into the commit body.
+  - **The exemption** is `grades/feel-exempt.txt`, the owner's file: one task id per line with its REQUIRED
+    reason after `#`, for example `T12.3   # the heading only names the tag; there is nothing to look at`.
+    A line without a reason exempts nothing. An exempt task closes without the sign-off; that close prints
+    a WARN naming the id and the reason, and records no feel review.
+  - **Limits.** The tag is recognised ANYWHERE in the heading line, in any case, so a heading that merely
+    mentions `[feel]` - a task about the tag itself - is gated too; an exemption with a reason is the way
+    out. The console check stops piped input, an agent's shell and standing answers; it is a check on
+    redirected input, not proof that a person typed the line. Keep double quotes out of the note: the
+    commit paragraph drops them today, and a quoted phrase with a space in it can make the commit fail.
+  - **Not in this release** (each comes with a later 0.64.x patch): nothing writes the tag for you - it is
+    typed into the task heading, `/taskmap` does not add it; `/build` has no route of its own for a `[feel]`
+    task - its close is refused as above, and the refusal tells an agent to stop and hand the sign-off line
+    to the owner; and the `-HumanGates` checklist above lists `[human]` tasks, not `[feel]` ones.
 
 ### Gate evidence: did the gates fire, and what did the run cost?
 Three read-mostly tools answer "were we actually protected?" with computed evidence, not narration:

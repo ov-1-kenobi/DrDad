@@ -20339,6 +20339,134 @@ Test-Case "S63: the feel gate acts on the id WRITTEN in the heading that would b
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S65: the documents of the 0.64.0 cut (T65.1)
+# What README, GUIDE and CHEATSHEET name for S65 AC1. Literal and case-sensitive, whitespace collapsed first
+# (the shape of T46.18: a name is what a reader searches for, and a name wrapped across a line break still
+# counts). Takes the three texts and the text of VERSION; returns ONE string per fault, none when all is there.
+#  1. CHEATSHEET alone names the four a person types or reads off a heading.
+#  2. README + GUIDE together name those four and the seven that explain them.
+#  3. Two of the seven stood in README or GUIDE BEFORE this story ('Feel-reviewed:' in README's list of commit
+#     trailers, 'doc-stats -Findings' wherever the findings are described), so their bare presence shows nothing
+#     (the qa finding recorded in T46.18). Each is held where its rule lives: in ONE sentence with the word that
+#     makes it the statement of this story - and so is architect-agent's rule, which S65 AC1 words as
+#     "architect-agent ... not feel". A pair is reported only when both of its names are there (a missing name
+#     is reported once, by rule 2). The sentence rule is Get-ChangeCommandSentences - no second copy.
+#  4. ONLY while VERSION reads exactly 0.64.0: none of the three holds 'dad dashboard' - the one name of the
+#     later 0.64.x patches (S67) that is a plain literal no older text uses. The check stands down by itself
+#     once a patch bumps VERSION, so the task that documents the dashboard does not have to re-point it.
+function Get-FeelDocMissing {
+  param([string]$Readme, [string]$Guide, [string]$Cheat, [string]$Version)
+  $cheatNames = @('-FeelReviewed', '-FeelNote', '[feel]', 'dad motion-check')
+  $docNames = $cheatNames + @('## Motion', 'FEEL GATE', 'Feel-reviewed:', 'grades/feel-exempt.txt', 'architect-agent', 'not feel', 'doc-stats -Findings')
+  $pairs = @(
+    @('architect-agent', 'not feel'),
+    @('doc-stats -Findings', '[feel]'),
+    @('Feel-reviewed:', 'note')
+  )
+  $faults = @()
+  $flatCheat = $Cheat -replace '\s+', ' '
+  foreach ($n in $cheatNames) {
+    if (-not $flatCheat.Contains($n)) { $faults += "CHEATSHEET.md does not name: $n" }
+  }
+  $docs = $Readme + "`n`n" + $Guide
+  $flatDocs = $docs -replace '\s+', ' '
+  foreach ($n in $docNames) {
+    if (-not $flatDocs.Contains($n)) { $faults += "neither README.md nor docs/GUIDE.md names: $n" }
+  }
+  $sentences = @(Get-ChangeCommandSentences $docs)
+  foreach ($p in $pairs) {
+    if (-not ($flatDocs.Contains($p[0]) -and $flatDocs.Contains($p[1]))) { continue }
+    $together = @($sentences | Where-Object { $_.Contains($p[0]) -and $_.Contains($p[1]) }).Count
+    if ($together -eq 0) { $faults += "no sentence of README.md or docs/GUIDE.md holds '$($p[0])' together with '$($p[1])'" }
+  }
+  if ($Version.Trim() -ceq '0.64.0') {
+    $held = @(
+      @('README.md', $Readme),
+      @('docs/GUIDE.md', $Guide),
+      @('CHEATSHEET.md', $Cheat)
+    )
+    foreach ($h in $held) {
+      if (([string]$h[1] -replace '\s+', ' ').Contains('dad dashboard')) { $faults += "$($h[0]) holds 'dad dashboard', which 0.64.0 does not ship" }
+    }
+  }
+  $faults
+}
+
+Test-Case "S65 AC1: CHEATSHEET alone, and README + GUIDE together, name what the 0.64.0 cut ships - the sign-off, the tag, the gate, the exemption file, dad motion-check, STYLE.md's Motion section, the contract finding - and none holds 'dad dashboard' while VERSION reads 0.64.0" {
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8
+  $guide = Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8
+  $cheat = Get-Content (Join-Path $kit "CHEATSHEET.md") -Raw -Encoding UTF8
+  $version = (Get-Content (Join-Path $kit "VERSION") -Raw).Trim()
+  $m = @(Get-FeelDocMissing $readme $guide $cheat $version)
+  Assert ($m.Count -eq 0) ("the documents of the 0.64.0 cut: " + ($m -join ' | '))
+
+  # Seeds: the check names what is absent, does not take a similar word for a name, and stands down with VERSION.
+  $nl = "`n"
+  $seedCheat = "-FeelReviewed -FeelNote${nl}[feel]${nl}dad motion-check <url>"
+  $seedReadme = "## Motion${nl}architect-agent pins behaviour and invariants, not feel, and dad doc-stats -Findings reports [feel].${nl}dad motion-check <url>"
+  $seedGuide = "The line begins [close-unit] FEEL GATE.${nl}-FeelReviewed -FeelNote writes Feel-reviewed: with the note as typed.${nl}grades/feel-exempt.txt holds the exemptions."
+  $m = @(Get-FeelDocMissing $seedReadme $seedGuide $seedCheat '0.64.0')
+  Assert ($m.Count -eq 0) ("seed: texts holding every name must pass, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme $seedGuide.Replace('grades/feel-exempt.txt', 'The exemption file') $seedCheat '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: grades/feel-exempt.txt')) ("seed: texts without 'grades/feel-exempt.txt' must report exactly that name, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme $seedGuide.Replace('grades/feel-exempt.txt', 'grades\feel-exempt.txt') $seedCheat '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: grades/feel-exempt.txt')) ("seed: the file written with a backslash is not the name the case holds and must be reported, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme $seedGuide.Replace('Feel-reviewed:', 'Feel-reviewed') $seedCheat '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: Feel-reviewed:')) ("seed: 'Feel-reviewed' without its colon must not count, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme $seedGuide.Replace('FEEL GATE', 'feel gate') $seedCheat '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: FEEL GATE')) ("seed: 'feel gate' in lower case is not the line close-unit prints and must be reported, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme $seedGuide $seedCheat.Replace('-FeelNote', '-Note') '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'CHEATSHEET.md does not name: -FeelNote')) ("seed: a CHEATSHEET without '-FeelNote' must report exactly that, though README and GUIDE name it, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme $seedGuide $seedCheat.Replace('[feel]', '[FEEL]') '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'CHEATSHEET.md does not name: [feel]')) ("seed: the CHEATSHEET names the tag as it is written, '[feel]', got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme.Replace('dad motion-check <url>', "dad${nl}   motion-check <url>") $seedGuide $seedCheat '0.64.0')
+  Assert ($m.Count -eq 0) ("seed: a name wrapped across a line break must still count, got: [" + ($m -join ' | ') + "]")
+
+  # the three pairs: both names there, but never in one sentence
+  $m = @(Get-FeelDocMissing $seedReadme.Replace('invariants, not feel, and', 'invariants. Contracts do not feel right otherwise, and') $seedGuide $seedCheat '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of README.md or docs/GUIDE.md holds 'architect-agent' together with 'not feel'")) ("seed: 'architect-agent' in one sentence and 'not feel' in the next is not the rule, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing $seedReadme.Replace('not feel, and dad doc-stats -Findings reports [feel].', "not feel. dad doc-stats -Findings reports findings.${nl}A task is tagged [feel].") $seedGuide $seedCheat '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of README.md or docs/GUIDE.md holds 'doc-stats -Findings' together with '[feel]'")) ("seed: 'doc-stats -Findings' where the findings are described and '[feel]' elsewhere is not the contract finding, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelDocMissing ($seedReadme + "${nl}It adds commit trailers (UX-reviewed:, Feel-reviewed:).") $seedGuide.Replace('writes Feel-reviewed: with the note as typed.', 'is the sign-off. Say what you saw in the note.') $seedCheat '0.64.0')
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of README.md or docs/GUIDE.md holds 'Feel-reviewed:' together with 'note'")) ("seed: 'Feel-reviewed:' in a list of trailers (README held that before this story) does not say what the sign-off writes, got: [" + ($m -join ' | ') + "]")
+
+  # 'dad dashboard': reported in each of the three while VERSION reads 0.64.0, and in none once it does not
+  foreach ($docName in @('README.md', 'docs/GUIDE.md', 'CHEATSHEET.md')) {
+    $r = $seedReadme; $g = $seedGuide; $c = $seedCheat
+    $extra = "${nl}Run dad${nl}dashboard to write the page."
+    if ($docName -eq 'README.md') { $r += $extra } elseif ($docName -eq 'docs/GUIDE.md') { $g += $extra } else { $c += $extra }
+    $m = @(Get-FeelDocMissing $r $g $c "0.64.0`r`n")
+    Assert (($m.Count -eq 1) -and ($m[0] -ceq "$docName holds 'dad dashboard', which 0.64.0 does not ship")) ("seed: 'dad dashboard' in $docName while VERSION reads 0.64.0 must be reported once, naming that file, got: [" + ($m -join ' | ') + "]")
+    foreach ($later in @('0.64.1', '0.65.0', '0.64.0-rc1')) {
+      $m = @(Get-FeelDocMissing $r $g $c $later)
+      Assert ($m.Count -eq 0) ("seed: with VERSION '$later' the 'dad dashboard' check stands down, got: [" + ($m -join ' | ') + "]")
+    }
+  }
+  $m = @(Get-FeelDocMissing $seedReadme ($seedGuide + "${nl}docs/STATUS.md is the dashboard; dad doc-stats writes it.") $seedCheat '0.64.0')
+  Assert ($m.Count -eq 0) ("seed: the word 'dashboard' and the word 'dad' apart are not 'dad dashboard', got: [" + ($m -join ' | ') + "]")
+}
+
+Test-Case "S65 AC2: 'dad' with no arguments prints one line for dad motion-check <url>, and exits 1 as it did" {
+  # The other half of S65 AC2 - every count of commands, agents and dad subcommands a kit document states
+  # equals what the kit holds - is held by the cases that already count, and this case adds no second count:
+  #   -Only "prose never|roster|count|T46.18|S48|uninstall.ps1 lists|frontmatter"
+  # ('prose never names a model alias or roster count that is not real', the two 'S48 AC7' cases on
+  # SUBAGENTS.md, 'S48 AC1' for README's floor of checks, 'uninstall.ps1 lists every ...' and the frontmatter
+  # cases). No kit document states a NUMBER of dad subcommands; the list is this usage text, and the 0.64.0
+  # cut adds one line to it.
+  $dadCmd = Join-Path $kit "dad.cmd"
+  $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)
+  $code = $LASTEXITCODE
+  $lines = @($u -split "\r?\n" | Where-Object { $_ -match '^\s+dad motion-check\b' })
+  Assert ($lines.Count -eq 1) "the usage has $($lines.Count) line(s) for 'dad motion-check', want 1:`n$u"
+  Assert ($lines[0].Contains('dad motion-check <url>')) "the usage line does not read 'dad motion-check <url>' (an escaped ^< ^> must print as < >): $($lines[0])"
+  Assert ($code -eq 1) "'dad' with no arguments exited $code, want 1 (its existing behaviour)"
+  Assert ($u -cmatch '(?m)^DrDad - one entry point') "the usage lost its banner:`n$u"
+  # the CHEATSHEET writes the command in the same form the usage does
+  $cheat = (Get-Content (Join-Path $kit "CHEATSHEET.md") -Raw -Encoding UTF8) -replace '\s+', ' '
+  Assert ($cheat.Contains('dad motion-check <url>')) "CHEATSHEET.md does not write the command as the usage does, 'dad motion-check <url>'"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

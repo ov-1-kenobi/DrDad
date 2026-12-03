@@ -82,6 +82,25 @@ with `/audit status`.
 - **Changing a LOCKED design:** `/change` writes a proposal under `docs/changes/` (active proposals; applied
   ones move to `docs/changes/archive/`) and the design stays LOCKED; the owner applies it (see the Utility table). After the apply, `/change follow-up <name>` decides each DONE story to review (rework task, or no rework and why) and each ADDED id's story; `dad doc-stats -Findings` shows a `[change]` line until then (and for an active proposal naming a missing id or with a stale `Base:`), and `close-unit` prints a WARN - never a refusal - for a unit citing an id an active proposal modifies or removes.
 
+## Task tags and the feel sign-off
+Tags in a task's heading in `docs/TASKS.md` that the gates read:
+- `[e2e]` - the one task of a story whose acceptance runs the real entry point (the CLI command, the HTTP
+  route, the screen).
+- `[human]` - a task only a human can do (a live smoke test, a hardware check, a decision).
+- `[feel]` - a task accepted by how it looks and moves, which no test can see. `close-unit` refuses to close
+  it - the line begins `[close-unit] FEEL GATE`, and `-SkipVerify` does not skip it - until the owner signs
+  off, or `grades/feel-exempt.txt` exempts the id WITH a reason. Nothing writes this tag for you in this
+  release: it is typed into the heading.
+
+| `close-unit` flag                              | Does                                                    |
+|------------------------------------------------|---------------------------------------------------------|
+| `-FeelReviewed -FeelNote "<what I saw>"`       | the OWNER's sign-off of a `[feel]` task - console only: the owner types `dad close-unit -Id <task> -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"` in a terminal. Exit 3, nothing written, when input is not a console (an agent's shell, a pipe); exit 1 on a task without the tag, on a story id, or without a note. The close writes `Feel-reviewed: <the note>` into the commit. A `[feel]` task closes on nothing else, unless `grades/feel-exempt.txt` exempts it: one task id per line, its reason REQUIRED after `#` (a line without a reason exempts nothing); that close prints a WARN and records no review |
+
+Limits of the feel gate: the tag counts ANYWHERE in the heading, so a heading that only mentions `[feel]` is
+gated too (an exemption with a reason is the way out). The console check stops piped input and standing
+answers; it is a check on redirected input, not proof that a person typed the line. Keep double quotes out
+of the note: the commit paragraph drops them today, and a quoted phrase with a space in it can make the commit fail.
+
 ## MCP tools (the `local-tools` server = document search, NOT build/test)
 | Tool                       | Does                                              |
 |----------------------------|---------------------------------------------------|
@@ -120,6 +139,7 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `dad change-apply <name>`                      | the OWNER, at a console: applies the proposal, re-locks, archives, one commit - all or nothing; no flag skips the question |
 | `test-kit.cmd [-Only <regex>]`                 | run the kit's own test suite - the validation gate after any kit change; `-Only <regex>` runs just the cases whose name matches |
 | `dad proto-check -Title "<topic>"`             | the one check a `/proto` pass ends on: build, then `Fast test:` (else `Test:`), commit `proto: <topic>`. Green = build and tests ran; yellow = the tests exited clean with no test count, or the project has no test command; it still commits and says so; red = nothing committed |
+| `dad motion-check <url>`                       | does the page MOVE? `<url>` is an address or an HTML file; frames over time from ONE page load in a headless Edge or Chrome, a `contact-sheet.png` and a `summary.json` under the project's `_tmp\motion-check\` (or `-Out <dir>`). Exit 0 moving (or static where `docs/STYLE.md` declares no motion), 1 static where STYLE.md declares motion, 2 bad call, 3 no browser, 4 failed - 3 and 4 are never a pass. It says WHETHER the page moves; whether it is the right kind of motion is your look at the contact sheet |
 | `dad-guard.cmd -Check` / `-Ack`             | stop guard: would a turn be blocked for unverified code? / accept it anyway |
 | `scan-secrets.cmd [-Path x \| -Staged]`        | scan for credentials (also installed as each project's pre-commit hook) |
 | `dad gates-smoke [-ProjectDir x]`              | prove the gates FIRE: provokes three gates (`loop-guard`, `ratchet-close-refusal`, `dad-guard-stop`), reports INTERCEPTED / SILENT-FAIL / SKIP for each |
