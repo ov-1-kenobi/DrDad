@@ -3669,7 +3669,11 @@ function Get-OfflineDefaultClaims([string]$Text, [bool]$Blank = $true) {
     'agentic loop[^\r\n]* fully offline',
     'fully offline[^\r\n]* (?-i:DEFAULT)',
     'offline[^\r\n]* is the DEFAULT and the thesis',
-    'Cloud models as the DEFAULT'
+    'Cloud models as the DEFAULT',
+    # T37.4 (owner decision 2026-12-03): rephrased claims; the lookahead keeps 'local-tools' / 'local-first' from tripping.
+    'offline by default',
+    'local-first by default',
+    'default backend is local(?![-\w])'
   )
   foreach ($p in $pats) {
     foreach ($m in [regex]::Matches($t, $p, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
@@ -3721,6 +3725,19 @@ Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the
   Assert ($lo.Count -eq 0) ("'Local mode runs fully offline' must give 0 findings, got: [" + ($lo -join '; ') + "]")
   $ln = @(Get-OfflineDefaultClaims "# D`n## Goal`nLocal mode is $fullOff, which is not the default.`n")
   Assert ($ln.Count -eq 0) ("a lowercase 'default' after fully offline must give 0 findings, got: [" + ($ln -join '; ') + "]")
+
+  # T37.4: the three rephrased-claim patterns (assembled from pieces): live -> 1 finding on line 3; quoted -> 0.
+  $rephr = @(('offline ' + 'by default'), ('local-first ' + 'by default'), ('default backend ' + 'is local'))
+  foreach ($ph in $rephr) {
+    $rl = @(Get-OfflineDefaultClaims "# D`n## Goal`nThe system has $ph for all work.`n")
+    Assert (($rl.Count -eq 1) -and ($rl[0] -like 'DESIGN.md:3 live claim *')) ("seeded rephrased live claim '$ph' must give exactly 1 finding naming line 3, got: [" + ($rl -join '; ') + "]")
+    $rd = @(Get-OfflineDefaultClaims "# D`n## Goal`nThe old text said ${q}$ph${q} for all work.`n")
+    Assert ($rd.Count -eq 0) ("rephrased claim '$ph' inside double quotes must give 0 findings, got: [" + ($rd -join '; ') + "]")
+    $rb = @(Get-OfflineDefaultClaims "# D`n## Goal`nThe old text said ${bt}$ph${bt} for all work.`n")
+    Assert ($rb.Count -eq 0) ("rephrased claim '$ph' inside backticks must give 0 findings, got: [" + ($rb -join '; ') + "]")
+  }
+  $lt = @(Get-OfflineDefaultClaims "# D`n## Goal`nThe default backend is local-tools, a local-first server.`n")
+  Assert ($lt.Count -eq 0) ("'default backend is local-tools' must not trip the word boundary, got: [" + ($lt -join '; ') + "]")
 
   # Mixed: a note on line 2 and a live claim on line 4 -> exactly 1 finding, naming line 4.
   $mixed = "# D`n*(Reworded 2026-10-06, Story S28: this used to say ${q}$fullOff${q}.)*`n`n$offDef backend.`n"

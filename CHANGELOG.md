@@ -14,7 +14,7 @@ The S34 check that DESIGN makes no live "offline is the default" claim now prove
 - T37.1: in-suite seeded-claim and exclusion-disabled checks. Three seeded mutations were each caught by the new case: a wrong line number on the finding for a claim appended to the real text, blanking not skipped in the disabled variant, and the double-quote-span step skipped.
 - T37.2: a `*(Reworded` note is blanked for at most 8 lines and an unclosed note reports an `unclosed` finding; a double-quote span is blanked only when it has no sentence-ending period followed by a capital.
 - T37.3: `fully offline` is narrowed to its two real shapes, `agentic loop ... fully offline` and `fully offline ... DEFAULT`, so "Local mode runs fully offline" passes while the old Goal wording is still caught.
-- Rephrased-claim patterns (`offline by default` and similar) are decided in T37.4.
+- Rephrased-claim patterns (`offline by default` and similar) are decided in T37.4: the owner chose (2026-12-03) to add all three (`offline by default`, `local-first by default`, `default backend is local`), each with a live and a quoted seed, and `/design` no longer says to "build fully offline" after the online contracts step.
 
 ## 0.64.0 - 2026-12-02
 

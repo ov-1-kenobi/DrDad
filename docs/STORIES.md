@@ -1359,7 +1359,7 @@
   - [ ] AC4: the full `test-kit.ps1` prints `0 failed`.
 - **Dev notes:** the stubs MUST be the only tools on PATH beyond `System32` and `$PSHOME`; assert that before launching. NEVER run `install.ps1` outside the seam; the first run of a stubbed PATH is done once by hand with the wide snapshot protocol of T29.9/T33.1. Because the stubs always exit 0, a regression that really ran a tool would show up only in the log, which is why the log assertion is the point of the case.
 
-### Story S37: The S34 offline-claim test is hardened - in-suite seeded check, stricter blanking, and a narrower `fully offline` pattern   (R34)   <!-- Status: TODO -->
+### Story S37: The S34 offline-claim test is hardened - in-suite seeded check, stricter blanking, and a narrower `fully offline` pattern   (R34)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** `Get-OfflineDefaultClaims` (the check that DESIGN makes no live "offline is the default" claim) catches what it should and does not trip on legitimate future prose.
 - **Context:** `grades/S34_GRADE.md` (graded B+). Findings: (1) the mutation proof for the S34 case lives in the CHANGELOG and the task report, not in the suite; (2) the blanking is line-local and greedy, so a stray double quote on a line (for example an inch mark followed by a live claim and a later quote) pairs the wrong quotes and blanks a live claim (false negative), and an unclosed `*(Reworded` note could blank a large span; (3) the pattern `fully offline` has no context, so a legitimate sentence such as "Local mode runs fully offline" would fail the gate (false positive); (4) rephrased claims ("offline by default", "local-first by default") are not covered. Item (4) is a human decision, because every added pattern raises the false-positive risk on a locked design doc.
 - **Behavior:**
@@ -1374,7 +1374,7 @@
   - [ ] AC2: seeded stray-quote, unclosed-note and inch-mark inputs behave as specified (live claim still flagged; note limit enforced).
   - [ ] AC3: "Local mode runs fully offline" gives 0 findings; the old Goal wording `Run the real Claude Code agentic loop fully offline` gives 1.
   - [ ] AC4: the real `docs/DESIGN.md` still gives 0 findings; the human's decision on rephrased patterns is recorded; the full `test-kit.ps1` prints `0 failed`.
-- **Dev notes:** one task for the in-suite checks, one for the blanking limits, one for the `fully offline` narrowing; a fourth records the human decision (it WAITS for the human, like T34.3 did). Sequential. Refs: `grades/S34_GRADE.md`, S34, S28.
+- **Dev notes:** one task for the in-suite checks, one for the blanking limits, one for the `fully offline` narrowing; a fourth records the human decision (it WAITS for the human, like T34.3 did). Sequential. Refs: `grades/S34_GRADE.md`, S34, S28. Owner decision (2026-12-03, T37.4): add all three rephrased-claim patterns (`offline by default`, `local-first by default`, `default backend is local`), because the kit is no longer local-first and each phrase is now a false claim; an honest negation that trips one gets reworded.
 
 <!-- S38-S46 (added 2026-11-10): the 0.60.0 / 0.61.0 refactor work, written up AFTER it was built. Source: a
      review of a project built with the kit (the Galactic Data Network review, 18 issues) plus the search-index

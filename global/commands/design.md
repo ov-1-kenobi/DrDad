@@ -142,7 +142,7 @@ vision model transcribes it to text - and use that as design input.)
    apply/replay/merge do", invariants), proposes options, and - after MY choice per contract - pins each
    into the doc's `## Contracts` section WITH a worked example. Relay its options to me and WAIT for my
    picks. (Best run on `quality`/Next or a frontier model - it is rare and one-shot; you can also run JUST
-   this step online, then build fully offline.)
+   this step online, then build on any backend.)
    - Retrofit mode: `/design contracts` runs ONLY this step on an existing design (unlock first if LOCKED).
 6. When requirements + epics + CONTRACTS + architecture are set, FIRST run `dad source-stats -LockCheck`.
    If it exits non-zero, do NOT offer to lock: a source the design cites has no tier set by me. Show me its
