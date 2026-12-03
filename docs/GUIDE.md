@@ -486,6 +486,10 @@ use-model.cmd dev    (or: coder | oss | fast | quality | gemma | <any Ollama mod
 double-click  use-fast.cmd  or  use-quality.cmd       (Explorer-friendly)
 powershell -File use-model.ps1 dev
 ```
+For interactive Local work use a real `install -Local` (or `use-model`), not a per-process launch with
+`--setting-sources project,local`: that recipe drops the user-level slash commands (`/proto` was "Unknown
+command" when measured 2026-12-03) and, in auto mode, Bash is refused because the safety classifier gets no
+answer from the local backend. Whether either holds on a real Local install is not measured.
 (The built-in `/model` is Claude Code's own; the kit has never verified that it lists your Ollama models,
 so `use-model` + a new session is the supported route.)
 
