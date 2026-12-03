@@ -1,8 +1,31 @@
 # site/ - the DrDad what / why / how page and cheat sheet
 
-One static page, `index.html`: what the kit is, why its gates exist, how the workflow runs, what 0.64.0
-adds, and a cheat sheet of which command to use when. It is meant for a newcomer to open once and for a
-user to keep open.
+One static page, `index.html`, for a newcomer to open once and for a user to keep open. Its sections:
+
+1. `#what` - what the kit is, in one sentence, and the single idea behind it.
+2. `#why` - each gate and the failure it was earned from; a gate log of real refusal lines.
+3. `#how` (`#how-map`) - the close-up: one unit at a time through the `close-unit` gate.
+4. `#flow` - the big picture: a playable, layered map of the whole process (below).
+5. `#new` - what 0.64.0 adds: motion and feel are judged by a person.
+6. `#sheet` - the cheat sheet: which command when.
+
+### The flow map (`#flow`)
+
+Six layers as bands - you, the commands, the agents, the scripts and gates, the documents, git - and 15
+steps in play order: 13 numbered steps from `/scaffold` to the release, plus `/proto` and `/spec` as two
+branches (dashed, marked ALT). Each piece sits in its layer, appears the first time a step uses it and
+stays, dimmed, afterwards; lines show who starts what, which agent writes which document, which script
+checks or refuses, and what is committed. Step 08 is the refusal: the line toward the commit turns red and
+stops.
+
+- Controls: a numbered step strip, Restart, Previous, Play / Pause, Next, "Whole map" (fit the map to the
+  width) and "All steps as text". Left / Right (and Home / End) step when the widget has focus. It starts
+  PAUSED; Play advances every 5 seconds and stops at the last step. The link `index.html#flow-play` starts
+  it playing.
+- Reduced motion, or the MOTION button off: stepping still works, changes are instant, Play is disabled.
+- No JavaScript: the complete map is drawn, followed by the 15 steps as a text list. Print: the same.
+- The map's SVG was generated once from a table of pieces and connections and pasted in as static markup;
+  each piece and line carries `data-s`, the steps that use it. The captions are the text of that list.
 
 ## Status: OUTSIDE the design contract
 
@@ -30,7 +53,9 @@ links to the repository and to the source documents beside it.
   in amber, green for PASS, red for REFUSED, cyan for schematics, a faint scanline texture, upper-case
   monospace labels. Every graphic is inline SVG. No raster image, no icon font, no web font.
 - Motion: dynamic SVG animation - line work that draws itself, units that travel the pipeline, a gate scan
-  with a bracket lock-on, a typed gate log, readouts that tick, a rotating wireframe, a drifting grid.
+  with a bracket lock-on, a typed gate log, a rotating wireframe, a drifting grid, and in the flow map pieces that draw in and dots
+  that travel the connection lines. The exact figures on the page never count up: they are right from the
+  first frame.
 - Reduced motion: with `prefers-reduced-motion: reduce`, or with the MOTION button off, every animation
   stops and every diagram is shown complete. With JavaScript disabled no content is hidden.
 - Print: black on white, no glow, the diagrams drawn, the cheat sheet in two columns.
@@ -46,7 +71,7 @@ The kit's own tool, from the repository root:
 dad motion-check site/index.html -ProjectDir .
 ```
 
-Result of the last run: exit 0, `RESULT: MOVING`; pair scores 5.5307%, 5.4104% and 2.6811% against the
+Result of the last run: exit 0, `RESULT: MOVING`; pair scores 5.5262%, 5.3283% and 4.185% against the
 default minimum of 0.05% (3 of 3 pairs reach it, 2 needed); `reduced motion: 0% - stops (the page saw the
 emulation: yes)`. The scores differ a little from run to run. The frames and the contact sheet are written
 under `_tmp\motion-check\`, which is not committed.
@@ -54,6 +79,11 @@ under `_tmp\motion-check\`, which is not committed.
 The same tool on the page scrolled to a diagram (`file:///<path>/site/index.html#how-map`, with
 `-Frames 8 -IntervalMs 3000` to cover the 24 second loop) reported MOVING on 7 of 7 pairs and reduced
 motion `stops`.
+
+The flow map while it plays (`file:///<path>/site/index.html#flow-play -Frames 8 -IntervalMs 3000`, about
+four steps): exit 0, MOVING on 6 of 7 pairs (0.01% within a step, up to 15.7% across a step change), reduced
+motion `stops` - playing halts and the Play button is disabled. Do not combine `-Selector` with a `#fragment`
+URL: on a scrolled page that gave blank frames and a false STATIC.
 
 Also checked in a headless Edge: no horizontal page scroll at 360, 390, 768 and 1280 px; the page with
 scripts disabled; the page with the print stylesheet. The only request the page makes is for itself.

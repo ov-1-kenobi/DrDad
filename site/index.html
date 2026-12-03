@@ -12,6 +12,7 @@
 
   Verified 2026-12-02 (the commands and the numbers are in site/README.md):
     dad motion-check site/index.html -ProjectDir .   ->  exit 0, RESULT: MOVING, reduced motion: 0% - stops.
+    dad motion-check <file url>#flow-play -Frames 8 -IntervalMs 3000   ->  exit 0, MOVING (the flow map playing).
     Also looked at in headless Edge 158: 360, 390, 768 and 1280 px wide (no page-level horizontal overflow),
     with scripts disabled, and with the print stylesheet emulated. The only request is the page itself.
   Motion map: every CSS animation is applied in ONE block, "@media (prefers-reduced-motion: no-preference)",
@@ -1429,7 +1430,7 @@ footer p{max-width:96ch}
     }
     function stop() {
       playing = false; window.clearTimeout(timer);
-      bPlay.textContent = 'Play'; bPlay.setAttribute('aria-pressed', 'false');
+      bPlay.textContent = bPlay.disabled ? 'Play (motion is off)' : 'Play'; bPlay.setAttribute('aria-pressed', 'false');
     }
     function tick() {
       if (!playing) { return; }

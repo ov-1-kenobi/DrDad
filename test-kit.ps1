@@ -18314,16 +18314,35 @@ Test-Case "S59: a run that ends with exit 3 leaves no output directory" {
   } finally { Remove-Sandbox $sb3 }
 }
 
-Test-Case "S59 AC10: VERSION, the README banner and the first CHANGELOG heading say 0.64.0, and the incident record holds its eight literals" {
-  Assert (([System.IO.File]::ReadAllText("$kit\VERSION")).Trim() -ceq '0.64.0') "VERSION is not 0.64.0"
-  Assert (((Get-Content "$kit\README.md" -TotalCount 5) -join "`n") -cmatch 'Version 0\.64\.0') "the README banner does not say Version 0.64.0"
-  $cl = [System.IO.File]::ReadAllText("$kit\CHANGELOG.md")
-  $hs = [regex]::Matches($cl, '(?m)^## .*$')
-  Assert ($hs.Count -ge 2) "CHANGELOG.md has fewer than two '## ' headings"
-  Assert ($hs[0].Value.TrimEnd() -ceq '## 0.64.0 - in progress') "the first heading is '$($hs[0].Value)', want '## 0.64.0 - in progress'"
-  $sec = $cl.Substring($hs[0].Index, $hs[1].Index - $hs[0].Index)
+# The entry of ONE release in a CHANGELOG text, found WHEREVER its '## <version>' heading stands (a later patch
+# opens its own heading above it): the heading line, and the text from it to the next '## ' heading or to the
+# end of the text. $null when no heading names that version. '0.64.0' is not found in '## 0.64.01' or
+# '## 0.64.0.1'. Used by S59 AC10 and S65 AC8.
+function Get-ChangelogEntry {
+  param([string]$Changelog, [string]$Version)
+  $hs = @([regex]::Matches($Changelog, '(?m)^## .*$'))
+  for ($k = 0; $k -lt $hs.Count; $k++) {
+    if ($hs[$k].Value -cmatch ('^## ' + [regex]::Escape($Version) + '(?![0-9.])')) {
+      $end = $Changelog.Length
+      if ($k + 1 -lt $hs.Count) { $end = $hs[$k + 1].Index }
+      return [pscustomobject]@{ Heading = $hs[$k].Value.TrimEnd(); Body = $Changelog.Substring($hs[$k].Index, $end - $hs[$k].Index) }
+    }
+  }
+  return $null
+}
+
+Test-Case "S59 AC10: CHANGELOG.md holds a heading for 0.64.0 whose entry holds the incident record's eight literals, and VERSION is 0.64.0 or later (re-pointed 2026-12-02: the date and the paragraphs are S65 AC8's, the banner is 'version banner matches')" {
+  # T59.1 wrote this case for the day the release opened: VERSION and the banner exactly 0.64.0 and the FIRST
+  # heading '## 0.64.0 - in progress'. T65.3 dated the heading, and a 0.64.x patch moves VERSION, the banner
+  # and the first heading on - so the case holds what stays true.
+  $vText = ([System.IO.File]::ReadAllText("$kit\VERSION")).Trim()
+  $v = $null
+  Assert ([version]::TryParse($vText, [ref]$v)) "VERSION '$vText' is not a version"
+  Assert ($v -ge [version]'0.64.0') "VERSION is $vText, older than 0.64.0"
+  $e = Get-ChangelogEntry ([System.IO.File]::ReadAllText("$kit\CHANGELOG.md")) '0.64.0'
+  Assert ($null -ne $e) "CHANGELOG.md has no '## 0.64.0' heading"
   foreach ($lit in '5 px/s', '17 px/s', '4 x 3', '18 hard-coded positions', '24-55 s', 'every 6 s', '538 unit tests', 'UNVERIFIED') {
-    Assert ($sec.Contains($lit)) "the 0.64.0 section lacks '$lit'"
+    Assert ($e.Body.Contains($lit)) "the 0.64.0 section lacks '$lit'"
   }
 }
 
@@ -20465,6 +20484,107 @@ Test-Case "S65 AC2: 'dad' with no arguments prints one line for dad motion-check
   # the CHEATSHEET writes the command in the same form the usage does
   $cheat = (Get-Content (Join-Path $kit "CHEATSHEET.md") -Raw -Encoding UTF8) -replace '\s+', ' '
   Assert ($cheat.Contains('dad motion-check <url>')) "CHEATSHEET.md does not write the command as the usage does, 'dad motion-check <url>'"
+}
+
+# S65 AC8 (T65.3): what must hold of the 0.64.0 entry of CHANGELOG.md once the cut is released. One string per
+# fault, so the case can name each. The entry is found WHEREVER its heading stands (Get-ChangelogEntry) and
+# VERSION is compared as [version]: the case still holds after 0.64.1 opens its own heading above it. A
+# paragraph of a story is a '### ' heading that carries the story's mark - the mark in running text does not
+# count (the S61 paragraph ends on "(S65)"). (S64) and (S66) are refused anywhere in the entry: the cut does
+# not ship them. The two placeholders are what T65.3 wrote where the owner's words and the roll-up run's
+# numbers go; while either stands ANYWHERE in the file the release is not written down, so the case fails.
+function Get-ReleaseCutFaults {
+  param([string]$Changelog, [string]$Version)
+  $faults = @()
+  foreach ($p in 'OWNER-WORDS-PENDING', 'FULL-SUITE-PENDING') {
+    if ($Changelog.Contains($p)) { $faults += "CHANGELOG.md still holds the placeholder '$p'" }
+  }
+  $v = $null
+  if (-not [version]::TryParse(([string]$Version).Trim(), [ref]$v)) {
+    $faults += "VERSION '$(([string]$Version).Trim())' is not a version"
+  } elseif ($v -lt [version]'0.64.0') {
+    $faults += "VERSION is $v, older than 0.64.0"
+  }
+  $e = Get-ChangelogEntry $Changelog '0.64.0'
+  if ($null -eq $e) {
+    $faults += "CHANGELOG.md has no '## 0.64.0' heading"
+    return $faults
+  }
+  if ($e.Heading -cnotmatch '^## 0\.64\.0 - \d{4}-\d{2}-\d{2}$') { $faults += "the 0.64.0 heading is '$($e.Heading)', want '## 0.64.0 - <YYYY-MM-DD>'" }
+  if ($e.Body -match '(?i)in progress') { $faults += "the 0.64.0 entry still holds 'in progress'" }
+  foreach ($lit in '5 px/s', '17 px/s', '4 x 3', '18 hard-coded positions', '24-55 s', 'every 6 s', '538 unit tests', 'UNVERIFIED') {
+    if (-not $e.Body.Contains($lit)) { $faults += "the 0.64.0 entry lacks the incident literal '$lit'" }
+  }
+  $heads = @([regex]::Matches($e.Body, '(?m)^### .*$') | ForEach-Object { $_.Value })
+  foreach ($mark in '(S59)', '(S60)', '(S61)', '(S62)', '(S63', '(S65)') {
+    if (@($heads | Where-Object { $_.Contains($mark) }).Count -eq 0) { $faults += "the 0.64.0 entry has no '### ' paragraph heading marked $mark" }
+  }
+  foreach ($mark in '(S64)', '(S66)') {
+    if ($e.Body.Contains($mark)) { $faults += "the 0.64.0 entry names $mark, which the cut does not ship" }
+  }
+  $faults
+}
+
+Test-Case "S65 AC8: CHANGELOG's 0.64.0 heading, wherever it stands, has a date and no 'in progress'; its entry holds the incident record's eight literals and a paragraph for each of S59-S62, the shipped part of S63 and S65, names neither (S64) nor (S66), and no placeholder is left in the file; VERSION is 0.64.0 or later" {
+  # The README banner is left to the case 'README's version banner matches VERSION'.
+  # Seeds FIRST, on a text built here: a checker that cannot fail says nothing about the real file.
+  $nl = "`n"
+  $good = "# Changelog${nl}${nl}## 0.64.1 - in progress${nl}${nl}In progress.${nl}${nl}### Added - a patch (S64)${nl}text${nl}${nl}" +
+          "## 0.64.0 - 2026-12-02${nl}${nl}### The incident this release closes${nl}far 5 px/s, near 17 px/s, a 4 x 3 grid; 18 hard-coded positions, a sway over 24-55 s, a swap every 6 s, 538 unit tests, UNVERIFIED${nl}${nl}" +
+          "### Added - one (S59)${nl}text${nl}${nl}### Added - two (S60)${nl}text${nl}${nl}### Added - three (S61)${nl}seen in the owner's run (S65).${nl}${nl}### Added - four (S62)${nl}text${nl}${nl}" +
+          "### Added - the gate (S63, T63.1-T63.2)${nl}text${nl}${nl}### Added - the documents (S65)${nl}the owner's words${nl}${nl}" +
+          "## 0.63.1 - 2026-11-30${nl}${nl}R59 adds Story S66 (S66) to the plan; this entry was in progress once.${nl}"
+  $one = {
+    param([string]$Text, [string]$Version, [string]$Want, [string]$What)
+    $got = @(Get-ReleaseCutFaults $Text $Version)
+    Assert (($got.Count -eq 1) -and ($got[0] -ceq $Want)) ("seed: $What must report exactly [$Want], got: [" + ($got -join ' | ') + "]")
+  }
+  $f = @(Get-ReleaseCutFaults $good '0.64.0')
+  Assert ($f.Count -eq 0) ("seed: a dated entry with every paragraph must pass - with a patch heading above it and an older entry below it that hold 'in progress', (S64) and (S66) - got: [" + ($f -join ' | ') + "]")
+  foreach ($later in @('0.64.1', '0.65.0', "0.64.0`r`n")) {
+    $f = @(Get-ReleaseCutFaults $good $later)
+    Assert ($f.Count -eq 0) ("seed: VERSION '$($later.Trim())' must pass, got: [" + ($f -join ' | ') + "]")
+  }
+  $f = @(Get-ReleaseCutFaults $good.Replace("`n", "`r`n") '0.64.0')
+  Assert ($f.Count -eq 0) ("seed: the same text with CRLF must pass, got: [" + ($f -join ' | ') + "]")
+  $f = @(Get-ReleaseCutFaults $good.Substring(0, $good.IndexOf('## 0.63.1')) '0.64.0')
+  Assert ($f.Count -eq 0) ("seed: the 0.64.0 entry as the LAST one of the file must pass, got: [" + ($f -join ' | ') + "]")
+
+  # the heading and 'in progress'
+  $f = @(Get-ReleaseCutFaults $good.Replace('## 0.64.0 - 2026-12-02', '## 0.64.0 - in progress') '0.64.0')
+  Assert (($f.Count -eq 2) -and ($f -contains "the 0.64.0 heading is '## 0.64.0 - in progress', want '## 0.64.0 - <YYYY-MM-DD>'") -and ($f -contains "the 0.64.0 entry still holds 'in progress'")) ("seed: the heading left at 'in progress' must report the heading and the words, got: [" + ($f -join ' | ') + "]")
+  & $one $good.Replace('## 0.64.0 - 2026-12-02', '## 0.64.0 - 2026-12-2') '0.64.0' "the 0.64.0 heading is '## 0.64.0 - 2026-12-2', want '## 0.64.0 - <YYYY-MM-DD>'" "a date that is not YYYY-MM-DD"
+  & $one $good.Replace('## 0.64.0 - 2026-12-02', '## 0.64.0 - 2026-12-02  "the cut"') '0.64.0' "the 0.64.0 heading is '## 0.64.0 - 2026-12-02  `"the cut`"', want '## 0.64.0 - <YYYY-MM-DD>'" "text after the date"
+  & $one $good.Replace("### The incident this release closes", "In progress. Entries are added as each story closes.${nl}${nl}### The incident this release closes") '0.64.0' "the 0.64.0 entry still holds 'in progress'" "the 'In progress.' line left under a dated heading"
+  & $one $good.Replace('## 0.64.0 - 2026-12-02', '## 0.64.01 - 2026-12-02') '0.64.0' "CHANGELOG.md has no '## 0.64.0' heading" "a file with no heading for 0.64.0"
+
+  # the paragraphs
+  & $one $good.Replace('### Added - the gate (S63, T63.1-T63.2)', '### Added - the gate') '0.64.0' "the 0.64.0 entry has no '### ' paragraph heading marked (S63" "an entry without the (S63 paragraph"
+  & $one $good.Replace('### Added - the documents (S65)', '### Added - the documents') '0.64.0' "the 0.64.0 entry has no '### ' paragraph heading marked (S65)" "an entry whose only (S65) stands in the running text of another paragraph"
+  & $one $good.Replace('### Added - two (S60)', '### Added - two') '0.64.0' "the 0.64.0 entry has no '### ' paragraph heading marked (S60)" "an entry without the (S60) paragraph"
+  & $one $good.Replace("### Added - the documents (S65)", "### Added - taskmap tagging (S64)${nl}text${nl}${nl}### Added - the documents (S65)") '0.64.0' "the 0.64.0 entry names (S64), which the cut does not ship" "a (S64) heading under 0.64.0"
+  & $one $good.Replace("the owner's words", "the owner's words; the page of the dashboard (S66) follows") '0.64.0' "the 0.64.0 entry names (S66), which the cut does not ship" "(S66) in the running text of 0.64.0"
+
+  # the incident record, one literal at a time
+  foreach ($lit in '5 px/s', '17 px/s', '4 x 3', '18 hard-coded positions', '24-55 s', 'every 6 s', '538 unit tests', 'UNVERIFIED') {
+    & $one $good.Replace($lit, 'X') '0.64.0' "the 0.64.0 entry lacks the incident literal '$lit'" "an entry without '$lit'"
+  }
+
+  # the placeholders: in the entry, and anywhere else in the file
+  foreach ($p in 'OWNER-WORDS-PENDING', 'FULL-SUITE-PENDING') {
+    & $one $good.Replace("the owner's words", "the paragraph reads: $p") '0.64.0' "CHANGELOG.md still holds the placeholder '$p'" "'$p' in the 0.64.0 entry"
+    & $one ($good + "${nl}$p${nl}") '0.64.0' "CHANGELOG.md still holds the placeholder '$p'" "'$p' in an older entry"
+  }
+
+  # VERSION
+  & $one $good '0.63.1' "VERSION is 0.63.1, older than 0.64.0" "an older VERSION"
+  & $one $good 'next' "VERSION 'next' is not a version" "a VERSION that is no version"
+
+  # THE REAL FILE
+  $cl = [System.IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md"))
+  $version = [System.IO.File]::ReadAllText((Join-Path $kit "VERSION"))
+  $f = @(Get-ReleaseCutFaults $cl $version)
+  Assert ($f.Count -eq 0) ("the release entry of 0.64.0: " + ($f -join ' | '))
 }
 
 # ---------------------------------------------------------------- summary
