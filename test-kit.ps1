@@ -3637,13 +3637,32 @@ Test-Case "S25: the Copilot stamp check covers EVERY MEASURED stamp, not just th
 # line numbers stay exact. Pure text in, finding strings out (empty = clean); no git, no filesystem.
 function Get-OfflineDefaultClaims([string]$Text, [bool]$Blank = $true) {
   $blankEval = [System.Text.RegularExpressions.MatchEvaluator]{ param($m) [regex]::Replace($m.Value, '[^\r\n]', ' ') }
+  # T37.2: a double-quoted span is blanked only when it holds no sentence-ending period + capital (a stray
+  # quote or inch mark pairs with a far quote and would otherwise swallow live text).
+  $quoteEval = [System.Text.RegularExpressions.MatchEvaluator]{ param($m) if ([regex]::IsMatch($m.Value, '\.\s+[A-Z]')) { $m.Value } else { [regex]::Replace($m.Value, '[^\r\n]', ' ') } }
   $t = $Text
-  if ($Blank) {
-    $t = [regex]::Replace($t, '\*\(Reworded[\s\S]*?\)\*', $blankEval)
-    $t = [regex]::Replace($t, '`[^`\r\n]*`', $blankEval)
-    $t = [regex]::Replace($t, '"[^"\r\n]*"', $blankEval)
-  }
   $found = @()
+  if ($Blank) {
+    # T37.2: each '*(Reworded' opener is blanked only when its closing ')*' is within 8 lines (<= 7 newlines);
+    # otherwise nothing is blanked for it and an 'unclosed' finding names the opener's line.
+    $skipUntil = -1
+    foreach ($o in [regex]::Matches($Text, '\*\(Reworded')) {
+      if ($o.Index -lt $skipUntil) { continue }
+      $e = $Text.IndexOf(')*', $o.Index)
+      $nl = 0
+      if ($e -ge 0) { $nl = ([regex]::Matches($Text.Substring($o.Index, $e - $o.Index), "`n")).Count }
+      if (($e -ge 0) -and ($nl -le 7)) {
+        $end = $e + 2
+        $t = $t.Substring(0, $o.Index) + [regex]::Replace($Text.Substring($o.Index, $end - $o.Index), '[^\r\n]', ' ') + $t.Substring($end)
+        $skipUntil = $end
+      } else {
+        $oline = ([regex]::Matches($Text.Substring(0, $o.Index), "`n")).Count + 1
+        $found += "DESIGN.md:$oline unclosed '*(Reworded' note (no closing ')*' within 8 lines)"
+      }
+    }
+    $t = [regex]::Replace($t, '`[^`\r\n]*`', $blankEval)
+    $t = [regex]::Replace($t, '"[^"\r\n]*"', $quoteEval)
+  }
   $pats = @(
     'Offline is the DEFAULT',
     'Offline-first[^\r\n]* is the default',
@@ -3714,6 +3733,32 @@ Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the
   $hitGoal = @($raw | Where-Object { $_ -like "DESIGN.md:$goalLine live claim *" })
   $hitOos  = @($raw | Where-Object { $_ -like "DESIGN.md:$oosLine live claim *" })
   Assert (($raw.Count -ge 2) -and ($hitGoal.Count -ge 1) -and ($hitOos.Count -ge 1)) ("blanking disabled variant must report the known provenance-note hits (the exclusion step is what keeps the real file at 0); expected lines $goalLine and $oosLine, got: [" + ($raw -join '; ') + "]")
+
+  # T37.2 (3a): a stray quote / inch mark pairs with a far quote; that span holds '. O' so it is NOT blanked.
+  $ra = @(Get-OfflineDefaultClaims "# D`nSpacing is 5$q wide. $offDef backend. A later ${q}quoted${q} word.`n")
+  Assert (($ra.Count -eq 1) -and ($ra[0] -like 'DESIGN.md:2 live claim *')) ("stray quote/inch mark must not blank a live claim: exactly 1 finding naming line 2, got: [" + ($ra -join '; ') + "]")
+
+  # T37.2 (3b): unclosed note -> blanks nothing; one 'unclosed' finding (line 2) + the live claim 10 lines later (line 12).
+  $fill = (1..9 | ForEach-Object { "filler line $_" }) -join "`n"
+  $ub = @(Get-OfflineDefaultClaims "# D`n*(Reworded 2026-10-06, Story S28: text`n$fill`n$offDef backend.`n")
+  $ubU = @($ub | Where-Object { $_ -like "DESIGN.md:2 unclosed '*(Reworded' note*" })
+  $ubL = @($ub | Where-Object { $_ -like 'DESIGN.md:12 live claim *' })
+  Assert (($ub.Count -eq 2) -and ($ubU.Count -eq 1) -and ($ubL.Count -eq 1)) ("unclosed note must give exactly 2 findings (unclosed naming line 2 + live claim naming line 12), got: [" + ($ub -join '; ') + "]")
+
+  # T37.2 (3c): a closed note spanning exactly 8 lines (line 2..9) is blanked; one line more is reported unclosed.
+  $mid6 = (1..6 | ForEach-Object { "mid $_" }) -join "`n"
+  $mid7 = (1..7 | ForEach-Object { "mid $_" }) -join "`n"
+  $n8 = @(Get-OfflineDefaultClaims "# D`n*(Reworded 2026-10-06, Story S28: this used to say`n$mid6`nthe loop ran $fullOff and offline is the DEFAULT and the thesis.)*`n")
+  Assert ($n8.Count -eq 0) ("a closed note spanning 8 lines must give 0 findings, got: [" + ($n8 -join '; ') + "]")
+  $n9 = @(Get-OfflineDefaultClaims "# D`n*(Reworded 2026-10-06, Story S28: this used to say`n$mid7`nthe loop ran $fullOff and offline is the DEFAULT and the thesis.)*`n")
+  $n9U = @($n9 | Where-Object { $_ -like "DESIGN.md:2 unclosed '*(Reworded' note*" })
+  Assert (($n9U.Count -eq 1) -and ($n9.Count -gt 1)) ("a note spanning 9 lines must be reported unclosed (line 2) and its text scanned, got: [" + ($n9 -join '; ') + "]")
+
+  # T37.2 (3d): an apostrophe is not a quote span; a real quoted span without period+capital is still blanked.
+  $rap = @(Get-OfflineDefaultClaims "# D`nThe project's $offDef backend.`n")
+  Assert (($rap.Count -eq 1) -and ($rap[0] -like 'DESIGN.md:2 live claim *')) ("an apostrophe must blank nothing: exactly 1 finding naming line 2, got: [" + ($rap -join '; ') + "]")
+  $rq = @(Get-OfflineDefaultClaims "# D`nWe say it's fine: ${q}$cloudDef${q} is quoted.`n")
+  Assert ($rq.Count -eq 0) ("a real quoted span with no period+capital must still be blanked (0 findings), got: [" + ($rq -join '; ') + "]")
 }
 
 # S48 / AC5 + AC6 (T48.3): SIBLING cases of the S34 case above. They widen WHICH FILES are held; the helper
