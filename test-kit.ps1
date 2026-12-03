@@ -20401,6 +20401,77 @@ Test-Case "S63: the feel gate acts on the id WRITTEN in the heading that would b
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S63 T63.3: a removed [feel] tag (C9 "A removed tag")
+$feelUntaggedHeading = '### [ ] T12.3 - the photo wall drifts as STYLE.md Motion describes   (Story S12)'
+function Set-FeelWorkingHeading([string]$p, [string]$heading) {
+  $f = "$p\docs\TASKS.md"
+  $old = [System.IO.File]::ReadAllText($f)
+  $new = $old.Replace($feelFixtureHeading, $heading)
+  Assert ($new -cne $old) "fixture: T12.3's heading was not found in docs\TASKS.md"
+  [System.IO.File]::WriteAllText($f, $new, (New-Object System.Text.UTF8Encoding($true)))
+}
+
+Test-Case "S63 AC6: a [feel] tag taken out of the working heading since HEAD is refused by name - plain, with -SkipVerify and with -FeelReviewed -FeelNote (exit 1, not 3, not 0); nothing is ticked or committed" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelWorkingHeading $p $feelUntaggedHeading      # NOT committed
+    $s0 = Get-FeelState $p
+    $runs = [ordered]@{
+      "plain"                                  = { Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift") }
+      "-SkipVerify"                            = { Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift", "-SkipVerify") }
+      "-FeelReviewed -FeelNote x, 'y' piped in" = { Invoke-FeelPiped $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", "x") }
+    }
+    foreach ($how in $runs.Keys) {
+      $label = "close-unit -Id T12.3 with the [feel] tag deleted from the working heading, $how"
+      $x = & $runs[$how]
+      Assert ($x.Code -eq 1) "$label - exit $($x.Code), expected 1:`n$($x.Out)"
+      Assert ($x.Out -cmatch 'TAG REMOVED' -and $x.Out.Contains("'T12.3'") -and $x.Out.Contains('[feel]')) "$label - the output does not name T12.3 and the removed [feel] tag:`n$($x.Out)"
+      Assert ($x.Out -cmatch 'ONLY THE OWNER removes a \[feel\] tag') "$label - the output does not say that only the owner removes the tag:`n$($x.Out)"
+      Assert ($x.Out -notmatch 'not tagged \[feel\]') "$label - the removed-tag cause did not speak first:`n$($x.Out)"
+      Assert-FeelUnchanged $s0 $p $label
+      Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($feelUntaggedHeading)) "$label - T12.3 is no longer open under the working heading"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC6 (not in HEAD): a task HEAD does not hold closes as before; without git the tag-removed heading is not refused by this check" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $f = "$p\docs\TASKS.md"
+    [System.IO.File]::WriteAllText($f, ([System.IO.File]::ReadAllText($f) + "`n`n### [ ] T12.4 - a note   (Story S12)`n- **Goal:** n`n"), (New-Object System.Text.UTF8Encoding($true)))
+    $c0 = [int](Get-FeelState $p).Commits
+    $x = Invoke-FeelClose $p @("-Id", "T12.4", "-Title", "note")
+    Assert ($x.Code -eq 0) "close-unit -Id T12.4 (not in HEAD, untagged): exit $($x.Code), expected 0:`n$($x.Out)"
+    Assert ([System.IO.File]::ReadAllText($f).Contains('### [x] T12.4 - a note')) "T12.4 was not ticked"
+    Assert ([int](Get-FeelState $p).Commits -eq $c0 + 1) "expected exactly one new commit"
+  } finally { Remove-Sandbox $sb }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelWorkingHeading $p $feelUntaggedHeading
+    Remove-Item -LiteralPath "$p\.git" -Recurse -Force
+    $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift")
+    Assert ($x.Out -cnotmatch 'TAG REMOVED') "without git the tag-removed heading was refused by the removed-tag check:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+# The removal COMMITTED: HEAD and the working copy agree, so close-unit has nothing to compare; the earlier-commit
+# removal is doc-stats' to report (T63.5).
+Test-Case "S63 AC6 (the removal committed): HEAD and the working heading agree, so close-unit does not say TAG REMOVED (doc-stats reports it, T63.5)" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureHeading $p $feelUntaggedHeading      # committed
+    $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift")
+    Assert ($x.Out -cnotmatch 'TAG REMOVED') "the committed removal was refused by close-unit:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- S65: the documents of the 0.64.0 cut (T65.1)
 # What README, GUIDE and CHEATSHEET name for S65 AC1. Literal and case-sensitive, whitespace collapsed first
 # (the shape of T46.18: a name is what a reader searches for, and a name wrapped across a line break still

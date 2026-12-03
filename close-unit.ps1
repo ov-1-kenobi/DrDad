@@ -436,6 +436,21 @@ elseif ((Test-Path $storiesFile) -and (Select-String -Path $storiesFile -Pattern
 # the task that step 1 would tick ($mine, $mineId) and never the story that heading names.
 function Get-FeelRefusal {
   $tagged = ($mine -and (Test-FeelTag $mine))
+  # A REMOVED TAG (C9 "A removed tag"), the FIRST cause, for a task close whatever the flags: HEAD's heading of
+  # this task carries [feel] and the working one does not. Only the owner removes the tag. A task that HEAD
+  # does not hold has nothing to compare (Get-CommittedTaskHeading returns $null) and is not refused here.
+  if ($mine -and -not $tagged) {
+    $committed = Get-CommittedTaskHeading $proj $tasksFile $mineId
+    if ($committed -and (Test-FeelTag $committed)) {
+      $rel = $tasksFile
+      if ($rel.StartsWith($proj, [System.StringComparison]::OrdinalIgnoreCase)) { $rel = $rel.Substring($proj.Length).TrimStart('\', '/') }
+      return @("[close-unit] [feel] TAG REMOVED - '$mineId' is NOT closed. Nothing was ticked or committed.",
+               "The committed heading of '$mineId' carries [feel] and the working copy of TASKS.md does not.",
+               "ONLY THE OWNER removes a [feel] tag. Put the tag back (git diff -- $($rel.Replace('\','/')) shows the edit),",
+               "or, if you are the owner and meant it, commit that edit yourself first.",
+               "If you are an agent: STOP here and tell the owner.")
+    }
+  }
   # -FeelReviewed belongs to a [feel] TASK and to nothing else (C9 "The sign-off").
   if ($FeelReviewed -and -not $mine) {
     $what = "is not a task of TASKS.md"

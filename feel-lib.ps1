@@ -40,3 +40,28 @@ function Get-FeelSignOffLine([string]$Id, [string]$Title, [string]$Note) {
   $shownNote = $Note; if ([string]::IsNullOrEmpty($shownNote)) { $shownNote = '<what I saw>' }
   return ('dad close-unit -Id ' + $Id + ' -Title "' + $shownTitle + '" -FeelReviewed -FeelNote "' + $shownNote + '"')
 }
+
+# C9 "A removed tag": the heading line of task <Id> in the COMMITTED (HEAD) version of the task map, or $null.
+# $null is also the answer for no git, no repository, no HEAD, a TASKS.md that is not in HEAD and a task that is
+# not in the committed file - there is nothing to compare, and that is not an error. Judges git by
+# $LASTEXITCODE only; the error preference is relaxed around the calls (PowerShell 5.1 turns git's stderr
+# into a terminating error under 'Stop') and no call merges stderr into the output.
+function Get-CommittedTaskHeading([string]$ProjectDir, [string]$TasksPath, [string]$Id) {
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try {
+    $top = (@(git -C $ProjectDir rev-parse --show-toplevel) | Select-Object -First 1)
+    if ($LASTEXITCODE -ne 0 -or -not $top) { return $null }
+    $topFull = [System.IO.Path]::GetFullPath(([string]$top).Trim()).TrimEnd('\', '/')
+    $full = [System.IO.Path]::GetFullPath($TasksPath)
+    if (-not $full.StartsWith($topFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -and -not $full.StartsWith($topFull + '/', [System.StringComparison]::OrdinalIgnoreCase)) { return $null }
+    $rel = $full.Substring($topFull.Length + 1).Replace('\', '/')
+    $text = @(git -C $ProjectDir show ("HEAD:" + $rel))
+    if ($LASTEXITCODE -ne 0) { return $null }
+  } finally { $ErrorActionPreference = $prev }
+  $esc = [regex]::Escape($Id)
+  foreach ($line in $text) {
+    if (([string]$line) -match "^###\s*\[[ x]\]\s*$esc\b") { return [string]$line }
+  }
+  return $null
+}
