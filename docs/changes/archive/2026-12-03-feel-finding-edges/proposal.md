@@ -1,5 +1,5 @@
 # Change: feel-finding-edges
-Status: PROPOSED
+Status: APPLIED 2026-12-03 (human)
 Design: docs/DESIGN.md
 Created: 2026-12-02
 
@@ -270,7 +270,7 @@ Base: a202a70a9ba3
 <!-- change-impact:begin - written by dad change-impact; do not edit -->
 Affected ids: C9 (modified)
 Stories citing them: none
-Tasks citing them: T63.1 (open) cites C9, T63.2 (open) cites C9, T63.3 (open) cites C9, T63.4 (open) cites C9, T63.5 (open) cites C9, T64.1 (open) cites C9, T64.2 (open) cites C9, T64.3 (open) cites C9, T64.4 (open) cites C9, T65.2 (open) cites C9
-DONE work to review: none
+Tasks citing them: T63.1 (DONE) cites C9, T63.2 (DONE) cites C9, T63.3 (open) cites C9, T63.4 (open) cites C9, T63.5 (open) cites C9, T64.1 (open) cites C9, T64.2 (open) cites C9, T64.3 (open) cites C9, T64.4 (open) cites C9, T67.3 (open) cites C9
+DONE work to review: T63.1, T63.2
 No story covers: none
 <!-- change-impact:end -->

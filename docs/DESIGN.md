@@ -2471,6 +2471,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   macOS and Linux; closing, waiving or recording a feel gate (C9).
 
 ### C9: R55 the feel gate - the tag, the sign-off, what close-unit refuses, what counts as reviewed
+- Amended 2026-12-03 (human), change feel-finding-edges.
 - **Status: DECIDED 2026-11-26 (human).** Not yet implemented.
 - **Decision:** a task tagged `[feel]` is closed only by
   `dad close-unit ... -FeelReviewed -FeelNote "<what I saw>"`, typed by the owner at a console. Every
@@ -2563,34 +2564,65 @@ story that needs one must first get it measured and amended into C5 via `/design
      subject begins with `<id>: ` has the trailer above in its body. It says so once, as `[ux]` and
      `[playtest]` do, names those task ids and names `-FeelReviewed`. Open `[feel]` tasks are not its
      business - they are human gates. The finding lists every exempt id with its reason.
-  2. A CONTRACT PINS ANIMATION PARAMETERS (R54) - a line under a `### C<n>:` or `#### C<n><letter>:`
-     heading of the design's `## Contracts` section, fenced code blocks INCLUDED, matches one of the
-     shapes below; one finding per contract, naming the contract's id, the line number and the matched
-     text. A contract that carries the owner's line (R54) is SKIPPED and listed by id as pinned by the
-     owner, with the date: "the owner asked explicitly" is that line and nothing else, a bullet of the
-     contract of the form `Feel pinned by the owner <YYYY-MM-DD>: <what was asked>`, read with
+  2. A CONTRACT PINS ANIMATION PARAMETERS (R54) - one of a contract's OWN lines in the design's
+     `## Contracts` section, fenced code blocks INCLUDED, matches one of the shapes below; one finding
+     per contract, naming the contract's id, the line number and the matched text. A contract that
+     carries the owner's line (R54) is SKIPPED and listed by id as pinned by the owner, with the date:
+     "the owner asked explicitly" is that line and nothing else, a bullet of the contract of the form
+     `Feel pinned by the owner <YYYY-MM-DD>: <what was asked>`, read with
      `(?m)^\s*[-*+]\s*Feel pinned by the owner (\d{4}-\d{2}-\d{2}):\s*\S`, and written by
-     architect-agent only, with the owner's own words after the colon. (Shown with the `| ` gutter,
-     which is NOT part of the line - without it this contract would read as pinned by the owner.)
+     architect-agent only, with the owner's own words after the colon. The owner's line counts only
+     OUTSIDE a fenced code block: a line of that form quoted inside a fence pins nothing, so a contract
+     that shows the line as an example is not exempted by its own example. (Shown with the `| ` gutter,
+     which is NOT part of the line; the gutter stays for readers, and for a copy of the kit older than
+     this rule, where a fenced line still pinned.)
      ```
      | - Feel pinned by the owner 2026-11-26: drift each photo by the formula I gave, do not retune it
      ```
+     A contract's OWN lines. The section runs from the first `## Contracts` heading that is not inside
+     a fence to the next `## ` heading that is not inside a fence. A contract starts at a heading line
+     `### C<n>:` or `#### C<n><letter>:` that is not inside a fence, and that heading line is its first
+     own line: a shape written in a contract's title is reported. Its lines run to the line before the
+     next heading (`#` to `####`, followed by a space) that is not inside a fence. So a `### C<n>` owns
+     the lines down to its first `#### ` heading and each lettered sub-contract owns its own; the
+     owner's line of one id skips that id only, never its parent and never its sub-contracts. ONE kind
+     of heading that is no contract heading still gives its lines to a contract: a `###` or `####`
+     heading whose text begins with a contract id of the section followed by a space, read with
+     `^#{3,4} (C\d+[a-z]?) ` - as `#### C2 worked example - ...` does. The lines under it, down to the
+     next heading, are own lines of the contract with THAT id, wherever in the section the heading
+     stands; they are scanned with it, and skipped with it when it carries the owner's line. The lines
+     under any other heading of the section belong to no contract and are not scanned. A fence is the
+     fence of C7: it opens at a line of optional whitespace and three or more backticks (an info word
+     may follow) and closes at the next line of optional whitespace and at least as many backticks and
+     nothing else; tildes open no fence; a fence that is never closed runs to the end of the file, and
+     no heading after it starts or ends anything.
      The shapes are a LIST, deliberately short, of what an animation parameter looks like when it
      is written down; the bare words (keyframes, easing, drift, offset, animation, transition) and plain
      numbers with a unit never match, so a contract may name them, as this one and C8 do:
      ```
      @keyframes\s+[\w-]+\s*\{
-     (cubic-bezier|steps)\(\s*[\d.]
-     (?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b
-     (?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]
+     (cubic-bezier\(\s*[\d.]|steps\(\s*\d+\s*,)
+     \b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d(ms|s)\b
+     (?i)\b(dx|dy|offset[xy]|drift)\s*=\s*[^=\n]*[%*/]
      ```
-     In words: a keyframes at-rule with its name and opening brace; an easing function with its first
-     argument; a CSS animation or transition declaration that carries a duration; an offset or drift
-     variable assigned an arithmetic expression (the formula quoted in R54 is one). None of the four
-     matches its own pattern text, and the suite runs the finding over the kit's OWN design and expects
-     no such finding. Exact timings and layout coordinates written as prose are NOT matched - they
-     cannot be told from a behavioural limit such as "appears within 1 s" - and stay the business of
-     architect-agent's prompt (R54).
+     In words: a keyframes at-rule with its name and opening brace; an easing function - the bezier
+     curve with its first argument, or the stepping function with its count AND a second argument; a
+     CSS animation or transition declaration, the property name in lower case, that carries a duration
+     written as CSS writes it, the unit directly after the number; a drift, a dx, a dy or an
+     x- or y-offset variable assigned an arithmetic expression (the formula quoted in R54 is one). The
+     first three are case-sensitive; the fourth is not. Each is applied to one line at a time. When
+     several lines of a contract match, the finding names the FIRST of them, top to bottom; when two
+     shapes match that line, it quotes the match of the shape that stands first in the list; the quoted
+     text is what the shape matched, not the whole line. None of the four matches its own pattern
+     text, and the suite runs the finding over the kit's OWN design and expects no such finding.
+     Three behavioural lines that the first version of this list reported are NOT matched, and the
+     suite holds each: a bullet whose bold label is the word Transition and whose text is a prose
+     timing with a space between the number and its unit; a pagination offset - the bare word, no x and
+     no y - computed from a page number and a page size; a call of the stepping function with a single
+     number. Exact timings and layout coordinates written as prose are NOT matched - they cannot be
+     told from a behavioural limit such as "appears within 1 s" - and stay the business of
+     architect-agent's prompt (R54). A behavioural line that a shape reports all the same is reworded;
+     the finding is a WARN and blocks nothing.
 - **UNVERIFIED motion:** when `ux-agent` or `qa-agent` reports the motion of a `[feel]` unit UNVERIFIED
   (C8, codes 3 and 4, or no frames at all), nothing about the gate changes and nothing can waive it: the
   orchestrator passes the word UNVERIFIED and the tool's message to the owner with the protocol, and the
