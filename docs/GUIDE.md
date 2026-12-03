@@ -476,7 +476,7 @@ Five roles, named here by their Local models (full table in `CHEATSHEET.md`, whi
 `gemma` and, under "Backend modes", the Anthropic model each alias takes in Cloud and Hybrid):
 - **`quality` -> `qwen3-coder-next-cc`** - 80B-A3B Next, most capable. **Local default for `/build` & hard `/spec`** (slower, RAM-offloaded - worth it when you fire-and-forget).
 - **`dev` -> `devstral-cc`** - Devstral 24B, fits the GPU. Fast iteration coding, `/proto`, quick `/spec`; no CJK.
-- **`coder` -> `qwen3.8-27b-cc`** - Qwen3.8 27B: tools, thinking, image input. About 18 GB of weights, so it partly offloads on a 16 GB card. Not yet measured in the kit's loop.
+- **`coder` -> `qwen3.8-27b-cc`** - Qwen3.8 27B: tools, thinking, image input. About 18 GB of weights, so it partly offloads on a 16 GB card. Measured in the kit's loop on 2026-12-03: well-formed tool calls, slow on 16 GB.
 - **`oss` -> `gpt-oss-20b-cc`** - MoE (~A3.6B), THE planner: `/design`, `/stories`, `/audit`. Most literal instruction-follower.
 - **`fast` -> `qwen3-14b-cc`** - dense 14B, quickest, for light edits.
 

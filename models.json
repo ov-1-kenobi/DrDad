@@ -58,7 +58,7 @@
       "name": "qwen3.8-27b-cc",
       "from": "qwen3.8:27b",
       "cloud": "claude-opus-5-5",
-      "role": "Qwen3.8 27B - tools, thinking, image input, 256K native context (the kit still builds it at this manifest's numCtx). Replaces Qwen3-Coder 30B behind this alias; not yet measured in the kit's loop.",
+      "role": "Qwen3.8 27B - tools, thinking, image input, 256K native context (the kit still builds it at this manifest's numCtx). Replaces Qwen3-Coder 30B behind this alias; measured in the kit's loop on 2026-12-03 (well-formed tool calls; slow on a 16 GB card).",
       "approxVramGb": 18,
       "autoPull": false,
       "default": false

@@ -159,7 +159,7 @@ Backend modes).
 - **`oss`     -> gpt-oss-20b (MoE)** - THE planner: `/design`, `/stories`, `/audit`. Most literal.
 - **`dev`     -> Devstral 24B** - GPU-resident, FAST; daily iteration, `/proto`, quick `/spec`, no CJK.
 - **`coder`   -> Qwen3.8 27B** - tools, thinking, image input. About 18 GB of weights, so it partly
-  offloads on a 16 GB card. Not yet measured in the kit's loop.
+  offloads on a 16 GB card. Measured in the kit's loop on 2026-12-03: works, slow on 16 GB.
 - **`fast`    -> 14B (Qwen)** - snappy light edits.
 - **`quality` -> Next (Qwen 80B)** - most capable; **Local default for `/build`** and hard `/spec`. Slower (RAM-offload).
 
@@ -173,7 +173,7 @@ own; the kit has never verified it lists Ollama models, so the scripts are the s
 |------------------------|------------------------------------|----------------------------------|--------------------|
 | `qwen3-coder-next-cc`  | 80B-A3B Next (offloads to RAM)     | **Local DEFAULT for /build** + hard /spec; most capable | `use-quality.cmd`  |
 | `devstral-cc`          | Devstral 24B, fits GPU (EU/Apache) | **fast** iteration, /proto, quick /spec, no CJK | `use-model.cmd dev` |
-| `qwen3.8-27b-cc`       | Qwen3.8 27B, about 18 GB of weights (partly offloads on a 16 GB card) | tools + thinking + image input; not yet measured in the kit's loop | `use-model.cmd coder` |
+| `qwen3.8-27b-cc`       | Qwen3.8 27B, about 18 GB of weights (partly offloads on a 16 GB card) | tools + thinking + image input; measured 2026-12-03: works, slow on 16 GB | `use-model.cmd coder` |
 | `gpt-oss-20b-cc`       | ~21B MoE (A3.6B), smallest reasoner | **planning** - /design, /stories, /audit | `use-model.cmd oss` |
 | `gemma4-cc`            | Gemma 4 ~26B dense (partly offloads) | optional generalist; prefer `oss` for planning | `use-model.cmd gemma` |
 | `qwen3-14b-cc`         | dense 14B, fully on GPU, fastest   | quick light edits                | `use-fast.cmd`     |
@@ -196,7 +196,7 @@ Hybrid only), so every agent, the grader included, runs on the session model. Sw
 ```
 use-quality.cmd          -> qwen3-coder-next-cc   (Local DEFAULT for /build + hard /spec: most capable)
 use-model.cmd dev        -> devstral-cc          (fast iteration coding, /proto, quick /spec)
-use-model.cmd coder      -> qwen3.8-27b-cc       (Qwen3.8 27B; not yet measured in the kit's loop)
+use-model.cmd coder      -> qwen3.8-27b-cc       (Qwen3.8 27B; measured 2026-12-03: works, slow on 16 GB)
 use-model.cmd oss        -> gpt-oss-20b-cc       (planning: /design / /stories / /audit)
 use-fast.cmd             -> qwen3-14b-cc          (fast / light edits)
 use-model.cmd <name>     -> any Ollama tag

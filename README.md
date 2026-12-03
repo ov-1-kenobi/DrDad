@@ -305,7 +305,7 @@ Do not expect it to carry a large build unattended; that ceiling is the reason C
 
 The Local recommendation for `/build` is the `quality` alias (`qwen3-coder-next-cc`), which offloads to RAM
 and is slow. `coder` is Qwen3.8 27B (`qwen3.8-27b-cc`): about 18 GB of weights, so it partly offloads on a
-16 GB card, and it is not yet measured in the kit's loop. `CHEATSHEET.md` has the Local model table.
+16 GB card; measured in the kit's loop on 2026-12-03, it works there, slowly. `CHEATSHEET.md` has the Local model table.
 
 **Hybrid (`install.ps1 -Hybrid`):** the cloud agent loop of `-Cloud`, **plus** your GPU offered to the cloud
 model as a drudge co-processor. It sets `LOCALTOOLS_HYBRID=1`, which turns on one extra MCP tool,

@@ -2859,7 +2859,7 @@ Test-Case "S51 AC3: coder resolves to Qwen3.8 27B in Local and Opus 5.5 in Cloud
   $coder = @($mf.models | Where-Object { $_.alias -eq 'coder' })[0]
   Assert ($coder.name -ceq $coderLocal -and $coder.from -ceq $coderBase) "coder is $($coder.name) from $($coder.from), expected $coderLocal from $coderBase"
   Assert ($coder.approxVramGb -eq 18 -and -not $coder.autoPull) "coder must be approxVramGb 18 and autoPull false (is $($coder.approxVramGb) / $($coder.autoPull))"
-  Assert ($coder.role -match 'not yet measured in the kit''s loop' -and $coder.role -match 'replaces Qwen3-Coder 30B') "coder's role text must say it replaces Qwen3-Coder 30B and is 'not yet measured in the kit's loop': $($coder.role)"
+  Assert ($coder.role -match 'measured in the kit''s loop on 2026-12-03' -and $coder.role -notmatch 'not yet measured' -and $coder.role -match 'replaces Qwen3-Coder 30B') "coder's role text must say it replaces Qwen3-Coder 30B and was 'measured in the kit's loop on 2026-12-03' (T51.3): $($coder.role)"
   $recommend = @($mf.models | Where-Object { $_.role -match '(?i)recommend[a-z]*[^.]*/build' } | ForEach-Object { $_.alias })
   Assert ($recommend.Count -eq 1 -and $recommend[0] -eq 'quality') "exactly one role text may call its model the recommendation for /build, and it is quality's; found: $($recommend -join ', ')"
 
