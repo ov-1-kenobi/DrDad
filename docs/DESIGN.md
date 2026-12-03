@@ -487,7 +487,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       testable against a sandbox rather than the real machine. A hook left pointing at a deleted kit folder
       fires on every turn and fails - the same reason the Claude Code hook teardown already exists.
 
-- [ ] R38: **A gate that cannot be shown to have FIRED is not a gate - gate activity leaves EVIDENCE.**
+- [x] R38: **A gate that cannot be shown to have FIRED is not a gate - gate activity leaves EVIDENCE.**
       R22, R28 and R32 each establish that a gate EXISTS; nothing in the kit proves one ever INTERCEPTED
       anything. That is this project's own thesis - never accept an assertion a script can settle - left
       unapplied one level up: the gates themselves are currently trusted by assertion. The failure is not
@@ -510,6 +510,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           (b). R24 made project STATE computed rather than observed; this extends the identical rule to what
           a RUN cost, which is today an after-the-fact human narration - and it is the real-numbers source
           R36's pricing loop needs in order to price scope against anything but an estimate.
+      Amended 2026-12-03 (human), change tick-built-requirements.
 
 - [ ] R39: **Copilot CLI PARITY - the DrDad loop, not only its two gates, runs under the second harness -
       MEASURED before it is promised.** R37 admitted Copilot CLI for exactly two things: the Stop guard and
@@ -541,7 +542,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       (e) **Same pilot posture (R37b).** Nothing here may require a GitHub account beyond what R37b already
           accepts: the BYOK-to-Ollama path stays the route that needs none.
 
-- [ ] R40: **Every install run REPORTS the harness versions against the latest release and ASKS before it
+- [x] R40: **Every install run REPORTS the harness versions against the latest release and ASKS before it
       moves them - a newer harness is a MEASURED-AGAINST-drift event, never a silent one.** Today
       `install.ps1` step 3 runs `npm install -g @anthropic-ai/claude-code` on EVERY run: it already pulls
       whatever is latest, without reporting what changed and without asking. That is how a Claude Code newer
@@ -588,6 +589,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       Declining `N` leaves 2.1.285 in place and the install continues; answering `y` updates, then prints
       `[harness] claude-code now 2.1.301 (newer than measured 2.1.285) - re-check: hooks/payload (C2, T9.5),
       usage fields (C4a), local model catalog` and runs the smoke check.
+      Amended 2026-12-03 (human), change tick-built-requirements.
 - [x] R41: **A generated project commits nothing machine-specific, and build products stay out of `docs\`
       and out of git.** Its `.mcp.json` names the kit through `${DAD_HOME}` and the docs dir relatively; the
       pre-commit hook (v2) finds the kit through `DAD_HOME` at commit time, falls back to the installing
@@ -647,7 +649,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       read as it is and converted without re-embedding. Measured on the reviewed corpus: 279 MB -> 112 MB,
       reindex after one tick 136 s -> 1.3 s, one shell search 4.6 s -> 0.4 s. (S45; CHANGELOG 0.61.0.
       Extends R3, R4.)
-- [ ] R49: **A LOCKED design is changed through a proposal, not by unlocking it to think.**
+- [x] R49: **A LOCKED design is changed through a proposal, not by unlocking it to think.**
       `/change <summary>` writes `docs/changes/<name>/proposal.md` in the format of C7 - why, the delta to
       requirements and contracts, the impact - and touches nothing else: the design stays LOCKED, STORIES
       and TASKS are not edited, `/build` goes on. `<name>` is lowercase kebab-case (lower-case letters,
@@ -674,7 +676,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       settled and that it is lower case, the places that point at `/change`, and which CLAUDE.md is the
       kit's own - and point 6 of the six task-map points decided the same day - every template with its
       own mode list gets the `/change` line - are the text above.
-- [ ] R50: **What a change touches is computed, not recalled.** `dad change-impact <name>` validates the
+      Amended 2026-12-03 (human), change tick-built-requirements.
+- [x] R50: **What a change touches is computed, not recalled.** `dad change-impact <name>` validates the
       proposal and writes its Impact block. It refuses a `<name>` that is not lowercase kebab-case (C7)
       before any file is read. Valid means: every MODIFIED and REMOVED id exists in the
       design and is not a tombstone (a MODIFIED would bring a removed id back; the fault names the id);
@@ -703,7 +706,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       six task-map points decided the same day - which ADDED ids are listed "no story covers it", the
       whole-word match, a text that must begin with the item line of its own id, a tombstone that is
       neither modified nor removed - are the text above.
-- [ ] R51: **Only the owner applies a change, and the apply is all or nothing.** `dad change-apply <name>`
+      Amended 2026-12-03 (human), change tick-built-requirements.
+- [x] R51: **Only the owner applies a change, and the apply is all or nothing.** `dad change-apply <name>`
       validates first and asks last. Every refusal that does not depend on the answer comes BEFORE the
       console check and the question, so a caller whose input is not a console is still told why a proposal
       cannot be applied, and the owner is only asked about a proposal that can be. It refuses, changing
@@ -739,7 +743,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       the added refusals, the lower-case name check, the full order after yes, the unchanged `Status:`
       line, the commit's subject and its kit identity - and point 3 of the six task-map points decided
       the same day - a design that is not LOCKED is refused - are the text above.
-- [ ] R52: **An applied change becomes work, and an unapplied one stays visible.** After the apply,
+      Amended 2026-12-03 (human), change tick-built-requirements.
+- [x] R52: **An applied change becomes work, and an unapplied one stays visible.** After the apply,
       `/change follow-up <name>` - the line `dad change-apply` prints as the next step - hands the Impact
       list to `/stories` and `/taskmap`: every ADDED id gets a story, and every DONE story on the
       "to review" list is DECIDED in one of exactly two ways, the only two shapes `doc-stats` recognises:
@@ -764,6 +769,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       condition, `/change follow-up <name>` and who writes the follow-up line, the two findings that name
       it, and what "cites" means at a task close - and point 5 of the six task-map points decided the
       same day - the recogniser reads the archived task bodies too - are the text above.
+      Amended 2026-12-03 (human), change tick-built-requirements.
 - [ ] R53: **The motion of a UI is chosen by a person, in STYLE.md; the design does not pin it.**
       `templates/_common/docs/STYLE.md` gains a `## Motion` section: the kind of motion, on a line
       `- Kind: <text>` (for example
@@ -860,7 +866,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       the static: the scene became pure functions with a seeded random source so that 538 unit tests
       could pin it, and what they pinned was a slideshow.
       (Decided by the owner 2026-11-26; incident measured 2026-11-24.)
-- [ ] R58: **A model is pinned per agent, from ONE table, and the installer writes the pins for the
+- [x] R58: **A model is pinned per agent, from ONE table, and the installer writes the pins for the
       mode.** `models.json` is the one source: it gains a table agent -> ALIAS (C10), where the alias
       is one of its own `models` entries and never a model id, and no agent file in the repository
       carries a model id - the files under `global\agents\` stay unpinned. The table, on the kit's
@@ -884,6 +890,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       of the conversation that starts them (no agent file carries `model:`), so routine units cannot
       run on a cheaper model without downgrading the whole conversation.
       (Decided by the owner 2026-11-26.)
+      Amended 2026-12-03 (human), change tick-built-requirements.
 - [ ] R59: **Every close regenerates a human-readable status page, and git keeps its history.**
       `dad dashboard [-ProjectDir <dir>]` (`dashboard.ps1` + `dashboard.cmd`, PowerShell only - no Node,
       no Python, no second server) writes ONE self-contained file `_site/dash.html`: inline CSS and at
