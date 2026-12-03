@@ -1972,12 +1972,16 @@ story that needs one must first get it measured and amended into C5 via `/design
   command, and any change to the gates.
 
 ### C7: R49-R52 change proposal - file format, item boundaries, the Base hash, what apply writes
+- Amended 2026-12-03 (human), change c7-owner-answers.
 - **Status: DECIDED 2026-11-25 (human).** Amended 2026-11-26 (human), S53-S57: the owner's 17 answers to
   the open questions on R49-R52 and C7, and the answers 18-28 that followed the same day (docs/TASKS.md,
   Open questions, decided one question at a time), and the six task-map points decided the same day (the
   Impact block's forms, two validity rules, the refusal of a design that is not LOCKED, the insert position
   and the stamp's indent, the archived task bodies), are pinned in the bullets below; where an answer
-  replaced a sentence, the sentence was rewritten. Not yet implemented.
+  replaced a sentence, the sentence was rewritten. Amended 2026-11-28 (human), OWNER QUEUE answers 10/14a and
+  11b/15 (docs/TASKS.md, Open questions, RESOLVED 2026-11-28; built by T46.27 and T46.28): the fence closing rule and the
+  unclosed-fence fault in "Format", the ADDED item into an empty section in "What apply writes" and the missing-section
+  refusal in "Order". Not yet implemented.
 - **Decision:** one file per change, `docs/changes/<name>/proposal.md`. Operations are level-3 headings
   under `## What changes`; the Impact block is generated between two markers; an applied change lives in
   `docs/changes/archive/<YYYY-MM-DD>-<name>/` and that folder is not indexed.
@@ -2021,8 +2025,14 @@ story that needs one must first get it measured and amended into C5 via `/design
   design. The text of a CONTRACT (MODIFIED or ADDED) is ONE fenced code block under the operation heading,
   the contract's own heading line included (`### C<n>: ...` or `#### C<n><letter>: ...`); the apply writes
   the fence's content verbatim, stamp lines excepted (see "Stamp lines" below). The fence opens with a line
-  of three or more backticks and is closed by the NEXT line of exactly that many backticks; backticks
-  only, never tildes. Three are enough when the contract's text holds no fence; when it holds one, the
+  of three or more backticks and nothing else, and is closed by the NEXT line of AT LEAST that many backticks
+  and nothing else; trailing whitespace is allowed on either line; backticks only, never tildes. A fence
+  that is never closed runs to the end of the file: `dad change-impact` and `dad change-apply` refuse the
+  proposal with the fault `unclosed fence at line <N>` (N the opener's line, 1-based) and do not add the
+  `no ## What changes section` fault an open fence in `## Why` would otherwise cause. In the DESIGN a fence
+  is read the same way, except that the opening line may be indented and may carry an info word after the
+  backticks (no backtick in it); there too an unclosed fence runs to the end of the file, so no item starts
+  after it. Three are enough when the contract's text holds no fence; when it holds one, the
   outer fence has more backticks than any fence inside it. `/change` always writes four. A line inside a
   fence is never a heading, so the rule on level-3 headings above is unchanged.
   The IMPACT BLOCK between the two markers is five lines, always all five and always in this order:
@@ -2091,7 +2101,10 @@ story that needs one must first get it measured and amended into C5 via `/design
   the indent of the text's second line when it has one, else the width of the first line's
   bullet-and-checkbox prefix (6 spaces for `- [ ] R2:`).
   ADDED - the item is inserted directly after the last line of the last requirement, with no blank line
-  before it, followed by `Added <date> (human), change <name>.` at the indent found by the same rule.
+  before it, followed by `Added <date> (human), change <name>.` at the indent found by the same rule. When
+  the design holds no requirement item, it is the FIRST item of `## Requirements`: inserted directly after
+  that section's last line that is not blank before the next `## ` heading (after any prose under the
+  heading, or under the heading itself when the section is empty), with one blank line after it.
   REMOVED - the item is replaced by ONE line:
   `- R<n>: REMOVED <date> (human), change <name>: <Reason> Migration: <Migration>`.
 - **What apply writes, CONTRACTS:** MODIFIED - the item is replaced by the content of the proposal's
@@ -2101,7 +2114,8 @@ story that needs one must first get it measured and amended into C5 via `/design
   inserted with `- Added <date> (human), change <name>.` directly under its heading, in the same way. An
   ADDED `C<n><letter>` goes at the END of its parent `### C<n>` item, which is the parent's last line
   that is not blank: after the parent's last sub-contract, or after the parent's own body when it has
-  none. An ADDED `C<n>` goes after the last `### C` item of the Contracts section. Position is by place in
+  none. An ADDED `C<n>` goes after the last `### C` item of the Contracts section; when there is none it is
+  the FIRST item of `## Contracts`, placed as an ADDED requirement into an empty `## Requirements` is. Position is by place in
   the file, not by letter order. In both cases the inserted item goes DIRECTLY after the previous item's
   last line: the apply puts no blank line before it, so an item inserted after one the apply did not
   touch follows it with none. REMOVED - the heading stays and the body becomes ONE line, a column-0
@@ -2114,7 +2128,9 @@ story that needs one must first get it measured and amended into C5 via `/design
 - **Order (R51):** within the design, REMOVED, then MODIFIED, then ADDED [S010]. The run as a whole:
   (1) the name check, before any file is read; (2) every other refusal - not a git repository, a design
   whose `Status:` is not LOCKED (a DRAFT design is edited through `/design`), an invalid proposal, a missing or a stale `Base:`, an ADDED id that has been taken, an existing
-  `docs/changes/archive/<YYYY-MM-DD>-<name>/`, uncommitted changes in the design file; (3) the console
+  `docs/changes/archive/<YYYY-MM-DD>-<name>/`, uncommitted changes in the design file, an ADDED `R<n>` or
+  `C<n>` into a design with no item of its kind and no `## Requirements` or `## Contracts` heading (the
+  fault names the section); (3) the console
   check; (4) the question; and on yes (5) write the design - unlock, apply every operation, stamp;
   (6) the lock check, `source-stats -LockCheck`; (7) re-lock; (8) rewrite the proposal's `Status:` to
   `APPLIED <date> (human)`; (9) MOVE the folder to the archive; (10) reindex - the index the apply makes
@@ -2268,7 +2284,6 @@ story that needs one must first get it measured and amended into C5 via `/design
   | #### C1a: CSV dialect
   - **Decision:** comma, CRLF.
   | #### C1b: JSON shape
-  - Amended 2026-12-02 (human), change json-lines.
   - **Status: DECIDED 2026-11-20 (human).**
   - **Decision:** one object per line.
   - **Format:**
@@ -2277,7 +2292,6 @@ story that needs one must first get it measured and amended into C5 via `/design
   |   ```
 
   | #### C1c: Line ending
-  - Added 2026-12-02 (human), change json-lines.
   - **Decision:** LF.
 
   | ### C2: Import file
