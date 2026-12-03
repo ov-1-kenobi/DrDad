@@ -7014,6 +7014,7 @@ Test-Case "doc-stats -Junk exempts the kit's own dad-*.ps1/.cmd scripts but stil
   try {
     $kc = Join-Path $sb "kitcopy"; New-Item -ItemType Directory -Force $kc | Out-Null
     Copy-Item (Join-Path $kit "doc-stats.ps1") (Join-Path $kc "doc-stats.ps1")
+    Copy-Item (Join-Path $kit "feel-lib.ps1") (Join-Path $kc "feel-lib.ps1")   # T63.4: doc-stats dot-sources it
     foreach ($n in "dad-run-summary.ps1","dad-run-summary.cmd","dad-other-notes.ps1",
                    "IMPLEMENTATION_SUMMARY.md","dad-notes.md","dad-summary.txt") {
       "x" | Set-Content (Join-Path $kc $n) -Encoding UTF8
@@ -7037,6 +7038,7 @@ Test-Case "doc-stats -Junk exempts the kit's own dad-*.ps1/.cmd scripts but stil
   try {
     $kc = Join-Path $sb "kitcopy2"; New-Item -ItemType Directory -Force $kc | Out-Null
     Copy-Item (Join-Path $kit "doc-stats.ps1") (Join-Path $kc "doc-stats.ps1")
+    Copy-Item (Join-Path $kit "feel-lib.ps1") (Join-Path $kc "feel-lib.ps1")   # T63.4: doc-stats dot-sources it
     foreach ($n in "dad-run-summary.ps1","dad-run-summary.cmd","dad-notes.md") { "x" | Set-Content (Join-Path $kc $n) -Encoding UTF8 }
     $rawH = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir ($kc.Replace('\','/') + "/") -Junk 2>&1 | Out-String
     $strayH = @(($rawH | ConvertFrom-Json).StrayFiles)
@@ -20558,6 +20560,103 @@ Test-Case "S63 AC6 (the removal committed): HEAD and the working heading agree, 
     Set-FeelFixtureHeading $p $feelUntaggedHeading      # committed
     $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift")
     Assert ($x.Out -cnotmatch 'TAG REMOVED') "the committed removal was refused by close-unit:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+# T63.4: an open [feel] task is a human gate (C9 "A human gate"). -HumanGates output, split to trimmed lines.
+function Get-FeelHumanGates([string]$p, [switch]$ViaDad) {
+  if ($ViaDad) { $o = (& cmd /c "`"$kit\dad.cmd`" doc-stats -HumanGates -ProjectDir `"$p`" 2>&1" | Out-String) }
+  else { $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -HumanGates 2>&1 | Out-String) }
+  return @($o -split "`r?`n" | ForEach-Object { $_.TrimEnd() })
+}
+Test-Case "S63 AC8: -HumanGates lists an open [feel] task as C9 words it, an exempt one apart with its reason, and a ticked one as 'none open.' (also through dad.cmd)" {
+  $reason = 'the wall shipped in 1.2 and the owner judged it then, before this gate existed'
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $pf = (Resolve-Path -LiteralPath $p).Path
+    foreach ($via in @($false, $true)) {
+      $l = if ($via) { Get-FeelHumanGates $p -ViaDad } else { Get-FeelHumanGates $p }
+      $i = [array]::IndexOf($l, "== human gates: $pf ==")
+      Assert ($i -ge 0) "no header '== human gates: $pf ==' (via dad: $via):`n$($l -join "`n")"
+      $rest = @($l[($i + 1)..($l.Count - 1)] | Where-Object { $_ -ne '' })
+      $want = @("  [ ] * T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes   (Story S12)",
+                "  1 open human task(s). * = the ONLY thing its story is waiting for (1 stor(y/ies): S12).",
+                "  limit (CLAUDE.md 'Human-gate WIP limit'): 3")
+      Assert (($rest -join "`n") -ceq ($want -join "`n")) "the lines after the header are not C9's (via dad: $via):`n$($rest -join "`n")"
+    }
+    # exempt: not a gate, listed apart with the reason
+    Set-FeelFixtureExemptions $p @("T12.3   # $reason")
+    $l = Get-FeelHumanGates $p
+    Assert (@($l | Where-Object { $_ -match '^  \[ \]' -and $_ -match 'T12\.3' }).Count -eq 0) "an exempt task is still listed as a human gate:`n$($l -join "`n")"
+    Assert (@($l | Where-Object { $_ -match 'open human task\(s\)' -and $_ -match 'S12' }).Count -eq 0) "the count line names S12 for an exempt task:`n$($l -join "`n")"
+    $e = [array]::IndexOf($l, '  exempt from the feel gate (grades\feel-exempt.txt) - NOT human gates:')
+    Assert ($e -ge 0) "no 'exempt from the feel gate' line:`n$($l -join "`n")"
+    Assert ($l[$e + 1] -match 'T12\.3' -and $l[$e + 1].Contains($reason)) "the line after the exempt heading does not hold T12.3 and the reason: [$($l[$e + 1])]"
+    Assert ($l -contains "  limit (CLAUDE.md 'Human-gate WIP limit'): 3") "the limit line is missing:`n$($l -join "`n")"
+    $dad = Get-FeelHumanGates $p -ViaDad
+    Assert (@($dad | Where-Object { $_.Contains($reason) }).Count -eq 1) "dad.cmd doc-stats does not list the exemption reason:`n$($dad -join "`n")"
+  } finally { Remove-Sandbox $sb }
+  # ticked: none open
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureHeading $p $feelFixtureHeading.Replace('### [ ]', '### [x]')
+    $l = Get-FeelHumanGates $p
+    Assert ($l -contains '  none open.') "a ticked [feel] task: no '  none open.':`n$($l -join "`n")"
+    Assert ($l -contains "  limit (CLAUDE.md 'Human-gate WIP limit'): 3") "a ticked [feel] task: no limit line:`n$($l -join "`n")"
+    Assert (@($l | Where-Object { $_ -match 'T12\.3' }).Count -eq 0) "a ticked [feel] task is named:`n$($l -join "`n")"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC9: open [feel] tasks count toward the Human-gate WIP limit (close-unit refuses the first task of a new story); exempt ones do not" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $cm = [System.IO.File]::ReadAllText("$p\CLAUDE.md").Replace("Human-gate WIP limit: 3", "Human-gate WIP limit: 2")
+    [System.IO.File]::WriteAllText("$p\CLAUDE.md", $cm, (New-Object System.Text.UTF8Encoding($false)))
+    $st = "# Stories`n`n" + ((12..15 | ForEach-Object { "### Story S${_}: s$_   <!-- Status: TODO -->" }) -join "`n") + "`n"
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $st, (New-Object System.Text.UTF8Encoding($false)))
+    $tm = @("# Task map", "", "## Tasks", "",
+            "### [x] T12.1 - the photo store   (Story S12)", "- **Goal:** x", "",
+            "### [x] T12.2 - the upload form   (Story S12)", "- **Goal:** y", "",
+            $feelFixtureHeading, "- **Goal:** z", "",
+            "### [ ] T13.1 - [human] try it on the tablet   (Story S13)", "- **Goal:** a", "",
+            "### [x] T14.1 - the grid   (Story S14)", "- **Goal:** b", "",
+            "### [ ] T14.2 - [feel] the grid eases   (Story S14)", "- **Goal:** c", "",
+            "### [ ] T15.1 - start   (Story S15)", "- **Goal:** d", "",
+            "### [ ] T15.2 - more   (Story S15)", "- **Goal:** e")
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", (($tm -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    Save-FeelFixture $p "four stories"
+    $s0 = Get-FeelState $p
+    $x = Invoke-FeelClose $p @("-Id", "T15.1", "-Title", "start")
+    Assert ($x.Code -eq 1 -and $x.Out -cmatch 'HUMAN-GATE WIP LIMIT REACHED') "three stories wait on a human (two of them on a [feel] task), limit 2: not refused with HUMAN-GATE WIP LIMIT REACHED (exit $($x.Code)):`n$($x.Out)"
+    Assert-FeelUnchanged $s0 $p "the WIP refusal"
+    Set-FeelFixtureExemptions $p @("T12.3 # judged in 1.2", "T14.2 # judged in 1.2")
+    $x = Invoke-FeelClose $p @("-Id", "T15.1", "-Title", "start")
+    Assert ($x.Code -eq 0 -and $x.Out -cnotmatch 'HUMAN-GATE WIP LIMIT REACHED') "with T12.3 and T14.2 exempt the close was still refused (exit $($x.Code)):`n$($x.Out)"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md") -match '(?m)^### \[x\] T15\.1\b') "T15.1 was not ticked"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC12 (-HumanGates unchanged): without a [feel] task the -HumanGates output is the lines the script printed before S63" {
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $h = '### [ ] T13.1 - [human] try it on the tablet   (Story S13)'
+    $tm = [System.IO.File]::ReadAllText("$p\docs\TASKS.md").Replace($feelFixtureHeading, $h)
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tm, (New-Object System.Text.UTF8Encoding($false)))
+    $st = "# Stories`n`n### Story S12: s   <!-- Status: TODO -->`n### Story S13: s   <!-- Status: TODO -->`n"
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $st, (New-Object System.Text.UTF8Encoding($false)))
+    $pf = (Resolve-Path -LiteralPath $p).Path
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -HumanGates 2>&1 | Out-String)
+    $want = @("== human gates: $pf ==", ("  [ ] * " + ($h -replace '^###\s*\[[ x]\]\s*', '').Trim()), "",
+              "  1 open human task(s). * = the ONLY thing its story is waiting for (1 stor(y/ies): S13).",
+              "  limit (CLAUDE.md 'Human-gate WIP limit'): 3")
+    $got = @($o -split "`r?`n" | ForEach-Object { $_.TrimEnd() })
+    while ($got.Count -gt 0 -and $got[$got.Count - 1] -eq '') { $got = @($got[0..($got.Count - 2)]) }
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "the -HumanGates output differs from the pre-S63 format:`n$o"
   } finally { Remove-Sandbox $sb }
 }
 

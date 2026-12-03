@@ -23,6 +23,7 @@
 [CmdletBinding()]
 param([string]$ProjectDir = ".", [switch]$Json, [switch]$UpdateStatus, [switch]$FromClose, [string]$Contract = "", [switch]$Findings, [switch]$Junk, [switch]$HumanGates)
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "feel-lib.ps1")
 
 # PROJECT-ROOT JUNK, computed in ONE place so `-Findings`, `-Junk` and `dad tidy` never disagree about what
 # is junk. Scratch belongs in _tmp/ (gitignored, swept by tidy); anything junky at the ROOT is a mistake:
@@ -82,6 +83,18 @@ if (-not (Test-Path -LiteralPath $ProjectDir)) {
   exit 2
 }
 $proj = (Resolve-Path -LiteralPath $ProjectDir).Path
+$feelExempt = Get-FeelExemptions $proj   # S63: read ONCE; grades\feel-exempt.txt, the owner's file
+# S63: the id of an exempt task, or $null (ids compare without case, as everywhere else)
+function Get-FeelExemptKey($t) {
+  foreach ($k in $feelExempt.Keys) { if ([string]$k -ieq [string]$t.Id) { return $k } }
+  return $null
+}
+# "a task only a human can clear": the original [human] test, or an open [feel] task that is not exempt (C9 "A human gate").
+function Test-HumanTask($t) {
+  if ($t.Head -cmatch '(?i:\[human\])|\bHUMAN\b|\s-\s+Human\s') { return $true }
+  if ((Test-FeelTag $t.Head) -and $null -eq (Get-FeelExemptKey $t)) { return $true }
+  return $false
+}
 $docs = Join-Path $proj "docs"
 # --- contract existence: settle it with a script, never on the model's word ------------------------
 # A real run halted claiming "the contracts C6 and C7 are not present in DESIGN.md - a critical gap
@@ -257,7 +270,7 @@ foreach ($hsid in ($tasks | Where-Object { $_.Story } | ForEach-Object { $_.Stor
   if ($storiesDone -contains $hsid) { continue }
   $hOpen = @($tasks | Where-Object { $_.Story -eq $hsid -and -not $_.Done })
   if ($hOpen.Count -eq 0) { continue }
-  $hHuman = @($hOpen | Where-Object { $_.Head -cmatch '(?i:\[human\])|\bHUMAN\b|\s-\s+Human\s' })
+  $hHuman = @($hOpen | Where-Object { Test-HumanTask $_ })
   if ($hHuman.Count -eq $hOpen.Count) {
     $humanGateStories += $hsid
     foreach ($ht in $hHuman) { $humanGateTasks += ($ht.Head -replace '^###\s*\[[ x]\]\s*', '').Trim() }
@@ -1142,7 +1155,16 @@ if ($Findings) {
 if ($HumanGates) {
   # ONE checklist of everything only the human can clear, so it can be worked through in a sitting.
   Write-Host "== human gates: $proj ==" -ForegroundColor Cyan
-  $allHuman = @($tasks | Where-Object { -not $_.Done -and $_.Head -cmatch '(?i:\[human\])|\bHUMAN\b|\s-\s+Human\s' })
+  $allHuman = @($tasks | Where-Object { -not $_.Done -and (Test-HumanTask $_) })
+  # S63: open [feel] tasks the owner exempted are NOT human gates; listed apart, with the reason.
+  $feelExemptOpen = @($tasks | Where-Object { -not $_.Done -and (Test-FeelTag $_.Head) -and $null -ne (Get-FeelExemptKey $_) -and $_.Head -cnotmatch '(?i:\[human\])|\bHUMAN\b|\s-\s+Human\s' })
+  $showExempt = {
+    if ($feelExemptOpen.Count -gt 0) {
+      Write-Host ""
+      Write-Host "  exempt from the feel gate (grades\feel-exempt.txt) - NOT human gates:"
+      foreach ($et in $feelExemptOpen) { Write-Host ("    {0} - {1}" -f $et.Id, $feelExempt[(Get-FeelExemptKey $et)]) }
+    }
+  }
   # S50: the limit is printed with or without open gates - after an upgrade adds the line, this is where
   # the human looks for it. Three answers: a number, 'off' (declined), or no line at all.
   $showLimit = {
@@ -1150,13 +1172,14 @@ if ($HumanGates) {
     elseif ($humanGateLimitOff) { Write-Host "  the limit is switched off (CLAUDE.md 'Human-gate WIP limit' holds no number) - nothing is enforced." -ForegroundColor Yellow }
     else { Write-Host "  no 'Human-gate WIP limit' line in CLAUDE.md - nothing is enforced." -ForegroundColor Yellow }
   }
-  if ($allHuman.Count -eq 0) { Write-Host "  none open." -ForegroundColor Green; & $showLimit; exit 0 }
+  if ($allHuman.Count -eq 0) { Write-Host "  none open." -ForegroundColor Green; & $showExempt; & $showLimit; exit 0 }
   foreach ($ht in $allHuman) {
     $mark = if ($humanGateStories -contains $ht.Story) { "*" } else { " " }
     Write-Host ("  [ ] {0} {1}" -f $mark, ($ht.Head -replace '^###\s*\[[ x]\]\s*', '').Trim())
   }
   Write-Host ""
   Write-Host ("  {0} open human task(s). * = the ONLY thing its story is waiting for ({1} stor(y/ies): {2})." -f $allHuman.Count, $humanGateStories.Count, ($humanGateStories -join ', '))
+  & $showExempt
   & $showLimit
   exit 0
 }
