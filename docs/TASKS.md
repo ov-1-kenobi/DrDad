@@ -1060,7 +1060,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T46.15
 - **Refs:** `grades/S38_GRADE.md` to `grades/S45_GRADE.md`.
 
-### [ ] T46.17 - [human] decisions raised by the S38-S45 grade cards   (Story S46)
+### [x] T46.17 - [human] decisions raised by the S38-S45 grade cards   (Story S46)
 - **Owner decision (2026-12-03):** (1) S38-S45 ACCEPTED as closed by hand. (2) YES, the recurring-suggestion rule is too broad - T46.30 narrows it; no new task. (3) the three routes ACCEPTED as residual risk - each is a deliberate act and doc-stats' [integrity] finding catches the hand-tick shape after the fact. Recorded in `docs/archive/PROPOSALS.md`.
 - **Goal:** a recorded yes or no for each judgement the graders handed back.
 - **Touches:** none until decided.
