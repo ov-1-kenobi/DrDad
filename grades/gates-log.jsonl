@@ -985,3 +985,5 @@
 {"v":1,"ts":"2026-12-03T22:16:26.213Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T37.1 - shrink accepted: owner instruction 2026-12-03 in chat: park everything in 5 as a proposal, remove if possible. S69-S72 Copilot CLI parity parked verbatim in docs/archive/parked (commit 95547f5); stories 72 to 68, tasks 268 to 261, no code or test removed","session":""}
 {"v":1,"ts":"2026-12-03T22:19:29.593Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 761, stories 68, tasks 261)","session":""}
 {"v":1,"ts":"2026-12-03T22:19:30.856Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T37.2","session":""}
+{"v":1,"ts":"2026-12-03T22:22:17.054Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 761, stories 68, tasks 261)","session":""}
+{"v":1,"ts":"2026-12-03T22:22:18.174Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T37.3","session":""}

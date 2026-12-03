@@ -3666,7 +3666,8 @@ function Get-OfflineDefaultClaims([string]$Text, [bool]$Blank = $true) {
   $pats = @(
     'Offline is the DEFAULT',
     'Offline-first[^\r\n]* is the default',
-    'fully offline',
+    'agentic loop[^\r\n]* fully offline',
+    'fully offline[^\r\n]* (?-i:DEFAULT)',
     'offline[^\r\n]* is the DEFAULT and the thesis',
     'Cloud models as the DEFAULT'
   )
@@ -3694,7 +3695,8 @@ Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the
   # Seeded LIVE claims: exactly one finding each, naming line 3.
   $live = @(
     @{ n = 'Offline-is-the-default'; t = "# D`n## Goal`n$offDef backend.`n" },
-    @{ n = 'fully-offline';          t = "# D`n## Goal`nThe loop runs $fullOff.`n" },
+    @{ n = 'fully-offline';          t = "# D`n## Goal`nRun the real Claude Code agentic loop $fullOff.`n" },
+    @{ n = 'fully-offline-then-DEFAULT'; t = "# D`n## Goal`nIt runs $fullOff and is the DEFAULT backend.`n" },
     @{ n = 'Cloud-models-default';   t = "# D`n## Goal`n$cloudDef are out of scope.`n" }
   )
   foreach ($s in $live) {
@@ -3713,6 +3715,12 @@ Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the
     $r = @(Get-OfflineDefaultClaims $s.t)
     Assert ($r.Count -eq 0) ("seeded provenance note '$($s.n)' must give 0 findings, got: [" + ($r -join '; ') + "]")
   }
+
+  # T37.3 (AC3): the narrowed `fully offline` shapes - a legitimate Local-mode sentence is clean.
+  $lo = @(Get-OfflineDefaultClaims "# D`n## Goal`nLocal mode runs $fullOff.`n")
+  Assert ($lo.Count -eq 0) ("'Local mode runs fully offline' must give 0 findings, got: [" + ($lo -join '; ') + "]")
+  $ln = @(Get-OfflineDefaultClaims "# D`n## Goal`nLocal mode is $fullOff, which is not the default.`n")
+  Assert ($ln.Count -eq 0) ("a lowercase 'default' after fully offline must give 0 findings, got: [" + ($ln -join '; ') + "]")
 
   # Mixed: a note on line 2 and a live claim on line 4 -> exactly 1 finding, naming line 4.
   $mixed = "# D`n*(Reworded 2026-10-06, Story S28: this used to say ${q}$fullOff${q}.)*`n`n$offDef backend.`n"

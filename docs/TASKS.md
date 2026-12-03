@@ -833,7 +833,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** Story S37 Behavior bullet 2 and AC2, AC4; `grades/S34_GRADE.md` suggestion 3; T34.2; T37.1.
 - **Context:** current blanking is line-local and greedy: `"[^"\r\n]*"` pairs the first two quotes left to right, so `5" wide. Offline is the DEFAULT. Later "x"` pairs the inch mark with the first quote of `"x"` and blanks the live claim between them (false negative); a lone `*(Reworded` with no `)*` makes the lazy `[\s\S]*?` run to the next `)*` anywhere in the file and blank an unbounded span. The five finding patterns are unchanged in this task. Known residual limit (document in a comment, no more): a stray quote whose paired span has no `. [A-Z]` is still blanked. Findings format stays `"DESIGN.md:<line> live claim '<match>'"` for live claims. Do not edit DESIGN or STORIES. PS 5.1: no `?.`, no ternary. ASCII only.
 
-### [ ] T37.3 - test-kit: narrow the `fully offline` pattern to its two real shapes, seeded cases, CHANGELOG entry   (Story S37)
+### [x] T37.3 - test-kit: narrow the `fully offline` pattern to its two real shapes, seeded cases, CHANGELOG entry   (Story S37)
 - **Goal:** the sentence "Local mode runs fully offline" passes the gate while the old Goal wording is still caught, and the whole S37 change is recorded.
 - **Touches:** `test-kit.ps1` (the pattern list in `Get-OfflineDefaultClaims` and seeded blocks in the S34 case), `CHANGELOG.md` (one entry).
 - **Do:**
