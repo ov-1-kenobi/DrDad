@@ -35,3 +35,7 @@ Tasks citing them: none
 DONE work to review: S26, S27, S50
 No story covers: none
 <!-- change-impact:end -->
+
+## Follow-up
+- 2026-12-03 S26: no rework - S26's refusal of a kit checkout is untouched by the amendment; the new notice is S68's.
+- 2026-12-03 S27: no rework - S27's line-ending rule still holds; S68 AC5 re-checks it through a discarding run.
