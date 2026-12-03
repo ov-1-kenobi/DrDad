@@ -2062,3 +2062,65 @@
   - [ ] AC7: before each patch is dated, the full suite, `test-kit.ps1` without `-SkipBuild`, prints `0 failed`; the report gives the number of cases before and after the patch, the number of SKIPs with their reasons - on the owner's machine no browser case of S59-S61 is among them - and the `doc-stats -Findings` output of the kit repository before and after.
   - [ ] AC8: each patch's heading in `CHANGELOG.md` is `## 0.64.<n> - <YYYY-MM-DD>` with no `in progress` once its stories have closed; the entry holds a paragraph for each story (or part of one) it shipped and the measured numbers of its report, and the patch that ships S64 holds the result of the owner's run (AC3-AC6); `VERSION` and the README banner say that version. The release is made as 0.64.0's was (S65 AC8) and is never automatic: on the owner's go for THAT patch and not before, it is merged into main, tagged and pushed.
 - **Dev notes:** AC3-AC6 are the one run the owner's prompt of 2026-11-26 asks for under "Done", moved here from S65 on 2026-12-02 because it needs S64's routing; they are written as acceptance so that the story cannot be closed without them. Only the `[feel]` task INSIDE the scratch project needs the console sign-off; the story close itself is an ordinary close. The scratch project lives outside the kit repository and is not committed to it; what the kit keeps of the run is the paragraph in the CHANGELOG. The open questions written in S61 and S63 are the known STOP candidates. No report file is written (CLAUDE.md "Working agreement").
+
+### Story S68: upgrade-project says what it discards - a refreshed kit-owned CLAUDE.md section that held project-local lines names them, and keeps a copy   (R15)   <!-- Status: TODO -->
+- **Goal:** an upgrade never silently deletes a line the project's owner wrote. Where the kit's refresh of a kit-owned `CLAUDE.md` section would drop project-local content, the owner is told which lines, and where to put them so they survive.
+- **Context:** gdn1 (2026-12-03): the upgrade to 0.64.0 deleted a project-local note (run `keepalive.sh` before and `keepalive.sh --repair` after every story close) that sat inside a kit-owned section; the agent noticed only because the project is in git, and restored it with `git checkout CLAUDE.md`. By design `upgrade-project.ps1` (step 3, "CLAUDE.md section refresh", `$kitPrefixes` and the loop that calls `Add-Section $out $t[0] $t[1]`) replaces the WHOLE body of each kit-owned section (Modes, Design doc, Proven recipes, Secrets, Web / grounding, Hybrid, Working agreement) with the template's; that is R15 and stays. What is missing is any notice. The upgrade already prints what it adds (S50), so a deletion should be at least as loud.
+- **Behavior:**
+  - Before a kit-owned section is replaced, the upgrade compares the project's body with the template's body. A non-blank project line that is not in the template body (compared trimmed, ignoring line endings; a re-wording of a kit line counts as a changed line) is project-local content that the refresh will discard.
+  - For each such section it prints a WARN naming the section header and listing the discarded lines (each line truncated to a readable width, at most a small fixed number shown, then "and N more"), and says in one sentence that kit sections are rewritten on every upgrade and that project rules belong under a heading the kit does not own (for example `## Project rules`).
+  - It writes the full discarded text of every section to `_tmp\upgrade-discarded-<yyyymmdd-hhmmss>.md` (the scratch folder; the path is printed) before the replacement, so nothing is lost even in a project without git. A project with nothing to discard prints no WARN and writes no file.
+  - The replacement itself is unchanged: the kit section still wins, the file's line endings and every other byte are preserved (S27), and a second run changes nothing and warns about nothing (the discarded lines are gone by then).
+  - Not in scope: merging, keeping or relocating the lines automatically; a flag to preserve them. The owner moves them, informed by the WARN.
+- **Data / interfaces:** `upgrade-project.ps1` (the section loop of step 3 and the end-of-run notes), `README.md` / `docs/GUIDE.md` (one sentence where the kit-owned sections are described: put project rules under your own heading), `CHANGELOG.md` (this story's paragraph), `test-kit.ps1`. DESIGN R15 describes the splice and says user sections are preserved; this story adds the notice and the copy, so R15 may need one amending clause through `/change` before the story is built (S50 got one at an unlock) - the owner decides.
+- **Dependencies:** none in code (S27 line endings and S50's closing notes are already shipped).
+- **Acceptance (testable):** fixture = a sandbox project built as the existing `upgrade-project` cases build theirs, whose `CLAUDE.md` has an extra non-template line inside `## Working agreement`.
+  - [ ] AC1: upgrading the fixture prints a WARN that names `## Working agreement` and quotes the extra line; the section in the written file equals the template's (the line is gone, as before).
+  - [ ] AC2: `_tmp\upgrade-discarded-*.md` exists after that run, holds the extra line verbatim under its section header, and its path is printed.
+  - [ ] AC3: a project whose kit-owned sections already match the template (or differ only in line endings or trailing blank lines) prints no discard WARN and writes no `upgrade-discarded` file; a second run on the AC1 fixture warns about nothing.
+  - [ ] AC4: an extra line inside a project-owned section (for example `## Stack`) is preserved byte-for-byte and is never reported.
+  - [ ] AC5: an LF file stays LF and a CRLF file stays CRLF through a run that discards a line (S27 still holds); the discarded-copy file is ASCII.
+  - [ ] AC6: README or GUIDE tells the owner that kit sections are rewritten on upgrade and project rules go under a heading of their own.
+- **Dev notes:** every new Test-Case must be shown FAILING against a seeded defect (then restored) in the dev or qa report before the unit closes (CLAUDE.md, retro of 2026-11-28) - e.g. seed a diff that ignores the extra line, or a copy written after the replacement. Compare on trimmed lines so a CRLF project does not WARN on every line. Never fatal: a failure to write the copy prints a WARN and the upgrade goes on. The `_tmp` copy is swept at a story close (an hour old), which is acceptable - the WARN is the primary notice; say so in the message. Origin of the case: gdn1, 2026-12-03.
+
+### Story S69: [SPIKE] [human] Measure what C5 still blocks parity on - folder trust persistence and user-level Copilot agents/skills   (R39)   <!-- Status: TODO -->
+- **Goal:** the two measurements C5a and C5b gate the Copilot parity stories on are taken once, with consent, and pinned into C5, so S70 and S71 can be built against facts.
+- **Context:** DESIGN C5a "Gate" (the MCP parity story is BLOCKED until the interactive trust prompt is measured) and C5b "Delivery location" (no agents/skills story until user-level `~/.copilot/agents` and `~/.copilot/skills` are measured); C5e items 2 and 3. Same method as S14 / T14.1: installed binary, scratch projects under `_tmp`, version stamped, every user-level change backed out (R35).
+- **Behavior:** the owner, at a console, (1) answers Copilot's trust prompt in a scratch folder and records whether trust persists across sessions and what it writes (file, key; values redacted); (2) places one kit agent and one generated skill under `~/.copilot/agents` / `~/.copilot/skills` and records whether Copilot discovers and runs them; (3) reverts both and confirms stock. The record goes to `grades/S69_GRADE.md`; the result is pinned into C5a / C5b / C5e through `/change` (and, if Copilot cannot do something parity needs, an R39(d) Out-of-scope line through `/design`).
+- **Acceptance (testable):**
+  - [ ] AC1: the record states the Copilot CLI version and, for trust: persists yes/no, and the file and key written (values redacted).
+  - [ ] AC2: the record states, for `~/.copilot/agents` and `~/.copilot/skills` each: discovered yes/no, and a marker reply from a spawned agent / invoked skill when yes.
+  - [ ] AC3: every user-level change is reverted; the before/after SHA256 of `~\.copilot\config.json` (or what the run changed) is recorded.
+  - [ ] AC4: a `/change` proposal pinning the results into C5 exists and `dad change-impact` exits 0 on it.
+- **Dev notes:** WAITS-FOR-HUMAN by design (consent and a console). No kit code changes. Never set `COPILOT_ALLOW_ALL` in anything the kit ships (C5a).
+
+### Story S70: Copilot CLI reaches `local-tools` - the trust step and the launch-from-root rule are documented and checked   (R39)   <!-- Status: TODO -->
+- **Goal:** a user who opens a DrDad project in Copilot CLI gets `local-tools`, knowing the one thing they must do themselves (trust the folder once) and where to launch from.
+- **Context:** C5a: the project `.mcp.json` works as-is in a TRUSTED folder; the kit never sets `COPILOT_ALLOW_ALL`; `./docs` resolves against the launch dir, so launch from the project root. Builds on S69's trust result.
+- **Behavior:** GUIDE (and the `-CopilotCli` part of README) gain a short "Copilot CLI" section: trust the folder yourself at Copilot's prompt; launch from the project root; `copilot mcp list` should show `local-tools (local)`. `dad doctor`, when `copilot` is on PATH, prints whether `copilot mcp list` run in the project lists `local-tools`, and if not, the one-line hint "trust this folder in Copilot" (a WARN, never a failure).
+- **Acceptance (testable):**
+  - [ ] AC1: GUIDE holds the three facts above (a doc case, seeded).
+  - [ ] AC2: no file the kit ships or generates contains the string `COPILOT_ALLOW_ALL` outside DESIGN/STORIES/TASKS/grades (a grep case, seeded).
+  - [ ] AC3: `dad doctor` with a stubbed `copilot` that lists / does not list `local-tools` prints OK / the WARN with the hint, and exits as it does today.
+- **Dependencies:** S69 (trust persistence pinned in C5a).
+
+### Story S71: `install -CopilotCli` serves the kit's agents and commands to Copilot, generated from `global\`, and `uninstall` removes them   (R39)   <!-- Status: TODO -->
+- **Goal:** `/build`, `/stories` and the `*-agent` subagents are usable under Copilot CLI without a second hand-kept copy of any agent or command.
+- **Context:** C5b (agents load as-is), C5c (commands become skills by a GENERATED transform, never a hand copy - R39b), the delivery location S69 measures (user level if it loads; else per-project `.github/agents` / `.github/skills`, gitignored; never `.claude/agents` or `.claude/skills`). C5e items 1, 4 and 5 stay unmeasured: the story relies on none of them.
+- **Behavior:** `install.ps1 -CopilotCli` generates the agents and the skills from `global\agents\*.md` and `global\commands\*.md` into the location C5 pins; a re-install regenerates them; `uninstall.ps1` removes exactly what was generated. Without `-CopilotCli` nothing is written for Copilot. Commands the transform cannot serve are listed, not dropped silently.
+- **Acceptance (testable):**
+  - [ ] AC1: in a sandbox USERPROFILE, `install -CopilotCli` writes one agent per `global\agents\*.md` and one skill per served command, each generated (a header line says so) and byte-identical on a second run.
+  - [ ] AC2: changing a `global\agents\*.md` and re-installing changes the generated copy (no fork); a hand edit of a generated file is overwritten.
+  - [ ] AC3: `uninstall` leaves none of the generated files; a default install (no `-CopilotCli`) writes none.
+  - [ ] AC4: nothing is written under `.claude\agents` or `.claude\skills` of a project.
+- **Dependencies:** S69 (delivery location pinned in C5b/C5c).
+
+### Story S72: the gate log works under Copilot CLI - its hook payloads log to the right project   (R39, R38)   <!-- Status: TODO -->
+- **Goal:** a block by the loop guard or the Stop guard during a Copilot session lands in the project's `grades\gates-log.jsonl`, as it does under Claude Code.
+- **Context:** C5d: Copilot's PascalCase payloads carry `cwd` and `session_id`; `cwd` is the LAUNCH dir and does not follow an in-session `cd`, so a writer resolves the project by walking up from `cwd` (as `dad-loopguard.ps1`'s `Resolve-LogProject` does). The verbatim captures in C5d are the fixtures. Needs no new measurement.
+- **Behavior:** the C3 gate-log writers of the loop guard and the Stop guard accept the Copilot payload shape and log under the nearest DrDad project above `cwd`; a launch outside any project logs nothing and never fails the hook.
+- **Acceptance (testable):**
+  - [ ] AC1: the C5d PreToolUse capture (cwd = project root) fed to the loop guard's writer, with a forced block, appends one line to that project's `grades\gates-log.jsonl` with the session id.
+  - [ ] AC2: the same with `cwd` = a subdirectory of the project logs to the project, not the subdirectory.
+  - [ ] AC3: the C5d Stop capture fed to the Stop guard's writer logs as AC1; a `cwd` outside any project writes nothing and the hook exits as before.
+- **Dependencies:** none (C5d is measured).
