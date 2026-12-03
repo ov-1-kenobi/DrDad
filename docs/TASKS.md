@@ -1253,7 +1253,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** DESIGN C7 "Format" (the Impact block) and "Invariant(s)" (iv); change c7-owner-answers (the proposal that exposed it: its Impact block landed in C7's Format example and was repaired by hand).
 - **Context:** the bug was in `dad change-impact` since S53: the marker search used `Trim()` and ignored the fence mask every other proposal reader honours. PowerShell 5.1; ASCII only.
 
-### [ ] T46.35 - doc-stats: every no-rework Follow-up line of an applied change counts, not only the first   (Story S46)
+### [x] T46.35 - doc-stats: every no-rework Follow-up line of an applied change counts, not only the first   (Story S46)
 - **Goal:** `doc-stats -Findings` stops naming a DONE story "undecided" when its `- <date> S<n>: no rework - <why>` line is the second or a later line under `## Follow-up`.
 - **Touches:** `doc-stats.ps1` (the T57.3 block, `$fu = @(Get-ChangeFollowUpLines $ap)` near line 1069), `test-kit.ps1` (one case after `S57 AC3 [e2e]`), `CHANGELOG.md` (one line under the open release heading).
 - **Do:** (BUILT 2026-12-03 in the main loop during `/change follow-up upgrade-discard-notice`; uncommitted - this task verifies and closes it.) 1. `Get-ChangeFollowUpLines` returns `,$out`; wrapping it in `@()` kept ONE element holding the array, which `Test-ChangeNoRework` cast to one string, so only a line at its start could match. Unroll one level: `@(Get-ChangeFollowUpLines $ap | ForEach-Object { $_ })` (as the review-stories line below it already does). 2. The case `S57 AC3 (two lines): a no-rework Follow-up line that is not the FIRST one still decides its story`. 3. CHANGELOG line.
