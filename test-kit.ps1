@@ -15814,6 +15814,29 @@ Test-Case "S57 AC8 [e2e]: doc-stats -Findings names an ADDED id no story cites (
   }
 }
 
+# Seen 2026-12-03 on change upgrade-discard-notice: doc-stats wrapped the follow-up lines in @() around a ,$out
+# return, so the lines became ONE string and only the FIRST no-rework line could ever match.
+Test-Case "S57 AC3 (two lines): a no-rework Follow-up line that is not the FIRST one still decides its story" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $p = New-AppliedChangeFixture $sb
+    $ap = Get-ChangeArchivedProposal $p
+    $prop0 = [System.IO.File]::ReadAllText($ap)
+    $fu = "`n`n## Follow-up`n- 2026-12-02 S9: no rework - another story's line stands first.`n- 2026-12-02 S1: no rework - S1 exports CSV, and the amended text still requires CSV.`n"
+    [System.IO.File]::WriteAllText($ap, ($prop0.TrimEnd() + $fu), (New-Object System.Text.UTF8Encoding($false)))
+    $ls = @(Get-ChangeFindingLines $p | Where-Object { $_ -match '\bS1\b' })
+    Assert ($ls.Count -eq 0) "S1's no-rework line (the second Follow-up line) did not decide S1: $($ls -join ' | ')"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
 Test-Case "S57 AC3 (active): an ACTIVE proposal gets neither the undecided-story nor the no-story finding" {
   $sb = New-Sandbox
   try {
@@ -17403,6 +17426,26 @@ Test-Case "T46.27 (d): an unclosed fence in ## Why is refused as 'unclosed fence
     Assert ($r.Out -notmatch 'no ## What changes section') "the missing-section message is there:`n$($r.Out)"
     Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "the proposal changed"
     Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "a design document changed"
+  } finally { Remove-Sandbox $sb }
+}
+# Seen 2026-12-03 on a MODIFIED C7: C7's own Format example quotes the two Impact markers inside the contract's
+# fence, and change-impact wrote the Impact block THERE (into the contract text the apply would copy into DESIGN).
+Test-Case "change-impact: Impact markers quoted inside a contract's fence are text, not the Impact block" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb -Contracts
+    $f3 = ('`' * 3)
+    $mb = '<!-- change-impact:begin - written by dad change-impact; do not edit -->'; $me = '<!-- change-impact:end -->'
+    Set-S55Proposal $p @('### MODIFIED C2', ('`' * 4), '### C2: Import file', '- **Decision:** CSV only.', "  $f3", "  $mb", '  ...', "  $me", "  $f3", $mb, '...', $me, ('`' * 4))
+    $r = Invoke-ChangeImpactCmd $p "json-lines"
+    Assert ($r.Code -eq 0) "exit $($r.Code), expected 0:`n$($r.Out)"
+    $ls = @([System.IO.File]::ReadAllText((Join-Path $p $s55Rel)) -split "`r?`n")
+    $b4 = [array]::IndexOf($ls, ('`' * 4)); $e4 = [array]::LastIndexOf($ls, ('`' * 4))
+    $inside = ($ls[$b4..$e4] -join "`n")
+    Assert ($inside -notmatch 'Affected ids') "the Impact block was written inside the contract's fence:`n$inside"
+    Assert (@($ls[$b4..$e4] | Where-Object { $_ -ceq '  ...' }).Count -eq 1 -and @($ls[$b4..$e4] | Where-Object { $_ -ceq '...' }).Count -eq 1) "a fenced '...' line was replaced:`n$inside"
+    $ib = [array]::LastIndexOf($ls, $mb)
+    Assert ($ib -gt $e4 -and $ls[$ib + 1] -ceq 'Affected ids: C2 (modified)') "the real Impact block (after the fence) was not written:`n$($ls -join "`n")"
   } finally { Remove-Sandbox $sb }
 }
 

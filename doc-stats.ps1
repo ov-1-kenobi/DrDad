@@ -1066,7 +1066,8 @@ if ($Findings) {
           if (-not (Test-Path -LiteralPath $arProp -PathType Leaf)) { continue }
           $ap = Read-ChangeProposal $arProp
           if ($ap.Status -cnotmatch '^APPLIED(\s|$)') { continue }
-          $fu = @(Get-ChangeFollowUpLines $ap)
+          # ,$out again: unroll one level, or the lines become ONE string and only the first line can match.
+          $fu = @(Get-ChangeFollowUpLines $ap | ForEach-Object { $_ })
           # The function returns ,$ids (so one id stays an array); @() around that left ONE element holding an empty array. Unroll one level.
           foreach ($sid in @(Get-ChangeReviewStories $ap | ForEach-Object { $_ })) {
             $decided = Test-ChangeReworkTask $arTasks $sid $arName

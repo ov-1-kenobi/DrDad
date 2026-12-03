@@ -950,3 +950,13 @@
 {"v":1,"ts":"2026-12-03T04:03:12.763Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T65.3","session":""}
 {"v":1,"ts":"2026-12-03T04:03:18.844Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"6934e197-0318-4fc0-8ed7-a09255db01f2"}
 {"v":1,"ts":"2026-12-03T04:07:29.038Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 756, stories 67, tasks 253)","session":""}
+{"v":1,"ts":"2026-12-03T04:50:37.734Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"6934e197-0318-4fc0-8ed7-a09255db01f2"}
+{"v":1,"ts":"2026-12-03T04:51:12.304Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 3 code file(s) and nothing has verified them - .mcp.json, templates\\_common\\.mcp.json, templates\\unity\\.mcp.json Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypas","session":"6934e197-0318-4fc0-8ed7-a09255db01f2"}
+{"v":1,"ts":"2026-12-03T05:59:46.359Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"6934e197-0318-4fc0-8ed7-a09255db01f2"}
+{"v":1,"ts":"2026-12-03T06:14:02.127Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"6f38d380-ee97-4e76-b301-70f10d177c88"}
+{"v":1,"ts":"2026-12-03T06:14:10.089Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"6f38d380-ee97-4e76-b301-70f10d177c88"}
+{"v":1,"ts":"2026-12-03T16:56:51.433Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"b918cee3-2ded-4da1-80d5-fed20c14ef7f"}
+{"v":1,"ts":"2026-12-03T16:57:46.725Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"b918cee3-2ded-4da1-80d5-fed20c14ef7f"}
+{"v":1,"ts":"2026-12-03T16:58:24.119Z","gate":"loop-guard","decision":"block","tool":"Grep","reason":"BLOCKED: 25 reads/searches in a row and nothing written. You are looking for context instead of producing the thing you were asked for. A real run did this 947 times and produced an EMPTY output file before it had to be killed by hand. What to do NOW, in this order: 1. If you need the design doc, th","session":"b918cee3-2ded-4da1-80d5-fed20c14ef7f"}
+{"v":1,"ts":"2026-12-03T17:19:23.111Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 758, stories 72, tasks 261)","session":""}
+{"v":1,"ts":"2026-12-03T17:19:24.375Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T46.33","session":""}

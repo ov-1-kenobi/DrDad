@@ -2,6 +2,13 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.64.1 - in progress
+
+### Two change-flow fixes found by the kit's own changes of 2026-12-03 (S46: T46.33, T46.35)
+Applying three changes to the kit's own design (feel-finding-edges, upgrade-discard-notice, c7-owner-answers) hit two defects:
+- `dad change-impact` looked for the Impact markers without skipping fenced lines. C7 quotes both markers in its own Format example, so a MODIFIED C7 got its Impact block written INTO the contract text, which the apply would have copied into DESIGN. The marker search now skips fenced lines (T46.33; a new case seeded against the old code, then the change-flow cases: 87 passed, 0 failed).
+- `doc-stats -Findings` counted only the FIRST `no rework` line under an applied change's `## Follow-up`; every later one was reported as undecided forever. All lines count now (T46.35; a new case seeded against the old code; 37 passed, 0 failed).
+
 ## 0.64.0 - 2026-12-02
 
 ### The incident this release closes (measured, 2026-11-24)

@@ -207,8 +207,10 @@ function Read-ChangeProposal([string]$Path) {
       $i++
     }
   }
+  # A marker line inside a fence is the contract's own text (C7's Format example quotes both), never the Impact block.
   $begin = -1; $end = -1
   for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($pm[$i]) { continue }
     $t = $lines[$i].Trim()
     if ($begin -lt 0 -and $t.StartsWith('<!-- change-impact:begin')) { $begin = $i; continue }
     if ($begin -ge 0 -and $end -lt 0 -and $t -ceq '<!-- change-impact:end -->') { $end = $i; break }
