@@ -9,12 +9,13 @@ Applying three changes to the kit's own design (feel-finding-edges, upgrade-disc
 - `dad change-impact` looked for the Impact markers without skipping fenced lines. C7 quotes both markers in its own Format example, so a MODIFIED C7 got its Impact block written INTO the contract text, which the apply would have copied into DESIGN. The marker search now skips fenced lines (T46.33; a new case seeded against the old code, then the change-flow cases: 87 passed, 0 failed).
 - `doc-stats -Findings` counted only the FIRST `no rework` line under an applied change's `## Follow-up`; every later one was reported as undecided forever. All lines count now (T46.35; a new case seeded against the old code; 37 passed, 0 failed).
 
-### The offline-claim test is hardened (S37: T37.1, T37.2, T37.3)
+### The offline-claim test is hardened (S37: T37.1, T37.2, T37.3, T37.4)
 The S34 check that DESIGN makes no live "offline is the default" claim now proves itself in the suite. Test-only change.
 - T37.1: in-suite seeded-claim and exclusion-disabled checks. Three seeded mutations were each caught by the new case: a wrong line number on the finding for a claim appended to the real text, blanking not skipped in the disabled variant, and the double-quote-span step skipped.
 - T37.2: a `*(Reworded` note is blanked for at most 8 lines and an unclosed note reports an `unclosed` finding; a double-quote span is blanked only when it has no sentence-ending period followed by a capital.
 - T37.3: `fully offline` is narrowed to its two real shapes, `agentic loop ... fully offline` and `fully offline ... DEFAULT`, so "Local mode runs fully offline" passes while the old Goal wording is still caught.
 - Rephrased-claim patterns (`offline by default` and similar) are decided in T37.4: the owner chose (2026-12-03) to add all three (`offline by default`, `local-first by default`, `default backend is local`), each with a live and a quoted seed, and `/design` no longer says to "build fully offline" after the online contracts step.
+- Measured: the S34 case now holds 18 assertion statements (4 before S37; several run per seeded shape in loops); the full suite at the story roll-up ran 579 tests, exit 0.
 
 ## 0.64.0 - 2026-12-02
 

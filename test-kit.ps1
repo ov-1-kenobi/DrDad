@@ -3638,7 +3638,8 @@ Test-Case "S25: the Copilot stamp check covers EVERY MEASURED stamp, not just th
 function Get-OfflineDefaultClaims([string]$Text, [bool]$Blank = $true) {
   $blankEval = [System.Text.RegularExpressions.MatchEvaluator]{ param($m) [regex]::Replace($m.Value, '[^\r\n]', ' ') }
   # T37.2: a double-quoted span is blanked only when it holds no sentence-ending period + capital (a stray
-  # quote or inch mark pairs with a far quote and would otherwise swallow live text).
+  # quote or inch mark pairs with a far quote and would otherwise swallow live text). Residual limit: a span whose
+  # text has no period + capital IS blanked, so a stray quote is NOT blanked only past a period + capital.
   $quoteEval = [System.Text.RegularExpressions.MatchEvaluator]{ param($m) if ([regex]::IsMatch($m.Value, '\.\s+[A-Z]')) { $m.Value } else { [regex]::Replace($m.Value, '[^\r\n]', ' ') } }
   $t = $Text
   $found = @()
@@ -3787,7 +3788,7 @@ Test-Case "S34: DESIGN.md makes no LIVE claim that offline is the default or the
 }
 
 # S48 / AC5 + AC6 (T48.3): SIBLING cases of the S34 case above. They widen WHICH FILES are held; the helper
-# Get-OfflineDefaultClaims and its patterns are used exactly as they are (S35-S37 are open work on them).
+# Get-OfflineDefaultClaims and its patterns are used exactly as they are (S37 hardened them; done).
 #
 # Get-ModeStatementProblems holds SECURITY.md's per-mode section. Pure: text + three key lists in, problem
 # strings out (empty = clean); no filesystem. A STATEMENT is a top-level list item whose line starts
