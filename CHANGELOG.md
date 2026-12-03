@@ -4,6 +4,13 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Added - the [feel] gate's own findings in `doc-stats -Findings` (S63: T63.5)
+`dad doc-stats -Findings` now shows what slipped past the feel gate, three WARNs that block nothing:
+- a ticked `[feel]` task that no commit `<id>: ...` signed off with a `Feel-reviewed:` paragraph - one line naming the ids and `-FeelReviewed`; open tasks and exempt ones are not named;
+- every exemption of `grades\feel-exempt.txt` with its reason, on a line of its own (printed without git, and also when no closed task lacks a review);
+- a task whose heading carried `[feel]` in an earlier commit of the task map and does not now - it stays reported once the removal is in the history.
+A project without a `[feel]` task, without the file and without a contracts section gets no `[feel]` line. Four new cases, each shown failing against a seeded defect; the filtered run (S62, S63, doc-stats, Findings, UxReviewed, Playtested, ux, playtest, HumanGates, ASCII, line endings): 63 passed, 0 failed. The kit's own repository prints one `[feel]` line, its 9 exemptions.
+
 ### Two change-flow fixes found by the kit's own changes of 2026-12-03 (S46: T46.33, T46.35)
 Applying three changes to the kit's own design (feel-finding-edges, upgrade-discard-notice, c7-owner-answers) hit two defects:
 - `dad change-impact` looked for the Impact markers without skipping fenced lines. C7 quotes both markers in its own Format example, so a MODIFIED C7 got its Impact block written INTO the contract text, which the apply would have copied into DESIGN. The marker search now skips fenced lines (T46.33; a new case seeded against the old code, then the change-flow cases: 87 passed, 0 failed).

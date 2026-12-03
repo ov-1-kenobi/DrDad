@@ -20660,6 +20660,131 @@ Test-Case "S63 AC12 (-HumanGates unchanged): without a [feel] task the -HumanGat
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S63 (T63.5): the [feel] findings of doc-stats -Findings
+# Ticks T12.3 in the fixture and commits it with the given subject and one -m per paragraph.
+function Save-FeelTick([string]$p, [string]$subject, [string[]]$paras = @()) {
+  $f = "$p\docs\TASKS.md"
+  $old = [System.IO.File]::ReadAllText($f)
+  $new = $old.Replace('### [ ] T12.3 ', '### [x] T12.3 ')
+  Assert ($new -cne $old) "fixture: T12.3 was not open in docs\TASKS.md"
+  [System.IO.File]::WriteAllText($f, $new, (New-Object System.Text.UTF8Encoding($false)))
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $ma = @('-m', $subject); foreach ($x in $paras) { $ma += @('-m', $x) }
+  git add -A; git -c user.name=t -c user.email=t@t commit -q @ma
+  $ErrorActionPreference = $prev; Pop-Location
+}
+function Get-FeelFindingsOf([string]$p, [string]$pattern) {
+  $r = Invoke-FeelFindings $p
+  return @($r.Feel | Where-Object { $_ -match $pattern })
+}
+$script:feelReviewPara = 'Feel-reviewed: far photos drift slower than near ones; new upload develops in; reduced motion holds still'
+
+Test-Case "S63 AC10: a ticked [feel] task no commit signed off is ONE [feel] line naming the task and -FeelReviewed; gone with the Feel-reviewed: paragraph, not gone when only another id's commit has it; open and exempt tasks are not named" {
+  $sb = New-Sandbox
+  try {
+    # no paragraph
+    $p = New-FeelGateFixture $sb
+    Assert ((@(Get-FeelFindingsOf $p 'NO recorded feel review')).Count -eq 0) "base fixture (T12.3 open): a 'NO recorded feel review' line"
+    Save-FeelTick $p 'T12.3: photo wall drift'
+    $r = Invoke-FeelFindings $p
+    $hit = @($r.Feel | Where-Object { $_ -match 'NO recorded feel review' })
+    Assert ($hit.Count -eq 1) "expected exactly ONE line with 'NO recorded feel review', got $($hit.Count):`n$($r.Out)"
+    Assert ($r.Feel.Count -eq 1) "expected exactly ONE [feel] line, got $($r.Feel.Count):`n$($r.Out)"
+    Assert ($hit[0] -match 'T12\.3') "the line does not name T12.3: $($hit[0])"
+    Assert ($hit[0] -match '-FeelReviewed') "the line does not name -FeelReviewed: $($hit[0])"
+    # exempt, with no paragraph
+    Set-FeelFixtureExemptions $p @('T12.3 # the owner watched it live')
+    Assert ((@(Get-FeelFindingsOf $p 'NO recorded feel review')).Count -eq 0) "an exempt task is named by the NO recorded feel review line"
+  } finally { Remove-Sandbox $sb }
+  $sb = New-Sandbox
+  try {
+    # the paragraph on the task's own commit
+    $p = New-FeelGateFixture $sb
+    Save-FeelTick $p 'T12.3: photo wall drift' @($script:feelReviewPara)
+    Assert ((@(Get-FeelFindingsOf $p 'NO recorded feel review')).Count -eq 0) "the commit carries Feel-reviewed: and the line is still there"
+  } finally { Remove-Sandbox $sb }
+  $sb = New-Sandbox
+  try {
+    # the paragraph only on another id's commit
+    $p = New-FeelGateFixture $sb
+    Save-FeelTick $p 'T12.3: photo wall drift'
+    "x" | Set-Content "$p\other.txt"
+    Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m 'T12.2: upload form' -m $script:feelReviewPara
+    $ErrorActionPreference = $prev; Pop-Location
+    $hit = @(Get-FeelFindingsOf $p 'NO recorded feel review')
+    Assert ($hit.Count -eq 1 -and $hit[0] -match 'T12\.3') "the paragraph on T12.2's commit cleared T12.3's line: $($hit -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC11 (exemptions): an exempting line of grades\feel-exempt.txt has its own [feel] line with the id and the reason - also when no closed task lacks a review; none without the file or without a reason" {
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureExemptions $p @('T12.3 # watched on the real wall')
+    $hit = @(Get-FeelFindingsOf $p 'EXEMPT')
+    Assert ($hit.Count -eq 1) "base fixture: expected ONE EXEMPT line, got $($hit.Count)"
+    Assert ($hit[0] -match 'T12\.3' -and $hit[0] -match 'watched on the real wall') "the line lacks the id or the reason: $($hit[0])"
+    # a closed task with the review recorded: the exemptions line still prints
+    $sb2 = New-Sandbox
+    try {
+      $p2 = New-FeelGateFixture $sb2
+      Save-FeelTick $p2 'T12.3: photo wall drift' @($script:feelReviewPara)
+      Set-FeelFixtureExemptions $p2 @('T12.3 # watched on the real wall')
+      $h2 = @(Get-FeelFindingsOf $p2 'EXEMPT')
+      Assert ($h2.Count -eq 1 -and $h2[0] -match 'T12\.3' -and $h2[0] -match 'watched on the real wall') "reviewed fixture: no EXEMPT line: $($h2 -join ' | ')"
+    } finally { Remove-Sandbox $sb2 }
+  } finally { Remove-Sandbox $sb }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Assert ((@(Get-FeelFindingsOf $p 'EXEMPT')).Count -eq 0) "no file: an EXEMPT line"
+    Set-FeelFixtureExemptions $p @('T12.3')
+    Assert ((@(Get-FeelFindingsOf $p 'EXEMPT')).Count -eq 0) "a line without a reason: an EXEMPT line"
+    Set-FeelFixtureExemptions $p @('T12.3 #   ')
+    Assert ((@(Get-FeelFindingsOf $p 'EXEMPT')).Count -eq 0) "a line with an empty reason: an EXEMPT line"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC11 (a removed tag): a [feel] tag deleted in an earlier commit is reported by task id; the base fixture and a tag added later and still there are not" {
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Assert ((@(Get-FeelFindingsOf $p 'REMOVED')).Count -eq 0) "base fixture: a REMOVED line"
+    Set-FeelFixtureHeading $p '### [ ] T12.3 - the photo wall drifts as STYLE.md Motion describes   (Story S12)'
+    Save-FeelTick $p 'T12.3: photo wall drift'
+    $hit = @(Get-FeelFindingsOf $p 'REMOVED')
+    Assert ($hit.Count -eq 1 -and $hit[0] -match 'T12\.3') "expected ONE REMOVED line naming T12.3, got: $($hit -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+  $sb = New-Sandbox
+  try {
+    # tag added in a later commit, still there
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureHeading $p '### [ ] T12.3 - the photo wall drifts as STYLE.md Motion describes   (Story S12)'
+    $f = "$p\docs\TASKS.md"
+    [System.IO.File]::WriteAllText($f, [System.IO.File]::ReadAllText($f).Replace('### [ ] T12.3 - the photo wall drifts as STYLE.md Motion describes   (Story S12)', $feelFixtureHeading), (New-Object System.Text.UTF8Encoding($false)))
+    Save-FeelFixture $p "tag added"
+    Assert ((@(Get-FeelFindingsOf $p 'REMOVED')).Count -eq 0) "the tag is on the heading now: a REMOVED line"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 AC12 (unchanged): a project without a [feel] task, without the file and without a contracts section gets no [feel] line" {
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    # a map that never carried the tag: rewrite the heading and start the history again
+    $f = "$p\docs\TASKS.md"
+    [System.IO.File]::WriteAllText($f, [System.IO.File]::ReadAllText($f).Replace($feelFixtureHeading, '### [ ] T12.3 - the photo wall   (Story S12)'), (New-Object System.Text.UTF8Encoding($false)))
+    Remove-Item -Recurse -Force "$p\.git"
+    Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false; git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+    $ErrorActionPreference = $prev; Pop-Location
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "[feel] lines on a project with none: $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- S65: the documents of the 0.64.0 cut (T65.1)
 # What README, GUIDE and CHEATSHEET name for S65 AC1. Literal and case-sensitive, whitespace collapsed first
 # (the shape of T46.18: a name is what a reader searches for, and a name wrapped across a line break still

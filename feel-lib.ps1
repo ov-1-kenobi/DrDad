@@ -65,3 +65,57 @@ function Get-CommittedTaskHeading([string]$ProjectDir, [string]$TasksPath, [stri
   }
   return $null
 }
+
+# C9 "The two [feel] findings", 1 (T63.5): the history of the project, read ONCE. Returns a list of
+# [pscustomobject]@{ Subject; Body } (newest first), or $null when there is no git, no repository or the log
+# fails. Relaxes the error preference around git as Get-CommittedTaskHeading does; judges git by $LASTEXITCODE.
+function Get-FeelCommitLog([string]$ProjectDir) {
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try {
+    $raw = (@(git -C $ProjectDir log '--format=%x1e%s%x1f%B') | Out-String)
+    if ($LASTEXITCODE -ne 0) { return $null }
+  } finally { $ErrorActionPreference = $prev }
+  $list = New-Object System.Collections.Generic.List[object]
+  foreach ($rec in $raw.Split([char]0x1e)) {
+    if (-not $rec.Trim()) { continue }
+    $parts = $rec.Split([char]0x1f, 2)
+    $body = ""; if ($parts.Count -gt 1) { $body = $parts[1] }
+    [void]$list.Add([pscustomobject]@{ Subject = $parts[0].Trim(); Body = $body })
+  }
+  return ,$list
+}
+
+# True when a commit of $Log whose subject begins with '<Id>: ' has a body line 'Feel-reviewed:' (C9 "The trailer").
+function Test-FeelReviewRecorded($Log, [string]$Id) {
+  foreach ($c in $Log) {
+    if ($c.Subject.StartsWith($Id + ': ', [System.StringComparison]::OrdinalIgnoreCase) -and $c.Body -match '(?im)^\s*Feel-reviewed:') { return $true }
+  }
+  return $false
+}
+
+# C9 "Edge cases", the removed tag (T63.5): the ids of every task whose heading carried [feel] in ANY commit of
+# the task map. One git call; $null when there is no git or the call fails. The caller compares with the heading now.
+function Get-FeelEverTaggedIds([string]$ProjectDir, [string]$TasksPath) {
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try {
+    $top = (@(git -C $ProjectDir rev-parse --show-toplevel) | Select-Object -First 1)
+    if ($LASTEXITCODE -ne 0 -or -not $top) { return $null }
+    $topFull = [System.IO.Path]::GetFullPath(([string]$top).Trim()).TrimEnd('\', '/')
+    $full = [System.IO.Path]::GetFullPath($TasksPath)
+    if (-not $full.StartsWith($topFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -and -not $full.StartsWith($topFull + '/', [System.StringComparison]::OrdinalIgnoreCase)) { return $null }
+    $rel = $full.Substring($topFull.Length + 1).Replace('\', '/')
+    $out = @(git -C $ProjectDir log -p --format= -G '\[[Ff][Ee][Ee][Ll]\]' -- $rel)
+    if ($LASTEXITCODE -ne 0) { return $null }
+  } finally { $ErrorActionPreference = $prev }
+  $ids = New-Object System.Collections.Generic.List[string]
+  foreach ($line in $out) {
+    $s = [string]$line
+    if (-not ($s.StartsWith('-###') -or $s.StartsWith('+###'))) { continue }
+    if (-not (Test-FeelTag $s)) { continue }
+    $m = [regex]::Match($s, '^[-+]###\s*\[[ x]\]\s*(\S+)')
+    if ($m.Success -and -not $ids.Contains($m.Groups[1].Value)) { [void]$ids.Add($m.Groups[1].Value) }
+  }
+  return ,$ids
+}

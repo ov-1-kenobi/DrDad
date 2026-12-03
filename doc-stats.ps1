@@ -922,6 +922,50 @@ if ($Findings) {
     $f.Add("[feel] the contract check could not run: $($_.Exception.Message)")
   }
 
+  # --- [feel] THE GATE'S OWN FINDINGS (contract C9 "The two [feel] findings", 1, and "Edge cases"; S63) - WARN ---
+  # (1) a ticked [feel] task, not exempt, that no commit '<id>: ...' signed off with a 'Feel-reviewed:' line;
+  # (2) the exemptions of grades\feel-exempt.txt, on a line of their own (every exempting line of the file, in file
+  #     order, whether or not its id is a [feel] task of the map); (3) a task whose heading carried [feel] in an
+  #     earlier commit of the task map and does not now (it stays reported once the removal is in the history).
+  # (2) needs no git; (1) and (3) do. They change no exit code. An error is ONE line.
+  try {
+    if ($feelExempt.Count -gt 0) {
+      $feelExList = @($feelExempt.Keys | ForEach-Object { "$_ - $($feelExempt[$_])" })
+      $f.Add("[feel] $($feelExList.Count) task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: $($feelExList -join '; ') - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).")
+    }
+    if ((Test-Path -LiteralPath $tasksFile -PathType Leaf) -and (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $proj ".git"))) {
+      $feelNow = @{}        # id -> heading line, every task heading of the map
+      $feelClosed = New-Object System.Collections.Generic.List[string]
+      foreach ($feelTl in [System.IO.File]::ReadAllLines($tasksFile)) {
+        $feelTm = [regex]::Match([string]$feelTl, '^###\s*\[( |x)\]\s*(\S+)')
+        if (-not $feelTm.Success) { continue }
+        $feelTid = $feelTm.Groups[2].Value
+        if (-not $feelNow.ContainsKey($feelTid)) { $feelNow[$feelTid] = [string]$feelTl }
+        if ($feelTm.Groups[1].Value -eq 'x' -and (Test-FeelTag $feelTl) -and -not $feelExempt.Contains($feelTid) -and -not $feelClosed.Contains($feelTid)) { [void]$feelClosed.Add($feelTid) }
+      }
+      if ($feelClosed.Count -gt 0) {
+        $feelLog = Get-FeelCommitLog $proj
+        if ($null -ne $feelLog) {
+          $feelMissing = @($feelClosed | Where-Object { -not (Test-FeelReviewRecorded $feelLog $_) })
+          if ($feelMissing.Count -gt 0) {
+            $feelSignId = $feelMissing[0]
+            $f.Add("[feel] $($feelMissing.Count) closed [feel] task(s) have NO recorded feel review ($($feelMissing -join ', ')) - no commit '$feelSignId`: ...' carries a 'Feel-reviewed:' paragraph. A person looks and signs off with: dad close-unit -Id $feelSignId -Title `"<short title>`" -FeelReviewed -FeelNote `"<what I saw>`" (WARN).")
+          }
+        }
+      }
+      $feelEver = Get-FeelEverTaggedIds $proj $tasksFile
+      if ($null -ne $feelEver) {
+        foreach ($feelEid in $feelEver) {
+          if ($feelNow.ContainsKey($feelEid) -and -not (Test-FeelTag $feelNow[$feelEid])) {
+            $f.Add("[feel] the [feel] tag was REMOVED from ${feelEid}: an earlier commit of the task map carries it and the heading does not now - only the owner removes a [feel] tag. Put it back, or it stands as the owner's own removal (WARN).")
+          }
+        }
+      }
+    }
+  } catch {
+    $f.Add("[feel] the feel-review check could not run: $($_.Exception.Message)")
+  }
+
   # [research] COARSE + informative (WARN): opinion-heavy / boilerplate tasks - OAuth, antiforgery, JWT,
   # SAML/SSO, payments, EF migrations, ASP.NET Identity - must carry a pinned APPROACH and `Refs:` (contract
   # / SOURCE / RECIPE ids) so dev implements a DECIDED how instead of inventing the mechanics. A real run
