@@ -248,3 +248,20 @@ Tasks citing them: T46.26 (DONE) cites R58, T46.29 (DONE) cites R51, T46.34 (ope
 DONE work to review: S8, S9, S10, S13, S16, S17, S24, S25, S48, S53, S54, S55, S56, S57, S58, T46.26, T46.29
 No story covers: none
 <!-- change-impact:end -->
+
+## Follow-up
+- 2026-12-03 S8: no rework - the change only ticks R38's box; the text S8 built against is unchanged.
+- 2026-12-03 S9: no rework - the change only ticks R38's box; the text S9 built against is unchanged.
+- 2026-12-03 S10: no rework - the change only ticks R38's box; the text S10 built against is unchanged.
+- 2026-12-03 S13: no rework - the change only ticks R38's box; the text S13 built against is unchanged.
+- 2026-12-03 S16: no rework - the change only ticks R40's box; the text S16 built against is unchanged.
+- 2026-12-03 S17: no rework - the change only ticks R40's box; the text S17 built against is unchanged.
+- 2026-12-03 S24: no rework - the change only ticks R40's box; the text S24 built against is unchanged.
+- 2026-12-03 S25: no rework - the change only ticks R40's box; the text S25 built against is unchanged.
+- 2026-12-03 S48: no rework - the change only ticks R38's box; the text S48 built against is unchanged.
+- 2026-12-03 S53: no rework - the change only ticks the R49-R51 boxes; the text S53 built against is unchanged.
+- 2026-12-03 S54: no rework - the change only ticks the R49-R51 boxes; the text S54 built against is unchanged.
+- 2026-12-03 S55: no rework - the change only ticks the R49-R51 boxes; the text S55 built against is unchanged.
+- 2026-12-03 S56: no rework - the change only ticks R49's box; the text S56 built against is unchanged.
+- 2026-12-03 S57: no rework - the change only ticks R52's box; the text S57 built against is unchanged.
+- 2026-12-03 S58: no rework - the change only ticks R58's box; the text S58 built against is unchanged.
