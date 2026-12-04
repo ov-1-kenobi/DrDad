@@ -7260,6 +7260,24 @@ Test-Case "source-stats gates citation integrity" {
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.7 source-stats finds an ingest_url page in docs/web without moving it" {
+  # ingest_url writes docs\web\<slug>.md; the ledger names docs\sources\. A captured, renamed-in-place page
+  # in docs\web\ must satisfy its ledger row, and an unnamed web page is one aggregated WARN, not a FAIL.
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs\web" | Out-Null
+    $script = Join-Path $kit "source-stats.ps1"
+    ("# Sources`n`n| id | tier | fetched | title | url |`n|---|---|---|---|---|`n" +
+     "| S001 | unknown | 2026-08-01 | A page | https://example.invalid/a |`n") | Set-Content "$p\docs\SOURCES.md" -Encoding UTF8
+    "captured" | Set-Content "$p\docs\web\S001-a-page.md" -Encoding UTF8
+    "captured" | Set-Content "$p\docs\web\example-invalid-b.md" -Encoding UTF8
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script -ProjectDir $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "a ledger row backed by a docs\web page failed:`n$out"
+    Assert ($out -notmatch 'S001 is in the ledger but') "the docs\web page was not found:`n$out"
+    Assert ($out -match '1 page\(s\) in docs\\web\\') "the unnamed web page was not reported once:`n$out"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "the security gate cannot DEADLOCK when the MCP server is down" {
   # The gate as shipped in 0.19.0 had one exit: run /design, which spawns security-agent. But every tool
   # security-agent has is an MCP tool, and `search_datasheets` was called ZERO times across nine graded

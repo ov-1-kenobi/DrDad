@@ -27,7 +27,8 @@ invocations. Batching means shallow searching, a blown context, and a return wit
    good sources, not ten mediocre ones - every one you keep is something a human has to assess.
 4. **`ingest_url` the ones worth keeping**, then record each one:
    - the fetched file belongs in `docs/sources/` named `S<nnn>-<slug>.md` (next free number - read
-     `docs/SOURCES.md` to find it; never reuse an id)
+     `docs/SOURCES.md` to find it; never reuse an id). `ingest_url` itself writes `docs/web/<slug>.md`;
+     `source-stats` finds an `S<nnn>-*` file in either folder, so if you cannot move it, rename it in place
    - add its row to the `docs/SOURCES.md` table:
      `| S<nnn> | unknown | <fetched YYYY-MM-DD> | <title> | <url> | <published YYYY-MM-DD> |`
      `fetched` is today; `published` is the LAST column and is the page's own publication or last-updated

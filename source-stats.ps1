@@ -101,6 +101,23 @@ if (Test-Path $sourcesDir) {
     }
   }
 }
+# T46.7: ingest_url writes its raw fetch to docs\web\<slug>.md (Rag.cs WebDir). docs\sources\ stays the name
+# the ledger, the agents and DESIGN use, so a page named S<nnn>-* is found in EITHER folder - nothing has to
+# be moved by hand. Pages in docs\web\ with no S<nnn>- name are not ledgered captures: one aggregated WARN.
+$webDir = Join-Path $docs "web"
+$webUnnamed = 0
+if (Test-Path $webDir) {
+  foreach ($f in (Get-ChildItem $webDir -File -Recurse)) {
+    $m = [regex]::Match($f.Name, '^(S\d+)-')
+    if ($m.Success) {
+      if (-not $files.ContainsKey($m.Groups[1].Value)) { $files[$m.Groups[1].Value] = @() }
+      $files[$m.Groups[1].Value] += $f.Name
+    } else { $webUnnamed++ }
+  }
+}
+if ($webUnnamed -gt 0) {
+  $warns.Add("$webUnnamed page(s) in docs\web\ (written by ingest_url) are not named S<nnn>-<slug> so they are not in the ledger - rename the ones you keep in place and add a row")
+}
 
 # --- citations in the design docs -----------------------------------------------------------------
 $cited = @{}
