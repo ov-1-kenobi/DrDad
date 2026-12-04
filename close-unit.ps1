@@ -1062,7 +1062,13 @@ if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s
     $all = Get-Content $tasksFile -Encoding UTF8 |
            Where-Object { $_ -match '^###\s*\[[ x]\]' -and $_ -match ('\(Story\s+' + [regex]::Escape($parentStory) + '\)') }
     $done = @($all | Where-Object { $_ -match '^###\s*\[x\]' }).Count
-    if ($all.Count -gt 0 -and $done -eq $all.Count) { Set-StoryDone $parentStory; $storyClosed = $parentStory }
+    if ($all.Count -gt 0 -and $done -eq $all.Count) {
+      Set-StoryDone $parentStory; $storyClosed = $parentStory
+      # T46.8: the allow line of a task close that turned its story DONE names the story. Decided here, before
+      # the allow line is logged (ahead of git add -A, so it still lands in this close's own commit). The
+      # shrink-accepted variant keeps its shape; a story-level close (no task map branch below) is not a roll-up.
+      if ($script:storyFlipped -eq $parentStory -and -not ($script:shrinkAccepted -and $reasonText)) { $allowText = "clean close: $Id (story $parentStory -> DONE)" }
+    }
     else { Add-BookNote "story $parentStory : $done/$($all.Count) tasks done - not rolling up yet" "" }      # a count that includes the tick: dropped with it
   }
 }

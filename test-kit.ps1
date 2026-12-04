@@ -10692,6 +10692,34 @@ Test-Case "T9.3 (b): clean close logs allow INTO its own commit; ratchet logs on
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.8: the allow line of a roll-up close names its story; a non-roll-up allow line is unchanged" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $cu = Join-Path $kit "close-unit.ps1"
+  $sb = New-Sandbox
+  try {
+    $p = New-CuGateFixture $sb
+    # the roll-up runs the Test: command and refuses a run that reports no count: give it one, committed first
+    "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 2``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & git -C $p add -A 2>&1 | Out-Null; & git -C $p -c user.name=t -c user.email=t@t commit -q -m claude 2>&1 | Out-Null
+    $ErrorActionPreference = $prev
+    foreach ($t in @("T1.1","T1.2")) {
+      $x = Invoke-Cu $cu $p @("-Id",$t,"-Title","t")
+      Assert ($x.Code -eq 0) "$t close exit $($x.Code):`n$($x.Out)"
+    }
+    $rows = @(Get-GL $p "close-unit-refusal" | Where-Object { $_.decision -eq "allow" })
+    Assert ($rows.Count -eq 2) "setup: expected 2 allow lines, got $($rows.Count)"
+    Assert ($rows[0].reason -ceq "clean close: T1.1" -and $rows[1].reason -ceq "clean close: T1.2") "non-roll-up allow lines changed: '$($rows[0].reason)' / '$($rows[1].reason)'"
+    $x = Invoke-Cu $cu $p @("-Id","T1.3","-Title","t")
+    Assert ($x.Code -eq 0) "roll-up close exit $($x.Code):`n$($x.Out)"
+    $rows = @(Get-GL $p "close-unit-refusal" | Where-Object { $_.decision -eq "allow" })
+    Assert ($rows.Count -eq 3) "roll-up logged $($rows.Count) allow lines, expected 3 in all"
+    Assert ($rows[2].reason -ceq "clean close: T1.3 (story S1 -> DONE)") "roll-up allow line is '$($rows[2].reason)'"
+    $show = (& git -C $p show --stat --format=%s HEAD 2>&1 | Out-String)
+    Assert ($show -match 'gates-log\.jsonl') "the roll-up allow line did not land in the close's own commit:`n$show"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "T9.3: gate-log failure never changes ratchet/close-unit exit codes (helper missing; grades is a file)" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   # helper missing: run a COPY of the kit scripts without dad-gates-log.ps1

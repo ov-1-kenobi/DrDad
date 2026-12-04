@@ -921,7 +921,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** none
 - **Refs:** review issue 17 ("fix the path"); `PROPOSALS.md` section 17.
 
-### [ ] T46.8 - gate log: the allow line of a roll-up names the story it closed   (Story S46)
+### [x] T46.8 - gate log: the allow line of a roll-up names the story it closed   (Story S46)
 - **Goal:** the log shows when a story rolled up, not only which task closed.
 - **Touches:** `close-unit.ps1` (the allow text), `dad-run-summary.ps1` if it parses that text, the tests that pin `clean close: <id>`.
 - **Do:** when a task close rolls its story up, log `clean close: T73.8 (story S73 -> DONE)`. A reviewer read "story S73 not closed: tests failed" as S73's last entry because the passing roll-up 51 minutes later was logged under the task id only.
