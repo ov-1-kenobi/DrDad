@@ -4,6 +4,9 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Added - the grader's evidence file lists each task commit's `git show --stat` (T46.31)
+`grades/<story>_EVIDENCE.md` gains a `## Task commits` section after its existing lines: per task, `<sha7> <subject>` and the files changed (40 lines at most, then `... and N more files`), or `<task id>: no commit found`; grade-agent cites it instead of asking a human to run `git show`.
+
 ### Changed - `dad grade-trends` keys a recurring suggestion on its own first sentence (T46.30)
 A suggestion now counts toward a theme only when the theme keyword is in its first sentence (first 160 characters at most, lower-cased, backticks and `file:line` citations stripped), once per card, under the single theme with the earliest hit; the example shown is the body that matched. On this repo the RECURRING SUGGESTIONS list went from 12 entries (`[dev] tests / coverage` on 48 cards) to 9 (23 cards). Output shape read by close-unit is unchanged.
 

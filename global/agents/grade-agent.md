@@ -46,6 +46,7 @@ else. If it exists:
   has open findings: the grade may be B or lower, never higher, however clean the code reads today. Say in
   the Delta column why (for example "capped at B: 2 closes blocked for failing tests").
 - Use the listed blocks and findings as leads: read the code they point at.
+- Its `## Task commits` section lists each task commit with its `git show --stat`; cite it for what a commit touched and never hand a `git show` to the human.
 If the file does not exist (a story closed by an older kit), say "no close evidence file" in the Assessment
 and do not claim the tests passed - you did not see them run.
 Grade on these axes, then a single overall grade (letter A-F):

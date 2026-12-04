@@ -13326,6 +13326,37 @@ Test-Case "0.61.0 #5: a roll-up writes machine-made close evidence; the grade ca
   Assert ($ga -match 'THE CLOSE EVIDENCE COMES FIRST' -and $ga -match 'grade cap: B') "grade-agent is not told to read and quote the close evidence"
 }
 
+Test-Case "T46.31: the roll-up evidence file lists each task commit with its git show --stat, says 'no commit found' for a task without one, and keeps its Evidence line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    # Give the T1.1 commit a non-ASCII subject (built at runtime; this file stays ASCII) so the sanitising is reachable.
+    $subjFile = Join-Path $sb "subj.txt"; $subjText = "T1.1: caf" + [char]0x00E9
+    [System.IO.File]::WriteAllText($subjFile, $subjText + "`n", (New-Object System.Text.UTF8Encoding($false)))
+    git -C $p commit --amend --allow-empty -q --no-verify -F $subjFile 2>&1 | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "could not amend the T1.1 commit subject"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "roll-up:`n$($x.Out)"
+    $ev = [System.IO.File]::ReadAllText("$p\grades\S1_EVIDENCE.md")
+    $lines = @($ev -split "`n")
+    $i = [array]::IndexOf($lines, '## Task commits')
+    Assert ($i -gt 0) "no '## Task commits' section:`n$ev"
+    $sec = @($lines | Select-Object -Skip $i)
+    $ei = @($lines | Where-Object { $_ -match '^Evidence \(close-unit' }).Count
+    Assert ($ei -eq 1 -and $ev.IndexOf('## Task commits') -gt $ev.IndexOf('Evidence (close-unit')) "the Evidence line is missing or the section does not come after it"
+    $bad = @([System.IO.File]::ReadAllBytes("$p\grades\S1_EVIDENCE.md") | Where-Object { $_ -gt 0x7F }).Count
+    Assert ($bad -eq 0) "the evidence file has $bad byte(s) above 0x7F (the non-ASCII commit subject was not sanitised)"
+    $c = @($sec | Where-Object { $_ -match '^[0-9a-f]{7} T1\.1: caf\?+$' })
+    Assert ($c.Count -eq 1) "T1.1 commit line missing:`n$($sec -join "`n")"
+    Assert (($sec -join "`n") -match '(?m)^ {4,}\S.*\|\s+\d+') "no indented git show --stat file line under the commit:`n$($sec -join "`n")"
+    Assert (($sec -join "`n") -match '(?m)^T1\.2: no commit found$') "a task with no commit yet is not reported as 'no commit found':`n$($sec -join "`n")"
+    Assert (@($sec | Where-Object { $_ -match '^[0-9a-f]{7} T1\.1: caf\?+$' }).Count -eq 1) "the sanitised T1.1 subject line is missing:`n$($sec -join "`n")"
+  } finally { Remove-Sandbox $sb }
+  $ga = [System.IO.File]::ReadAllText((Join-Path $kit "global\agents\grade-agent.md"))
+  Assert ($ga -match '## Task commits') "grade-agent is not told about the Task commits section"
+}
+
 # T46.22: a close that ends INCOMPLETE for a reason found BEFORE the commit used to commit anyway, and only
 # then print the FAIL and exit 1. Found on a fixture: `close-unit -Id S1 -RequireGrade` with a card that does
 # not quote the evidence left the commit "S1: S1 polish" - which step 0b takes as proof the story was closed.

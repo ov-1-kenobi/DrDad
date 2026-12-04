@@ -322,6 +322,32 @@ function Write-StoryEvidence([string]$storyId, [string]$testLine) {
            "cannot be graded above B whatever the code looks like now. `"none`" means no cap.", "")
   if ($testBlocks.Count) { $out += "## Closes blocked for failing tests"; $out += @($testBlocks | Select-Object -First 20 | ForEach-Object { "- $_" }); $out += "" }
   if ($found.Count) { $out += "## Open findings naming this story"; $out += @($found | Select-Object -First 20 | ForEach-Object { "- $_" }); $out += "" }
+  # What each task commit touched, so the grader (no shell) need not ask a human for `git show --stat`.
+  # Best effort: a failure here costs this section, never the close.
+  try {
+    $tc = @("## Task commits", "")
+    $subjects = @()
+    $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try {
+      if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $proj ".git"))) {
+        $subjects = @(& git -C $proj log --format='%h %s' 2>$null)
+      }
+    } finally { $ErrorActionPreference = $prevEap }
+    foreach ($tid in @($ids | Select-Object -Skip 1)) {
+      $hit = @($subjects | Where-Object { $_ -match '^(\S+) (.*)$' -and ($Matches[2] -ceq $tid -or $Matches[2].StartsWith("$($tid):")) })
+      if ($hit.Count -eq 0) { $tc += "$($tid): no commit found"; continue }
+      foreach ($h in $hit) {
+        $sha = ($h -split ' ', 2)[0]
+        $tc += ([regex]::Replace($h, '[^\x20-\x7E]', '?'))
+        $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        try { $stat = @(& git -C $proj show --stat --format= $sha 2>$null | Where-Object { $_ -and $_.Trim() }) } finally { $ErrorActionPreference = $prevEap }
+        $files = @($stat | Where-Object { $_ -notmatch '^\s*\d+ files? changed' })
+        foreach ($sl in @($files | Select-Object -First 40)) { $tc += "    " + [regex]::Replace($sl, '[^\x20-\x7E]', '?') }
+        if ($files.Count -gt 40) { $tc += "    ... and $($files.Count - 40) more files" }
+      }
+    }
+    $out += $tc
+  } catch { }
   $evPath = Join-Path $proj "grades\$($storyId)_EVIDENCE.md"
   $gd = Split-Path $evPath -Parent
   if (-not (Test-Path $gd)) { New-Item -ItemType Directory -Path $gd -Force | Out-Null }
