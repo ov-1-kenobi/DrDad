@@ -7019,6 +7019,50 @@ Test-Case "doc-stats flags a hand-ticked task committed WITHOUT close-unit (doc-
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.24: the doc-only-tick check reads the task HEADING - a planning commit with [x] and the id in prose is not a tick, a heading added ticked still is" {
+  # Seen at the S35 roll-up: the sharding commit ADDED '### [ ] T35.2' and, in a Build order note, a prose line
+  # holding '[x]' and later 'T35.2'; the old pattern (any added line with [x] then the id) flagged it for good.
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    "# Task map`n`n## Tasks`n" | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+    "# Stories`n`n### Story S1: One   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+    "# Project: t`n`n## Build / test`n- Build: ``exit 0``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+
+    # (a) a doc-only PLANNING commit: the heading is [ ], a prose line holds [x] and the id
+    $plan = (Get-Content "$p\docs\TASKS.md" -Raw) + "`n### [ ] T1.2 - planned   (Story S1)`n- **Goal:** w`n" +
+            "- Build order: the finished chain (T1.1 is [x]). Both tasks edit only a file (T1.2 also another).`n"
+    $plan | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+    git add docs\TASKS.md
+    git -c user.name=t -c user.email=t@t commit -q -m "taskmap: shard S1 into T1.1-T1.2"
+    $ErrorActionPreference = $prev; Pop-Location
+
+    $cu = Join-Path $kit "close-unit.ps1"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $cu -Id T1.2 -Title "planned" -ProjectDir $p -NoReindex | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "close-unit failed to close T1.2"
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $out1 = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String
+    Assert ($out1 -notmatch 'DOC-ONLY') "a commit that only PLANNED T1.2 (prose line with [x] and the id) was reported as a doc-only tick: $out1"
+
+    # (b) a doc-only commit that adds the heading already ticked, with a non-close-unit subject, is still reported
+    $t = (Get-Content "$p\docs\TASKS.md" -Raw) + "`n### [x] T1.3 - sneaked   (Story S1)`n- **Goal:** x`n"
+    $t | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git add docs\TASKS.md
+    git -c user.name=t -c user.email=t@t commit -q -m "Mark T1.3 complete"
+    $ErrorActionPreference = $prev; Pop-Location
+    $out2 = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String
+    Assert ($out2 -match 'DOC-ONLY.*T1\.3 \(commit') "a heading added ticked by a doc-only commit was not reported: $out2"
+    Assert ($out2 -notmatch 'T1\.2 \(commit') "the planning commit's T1.2 was named: $out2"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "doc-stats flags project-root JUNK and a nav-less layout" {
   # Measured, cms3: the root was littered with ELEVEN ad-hoc SUMMARY/COMPLETE/IMPLEMENTATION files (which
   # CLAUDE.md forbids), FOUR path-mangled directories (a Windows path passed to bash, backslashes eaten, so

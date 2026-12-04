@@ -1114,8 +1114,8 @@ if ($Findings) {
   # does NOT match that shape is a CANDIDATE - but mentioning the id is not enough by itself: this kit's own
   # history false-positived on it TWICE. (1) scribe-agent/taskmap-agent SHARDING new work ("TASKS: shard S5
   # into T5.1...") is also a doc-only commit naming the id, but it ADDS T5.1 as `[ ]`, it never ticks it - so
-  # the candidate's own DIFF must show the id's line being ADDED already ticked (`+### [x] <id>` or
-  # `+...<id>...Status: DONE`); a sharding commit's added line is `[ ]`/no DONE marker and is now excluded.
+  # the candidate's own DIFF must show the task's HEADING line being ADDED already ticked (`+### [x] <id>`,
+  # T46.24: no other line counts); a sharding commit's heading is `[ ]` and is excluded.
   # (2) STORY ids specifically: close-unit's OWN roll-up commit (e.g. stamping `closed:close-unit` onto an
   # already-DONE story from before the stamp existed) is shaped around the TASK it closed ("T1.2: ..."), never
   # the story id - so the shape-exclusion above never matches for the story, and the diff legitimately DOES
@@ -1148,8 +1148,9 @@ if ($Findings) {
         if ($candidateIds.Count -eq 0) { continue }
         $diff = (git show --unified=0 --format= $fullSha -- docs/TASKS.md docs/STORIES.md 2>$null | Out-String)
         foreach ($id in $candidateIds) {
-          # the task heading is `### [x] <id> - ...` (checkbox BEFORE the id), a Status marker comes AFTER it
-          $tickPattern = '(?m)^\+.*(\[x\].*\b' + [regex]::Escape($id) + '\b|\b' + [regex]::Escape($id) + '\b.*Status:\s*DONE\b)'
+          # T46.24: only the line that IS the task heading being added ticked (`+### [x] <id> - ...`) counts; a
+          # prose line holding [x] and the id (a Build order note in a sharding commit) is not a tick
+          $tickPattern = '(?m)^\+###\s*\[x\]\s*' + [regex]::Escape($id) + '\b'
           if ($diff -match $tickPattern) { [void]$handCommitted.Add("$id (commit $sha`: '$subject')") }
         }
       }
