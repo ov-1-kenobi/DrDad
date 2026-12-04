@@ -14,6 +14,9 @@ Security review: REQUIRED
 
 ## Experience vision
 <what the experience is, the feel, the audience, the core interaction or loop - NOT the tech>
+<!-- The vision is the yardstick for SCOPE. Every epic below names the vision clause it serves ("Serves:").
+     An epic that serves no clause is not added quietly: either the human AMENDS the vision here, as a dated
+     line ("- Amended YYYY-MM-DD (human): <new clause> - <why>"), or the epic goes to "## Deferred". -->
 
 ## Requirements
 <!-- What the experience must deliver + constraints (platforms, input, performance feel). Stack-agnostic.
@@ -25,6 +28,13 @@ Security review: REQUIRED
      trace to an epic by tag, e.g. "(Epic E1)". /stories expands epics into stories. -->
 ### E1: <epic title>
 - Scope: <one or two lines>
+- Serves: "<the exact words of the vision clause this epic serves, in double quotes>"
+
+## Deferred (outside the Goal - recorded, not built)
+<!-- Ideas and epics that do not serve the vision as written. Parking them here is a decision, and it is
+     cheaper than an experience that grows one reasonable-sounding epic at a time. To build one, amend the
+     vision first (a dated human line under "## Experience vision") and move it up into "## Epics". -->
+- <idea or epic> - <why it is outside the vision> (YYYY-MM-DD)
 
 ## Contracts (pin BEFORE locking - the architect-agent writes these)
 <!-- The load-bearing decisions: data/state formats, core mechanic semantics (damage formulas, save-file

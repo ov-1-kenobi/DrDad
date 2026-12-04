@@ -13101,6 +13101,44 @@ Test-Case "0.61.0 #8: every epic names the Goal clause it serves; doc-stats flag
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.14: the experience template (TEDD.md) carries Serves and Deferred, and the 0.61.0 #8 Goal check runs against a TEDD design" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $tmpl = [System.IO.File]::ReadAllText((Join-Path $kit "templates\_common\docs\TEDD.md"))
+    Assert ($tmpl -match '(?m)^- Serves: "<' -and $tmpl -match '(?m)^## Deferred \(outside the Goal') "the TEDD template lacks the Serves line or the Deferred section"
+    # a fresh experience scaffold (placeholder epic) is not flagged
+    $np = Join-Path $sb "exp"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") experience $np | Out-Null
+    Assert (Test-Path (Join-Path $np "docs\TEDD.md")) "no TEDD.md in the scaffold"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $np -Findings 2>&1 | Out-String)
+    Assert ($o -notmatch "Serves") "a fresh experience scaffold was flagged:`n$o"
+    # the same checks as 0.61.0 #8, on a TEDD design whose yardstick is '## Experience vision'
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $head = "# TEDD`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Experience vision`nA fast arcade shooter about a lighthouse keeper, played with one hand.`n- Amended 2026-11-01 (human): co-op on one couch - asked for by the owner`n`n"
+    function FindT([string]$epics) {
+      [System.IO.File]::WriteAllText("$p\docs\TEDD.md", ($head + $epics), (New-Object System.Text.UTF8Encoding($false)))
+      return (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String)
+    }
+    $o = FindT "## Epics`n### E1: Shooting`n- Scope: x`n### E2: Menu`n- Scope: y`n"
+    Assert ($o -notmatch "Serves") "an older TEDD with no Serves lines was flagged:`n$o"
+    $o = FindT ("## Epics`n### E1: Shooting`n- Scope: x`n- Serves: `"fast arcade shooter about a lighthouse keeper`"`n" +
+                "### E2: Couch`n- Serves: `"co-op on one couch`"`n" +
+                "### E3: Menu`n- Scope: y`n" +
+                "### E4: Mod kit`n- Serves: `"self-maintaining apps for everyone`"`n" +
+                "### E5: Leaderboards`n- Serves: the arcade goal`n`n## Deferred (outside the Goal - recorded, not built)`n- VR mode - not in the brief (2026-11-01)`n")
+    Assert ($o -notmatch 'epic E1 ' -and $o -notmatch 'epic E2 ') "an epic that quotes the vision (or its dated amendment) was flagged:`n$o"
+    Assert ($o -match "\[design\] epic E3 has no 'Serves:' line") "a TEDD epic with no Serves line was not flagged:`n$o"
+    Assert ($o -match '\[design\] epic E4 says it serves "self-maintaining apps for everyone" but those words are NOT') "a clause that is not in the vision was not flagged:`n$o"
+    Assert ($o -match "\[design\] epic E5 'Serves:' does not QUOTE") "an unquoted Serves was not flagged in a TEDD:`n$o"
+    Assert ($o -notmatch "NO '## Goal' section") "a TEDD with an Experience vision was told it has no Goal:`n$o"
+    # BOTH headings (vision first, Goal second): '## Goal' wins, so an epic quoting a Goal clause is not flagged
+    $head = "# TEDD`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Experience vision`nA fast arcade shooter about a lighthouse keeper.`n`n## Goal`nShip a tiny cabinet game that runs offline on old hardware.`n`n"
+    $o = FindT "## Epics`n### E1: Offline`n- Scope: x`n- Serves: `"runs offline on old hardware`"`n"
+    Assert ($o -notmatch "Serves") "with both '## Experience vision' and '## Goal', a clause quoted from the Goal was checked against the vision:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "0.61.0 #9: a story does not roll up without an [e2e] task (where the rule is on); exempt and old projects are untouched; upgrade exempts stories under way" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox

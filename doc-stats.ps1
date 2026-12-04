@@ -502,6 +502,7 @@ if ($Findings) {
   if ($designRaw) {
     $epicSec = [regex]::Match($designRaw, '(?ms)^##\s*Epics\b.*?(?=^##\s|\z)')
     $goalSec = [regex]::Match($designRaw, '(?ms)^##\s*Goal\b.*?(?=^##\s|\z)')
+    if (-not $goalSec.Success) { $goalSec = [regex]::Match($designRaw, '(?ms)^##\s*Experience vision\b.*?(?=^##\s|\z)') }   # TEDD: '## Goal' wins when both exist
     $adopted = ($designRaw -match '(?m)^##\s*Deferred\b') -or ($epicSec.Success -and $epicSec.Value -match '(?m)^\s*-\s*Serves:')
     if ($epicSec.Success -and $adopted) {
       # The Goal's own HTML comments (the template's guidance) are not the Goal: a quote must match the prose.
