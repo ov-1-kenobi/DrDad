@@ -998,3 +998,6 @@
 {"v":1,"ts":"2026-12-03T23:35:53.791Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.4","session":""}
 {"v":1,"ts":"2026-12-03T23:46:37.555Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 768, stories 68, tasks 261)","session":""}
 {"v":1,"ts":"2026-12-03T23:46:38.751Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.5","session":""}
+{"v":1,"ts":"2026-12-03T23:56:15.240Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T63.6 not closed: feel gate - a [feel] task closes only on the owner\u0027s console sign-off (-FeelReviewed -FeelNote)","session":""}
+{"v":1,"ts":"2026-12-04T00:00:50.724Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 772, stories 68, tasks 261)","session":""}
+{"v":1,"ts":"2026-12-04T00:00:52.111Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.6","session":""}

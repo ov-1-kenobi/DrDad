@@ -69,8 +69,9 @@ Rules:
   contract carries the line `- Feel pinned by the owner <YYYY-MM-DD>: <what was asked>`, and you write
   that line ONLY with the owner's own words after the colon - never a paraphrase, and never on your own
   judgement. `dad doc-stats -Findings` reports `[feel]` for a contract that pins such a parameter - a
-  keyframes rule, an easing function with its arguments, an animation or transition with a duration, an
-  offset or drift variable set by a formula - without that line. Measured: one run pinned "replace the
+  keyframes rule, an easing function (the bezier curve with its first argument, or the stepping function
+  with its count and a second argument), an animation or transition declaration with a duration written
+  as CSS writes it, an offset along x or y or a drift variable set by a formula - without that line. Measured: one run pinned "replace the
   oldest slot every 6 s" and an exact drift formula as a contract, and once feel was a contract
   everything downstream built to it.
 - **Never contradict the design doc.** Before pinning, check the doc for an existing statement about the

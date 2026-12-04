@@ -840,9 +840,13 @@ if ($Findings) {
   # A contract pins what must HOLD - behaviour and invariants. Once a keyframes rule, an easing function, a timed
   # transition or a drift formula is a contract, everything downstream builds to it and the feel is no longer tunable.
   # So: every contract of the design's '## Contracts' section ('### C<n>:' or '#### C<n><letter>:') is read line by
-  # line, fenced code blocks INCLUDED, against C9's four shapes. One finding per contract - its FIRST matching line,
-  # top to bottom. Each id owns only ITS OWN lines: a '### C<n>' down to its first '#### ' sub-contract, each
-  # sub-contract its own. A contract carrying the owner's dated line is skipped and listed as (info), which is not a
+  # line, fenced code blocks INCLUDED, against C9's four shapes (the first three case-sensitive, and tightened so a
+  # prose timing, a bare 'offset' or steps() with one number is no shape). One finding per contract - its FIRST
+  # matching line, top to bottom. Each id owns only ITS OWN lines: a '### C<n>' down to its first '#### ' sub-contract,
+  # each sub-contract its own - and a '###'/'####' heading that begins 'C<id> ' (as '#### C2 worked example - ...'
+  # does) gives the lines under it to the contract with THAT id, wherever in the section it stands (the heading line
+  # itself is no own line); the lines under any other heading belong to nobody. A contract carrying the owner's dated
+  # line OUTSIDE a fence (a bullet quoted in a fence pins nothing) is skipped and listed as (info), which is not a
   # finding ($feelInfo is printed with the findings and never added to $f). A fenced line never STARTS or ENDS a
   # contract or the section (the kit's own design quotes contract headings inside fences), and the fence rule is
   # change-lib.ps1's Get-ChangeFenceMask - there is no second copy of it here. A finding like [style] and [ux]: it
@@ -851,13 +855,13 @@ if ($Findings) {
   try {
     if ($designPath -and (Test-Path -LiteralPath $designPath -PathType Leaf)) {
       # C9's list, copied character for character, each applied to ONE line with [regex]::Match and no extra options
-      # (the first two are case-sensitive, the last two carry their own (?i)). A fifth shape is a change to the
+      # (the first THREE are case-sensitive, the fourth carries its own (?i)). A fifth shape is a change to the
       # contract, not a tweak here.
       $feelShapes = @(
         '@keyframes\s+[\w-]+\s*\{',
-        '(cubic-bezier|steps)\(\s*[\d.]',
-        '(?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b',
-        '(?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]'
+        '(cubic-bezier\(\s*[\d.]|steps\(\s*\d+\s*,)',
+        '\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d(ms|s)\b',
+        '(?i)\b(dx|dy|offset[xy]|drift)\s*=\s*[^=\n]*[%*/]'
       )
       $feelOwnerRx = '(?m)^\s*[-*+]\s*Feel pinned by the owner (\d{4}-\d{2}-\d{2}):\s*\S'
       $feelLines = @([System.IO.File]::ReadAllLines($designPath))
@@ -877,6 +881,22 @@ if ($Findings) {
       if ($feelStart -ge 0) {
         # THE CONTRACTS: each with the 0-based indexes of its OWN lines (its heading line is the first of them).
         $feelContracts = New-Object System.Collections.Generic.List[object]
+        $feelById = @{}   # id -> contract object; an id that stands twice keeps its FIRST heading
+        # walk A: find the contracts
+        for ($fi = $feelStart + 1; $fi -lt $feelEnd; $fi++) {
+          if ($feelFenced[$fi]) { continue }
+          $feelLine = [string]$feelLines[$fi]
+          $feelHead = [regex]::Match($feelLine, '^### (C\d+):')
+          if (-not $feelHead.Success) { $feelHead = [regex]::Match($feelLine, '^#### (C\d+[a-z]):') }
+          if ($feelHead.Success -and -not $feelById.ContainsKey($feelHead.Groups[1].Value)) {
+            $feelNew = [pscustomobject]@{ Id = $feelHead.Groups[1].Value; Rows = (New-Object System.Collections.Generic.List[int]) }
+            [void]$feelContracts.Add($feelNew)
+            $feelById[$feelNew.Id] = $feelNew
+          }
+        }
+        # walk B: assign the rows. A contract heading starts its contract (its heading line is its first row); a
+        # '###'/'####' heading that begins with the id of a contract of the section and a space gives the lines under
+        # it to THAT contract (the heading line itself is no own row); any other heading gives them to nobody.
         $feelCur = $null
         for ($fi = $feelStart + 1; $fi -lt $feelEnd; $fi++) {
           $feelLine = [string]$feelLines[$fi]
@@ -884,18 +904,28 @@ if ($Findings) {
             $feelHead = [regex]::Match($feelLine, '^### (C\d+):')
             if (-not $feelHead.Success) { $feelHead = [regex]::Match($feelLine, '^#### (C\d+[a-z]):') }
             if ($feelHead.Success) {
-              $feelCur = [pscustomobject]@{ Id = $feelHead.Groups[1].Value; Rows = (New-Object System.Collections.Generic.List[int]) }
-              [void]$feelContracts.Add($feelCur)
-            } elseif ([regex]::IsMatch($feelLine, '^#{1,4} ')) {
-              $feelCur = $null   # a heading that is not a contract heading: the lines under it belong to no contract
+              $feelCur = $feelById[$feelHead.Groups[1].Value]   # a repeated id maps to the contract of its FIRST heading
+              $feelCur.Rows.Add($fi)
+              continue
+            }
+            $feelWork = [regex]::Match($feelLine, '^#{3,4} (C\d+[a-z]?) ')
+            if ($feelWork.Success -and $feelById.ContainsKey($feelWork.Groups[1].Value)) {
+              $feelCur = $feelById[$feelWork.Groups[1].Value]
+              continue
+            }
+            if ([regex]::IsMatch($feelLine, '^#{1,4} ')) {
+              $feelCur = $null   # any other heading: the lines under it belong to no contract
+              continue
             }
           }
           if ($null -ne $feelCur) { $feelCur.Rows.Add($fi) }
         }
+        foreach ($feelC in $feelContracts) { $feelC.Rows.Sort() }   # "the FIRST matching line, top to bottom"
         foreach ($feelC in $feelContracts) {
           # THE OWNER'S LINE: one of the contract's own lines, with a date and with text after the colon.
           $feelPinned = ""
           foreach ($fi in $feelC.Rows) {
+            if ($feelFenced[$fi]) { continue }   # a bullet quoted inside a fence pins nothing (C9)
             $feelOwner = [regex]::Match([string]$feelLines[$fi], $feelOwnerRx)
             if ($feelOwner.Success) { $feelPinned = $feelOwner.Groups[1].Value; break }
           }

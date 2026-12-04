@@ -19468,7 +19468,7 @@ $script:feelRows = @(
   @{ Id = 'C2'; Line = 'cubic-bezier(0.2, 0.8, 0.2, 1)';   Match = 'cubic-bezier(0' },
   @{ Id = 'C3'; Line = 'transition: transform 600ms ease'; Match = 'transition: transform 600ms' },
   @{ Id = 'C5'; Line = 'dx = ((i*7)%5 - 2)*6';             Match = 'dx = ((i*7)%5 - 2)*' },
-  @{ Id = 'C8'; Line = 'steps(4, end)';                    Match = 'steps(4' }
+  @{ Id = 'C8'; Line = 'steps(4, end)';                    Match = 'steps(4,' }
 )
 function Get-FeelFiveContracts([string[]]$c1Extra = @(), [string[]]$c5Extra = @()) {
   $l = @('### C1: the photo wall', '- **Decision:** every stored photo is shown.') + @($c1Extra) + @('@keyframes drift {', '')
@@ -19515,9 +19515,9 @@ Test-Case "S62 AC2: a contract that only NAMES keyframes, easing, drift, offset,
       '- sway 12 px over 24 s',
       '```',
       '@keyframes\s+[\w-]+\s*\{',
-      '(cubic-bezier|steps)\(\s*[\d.]',
-      '(?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b',
-      '(?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]',
+      '(cubic-bezier\(\s*[\d.]|steps\(\s*\d+\s*,)',
+      '\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d(ms|s)\b',
+      '(?i)\b(dx|dy|offset[xy]|drift)\s*=\s*[^=\n]*[%*/]',
       '```'
     )
     # C9's first two shapes carry no (?i): an upper-case at-rule or easing function is not the shape
@@ -19539,12 +19539,12 @@ Test-Case "S62 AC3: the four lines in a requirement, in ## Components and under 
     $four = @('@keyframes drift {', 'cubic-bezier(0.2, 0.8, 0.2, 1)', 'transition: transform 600ms ease', 'dx = ((i*7)%5 - 2)*6')
     $indented = @($four | ForEach-Object { '  ' + $_ })
     # (i) a requirement's continuation lines, (ii) the ## Components section, (iii) under '### Notes on contracts',
-    # (iv) under a '#### ' heading INSIDE a contract that is no contract heading - it ends the contract's own lines
-    # (the kit's design has such headings: '#### C2 worked example - ...')
+    # (iv) under a '#### ' heading INSIDE a contract that is no contract heading and begins with no contract id - it ends
+    # the contract's own lines ('#### C2 worked example - ...' is NOT such a heading since C9 was amended: S63 feel-finding-edges (b))
     $p = Join-Path $sb "proj"
     $d1 = @('# Design', 'Status: DRAFT', '', '## Requirements', '- [ ] R1: **Wall.** Photos are shown.') + $indented
     $d1 += @('', '## Contracts', '### C1: the photo wall', '- **Decision:** every stored photo is shown.', '', '### Notes on contracts') + $four
-    $d1 += @('', '### C2: the easing', '- **Decision:** a photo slows before it stops.', '#### C2 worked example - the curve') + $four
+    $d1 += @('', '### C2: the easing', '- **Decision:** a photo slows before it stops.', '#### Notes on the curve') + $four
     $d1 += @('', '## Components', '- one') + $four
     Set-FeelDesign $p $d1
     $r = Invoke-FeelFindings $p
@@ -19574,7 +19574,7 @@ Test-Case "S62 AC3: the four lines in a requirement, in ## Components and under 
     )
     $r = Invoke-FeelFindings $p
     Assert ($r.Feel.Count -eq 1) "fenced headings: want ONE [feel] line, for C8, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
-    Assert-FeelRow $r 'C8' (Get-FeelLineNo $p 'steps(4, end)') 'steps(4' "AC3 headings quoted in a fence"
+    Assert-FeelRow $r 'C8' (Get-FeelLineNo $p 'steps(4, end)') 'steps(4,' "AC3 headings quoted in a fence"
   } finally { Remove-Sandbox $sb }
 }
 
@@ -19730,9 +19730,9 @@ Test-Case "S62 AC6: the [feel] contract finding blocks nothing - close-unit clos
 # copied out of it into a contract is a line the [feel] finding reports.
 $script:feelShapeTable = @(
   @{ Name = 'a keyframes at-rule with its name and opening brace';            Rx = '@keyframes\s+[\w-]+\s*\{' },
-  @{ Name = 'an easing function with its first argument';                     Rx = '(cubic-bezier|steps)\(\s*[\d.]' },
-  @{ Name = 'an animation or transition declaration that carries a duration'; Rx = '(?i)\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d\s*m?s\b' },
-  @{ Name = 'an offset or drift variable assigned an arithmetic expression';  Rx = '(?i)\b(dx|dy|offset[xy]?|drift)\s*=\s*[^=\n]*[%*/]' }
+  @{ Name = 'an easing function with its first argument';                     Rx = '(cubic-bezier\(\s*[\d.]|steps\(\s*\d+\s*,)' },
+  @{ Name = 'an animation or transition declaration that carries a duration'; Rx = '\b(animation|transition)(-[a-z-]+)?\s*:\s*[^;\n]*\d(ms|s)\b' },
+  @{ Name = 'an offset or drift variable assigned an arithmetic expression';  Rx = '(?i)\b(dx|dy|offset[xy]|drift)\s*=\s*[^=\n]*[%*/]' }
 )
 # qa on T62.2: the literal alone let the line lose its date, its bullet or its text and the case stayed green - and C9 reads
 # the owner's line as a BULLET with a DATE and text after the colon (S62 AC4: without one of the three it pins nothing).
@@ -19853,6 +19853,131 @@ Test-Case "S62 AC7: global\agents\architect-agent.md holds the five anchors of R
     $r = @(Get-ArchitectFeelProblems ($real + $nl + $row.Line))
     Assert (($r.Count -eq 1) -and ($r[0] -ceq $want)) ("seed (the line <" + $row.Line + ">): want exactly [" + $want + "], got [" + ($r -join ' | ') + "]")
   }
+}
+
+# ---------------------------------------------------------------- S63 change feel-finding-edges (T63.6): C9 finding 2 as amended
+# Helpers of S62 above (New-FeelDesignFixture, Set-FeelDesign, Invoke-FeelFindings, Get-FeelLineNo, Assert-FeelRow,
+# Get-FeelFiveContracts). Each design is written line by line, so the line numbers asserted are the case's own.
+Test-Case "S63 feel-finding-edges (a): the owner's line in a fence pins nothing - the contract is still reported and no (info) line is printed; the same bullet unfenced skips it" {
+  $sb = New-Sandbox
+  try {
+    $fence = '```'
+    $bullet = '- Feel pinned by the owner 2026-11-26: drift each photo by the formula I gave, do not retune it'
+    $c5 = $script:feelRows | Where-Object { $_.Id -eq 'C5' }
+    $p = New-FeelDesignFixture $sb @(Get-FeelFiveContracts -c5Extra @($fence, $bullet, $fence))
+    $r = Invoke-FeelFindings $p
+    $named = @($r.Feel | Where-Object { $_ -match '^\s*\[feel\] contract' })
+    Assert ($named.Count -eq 5 -and $r.Feel.Count -eq 5) "fenced bullet: want FIVE [feel] contract lines, got $($named.Count) of $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    Assert-FeelRow $r 'C5' (Get-FeelLineNo $p $c5.Line) $c5.Match "(a) the fenced bullet"
+    Assert ($r.Info.Count -eq 0) "fenced bullet: want NO (info) line, got: $($r.Info -join ' | ')"
+    # control: the bullet unfenced
+    $p = New-FeelDesignFixture $sb @(Get-FeelFiveContracts -c5Extra @($bullet))
+    $r2 = Invoke-FeelFindings $p
+    Assert ($r2.Feel.Count -eq 4) "control (unfenced bullet): want FOUR [feel] lines, got $($r2.Feel.Count): $($r2.Feel -join ' | ')"
+    Assert ($r2.Info.Count -eq 1 -and $r2.Info[0] -match 'C5') "control (unfenced bullet): want ONE (info) line for C5, got: $($r2.Info -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 feel-finding-edges (b): a worked-example heading '#### C<id> ...' gives the lines under it to that contract, wherever in the section it stands; its own text is no own line; a heading of an unknown id or of no id gives them to nobody" {
+  $sb = New-Sandbox
+  try {
+    $bez = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+    $c2 = @('### C2: the easing', '- **Decision:** a photo slows before it stops.')
+    $c3 = @('### C3: the swap', '- **Decision:** the oldest photo gives way to the newest.')
+    $worked = @('#### C2 worked example - the curve', $bez)
+    # after a later contract
+    $p = New-FeelDesignFixture $sb ($c2 + $c3 + $worked)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "after C3: want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    Assert-FeelRow $r 'C2' (Get-FeelLineNo $p $bez) 'cubic-bezier(0' "(b) the heading after C3"
+    Assert (@($r.Feel | Where-Object { $_ -match 'contract C3 ' }).Count -eq 0) "a line names C3: $($r.Feel -join ' | ')"
+    # before its contract
+    $p = New-FeelDesignFixture $sb ($worked + $c2 + $c3)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "before C2: want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')`n$($r.Out)"
+    Assert-FeelRow $r 'C2' (Get-FeelLineNo $p $bez) 'cubic-bezier(0' "(b) the heading before C2"
+    # the owner's bullet, unfenced, in C2: skipped with its worked-example lines
+    $bullet = '- Feel pinned by the owner 2026-11-26: the curve is the one I gave, do not retune it'
+    $p = New-FeelDesignFixture $sb ($c2 + @($bullet) + $c3 + $worked)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "pinned C2: want no [feel] line, got: $($r.Feel -join ' | ')"
+    Assert ($r.Info.Count -eq 1 -and $r.Info[0] -match 'C2') "pinned C2: want ONE (info) line for C2, got: $($r.Info -join ' | ')"
+    # an id the section does not hold, and a heading with no id: nobody's lines
+    foreach ($h in @('#### C9 worked example - the curve', '#### Notes - the curve')) {
+      $p = New-FeelDesignFixture $sb ($c2 + $c3 + @($h, $bez))
+      $r = Invoke-FeelFindings $p
+      Assert ($r.Feel.Count -eq 0) "heading <$h>: want no [feel] line, got: $($r.Feel -join ' | ')"
+    }
+    # a shape in the heading's own text, nothing under it: the heading line is no own line
+    $p = New-FeelDesignFixture $sb ($c2 + $c3 + @('#### C2 worked example - steps(4, end)'))
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "a shape in the worked-example heading's own text: want no [feel] line, got: $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 feel-finding-edges (c): three behavioural lines are not matched - a Transition bullet with a prose timing, a bare offset formula and steps() with one number - while their lower-case, suffixed and two-argument forms are" {
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelDesignFixture $sb @(
+      '### C1: the upload', '- **Decision:** a new upload shows.', '- **Transition:** a new upload fades in within 1 s', '',
+      '### C2: the paging', '- **Decision:** a page is a slice.', '- the page starts at offset = page * size', '',
+      '### C3: the counter', '- **Decision:** the counter counts.', '- the counter ticks with steps(4)'
+    )
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "the three behavioural lines gave a [feel] line: $($r.Feel -join ' | ')"
+    $controls = @(
+      @{ Line = 'transition: opacity 1s';     Match = 'transition: opacity 1s' },
+      @{ Line = 'offsetX = page * size';      Match = 'offsetX = page *' },
+      @{ Line = 'steps(4, end)';              Match = 'steps(4,' }
+    )
+    foreach ($c in $controls) {
+      $p = New-FeelDesignFixture $sb @('### C1: the upload', '- **Decision:** a new upload shows.', $c.Line)
+      $r = Invoke-FeelFindings $p
+      Assert ($r.Feel.Count -eq 1) "control <$($c.Line)>: want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')"
+      Assert-FeelRow $r 'C1' (Get-FeelLineNo $p $c.Line) $c.Match "(c) control $($c.Line)"
+    }
+    $p = New-FeelDesignFixture $sb @('### C1: the upload', '- **Decision:** a new upload shows.', 'Transition: opacity 1s')
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "control: the upper-case 'Transition: opacity 1s' gave a [feel] line: $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 feel-finding-edges (d): the pinned readings - the heading line is the first own row; the first shape of the list names a row; tildes open no fence; an unclosed fence masks to the end of the file; a shorter or texted fence line closes nothing" {
+  $sb = New-Sandbox
+  try {
+    # (i) a shape in a contract's title is reported, with the heading's line number
+    $h4 = '### C4: @keyframes drift { in the title'
+    $p = New-FeelDesignFixture $sb @($h4, '- **Decision:** the title names the rule.')
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "(i) want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')"
+    Assert-FeelRow $r 'C4' (Get-FeelLineNo $p $h4) '@keyframes drift {' "(d)(i) the heading row"
+    # (ii) one row two shapes match: the quoted text is the FIRST shape's match, never the whole row
+    $row = 'transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+    $p = New-FeelDesignFixture $sb @('### C2: the swap', '- **Decision:** the oldest photo gives way.', $row)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "(ii) want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')"
+    Assert-FeelRow $r 'C2' (Get-FeelLineNo $p $row) 'cubic-bezier(0' "(d)(ii) the first shape of the list"
+    Assert (-not $r.Feel[0].Contains($row)) "(ii) the whole row is quoted: $($r.Feel[0])"
+    # (iii) tildes open no fence: the heading after them is a real contract heading
+    $dx = 'dx = ((i*7)%5 - 2)*6'
+    $p = New-FeelDesignFixture $sb @('### C8: the cycle', '- **Decision:** reduced motion keeps every photo visible.', '~~~', '### C5: quoted in tildes', $dx, '~~~')
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "(iii) want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')"
+    Assert-FeelRow $r 'C5' (Get-FeelLineNo $p $dx) 'dx = ((i*7)%5 - 2)*' "(d)(iii) tildes open no fence"
+    # (iv) an unclosed fence runs to the end of the file: no heading after it starts or ends anything
+    $f3 = '```'
+    $p = Join-Path $sb "unclosed"
+    Set-FeelDesign $p @('# Design', 'Status: DRAFT', '', '## Contracts', '### C8: the cycle', '- **Decision:** reduced motion keeps every photo visible.', $f3, '### C5: quoted', '## Components', '@keyframes drift {')
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "(iv) want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')"
+    Assert-FeelRow $r 'C8' (Get-FeelLineNo $p '@keyframes drift {') '@keyframes drift {' "(d)(iv) an unclosed fence"
+    # (v) a four-backtick fence is closed by four or more, with nothing after them
+    $f4 = '````'
+    $p = New-FeelDesignFixture $sb @('### C8: the cycle', '- **Decision:** reduced motion keeps every photo visible.', $f4, $f3, '### C5: quoted', ($f3 + ' x'), $f4, $dx)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "(v) want ONE [feel] line, got $($r.Feel.Count): $($r.Feel -join ' | ')"
+    Assert-FeelRow $r 'C8' (Get-FeelLineNo $p $dx) 'dx = ((i*7)%5 - 2)*' "(d)(v) the fence closes only at four backticks and nothing else"
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- S63: the feel gate (DESIGN R55, contract C9)
