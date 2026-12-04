@@ -54,6 +54,16 @@ Do:
    (pure research, a docs-only story), say so and ask me - do not tag an arbitrary task.
    **A task only a HUMAN can do** (a live smoke test, a hardware check, a decision) is tagged `[human]` in
    its title, so the open human gates can be counted and listed.
+2c. **Tag an experiential task `[feel]`.** A task is tagged `[feel]` when its acceptance is EXPERIENTIAL: motion, animation, "looks like", depth, mood.
+   A story whose Goal is experiential gets at least one `[feel]` task, in ANY project kind, general or experience.
+   The tag stands after `T<id> - ` and before the title, where `[e2e]`, `[human]` and `[ui]` stand, for example `### [ ] T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes   (Story S12)`.
+   A task may carry `[feel]` beside another tag.
+   A `[feel]` task closes only on the owner's console sign-off (`dad close-unit ... -FeelReviewed -FeelNote`), so it is a human gate from the moment it is tagged.
+   A re-run over an existing task map tags OPEN tasks only and never a ticked one.
+   Your report names every tag it added, by task id.
+   You never remove a `[feel]` tag: removing it is the owner's alone.
+   You never write `grades/feel-exempt.txt`: that file is the owner's.
+   Adding the tag is always allowed.
 3. Work out **dependencies** between tasks (and across stories) and a single build order that respects them.
 4. Write/refresh **`docs/TASKS.md`** (in the corpus, so it gets indexed) using the structure below.
    Preserve any `[x]` done-state already in the file when regenerating, and keep existing task ids stable

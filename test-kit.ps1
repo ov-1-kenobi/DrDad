@@ -21381,6 +21381,94 @@ Test-Case "S65 AC8: CHANGELOG's 0.64.0 heading, wherever it stands, has a date a
   Assert ($f.Count -eq 0) ("the release entry of 0.64.0: " + ($f -join ' | '))
 }
 
+# ---------------------------------------------------------------- T64.1: taskmap-agent and /taskmap tag experiential tasks [feel] (R55) - S64 AC1, AC8
+# Prose for a model: this holds the ANCHORS, not that a model follows them (T64.4 holds that the words and the scripts agree).
+# Get-FeelPromptProblems: whitespace is collapsed first (the shape of T46.18); a sentence is the text between two sentence ends
+# (. ! ? followed by whitespace, or a list-item break); an anchor is a name plus either a literal (Lit) or words that must stand
+# in ONE sentence (Words). Returns one string '<file>: <anchor name>' per missing anchor.
+function Split-FeelSentences([string]$Text) {
+  $t = $Text -replace '\r?\n[ \t]*(?:[-*]|\d+[a-z]?\.)[ \t]', ' . '
+  $t = ($t -replace '\s+', ' ').Trim()
+  return @($t -split '(?<=[.!?])\s+')
+}
+function Test-FeelWord([string]$Sentence, [string]$Word) {
+  $mode = [System.StringComparison]::Ordinal
+  if ($Word -ceq 're-run') { $mode = [System.StringComparison]::OrdinalIgnoreCase }
+  return ($Sentence.IndexOf($Word, $mode) -ge 0)
+}
+function Get-FeelPromptProblems([string]$Name, [string]$Text, [object[]]$Anchors) {
+  $out = New-Object System.Collections.ArrayList
+  $flat = (($Text -replace '\s+', ' ')).Trim()
+  $sentences = Split-FeelSentences $Text
+  foreach ($a in $Anchors) {
+    $ok = $false
+    if ($a.Lit) { $ok = $flat.Contains($a.Lit) }
+    else {
+      foreach ($s in $sentences) {
+        $all = $true
+        foreach ($w in $a.Words) { if (-not (Test-FeelWord $s $w)) { $all = $false; break } }
+        if ($all) { $ok = $true; break }
+      }
+    }
+    if (-not $ok) { [void]$out.Add("${Name}: $($a.Name)") }
+  }
+  return @($out)
+}
+
+Test-Case "S64 AC1 + AC8: taskmap-agent.md and taskmap.md each hold the [feel] tagging anchors, the agent also the two bans, and every anchor is seeded" {
+  $common = @(
+    @{ Name = 'the [feel] literal';                 Lit = '[feel]' },
+    @{ Name = 'the five experiential words';        Words = @('motion', 'animation', '"looks like"', 'depth', 'mood') },
+    @{ Name = 'Goal experiential at least one ANY'; Words = @('Goal', 'experiential', 'at least one', 'ANY project kind') },
+    @{ Name = 'the example heading';                Lit = 'T12.3 - [feel] the photo wall drifts' },
+    @{ Name = 're-run OPEN only never ticked';      Words = @('re-run', 'OPEN', 'never', 'ticked') },
+    @{ Name = 'report every tag task id';           Words = @('report', 'every tag', 'task id') }
+  )
+  $bans = @(
+    @{ Name = 'ban: never remove [feel]';                   Words = @('never', 'remove', '[feel]') },
+    @{ Name = 'ban: never write grades/feel-exempt.txt';    Words = @('never', 'write', 'grades/feel-exempt.txt') }
+  )
+  $files = @(
+    @{ Name = 'taskmap-agent.md'; Path = (Join-Path $kit "global\agents\taskmap-agent.md");  Anchors = @($common + $bans) },
+    @{ Name = 'taskmap.md';       Path = (Join-Path $kit "global\commands\taskmap.md");      Anchors = @($common) }
+  )
+  foreach ($f in $files) {
+    $text = [System.IO.File]::ReadAllText($f.Path)
+    $real = @(Get-FeelPromptProblems $f.Name $text $f.Anchors)
+    Assert ($real.Count -eq 0) ("the real file lacks: " + ($real -join " | "))
+
+    foreach ($a in $f.Anchors) {
+      if ($a.Lit) {
+        # the literal [feel] also stands inside the example heading and the ban, which go with it: that seed reports a superset
+        $seed = $text.Replace($a.Lit, 'XX')
+        $got = @(Get-FeelPromptProblems $f.Name $seed $f.Anchors)
+        $want = "$($f.Name): $($a.Name)"
+        if ($a.Lit -eq '[feel]') { Assert ($got -contains $want) "seed: removing '[feel]' from $($f.Name) was not reported as '$($a.Name)' - got: [$($got -join ' | ')]" }
+        else { Assert ($got.Count -eq 1 -and $got[0] -eq $want) "seed: removing '$($a.Lit)' from $($f.Name) must report exactly '$want' - got: [$($got -join ' | ')]" }
+        continue
+      }
+      foreach ($w in $a.Words) {
+        # the seed edits ONE sentence - the first that holds every word of this anchor - so no other anchor is touched
+        $sents = Split-FeelSentences $text
+        $hit = -1
+        for ($i = 0; $i -lt $sents.Count; $i++) {
+          $all = $true
+          foreach ($x in $a.Words) { if (-not (Test-FeelWord $sents[$i] $x)) { $all = $false; break } }
+          if ($all) { $hit = $i; break }
+        }
+        Assert ($hit -ge 0) "seed: $($f.Name) has no sentence for '$($a.Name)'"
+        $opt = [System.Text.RegularExpressions.RegexOptions]::None
+        if ($w -ceq 're-run') { $opt = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase }
+        $sents[$hit] = [regex]::Replace($sents[$hit], [regex]::Escape($w), 'XX', $opt)
+        $seed = ($sents -join ' ')
+        $got = @(Get-FeelPromptProblems $f.Name $seed $f.Anchors)
+        $want = "$($f.Name): $($a.Name)"
+        Assert ($got.Count -eq 1 -and $got[0] -eq $want) "seed: removing '$w' from the '$($a.Name)' sentence of $($f.Name) must report exactly '$want' - got: [$($got -join ' | ')]"
+      }
+    }
+  }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

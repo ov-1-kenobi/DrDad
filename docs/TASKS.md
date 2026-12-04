@@ -1433,7 +1433,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T63.7 - the feel sign-off against the amended C7 "Test seam": no code gap, so a case holds the one point not yet held - no environment variable decides the feel refusals, the FEEL GATE or the sign-off   (Story S63)
 - archived: docs/archive/TASKS-S63.md (commit 480e0f9)
 
-### [ ] T64.1 - taskmap-agent and `/taskmap` tag experiential tasks `[feel]`: when, where in the heading, open tasks only, every added tag reported; the two bans for the agent that writes the task map   (Story S64)
+### [x] T64.1 - taskmap-agent and `/taskmap` tag experiential tasks `[feel]`: when, where in the heading, open tasks only, every added tag reported; the two bans for the agent that writes the task map   (Story S64)
 - **Goal:** an experiential task gets the tag when the task map is written, in any project kind, and the agent that writes the map can neither remove a tag nor exempt a task. Story S64 AC1 and the taskmap-agent part of AC8.
 - **Touches:** `global/agents/taskmap-agent.md`, `global/commands/taskmap.md`, `test-kit.ps1`.
 - **Do:**

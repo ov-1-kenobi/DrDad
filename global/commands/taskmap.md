@@ -34,6 +34,11 @@ project (we have seen it fabricate peer networking, a metrics endpoint, and merg
 
 2. If the stack isn't decided yet (DESIGN architecture still TBD), tell me to finish `/design` first.
 3. Relay its summary: tasks per story, the build order, the first ready tasks, and any open questions.
+   The agent tags an experiential task `[feel]` when its acceptance is EXPERIENTIAL: motion, animation, "looks like", depth, mood.
+   A story whose Goal is experiential gets at least one `[feel]` task, in ANY project kind, general or experience.
+   The tag stands after `T<id> - ` and before the title, for example `### [ ] T12.3 - [feel] the photo wall drifts as STYLE.md Motion describes   (Story S12)`.
+   A re-run over an existing task map tags OPEN tasks only and never a ticked one.
+   The agent's report names every tag it added, by task id, and you relay that list to the owner.
 4. **GATE - prove the map is MACHINE-READABLE before you report success.** Run:
    ```
    dad doc-stats -Findings
