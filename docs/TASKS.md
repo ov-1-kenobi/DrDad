@@ -372,7 +372,8 @@ T46.27 = items 10 + 14a/14d, T46.28 = items 11b + 15, T46.29 = items 13 + 12c. T
 2026-11-28). None needs another open task or one of the others; all four add cases to `test-kit.ps1` (T46.27, T46.28 and T46.29 also edit
 `change-lib.ps1` / `change-apply.ps1`), so they are built one at a time, in any order.)
 T46.30 (no dependency) -> T46.31 (needs T46.30) -> T46.32 (needs T46.31)
-(added 2026-12-02; Story S46 - approved by the owner in the retro of 2026-12-02. Chained because both add cases to test-kit.ps1. T46.32 added the same day at the owner's request.)
+(added 2026-12-02; Story S46 - approved by the owner in the retro of 2026-12-02. Chained because both add cases to test-kit.ps1. T46.32 added the same day at the owner's request.
+Order set 2026-12-03 (owner, retro): T46.30 and T46.31 are built NEXT, right after S63 closes and before T64.1 - they were approved on 2026-12-02 and the keyword-keyed RECURRING SUGGESTIONS noise re-fired the retro warning; T46.32 stays after them, ahead of the rest of S46.)
 T46.33 (no dependency) -> T46.34 (needs T46.33)
 (added 2026-12-03; Story S46 - T46.34 is the rework task of the applied change c7-owner-answers. It follows T46.33 because both touch `change-lib.ps1` and the change cases of `test-kit.ps1`; it does not touch what T63.6 touches (`doc-stats.ps1`, the S62 cases).)
 T48.1 (needs T47.4) -> T48.2 (needs T48.1) -> T48.3 (needs T48.2) -> T48.4 (needs T48.3) -> T48.5 (needs T48.4) -> T48.6 (needs T48.5)
