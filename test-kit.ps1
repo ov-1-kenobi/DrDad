@@ -22223,6 +22223,42 @@ Test-Case "S66 AC10 (inventory): dad lists 'dad dashboard', dad dashboard -Proje
   Assert ($tracked -contains "_site/dash.html") "the kit repo does not track _site/dash.html (git ls-files: '$($tracked -join ' ')')"
 }
 
+Test-Case "S66 AC10b (documents): CHEATSHEET.md and docs/GUIDE.md name 'dad dashboard', and the first 0.64 entry of CHANGELOG.md holds (S66)" {
+  # Literal, case-sensitive, whitespace collapsed first (the shape of T46.18). Behind functions that take the
+  # texts and return one string per missing name, so the seeds below can feed them a text without it.
+  $names = @('dad dashboard')
+  $missingIn = {
+    param([string]$Text)
+    $flat = $Text -replace '\s+', ' '
+    @($names | Where-Object { -not $flat.Contains($_) })
+  }
+  $entryMissing = {
+    param([string]$Text)
+    $m = [regex]::Match($Text, '(?ms)^## 0\.64\.\d+[^\r\n]*\r?\n(.*?)(?=^## |\z)')
+    if (-not $m.Success) { return @('a ## 0.64.x entry') }
+    if (-not $m.Groups[1].Value.Contains('(S66)')) { return @('(S66)') }
+    @()
+  }
+  foreach ($f in @("CHEATSHEET.md", "docs\GUIDE.md")) {
+    $t = Get-Content (Join-Path $kit $f) -Raw -Encoding UTF8
+    $missing = @(& $missingIn $t)
+    Assert ($missing.Count -eq 0) ("$f does not name: " + ($missing -join ' | ') + " - its list of dad subcommands needs the row")
+  }
+  $cl = Get-Content (Join-Path $kit "CHANGELOG.md") -Raw -Encoding UTF8
+  $cm = @(& $entryMissing $cl)
+  Assert ($cm.Count -eq 0) ("the first 0.64 entry of CHANGELOG.md lacks: " + ($cm -join ' | '))
+
+  # Seeds: a text without the name reports exactly that; a changelog without (S66) reports it.
+  $m1 = @(& $missingIn "dad doc-stats`ndad motion-check")
+  Assert ($m1.Count -eq 1 -and $m1[0] -eq 'dad dashboard') ("seed: a text without 'dad dashboard' must report exactly it, got: [" + ($m1 -join ' | ') + "]")
+  $m2 = @(& $missingIn "a row: dad`n   dashboard [-ProjectDir <dir>]")
+  Assert ($m2.Count -eq 0) ("seed: a name wrapped across a line break must count, got: [" + ($m2 -join ' | ') + "]")
+  $c1 = @(& $entryMissing "# Changelog`n`n## 0.64.1 - in progress`n`n### Added - x (S65)`n`n## 0.64.0 - 2026-12-02`n`n### Added - y (S66)`n")
+  Assert ($c1.Count -eq 1 -and $c1[0] -eq '(S66)') ("seed: a first entry without (S66) must report it even when a later entry has it, got: [" + ($c1 -join ' | ') + "]")
+  $c2 = @(& $entryMissing "# Changelog`n`n## 0.64.1 - in progress`n`n### Added - x (S66)`n`n## 0.64.0 - 2026-12-02`n")
+  Assert ($c2.Count -eq 0) ("seed: a first entry holding (S66) must pass, got: [" + ($c2 -join ' | ') + "]")
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

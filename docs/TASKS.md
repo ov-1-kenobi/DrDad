@@ -1520,7 +1520,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** Story S66 Behavior bullet 7, AC9, AC10; DESIGN R59 ("`_site/` is tracked, not ignored ... the kit repo tracks its own `_site/dash.html` the same way ... `dad` with no arguments lists `dashboard`"); CLAUDE.md Fast test (the `uninstall\.ps1 lists every` and `.cmd` wrapper cases).
 - **Context:** `dad` with no arguments prints the usage and exits 1 - its existing behaviour; the case reads the text, not the exit code. Every root `.ps1` needs a `.cmd` wrapper (Fast test case). Safety: new-project / upgrade-project run only against folders under `%TEMP%`; do not edit `docs/DESIGN.md`; ASCII only; keep each file's line endings; PowerShell 5.1.
 
-### [ ] T66.4 - documents and the CHANGELOG paragraph for S66 in `## 0.64.0 - in progress`; every stated count of `dad` subcommands still holds   (Story S66)
+### [x] T66.4 - documents and the CHANGELOG paragraph for S66 in `## 0.64.0 - in progress`; every stated count of `dad` subcommands still holds   (Story S66)
 - **Goal:** the release entry says what S66 shipped with its measured numbers, and no document states a count of `dad` subcommands the kit no longer has. Story S66 (Data / interfaces: the CHANGELOG paragraph), AC10 (the existing count and inventory cases pass).
 - **Touches:** `CHANGELOG.md`; `CHEATSHEET.md`, `README.md`, `docs/GUIDE.md` ONLY where they list the `dad` subcommands or state their number; `test-kit.ps1` (one case).
 - **Do:**
