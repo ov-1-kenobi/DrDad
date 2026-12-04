@@ -4,6 +4,9 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Added - six test cases hold the lines change c7-owner-answers pinned (T46.34)
+`test-kit.ps1` gains `T46.34 (a)` to `(f)`: a proposal fence opener with trailing spaces, an unclosed proposal fence refused by `dad change-apply` and named in a contract's fence, an indented design fence with an info word, an unclosed design fence, and an ADDED R1 into an empty `## Requirements`; no script changed.
+
 ### Added - `Story test:` in CLAUDE.md and `close-unit -Full` (T46.32)
 An optional `- Story test: <command>` line (placeholders `{story}`, `{n}`) is what a story roll-up and a story-level close run instead of the full `Test:`; `-Full` runs `Test:` at that close, and the output says `tests (story S61, story test)` or `(story S61, FULL)`. No line: unchanged. The build check, the order/WIP gates and the zero-tests refusal stay. This repository's CLAUDE.md gains the line (S63 pattern: 55 cases, about 150 s, against about 17 minutes) and its Validation gate says the full suite runs at the end of an epic or major run and before a release.
 

@@ -1206,7 +1206,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** DESIGN R52 and C7 (`## Follow-up`); change upgrade-discard-notice (its follow-up exposed it: S26's line decided S26, S27's line below it did not).
 - **Context:** present since T57.3. PowerShell 5.1; ASCII only.
 
-### [ ] T46.34 - change-lib / change-apply follow the amended C7: a Test-Case for each line change c7-owner-answers pinned (fence closing, unclosed fence, the design-side fence, ADDED into an empty section)   (Story S46)
+### [x] T46.34 - change-lib / change-apply follow the amended C7: a Test-Case for each line change c7-owner-answers pinned (fence closing, unclosed fence, the design-side fence, ADDED into an empty section)   (Story S46)
 - **Goal:** rework for the applied change `c7-owner-answers` (2026-12-03): hold `change-lib.ps1` / `change-apply.ps1` to the C7 text the change amended, with a Test-Case for every pinned point no case holds yet. The change pinned behaviour T46.27 and T46.28 already built ("no new behaviour", its Why), so this is mostly cases.
 - **Touches:** `test-kit.ps1` (new cases directly after `T46.29 (c)`; reuse the helpers `Assert-T4627Valid`, `New-T4628Fixture`, `Invoke-T4628Apply`, `New-ChangeFixture`, `Set-S55Proposal`, `Set-ChangeDesignLines`, `Invoke-ChangeImpactCmd`, `Invoke-ChangeApplyCmd`, `Get-ChangeSnapshot`). `change-lib.ps1` / `change-apply.ps1` ONLY if a new case fails against the unmodified code (see Do step 0). `CHANGELOG.md` (one line under the open release heading).
 - **Do:** what the code does today (read 2026-12-03) against each amended C7 point, and the case it gets:

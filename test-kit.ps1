@@ -18229,6 +18229,86 @@ Test-Case "T46.29 (c): a design path with a space ('docs/My Design.md') with unc
   } finally { Remove-Sandbox $sb }
 }
 
+# T46.34: one case for each line change c7-owner-answers pinned that no earlier case held.
+Test-Case "T46.34 (a) change-impact: a proposal fence whose opening line has trailing spaces opens the fence" {
+  Assert-T4627Valid "trailing spaces on the opener" @('### MODIFIED C2', (('`' * 4) + '   '), '### C2: Import file', '- **Decision:** CSV only.', ('`' * 4))
+}
+Test-Case "T46.34 (b) change-apply: an unclosed fence in ## Why is refused before the console check as 'unclosed fence at line N', without the missing-section message, byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $f3 = ('`' * 3)
+    $lines = @('# Change: export-json', 'Status: PROPOSED', 'Design: docs/DESIGN.md', 'Created: 2026-11-30', '', '## Why', 'Two users need JSON.', $f3, 'a sample that never ends', '', '## What changes', '', '### MODIFIED R2', '- [ ] R2: **Export.** The tool exports CSV and JSON.', '', '## Impact', '<!-- change-impact:begin - written by dad change-impact; do not edit -->', '<!-- change-impact:end -->')
+    [System.IO.File]::WriteAllText((Join-Path $p $changeProposalRel), (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $null = Get-ChangeGit $p @('add', '-A')
+    $null = Get-ChangeGit $p @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 't4634b')
+    $snap = Get-ChangeSnapshot $p
+    $r = Invoke-ChangeApplyCmd $p "export-json"
+    Assert ($r.Code -ne 0 -and $r.Code -ne 3) "exit $($r.Code), expected not 0 and not 3:`n$($r.Out)"
+    Assert ($r.Out -match 'unclosed fence at line 8\b') "no 'unclosed fence at line 8':`n$($r.Out)"
+    Assert ($r.Out -notmatch 'no ## What changes section') "the missing-section message is there:`n$($r.Out)"
+    Assert ((Get-ChangeSnapshot $p) -ceq $snap) "the refusal changed something"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.34 (c) change-impact: a contract fence opened under ### MODIFIED C2 and never closed is named by its line" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb -Contracts
+    Set-S55Proposal $p @('### MODIFIED C2', ('`' * 4), '### C2: Import file', '- **Decision:** CSV only.')
+    $abs = Join-Path $p $s55Rel
+    $ls = @([System.IO.File]::ReadAllText($abs) -split "`r?`n")
+    $n = [array]::IndexOf($ls, ('`' * 4)) + 1
+    Assert ($n -gt 1) "the opener is not in the written proposal"
+    $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $s55Rel
+    $r = Invoke-ChangeImpactCmd $p "json-lines"
+    Assert ($r.Code -eq 1) "exit $($r.Code), expected 1:`n$($r.Out)"
+    Assert ($r.Out -match "unclosed fence at line $n\b") "no 'unclosed fence at line $n':`n$($r.Out)"
+    Assert ((Get-ChangeFileB64 $p $s55Rel) -ceq $prop) "the proposal changed"
+    Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "a design document changed"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.34 (d) change-impact: an indented design fence with an info word hides a fenced '- [x] R2:' decoy, so R2 gets Base: 157297728351" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    $f3 = ('`' * 3)
+    Set-ChangeDesignLines $p @('# Design', 'Status: LOCKED', '', '## Requirements', "  ${f3}text", '- [x] R2: decoy', "  $f3", '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.') "`n"
+    $b = Get-ChangeR2Base $p
+    Assert ($b -ceq 'Base: 157297728351') "the Base: line is '$b', expected 'Base: 157297728351'"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.34 (e) change-impact: an unclosed fence in the design runs to the end of the file, so an R2 after it is not an item" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    Set-ChangeDesignLines $p @('# Design', 'Status: LOCKED', '', '## Requirements', ('`' * 3), '- [x] R2: **Export.** The tool exports CSV.', '- [x] R3: **Import.** The tool imports CSV.') "`n"
+    $docs = Get-ChangeDocsB64 $p; $prop = Get-ChangeFileB64 $p $changeProposalRel
+    $r = Invoke-ChangeImpactCmd $p "export-json"
+    Assert ($r.Code -eq 1) "exit $($r.Code), expected 1:`n$($r.Out)"
+    Assert (($r.Out -replace '\s+', ' ') -match 'R2 is not in docs/DESIGN\.md') "R2 is not named as missing from the design:`n$($r.Out)"
+    Assert ((Get-ChangeFileB64 $p $changeProposalRel) -ceq $prop) "the proposal changed"
+    Assert ((Get-ChangeDocsB64 $p) -ceq $docs) "a design document changed"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.34 (f) change-apply: an ADDED R1 into an EMPTY ## Requirements goes directly under the heading with one blank line after it" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $p = New-T4628Fixture $sb @('# Design', 'Status: LOCKED', '', '## Requirements', '', '## Out of scope', 'Nothing.') @('### ADDED R1', '- [ ] R1: **Export.** The tool exports CSV.')
+    $got = Invoke-T4628Apply $p
+    $want = (@('# Design', 'Status: LOCKED', '', '## Requirements', '- [ ] R1: **Export.** The tool exports CSV.', "      Added $today (human), change export-json.", '', '## Out of scope', 'Nothing.') -join "`n") + "`n"
+    Assert ($got -ceq $want) "the design is not the expected text:`n$got"
+  } finally {
+    if ($null -eq $keepModel) { Remove-Item Env:\RAG_EMBED_MODEL -ErrorAction SilentlyContinue } else { $env:RAG_EMBED_MODEL = $keepModel }
+    Remove-Sandbox $sb
+  }
+}
+
 # ---------------------------------------------------------------- S56: the /change command file (T56.1)
 # A command file is prose for a model: the suite holds its anchors, its skeleton (run through the real
 # validator) and the inventory - not that a model obeys it.
