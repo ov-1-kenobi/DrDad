@@ -710,6 +710,28 @@ if ($Findings) {
       $f.Add("[wip] $($humanGateStories.Count) stories are built and waiting ONLY on a human gate ($hgShown), and the project sets no limit. Add '- Human-gate WIP limit: 3' under CLAUDE.md's Human-in-loop section to stop new stories starting while gates pile up. Open gates: 'dad doc-stats -HumanGates'.")
     }
   }
+  # [claude] T46.10: the project CLAUDE.md's '## Placeholder convention' section must name only types that
+  # EXIST. A type is an identifier in backticks (PascalCase, at least one lowercase letter, optional <..>
+  # suffix) - paths, commands, TODO, and dotted names are not types. 'Exists' = declared in the API surface
+  # (.claude\API-SURFACE.md, else the legacy docs\ copy). SILENT when there is no CLAUDE.md, no such section,
+  # no surface, or a surface declaring no types: absent evidence is never a finding. ONE finding, all names.
+  $phClaude = Join-Path $proj "CLAUDE.md"
+  $phSurface = Join-Path $proj ".claude\API-SURFACE.md"
+  if (-not (Test-Path -LiteralPath $phSurface)) { $phSurface = Join-Path $docs "API-SURFACE.md" }
+  if ((Test-Path -LiteralPath $phClaude) -and (Test-Path -LiteralPath $phSurface)) {
+    $phSec = [regex]::Match((Get-Content -LiteralPath $phClaude -Raw), '(?ims)^##\s*Placeholder convention\b.*?(?=^##\s|\z)')
+    if ($phSec.Success) {
+      $bt = [string][char]96
+      $phBuilt = @([regex]::Matches((Get-Content -LiteralPath $phSurface -Raw), ('(?m)^' + $bt + '(?:class|struct|interface|enum|record) ([A-Za-z_]\w*)')) | ForEach-Object { $_.Groups[1].Value }) | Select-Object -Unique
+      if (@($phBuilt).Count -gt 0) {
+        $phNamed = @([regex]::Matches($phSec.Value, ($bt + '([A-Z][A-Za-z0-9_]*)(?:<[^`\r\n]*>)?' + $bt)) | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -cmatch '[a-z]' }) | Select-Object -Unique
+        $phMissing = @($phNamed | Where-Object { $phBuilt -notcontains $_ })
+        if ($phMissing.Count -gt 0) {
+          $f.Add("[claude] CLAUDE.md '## Placeholder convention' names $($phMissing.Count) type(s) that are NOT in the API surface: $($phMissing -join ', ') - the convention must name only what the design created. Rewrite the section from the design (/design step 2), or build the type.")
+        }
+      }
+    }
+  }
   foreach ($m in $missing) { $f.Add("[grade] $m") }
   foreach ($o in $orphanTests) { $f.Add("[dev] test project not in the solution (dotnet test silently skips it): $o") }
 

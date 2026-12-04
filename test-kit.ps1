@@ -6678,6 +6678,47 @@ Test-Case "[domain] flags a pinned-but-unbuilt entity, honors the None escape, a
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.10 [claude] doc-stats flags a type named in CLAUDE.md 'Placeholder convention' that is absent from the API surface (one finding), silent when matching or no surface" {
+  # The convention section must name only what exists. ONE finding for any number of missing types; no
+  # finding when every backticked type is in the surface, when there is no surface (never guess), or when
+  # the project has no such section (this repo's CLAUDE.md has only a dev-path placeholder bullet).
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs", "$p\.claude" | Out-Null
+    Set-Content "$p\docs\DESIGN.md" -Encoding UTF8 @('# Design', '', 'Status: LOCKED', '', '## Out of scope')
+    Set-Content "$p\docs\STORIES.md" -Encoding UTF8 @('# Stories', '', '### Story S1: one   <!-- Status: DOING -->')
+    Set-Content "$p\docs\TASKS.md" -Encoding UTF8 @('# Tasks', '', '## Build order', '', '### [ ] T1.1 - x   (Story S1)', '- **Goal:** x')
+    $claude = @('# Project: x', '', '## Placeholder convention', '- Stub the clock behind `IClock` and storage behind `IStore<T>`; mark with TODO. Run `dotnet build`.', '', '## Build / test', '- Build: `dotnet build`; the next section names `NextSection`')
+    Set-Content "$p\CLAUDE.md" -Encoding UTF8 $claude
+    $ds = Join-Path $kit "doc-stats.ps1"
+    function Get-PhFindings { (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String) }
+    function Get-PhCount([string]$t) { @($t -split "`r?`n" | Where-Object { $_ -match "Placeholder convention' names" }).Count }
+
+    # 0) no API surface at all -> silent (absent evidence is not a finding)
+    Assert ((Get-PhCount (Get-PhFindings)) -eq 0) "finding raised with NO API surface"
+
+    # 1) surface has IClock but not IStore -> exactly ONE finding, naming IStore only
+    Set-Content "$p\.claude\API-SURFACE.md" -Encoding UTF8 @('# API surface', '', '## This solution', '', '### App', '', '`interface IClock`   (in App\IClock.cs)', '  - `DateTime Now { get; }`')
+    $one = Get-PhFindings
+    Assert ($one -notmatch 'NextSection') "a type in the NEXT section was reported (section end not honoured): $one"
+    Assert ((Get-PhCount $one) -eq 1) "expected exactly 1 placeholder finding, got $(Get-PhCount $one): $one"
+    Assert ($one -match 'names 1 type\(s\) that are NOT in the API surface: IStore\b') "finding did not name exactly IStore: $one"
+
+    # 2) both types built -> silent
+    Add-Content "$p\.claude\API-SURFACE.md" -Encoding UTF8 -Value '`interface IStore<T>`   (in App\IStore.cs)'
+    Assert ((Get-PhCount (Get-PhFindings)) -eq 0) "finding raised although every named type is in the surface"
+
+    # 2b) a surface that declares NO types -> silent (never guess from an empty surface)
+    Set-Content "$p\.claude\API-SURFACE.md" -Encoding UTF8 @('# API surface', '', '## This solution')
+    Assert ((Get-PhCount (Get-PhFindings)) -eq 0) "finding raised against a surface that declares no types"
+
+    # 3) no Placeholder convention section -> silent even with a surface lacking everything
+    Set-Content "$p\CLAUDE.md" -Encoding UTF8 @('# Project: x', '', '## Conventions', '- Keep the `C:\Projects\Claude\MCP\DrDad` placeholder; see `Widget`.')
+    Set-Content "$p\.claude\API-SURFACE.md" -Encoding UTF8 @('# API surface', '', '`class Other`')
+    Assert ((Get-PhCount (Get-PhFindings)) -eq 0) "finding raised for a CLAUDE.md with no Placeholder convention section"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "[research] flags an opinion-heavy or [research]-tagged task with no pinned Refs, silent when grounded" {
   # run9 measured the cost: a small model spiralled 26h reinventing antiforgery-in-tests that NO task pinned.
   # An opinion-heavy task (oauth/antiforgery/jwt/payments/migrations/identity) - or one tagged [research] -

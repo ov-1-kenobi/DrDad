@@ -936,7 +936,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** none
 - **Refs:** review "Also seen": the loop-guard fired 63 times on read-only exploration (25 reads in a row).
 
-### [ ] T46.10 - project CLAUDE.md "Placeholder convention" comes from the design, and names nothing that does not exist   (Story S46)
+### [x] T46.10 - project CLAUDE.md "Placeholder convention" comes from the design, and names nothing that does not exist   (Story S46)
 - **Goal:** the convention section does not name interfaces the project never created.
 - **Touches:** `global/commands/design.md` (where it copies the stack profile example), `doc-stats.ps1` (a finding for a type named in CLAUDE.md that is absent from the API surface).
 - **Acceptance:** a Test-Case with a CLAUDE.md naming a missing type produces one finding; a matching one produces none.

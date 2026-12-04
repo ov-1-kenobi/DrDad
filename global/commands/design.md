@@ -36,6 +36,11 @@ vision model transcribes it to text - and use that as design input.)
      them from the matching **stack profile fragment** `templates/<stack>/PROFILE.md`
      (dotnet | web | avalonia | python | embedded | unity). Copy ONLY those sections - the profile is a fragment
      and deliberately contains nothing else; every other section is kit-owned and already in CLAUDE.md.
+   - **The Placeholder convention comes from THIS design, not from the profile's example.** The profile's
+     interface names (e.g. `IClock`, `IRepository`) are illustrations only - never copy them verbatim. Write
+     the section from the design's own seams (the external/unfinished pieces its contracts and Domain model
+     actually name); name a type in backticks only once it exists (before that, describe the seam in plain words).
+     `doc-stats` flags a backticked type in that section that is absent from the API surface.
    - **Do not copy version numbers out of a profile.** The profiles tell you to detect the installed
      toolchain (e.g. `dotnet --list-sdks`) and record the chosen version here. Follow that. Also pin the
      toolchain for a clean machine where the ecosystem supports it (e.g. a `global.json` for .NET).
