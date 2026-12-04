@@ -76,7 +76,7 @@ On a Local install you can unplug the internet after step 2 - everything from he
 | `use-fast.cmd` / `use-quality.cmd` | Double-click switches to the fast / quality model. |
 | `use-model.cmd` | Batch wrapper: `use-model.cmd fast \| quality \| <model-name>`. |
 | `reindex.cmd` | Rebuild a project's RAG index from the CLI / a scheduled task: `reindex.cmd <docsDir>`. |
-| `upgrade-project.ps1` / `.cmd` | **Retrofit an existing project** to the current kit: adds missing docs (STATUS/RECIPES), git safety net, refreshes CLAUDE.md's kit-owned sections (your Stack/Build/test preserved). Run after kit updates. |
+| `upgrade-project.ps1` / `.cmd` | **Retrofit an existing project** to the current kit: adds missing docs (STATUS/RECIPES), git safety net, refreshes CLAUDE.md's kit-owned sections (your Stack/Build/test preserved; kit sections are rewritten on every upgrade, so keep project rules under a heading of your own - dropped lines are copied to `_tmp\upgrade-discarded-<stamp>.md`). Run after kit updates. |
 | `test-kit.ps1` / `.cmd` | **The kit's own test suite** - it *is* the validation gate: per task run the cases a change touches with `-Only <regex>` (it matches case names), the project's `Story test:` at a story close, and the full suite at the end of an epic or major run and before a release. No Ollama/GPU/network needed. Also runs in CI (`.github/workflows/kit-ci.yml`). |
 | `scan-secrets.ps1` / `.cmd` | **Credential scanner.** Blocks secrets from reaching git or the plaintext RAG index. Never prints the matched value - only file:line, pattern name, and a fingerprint. |
 | `install-hooks.ps1` | Installs the project's `pre-commit` hook: it runs `scan-secrets -Staged`, then `dad-status-guard.ps1 -Staged`, and a refusal from either aborts the commit. Called by scaffold + upgrade; re-runnable. |
@@ -434,8 +434,12 @@ a local model loop when editing it:
 3. **(Optional) build the task map:** `/taskmap` shards `STORIES.md` into `docs/TASKS.md`.
 4. **Refresh CLAUDE.md + missing pieces deterministically:** run `upgrade-project.cmd <projectDir>` - it
    adds `docs/STATUS.md` + `docs/RECIPES.md` if missing, git-inits with a baseline commit if needed, and
-   refreshes CLAUDE.md's kit-owned sections (Modes/flow, Design docs, Proven recipes, Web/grounding,
-   Working agreement) while PRESERVING your Stack / Build / test / Placeholder / Human-in-loop. Do this
+   refreshes CLAUDE.md's kit-owned sections (Modes/flow, Design docs, Proven recipes, Secrets,
+   Web/grounding, Hybrid, Working agreement) while PRESERVING your Stack / Build / test / Placeholder /
+   Human-in-loop. Kit sections are rewritten on every upgrade, so put your own project rules under a
+   heading of your own (for example `## Project rules`); a line the refresh would drop is named in a WARN
+   and copied to `_tmp\upgrade-discarded-<stamp>.md` first (a story close sweeps `_tmp` once a file is an
+   hour old - move the lines out at once). Do this
    after every kit update - a stale CLAUDE.md is why local models improvise (root STATUS files, missed
    conventions). One line IS added to your Human-in-loop section when the project has none: the upgrade
    adds `- Human-gate WIP limit: 10`, so `close-unit` refuses to start a new story while more than 10 wait

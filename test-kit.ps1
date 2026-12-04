@@ -4400,6 +4400,47 @@ Test-Case "S58 AC14 (documents): README + GUIDE, and CHEATSHEET alone, hold agen
   Assert (($m.Count -eq 1) -and ($m[0] -eq 'Local has no pins')) ("seed: 'Local' and 'pins' in different sentences must not count, got: [" + ($m -join ' | ') + "]")
 }
 
+Test-Case "T68.2 S68 AC6 (documents): README + GUIDE say kit sections are rewritten on every upgrade and name upgrade-discarded; the CHANGELOG's first entry holds (S68)" {
+  # Literal, case-sensitive, whitespace collapsed first (the shape of T46.18). The function takes the texts
+  # and returns one string per missing name.
+  $names = @('rewritten on every upgrade', 'upgrade-discarded')
+  $missingIn = {
+    param([string]$Text)
+    $flat = $Text -replace '\s+', ' '
+    @($names | Where-Object { -not $flat.Contains($_) })
+  }
+  $firstEntry = {
+    param([string]$Text)
+    $parts = [regex]::Split($Text, '(?m)^## ')
+    if ($parts.Count -lt 2) { return '' }
+    $parts[1]
+  }
+  $missingEntry = {
+    param([string]$Text)
+    $flat = (& $firstEntry $Text) -replace '\s+', ' '
+    @('(S68)' | Where-Object { -not $flat.Contains($_) })
+  }
+  $docsText = (Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8) + "`n" + (Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8)
+  $m = @(& $missingIn $docsText)
+  Assert ($m.Count -eq 0) ("README.md and docs/GUIDE.md together lack: " + ($m -join ' | '))
+  $cl = Get-Content (Join-Path $kit "CHANGELOG.md") -Raw -Encoding UTF8
+  $m = @(& $missingEntry $cl)
+  Assert ($m.Count -eq 0) ("the first ## entry of CHANGELOG.md lacks: " + ($m -join ' | '))
+
+  # Seeds
+  $seed = ($names -join "`n")
+  $m = @(& $missingIn $seed)
+  Assert ($m.Count -eq 0) ("seed: a text holding both must pass, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingIn ($seed.Replace('rewritten on every upgrade', 'refreshed')))
+  Assert (($m.Count -eq 1) -and ($m[0] -eq 'rewritten on every upgrade')) ("seed: a text without 'rewritten on every upgrade' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingIn ($seed.Replace('upgrade-discarded', 'upgrade-copy')))
+  Assert (($m.Count -eq 1) -and ($m[0] -eq 'upgrade-discarded')) ("seed: a text without 'upgrade-discarded' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingEntry ($cl.Replace('(S68)', '(S99)')))
+  Assert (($m.Count -eq 1) -and ($m[0] -eq '(S68)')) ("seed: a CHANGELOG without (S68) must report it, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingEntry "# Changelog`n`n## 1.0.0 - x`n`nnothing`n`n## 0.9.0 - y`n`n(S68)`n")
+  Assert (($m.Count -eq 1) -and ($m[0] -eq '(S68)')) ("seed: (S68) in a LATER entry must not count, got: [" + ($m -join ' | ') + "]")
+}
+
 Test-Case "T46.18: README or GUIDE names every command and gate that releases 0.60.0 and 0.61.0 added" {
   # The cheatsheet got its rows with the releases; the README and the guide did not, so a reader of either
   # could not find 11 of these 13 names (audit of 2026-11-10, finding 3). Literal, case-sensitive matches on

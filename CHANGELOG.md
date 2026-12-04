@@ -4,6 +4,10 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Fixed - upgrade-project says what a kit-section refresh discards (S68)
+A project (gdn1, 2026-12-03) lost a `keepalive.sh` note it had written inside a kit-owned section of CLAUDE.md, because `upgrade-project` replaces those sections with the template's. The replacement is unchanged - the kit section still wins and nothing is merged or kept in place - but before it, every non-blank line of the project's section that is not in the template's (compared trimmed, line endings ignored) is now named: a WARN per section names the header as the project wrote it and quotes those lines, says project rules belong under a heading the kit does not own, and the full discarded text is written to `_tmp\upgrade-discarded-<yyyymmdd-hhmmss>.md` (path printed) BEFORE the rewrite. A project with nothing to discard gets no WARN and no file; a failure to write the copy is a WARN, never fatal. R15 is amended by change `upgrade-discard-notice`. `docs/GUIDE.md` (step 4 and the `upgrade-project.ps1` row) says kit sections are rewritten on every upgrade, lists them as `$kitPrefixes` does (Modes, Design doc, Proven recipes, Secrets, Web / grounding, Hybrid, Working agreement) and names the `_tmp\upgrade-discarded-<stamp>.md` copy.
+Measured: `test-kit.ps1` reports 678 cases before T68.2 and 679 after (T68.1 added 8 cases named `T68.1 S68 ...`, 8 more lines in `test-kit.ps1` by `Test-Case` count between its parent commit and itself; T68.2 adds 1, `T68.2 S68 AC6 (documents)`, shown failing against its seeds); the filtered run `-SkipBuild -Only "T68"` ran 9 of 679 cases, 9 passed, 0 failed, in 13 seconds of wall time.
+
 ### Added - six test cases hold the lines change c7-owner-answers pinned (T46.34)
 `test-kit.ps1` gains `T46.34 (a)` to `(f)`: a proposal fence opener with trailing spaces, an unclosed proposal fence refused by `dad change-apply` and named in a contract's fence, an indented design fence with an info word, an unclosed design fence, and an ADDED R1 into an empty `## Requirements`; no script changed.
 
