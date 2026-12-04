@@ -27,7 +27,11 @@ function Resolve-DocsDir([string]$Proj, [switch]$Quiet) {
   if ($d) {
     # ';'-separated multi-root lists: the first root is primary, as in the server. Relative -> under $Proj.
     $first = (([string]$d) -split ';')[0].Trim()
-    if ($first -and -not [System.IO.Path]::IsPathRooted($first)) { $d = Join-Path $Proj $first }
+    # T46.16 (S38): a ROOTED first root is the primary too - leaving $d as the whole 'a;b' list made the
+    # check below fail and sent the scripts to <proj>\docs while the server honoured the list.
+    if ($first) {
+      if ([System.IO.Path]::IsPathRooted($first)) { $d = $first } else { $d = Join-Path $Proj $first }
+    }
   }
   if ($d) {
     $ok = $false

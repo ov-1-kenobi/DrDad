@@ -38,6 +38,28 @@ $lines = @($raw -split "`r?`n")
 
 # cells of a ledger row: id, tier, fetched, title, url, published, tiered (the last two may be absent)
 function Split-Row([string]$line) { return @(($line.Trim().Trim('|') -split '\|') | ForEach-Object { $_.Trim() }) }
+# The stamping writer, apart from the console check, so a test can call it on a ledger's lines (T46.16, S44).
+# Sets the tier and the "human <date>" stamp on the rows named in $Want and makes sure the header carries the
+# `tiered` column; returns the new lines. It reads nothing from the console and writes no file.
+function Set-LedgerTier([string[]]$Lines, [hashtable]$RowIx, [string[]]$Want, [string]$Tier, [string]$Stamp) {
+  $out = @($Lines)
+  foreach ($id in $Want) {
+    $c = New-Object System.Collections.Generic.List[string]
+    foreach ($x in (Split-Row $out[$RowIx[$id]])) { $c.Add($x) }
+    while ($c.Count -lt 7) { $c.Add("") }
+    $c[1] = $Tier; $c[6] = $Stamp
+    $out[$RowIx[$id]] = "| " + ($c -join " | ") + " |"
+  }
+  # make sure the header names the column (a ledger from before 0.61.0 that upgrade-project has not touched)
+  for ($i = 0; $i -lt $out.Count; $i++) {
+    if ($out[$i] -match '^\s*\|\s*id\s*\|' -and $out[$i] -notmatch '\|\s*tiered\s*\|') {
+      $out[$i] = $out[$i].TrimEnd().TrimEnd('|').TrimEnd() + " | tiered |"
+      if ($i + 1 -lt $out.Count -and $out[$i + 1] -match '^\s*\|[\s:|-]+\|\s*$') { $out[$i + 1] = $out[$i + 1].TrimEnd().TrimEnd('|').TrimEnd() + "|------------|" }
+      break
+    }
+  }
+  return $out
+}
 $rowIx = @{}
 for ($i = 0; $i -lt $lines.Count; $i++) {
   if ($lines[$i] -match '^\s*\|\s*(S\d+)\s*\|') { if (-not $rowIx.ContainsKey($Matches[1])) { $rowIx[$Matches[1]] = $i } }
@@ -94,21 +116,7 @@ $ans = Read-Host "You have looked at these and judge them '$Tier'? [y/N]"
 if ($ans -notmatch '^(y|yes)$') { Write-Host "nothing changed." -ForegroundColor Cyan; exit 0 }
 
 $stampNow = "human " + (Get-Date -Format 'yyyy-MM-dd')
-foreach ($id in $want) {
-  $c = New-Object System.Collections.Generic.List[string]
-  foreach ($x in (Split-Row $lines[$rowIx[$id]])) { $c.Add($x) }
-  while ($c.Count -lt 7) { $c.Add("") }
-  $c[1] = $Tier; $c[6] = $stampNow
-  $lines[$rowIx[$id]] = "| " + ($c -join " | ") + " |"
-}
-# make sure the header names the column (a ledger from before 0.61.0 that upgrade-project has not touched)
-for ($i = 0; $i -lt $lines.Count; $i++) {
-  if ($lines[$i] -match '^\s*\|\s*id\s*\|' -and $lines[$i] -notmatch '\|\s*tiered\s*\|') {
-    $lines[$i] = $lines[$i].TrimEnd().TrimEnd('|').TrimEnd() + " | tiered |"
-    if ($i + 1 -lt $lines.Count -and $lines[$i + 1] -match '^\s*\|[\s:|-]+\|\s*$') { $lines[$i + 1] = $lines[$i + 1].TrimEnd().TrimEnd('|').TrimEnd() + "|------------|" }
-    break
-  }
-}
+$lines = @(Set-LedgerTier $lines $rowIx @($want) $Tier $stampNow)
 [System.IO.File]::WriteAllText($ledger, ($lines -join $eol), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "tiered $($want.Count) source(s) as '$Tier' ($stampNow) in docs\SOURCES.md. Reindex when you are done." -ForegroundColor Green
 exit 0

@@ -672,7 +672,13 @@ if ($Findings) {
   $statusFile = Join-Path $docs "STATUS.md"
   if (Test-Path -LiteralPath $statusFile) {
     $stText = [System.IO.File]::ReadAllText($statusFile)
-    $sm = [regex]::Match($stText, 'Stories:\s*(\d+)\s*/\s*(\d+)\s+Tasks:\s*(\d+)\s*/\s*(\d+)')
+    # T46.16 (S40): both matches read the '## Snapshot' BLOCK only (up to the next '## ' heading), so prose
+    # elsewhere in STATUS.md - a narrative line quoting "Stories: 3/9 Tasks: 4/20" - can neither satisfy nor
+    # trip the staleness check.
+    $snapBlock = ""
+    $sbm = [regex]::Match($stText, '(?ms)^##[ \t]+Snapshot\b.*?(?=^##[ \t]|\z)')
+    if ($sbm.Success) { $snapBlock = $sbm.Value }
+    $sm = [regex]::Match($snapBlock, 'Stories:\s*(\d+)\s*/\s*(\d+)\s+Tasks:\s*(\d+)\s*/\s*(\d+)')
     $real = "Stories: $($storiesDone.Count)/$($storyIds.Count), Tasks: $($tasksDone.Count)/$($tasks.Count)"
     if (-not $sm.Success) {
       if (($storiesDone.Count + $tasksDone.Count) -gt 0) {
@@ -684,7 +690,7 @@ if ($Findings) {
         $f.Add("[status] docs/STATUS.md is STALE: its Snapshot says '$said' but the documents say '$real'. Do not plan from it. Run 'dad doc-stats -UpdateStatus' (close-unit does this on every close since 0.60.0).")
       }
     }
-    $nm = [regex]::Match($stText, '(?m)^- Narrative sections below last refreshed[^:]*:\s*(\S+);\s*units closed since:\s*(\d+)')
+    $nm = [regex]::Match($snapBlock, '(?m)^- Narrative sections below last refreshed[^:]*:\s*(\S+);\s*units closed since:\s*(\d+)')
     if ($nm.Success -and [int]$nm.Groups[2].Value -ge 10) {
       $f.Add("[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed $($nm.Groups[1].Value) and $($nm.Groups[2].Value) unit(s) have closed since - the counts are current but the prose is not. Run /audit status.")
     }

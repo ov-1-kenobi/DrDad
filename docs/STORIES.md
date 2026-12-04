@@ -1505,7 +1505,7 @@
   - [x] AC2: measured on a copy of the reviewed corpus: 279 MB -> 112 MB; reindex after one tick 136 s -> 1.3 s (4 chunks embedded); one shell search 4.6 s -> 0.4 s; same top result (CHANGELOG 0.61.0).
 - **Dev notes:** commit dd541c7. Not done: a reindex still rereads and rechunks every file (seconds, not minutes); PDFs are reparsed each time.
 
-### Story S46: Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48)   <!-- Status: TODO -->
+### Story S46: Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** one place for the pieces that fit no refactor story above, and for every follow-up the work left open, so nothing lives only in a chat log.
 - **Context:** `PROPOSALS.md`, `VERIFICATION.md`, CHANGELOG 0.60.0 and 0.61.0, and the audit of 2026-11-10.
 - **Behavior:** done so far - the kit's own suite runs clean from a never-built tree and from a long path, and ignores `_tmp\` (T46.1); `dad doctor` names broad allow rules and `-PrunePermissions` removes them on a human's yes (T46.2, review issue 16 option B); the verification record and reproduction script (T46.3); `docs/GUIDE.md` caught up (T46.4). Open - see the tasks T46.5 to T46.18: each is either a human decision, a measurement, a documentation gap, or a small defect found along the way.

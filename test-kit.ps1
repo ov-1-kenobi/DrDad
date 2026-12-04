@@ -12028,6 +12028,462 @@ Test-Case "0.60.0 #2: when the commit does not land, the tick and the DONE stamp
   } finally { Remove-Sandbox $sb }
 }
 
+# --- T46.16: the still-open suggestions of the S38, S39 and S40 grade cards ---------------------------------
+Test-Case "T46.16 (S38): Resolve-DocsDir takes the first root of a ';' list as primary when it is ROOTED, as the server does - and still falls back to <proj>\docs when that root holds no docs" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; $ext = Join-Path $sb "ext\docs"; $other = Join-Path $sb "other"
+    New-Item -ItemType Directory -Force "$p\docs", $ext, $other | Out-Null
+    "# d" | Set-Content "$p\docs\DESIGN.md" -Encoding ASCII
+    "# d" | Set-Content "$ext\DESIGN.md" -Encoding ASCII
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    . (Join-Path $kit "docs-dir.ps1")
+    $j = @{ mcpServers = @{ 'local-tools' = @{ command = "x"; env = @{ LOCALTOOLS_DOCS_DIR = "$ext;$other" } } } } | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText("$p\.mcp.json", $j, $u8)
+    $rd = Resolve-DocsDir $p -Quiet
+    Assert ($rd.TrimEnd('\') -ieq (Resolve-Path -LiteralPath $ext).Path) "a rooted multi-root list did not resolve to its first root (the server's primary): $rd"
+    $j = @{ mcpServers = @{ 'local-tools' = @{ command = "x"; env = @{ LOCALTOOLS_DOCS_DIR = "$($sb)\nowhere;$ext" } } } } | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText("$p\.mcp.json", $j, $u8)
+    $rd = Resolve-DocsDir $p -Quiet
+    Assert ($rd.TrimEnd('\') -ieq (Join-Path $p "docs")) "a rooted first root that holds no docs did not fall back to <proj>\docs: $rd"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S38): the csproj-marker half of IsTestProject - a project that declares <IsTestProject>true</IsTestProject> is left out of the API surface whatever its name, one that does not is kept" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe and a dotnet build of a fixture" }
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\src\App","$p\src\Checks","$p\src\Extras" | Out-Null
+    # neither name matches the name rule (Tests/Specs suffix): only the marker can tell them apart
+    $hdr = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward>'
+    "$hdr</PropertyGroup></Project>" | Set-Content "$p\src\App\App.csproj" -Encoding UTF8
+    "$hdr<IsTestProject>true</IsTestProject></PropertyGroup></Project>" | Set-Content "$p\src\Checks\App.Checks.csproj" -Encoding UTF8
+    "$hdr</PropertyGroup></Project>" | Set-Content "$p\src\Extras\App.Extras.csproj" -Encoding UTF8
+    "namespace App; public class Greeter { public string Hello(string n) => n; }" | Set-Content "$p\src\App\Greeter.cs" -Encoding UTF8
+    "namespace App.Checks; public class MarkedCheckHelper { public void Run() { } }" | Set-Content "$p\src\Checks\MarkedCheckHelper.cs" -Encoding UTF8
+    "namespace App.Extras; public class PlainExtraThing { public void Run() { } }" | Set-Content "$p\src\Extras\PlainExtraThing.cs" -Encoding UTF8
+    "bin/`nobj/`n.claude/" | Set-Content "$p\.gitignore" -Encoding ASCII
+    Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false
+    $bc = 0; $b = ""
+    foreach ($proj in @("src\App\App.csproj", "src\Checks\App.Checks.csproj", "src\Extras\App.Extras.csproj")) {
+      $b += (dotnet build $proj -nologo -v q 2>&1 | Out-String); if ($LASTEXITCODE -ne 0) { $bc = $LASTEXITCODE }
+    }
+    $ErrorActionPreference = $prev; Pop-Location
+    Assert ($bc -eq 0) "fixture build failed:`n$b"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "api-surface.ps1") -ProjectDir $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "api-surface failed:`n$o"
+    $s = [System.IO.File]::ReadAllText("$p\.claude\API-SURFACE.md")
+    Assert ($s -match 'class Greeter\b') "the product type is missing from the surface:`n$s"
+    Assert ($s -match 'class PlainExtraThing\b') "a project WITHOUT the marker (and a non-test name) was left out of the surface"
+    Assert ($s -notmatch 'MarkedCheckHelper' -and $s -notmatch 'App\.Checks') "a project marked <IsTestProject>true</IsTestProject> is in the API surface"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S39): a close whose commit does not land puts STATUS.md, the close evidence and the task archive back too, at the roll-up and at the story-level close" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    Copy-Item (Join-Path $kit "templates\_common\docs\STATUS.md") "$p\docs\STATUS.md"
+    "# Design`nStatus: DRAFT" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q -m status 2>&1 | Out-Null
+    $hash = { param($f) if (Test-Path -LiteralPath $f) { (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash } else { "ABSENT" } }
+    $hookFile = "$p\.git\hooks\pre-commit"
+    New-Item -ItemType Directory -Force "$p\.git\hooks" | Out-Null
+    $failHook = "#!/bin/sh`necho hook says no`nexit 1`n"
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $bad = New-Object System.Collections.Generic.List[string]
+    # (1) the roll-up of S1 (T1.2) writes the Snapshot and the close evidence - its commit fails
+    $st0 = & $hash "$p\docs\STATUS.md"; $tk0 = & $hash "$p\docs\TASKS.md"
+    [System.IO.File]::WriteAllText($hookFile, $failHook, $u8)
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'ROLLED BACK') "the roll-up whose commit failed was not rolled back:`n$($x.Out)"
+    if ((& $hash "$p\docs\STATUS.md") -ne $st0) { $bad.Add("roll-up: STATUS.md was not put back") }
+    if (Test-Path "$p\grades\S1_EVIDENCE.md") { $bad.Add("roll-up: the close evidence grades\S1_EVIDENCE.md was left on disk") }
+    if ((& $hash "$p\docs\TASKS.md") -ne $tk0) { $bad.Add("roll-up: TASKS.md was not put back") }
+    # (2) the story-level close: archive + evidence + Snapshot - its commit fails
+    Remove-Item $hookFile -Force
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "setup, the roll-up of S1:`n$($x.Out)"
+    $st1 = & $hash "$p\docs\STATUS.md"; $tk1 = & $hash "$p\docs\TASKS.md"; $ev1 = & $hash "$p\grades\S1_EVIDENCE.md"
+    Assert ($ev1 -ne "ABSENT") "setup: the roll-up wrote no evidence file"
+    [System.IO.File]::WriteAllText($hookFile, $failHook, $u8)
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 closed")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'hook says no|commit') "the story-level close with a failing hook did not fail:`n$($x.Out)"
+    Assert ($x.Out -match 'archived \d+ task') "setup: the story-level close archived no task bodies, so the archive undo is not exercised:`n$($x.Out)"
+    if (Test-Path "$p\docs\archive\TASKS-S1.md") { $bad.Add("story close: docs\archive\TASKS-S1.md was left on disk") }
+    if ((& $hash "$p\docs\STATUS.md") -ne $st1) { $bad.Add("story close: STATUS.md was not put back") }
+    if ((& $hash "$p\docs\TASKS.md") -ne $tk1) { $bad.Add("story close: TASKS.md (the archived bodies) was not put back") }
+    if ((& $hash "$p\grades\S1_EVIDENCE.md") -ne $ev1) { $bad.Add("story close: the close evidence was not put back") }
+    Assert ($bad.Count -eq 0) "bookkeeping left behind after a commit that did not land:`n  $($bad -join "`n  ")"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S39): an accepted shrink whose commit does not land leaves the ratchet baseline where it was; the baseline is lowered only when the close lands" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "baseline close:`n$($x.Out)"
+    $four = (1..4 | ForEach-Object { "    [Fact]`r`n    public void Case$_() { }" }) -join "`r`n"
+    "public class T {`r`n$four`r`n}" | Set-Content "$p\tests\ApiTests.cs" -Encoding UTF8
+    $head0 = (git -C $p rev-parse HEAD | Out-String).Trim()
+    $why = "Kristen approved 2026-12-04: cases 5-10 duplicated the contract test"
+    New-Item -ItemType Directory -Force "$p\.git\hooks" | Out-Null
+    [System.IO.File]::WriteAllText("$p\.git\hooks\pre-commit", "#!/bin/sh`necho hook says no`nexit 1`n", (New-Object System.Text.UTF8Encoding($false)))
+    $x = Invoke-Pf $p @("-Id","T2.1","-Title","u","-AcceptShrink","-Reason",$why)
+    Assert ($x.Code -eq 1 -and $x.Out -match 'ROLLED BACK') "an accepted shrink whose commit failed did not fail the close:`n$($x.Out)"
+    Assert (((git -C $p rev-parse HEAD | Out-String).Trim()) -eq $head0) "a commit landed through the failing hook"
+    $base = (Get-Content "$p\.claude\.dad-ratchet.json" -Raw | ConvertFrom-Json).tests
+    Assert ($base -eq 10) "the ratchet baseline was lowered to $base although the commit did not land"
+    # the hook fixed: the same accepted close lands, and only now is the baseline lowered
+    Remove-Item "$p\.git\hooks\pre-commit" -Force
+    $x = Invoke-Pf $p @("-Id","T2.1","-Title","u","-AcceptShrink","-Reason",$why)
+    Assert ($x.Code -eq 0) "the accepted close did not land once the hook was gone:`n$($x.Out)"
+    Assert ((Get-Content "$p\.claude\.dad-ratchet.json" -Raw | ConvertFrom-Json).tests -eq 4) "the baseline was not lowered by the close that landed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S39): dad-status-guard compares a MOVED / RENAMED STORIES.md with the file it came from - a DONE marker added in the move is refused, a plain move is not" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $g = Join-Path $kit "dad-status-guard.ps1"
+    $p = Join-Path $sb "g"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $body = "# Stories`n`n### Story S1: One   <!-- Status: TODO -->`n- a long enough line to keep the two files similar`n- another line of the same story`n- and a third one`n`n### Story S2: Two   <!-- Status: TODO -->`n- more text`n"
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $body, (New-Object System.Text.UTF8Encoding($false)))
+    Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false; git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+    New-Item -ItemType Directory -Force "$p\docs\v2" | Out-Null
+    git mv docs/STORIES.md docs/v2/STORIES.md
+    $ErrorActionPreference = $prev; Pop-Location
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $g -ProjectDir $p -Staged | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "a plain move of STORIES.md was refused"
+    $t = [System.IO.File]::ReadAllText("$p\docs\v2\STORIES.md").Replace("### Story S1: One   <!-- Status: TODO -->", "### Story S1: One   <!-- Status: DONE closed:close-unit -->")
+    [System.IO.File]::WriteAllText("$p\docs\v2\STORIES.md", $t, (New-Object System.Text.UTF8Encoding($false)))
+    git -C $p add -A 2>&1 | Out-Null
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $g -ProjectDir $p -Staged | Out-String)
+    Assert ($LASTEXITCODE -eq 1 -and $o -match '\bS1\b') "a DONE marker added while moving STORIES.md was waved through as a new file (-Staged):`n$o"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $g -ProjectDir $p -WorkingTree | Out-String)
+    Assert ($LASTEXITCODE -eq 1 -and $o -match '\bS1\b') "a DONE marker added while moving STORIES.md was waved through as a new file (-WorkingTree):`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S40): doc-stats [status] - a template dashboard on a project with work done is flagged; the ten-close line holds at 10 (9 is quiet); only the '## Snapshot' block is read" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    Copy-Item (Join-Path $kit "templates\_common\docs\STATUS.md") "$p\docs\STATUS.md"
+    "# Design`nStatus: DRAFT" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $fnd = { (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String) }
+    # (1) one task ticked by hand: the dashboard is still the template, the project has work done
+    $tk = [System.IO.File]::ReadAllText("$p\docs\TASKS.md").Replace("### [ ] T1.1 ", "### [x] T1.1 ")
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tk, $u8)
+    $o = & $fnd
+    Assert ($o -match '\[status\].*no generated Snapshot') "a template dashboard on a project with a task done was not flagged:`n$o"
+    # the real counts quoted in PROSE elsewhere do not count as a Snapshot
+    $st = [System.IO.File]::ReadAllText("$p\docs\STATUS.md") + "`n## Notes`n- last time: Stories: 0/2 Tasks: 1/4`n"
+    [System.IO.File]::WriteAllText("$p\docs\STATUS.md", $st, $u8)
+    $o = & $fnd
+    Assert ($o -match '\[status\].*no generated Snapshot') "counts quoted in prose outside the Snapshot block satisfied the check:`n$o"
+    # (2) a generated Snapshot is current; wrong counts in prose ABOVE it neither trip the staleness check nor hide it
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -UpdateStatus | Out-Null
+    $st = [System.IO.File]::ReadAllText("$p\docs\STATUS.md")
+    $st = (New-Object System.Text.RegularExpressions.Regex('^(# [^\r\n]*)')).Replace($st, '$1' + "`n`nprose: Stories: 7/7 Tasks: 7/7", 1)
+    [System.IO.File]::WriteAllText("$p\docs\STATUS.md", $st, $u8)
+    $o = & $fnd
+    Assert ($o -notmatch '\[status\]') "prose above the Snapshot with other counts made a current dashboard look stale:`n$o"
+    # (3) the narrative threshold: 9 closes since the refresh is quiet, 10 is a finding
+    foreach ($n in @(@{ c = 9; hit = $false }, @{ c = 10; hit = $true })) {
+      $v = [System.IO.File]::ReadAllText("$p\docs\STATUS.md") -replace 'units closed since: \d+', "units closed since: $($n.c)"
+      [System.IO.File]::WriteAllText("$p\docs\STATUS.md", $v, $u8)
+      $o = & $fnd
+      if ($n.hit) { Assert ($o -match '\[status\].*narrative' -and $o -match '10 unit') "10 closes since the refresh was not flagged:`n$o" }
+      else { Assert ($o -notmatch '\[status\]') "9 closes since the refresh was flagged:`n$o" }
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S40): a close that is REFUSED still warns when the shell is elevated (and says nothing when it is not)" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  $keep = $env:DAD_ASSUME_ELEVATED
+  try {
+    $p = New-PfFixture $sb
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    "x" | Set-Content "$p\fail.flag" -Encoding ASCII
+    $env:DAD_ASSUME_ELEVATED = '1'
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'TESTS FAILED') "setup: the story close over a red suite was not refused:`n$($x.Out)"
+    Assert ($x.Out -match 'WARN this shell is ELEVATED') "a refused close printed no elevation warning:`n$($x.Out)"
+    Assert (@([regex]::Matches($x.Out, 'shell is ELEVATED')).Count -eq 1) "the elevation warning was printed more than once:`n$($x.Out)"
+    $env:DAD_ASSUME_ELEVATED = '0'
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -notmatch 'ELEVATED') "a refused close in a normal shell printed an elevation warning:`n$($x.Out)"
+  } finally { $env:DAD_ASSUME_ELEVATED = $keep; Remove-Sandbox $sb }
+}
+
+# --- T46.16: the still-open suggestions of the S41, S42 and S43 grade cards ---------------------------------
+Test-Case "T46.16 (S41): a fast test that exits 0 with NO test count closes a TASK (and says so); the same output on the STORY path is refused; an explicit count of 0 still refuses the task" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb -FastTest
+    "@echo off`r`necho all quiet`r`nexit /b 0" | Set-Content "$p\tools\fake-scan.cmd" -Encoding ASCII
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'fast tests passed \(exit 0; no test count in the output\)') "a fast test with no count did not close the task with the no-count note:`n$($x.Out)"
+    # the story path refuses the same output
+    "@echo off`r`necho all quiet`r`nexit /b 0" | Set-Content "$p\tools\fake-test.cmd" -Encoding ASCII
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'Could not find any evidence tests ran') "the story path accepted a test run with no count:`n$($x.Out)"
+    # an explicit zero is refused on the task path too
+    "@echo off`r`necho Total: 0`r`nexit /b 0" | Set-Content "$p\tools\fake-scan.cmd" -Encoding ASCII
+    $x = Invoke-Pf $p @("-Id","T2.1","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'RAN ZERO TESTS') "an explicit zero count was accepted on a task close:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S41): upgrade-project prints the 'Fast test:' hint when CLAUDE.md has a Test: line and no Fast test: line, and stays quiet when it has one" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $up = Join-Path $kit "upgrade-project.ps1"
+    foreach ($c in @(@{ n = "bare"; fast = $false }, @{ n = "fast"; fast = $true })) {
+      $p = Join-Path $sb $c.n; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+      $cm = "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``exit 0``"
+      if ($c.fast) { $cm += "`n- Fast test: ``exit 0``" }
+      $cm | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+      "# Design`nStatus: DRAFT" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+      Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+      git init -q; git config core.autocrlf false; git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+      $ErrorActionPreference = $prev; Pop-Location
+      $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p 2>&1 | Out-String)
+      Assert ($LASTEXITCODE -eq 0) "upgrade-project failed on the $($c.n) project:`n$o"
+      if ($c.fast) { Assert ($o -notmatch 'run a QUICK test subset') "the hint was printed for a project that already has a Fast test: line:`n$o" }
+      else { Assert ($o -match 'run a QUICK test subset on every TASK close' -and $o -match '- Fast test:') "no Fast test hint for a project with a Test: line and no Fast test: line:`n$o" }
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S42): an open finding naming the story caps the grade at B ALONE - no blocked close, doc-stats ran - and the evidence line counts it" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    # T1.1 is ticked by a hand commit close-unit never made: doc-stats raises an [integrity] finding naming it
+    $tk = [System.IO.File]::ReadAllText("$p\docs\TASKS.md").Replace("### [ ] T1.1 ", "### [x] T1.1 ")
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tk, (New-Object System.Text.UTF8Encoding($false)))
+    git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "tick T1.1 by hand" 2>&1 | Out-Null
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "setup: the roll-up:`n$($x.Out)"
+    $line = @([System.IO.File]::ReadAllLines("$p\grades\S1_EVIDENCE.md") | Where-Object { $_ -match '^Evidence \(close-unit' })[0]
+    Assert ($line -match 'closes blocked for failing tests: 0;') "setup: a blocked close exists, so the cap is not the findings' alone: $line"
+    Assert ($line -match 'open findings naming S1: [1-9]\d*;' -and $line -notmatch 'unknown') "the finding naming T1.1 was not counted (or doc-stats was reported as not run): $line"
+    Assert ($line -match 'grade cap: B$') "an open finding alone did not cap the grade at B: $line"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S43 drift pin): close-unit.ps1 and doc-stats.ps1 carry the SAME human-gate limit regex, human-title regex and e2e-exempt file parser - a copy that changes alone fails here" {
+  $cu = [System.IO.File]::ReadAllText((Join-Path $kit "close-unit.ps1"))
+  $ds = [System.IO.File]::ReadAllText((Join-Path $kit "doc-stats.ps1"))
+  # (1) the limit regex: every literal that reads the 'Human-gate WIP limit' value, in both scripts
+  $limRx = "'\(\?im\)\^[^'\r\n]*Human-gate WIP limit[^'\r\n]*\(\\d\+\)'"
+  $l1 = @([regex]::Matches($cu, $limRx) | ForEach-Object { $_.Value } | Select-Object -Unique)
+  $l2 = @([regex]::Matches($ds, $limRx) | ForEach-Object { $_.Value } | Select-Object -Unique)
+  Assert ($l1.Count -eq 1 -and $l2.Count -eq 1) "expected ONE distinct limit regex per script (close-unit $($l1.Count), doc-stats $($l2.Count)) - did the shape change?"
+  Assert ($l1[0] -ceq $l2[0]) "the human-gate limit regex differs: close-unit $($l1[0])  doc-stats $($l2[0])"
+  # (2) the human-gate title regex: all copies in both scripts are one string (close-unit holds none today and asks doc-stats)
+  $hRx = "'\(\?i:\\\[human\\\]\)[^'\r\n]*'"
+  $h = @(@([regex]::Matches($cu, $hRx)) + @([regex]::Matches($ds, $hRx)) | ForEach-Object { $_.Value } | Select-Object -Unique)
+  Assert ($h.Count -eq 1) "the human-gate title regex has $($h.Count) distinct spellings across close-unit.ps1 and doc-stats.ps1: $($h -join '  |  ')"
+  Assert (@([regex]::Matches($ds, [regex]::Escape($h[0]))).Count -ge 2) "doc-stats.ps1 no longer holds the title regex twice - update this pin"
+  # (3) the e2e-exempt file parser: the pipeline after ReadAllLines, from the line that reads the file
+  $pRx = '(?m)^.*\[System\.IO\.File\]::ReadAllLines\(\$\w+\)(\s*\|\s*ForEach-Object \{[^\r\n]*)$'
+  $m1 = [regex]::Match(($cu -split "`n" | Where-Object { $_ -match '\$exempt\s*=\s*@\(' } | Select-Object -First 1), $pRx)
+  $m2 = [regex]::Match(($ds -split "`n" | Where-Object { $_ -match '\$e2eExempt\s*=\s*@\(' } | Select-Object -First 1), $pRx)
+  Assert ($m1.Success -and $m2.Success) "the e2e-exempt parser line was not found in both scripts (close-unit $($m1.Success), doc-stats $($m2.Success))"
+  Assert ($m1.Groups[1].Value.Trim() -ceq $m2.Groups[1].Value.Trim()) "the e2e-exempt parser differs: close-unit '$($m1.Groups[1].Value.Trim())'  doc-stats '$($m2.Groups[1].Value.Trim())'"
+  Assert ($cu.Contains('"grades\e2e-exempt.txt"') -or $cu.Contains('"e2e-exempt.txt"')) "close-unit.ps1 does not name e2e-exempt.txt"
+  Assert ($ds.Contains('"e2e-exempt.txt"')) "doc-stats.ps1 does not name e2e-exempt.txt"
+}
+
+# --- T46.16: the still-open suggestions of the S44 and S45 grade cards --------------------------------------
+Test-Case "T46.16 (S44): doc-stats says when the design (250 KB / 40 'amended' stamps / 200 security lines) or TASKS.md (400 KB with a story DONE) is too large - and is quiet just below each line" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    $head = "# Design`nStatus: DRAFT`n`n## Goal`nstore files`n`n"
+    $fnd = {
+      param([string]$design, [string]$tasks = "# Tasks`n", [string]$stories = "# Stories`n")
+      [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", $design, $u8)
+      [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tasks, $u8)
+      [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $stories, $u8)
+      (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String)
+    }
+    $pad = { param([int]$kb) ("filler line of text for padding, nothing else here`n" * [int]($kb * 1024 / 51)) }
+    # (1) design size: 260 KB fires and says the size, 100 KB is quiet
+    $o = & $fnd ($head + (& $pad 260))
+    Assert ($o -match '\[design\] DESIGN\.md has grown to 2[56]\d KB') "a 260 KB design was not flagged as too large:`n$o"
+    $o = & $fnd ($head + (& $pad 100))
+    Assert ($o -notmatch 'has grown to') "a 100 KB design was flagged as too large:`n$o"
+    # (2) 'amended' stamps: 40 fires and is counted, 39 is quiet
+    $o = & $fnd ($head + ("- amended 2026-01-01 (human): a note`n" * 40))
+    Assert ($o -match "\[design\] DESIGN\.md has grown to .*\(40 'amended' stamps") "40 amended stamps did not flag the design:`n$o"
+    $o = & $fnd ($head + ("- amended 2026-01-01 (human): a note`n" * 39))
+    Assert ($o -notmatch 'has grown to') "39 amended stamps flagged the design:`n$o"
+    # (3) the Security decisions section: 250 lines fire and the count is named, 100 are quiet
+    $o = & $fnd ($head + "## Security decisions`n" + ("- a decision row`n" * 250))
+    Assert ($o -match 'Security decisions is 25\d lines') "a 250-line Security decisions section did not flag the design:`n$o"
+    $o = & $fnd ($head + "## Security decisions`n" + ("- a decision row`n" * 100))
+    Assert ($o -notmatch 'has grown to') "a 100-line Security decisions section flagged the design:`n$o"
+    # (4) TASKS.md: 410 KB with one story DONE fires; the same size with none DONE, and 100 KB with one DONE, are quiet
+    $done = "# Stories`n`n### Story S1: One   <!-- Status: DONE closed:close-unit -->`n"
+    $open = "# Stories`n`n### Story S1: One`n"
+    $o = & $fnd $head ("# Tasks`n" + (& $pad 410)) $done
+    Assert ($o -match '\[taskmap\] TASKS\.md is 41\d KB with 1 stor.*DONE.*archive-tasks -AllDone -DryRun') "a 410 KB TASKS.md with a story DONE was not flagged:`n$o"
+    $o = & $fnd $head ("# Tasks`n" + (& $pad 410)) $open
+    Assert ($o -notmatch 'TASKS\.md is \d+ KB') "a 410 KB TASKS.md with NO story done was flagged:`n$o"
+    $o = & $fnd $head ("# Tasks`n" + (& $pad 100)) $done
+    Assert ($o -notmatch 'TASKS\.md is \d+ KB') "a 100 KB TASKS.md was flagged:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.16 (S44): source-tier's stamping writer (Set-LedgerTier) sets the tier and 'human <date>' on the named rows only, pads a short row, adds the 'tiered' column to an old header once, and touches no other row" {
+  $src = Join-Path $kit "source-tier.ps1"
+  $tokens = $null; $errs = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($src, [ref]$tokens, [ref]$errs)
+  $fns = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
+  foreach ($want in @('Split-Row', 'Set-LedgerTier')) {
+    $fn = @($fns | Where-Object { $_.Name -eq $want } | Select-Object -First 1)
+    Assert ($fn.Count -eq 1) "source-tier.ps1 has no function $want (the stamping writer must stay callable from a test)"
+    Invoke-Expression $fn[0].Extent.Text
+  }
+  # a ledger from before 0.61.0: no 'tiered' column; S001 has six cells, S002 is stamped already, S003 is not named
+  $lines = @(
+    '| id | tier | fetched | title | url | published |',
+    '|----|------|---------|-------|-----|-----------|',
+    '| S001 | unknown | 2026-01-01 | A | http://a | 2025 |',
+    '| S002 | secondary | 2026-01-02 | B | http://b | 2025 | human 2026-01-02 |',
+    '| S003 | unknown | 2026-01-03 | C | http://c | 2025 |')
+  $ix = @{ S001 = 2; S002 = 3; S003 = 4 }
+  $new = @(Set-LedgerTier $lines $ix @('S001', 'S002') 'primary' 'human 2026-12-04')
+  Assert ($new.Count -eq 5) "the writer changed the number of lines: $($new.Count)"
+  Assert ($new[0] -ceq '| id | tier | fetched | title | url | published | tiered |') "the header did not gain the tiered column: $($new[0])"
+  Assert ($new[1] -ceq '|----|------|---------|-------|-----|-----------|------------|') "the separator row did not gain a cell: $($new[1])"
+  Assert ($new[2] -ceq '| S001 | primary | 2026-01-01 | A | http://a | 2025 | human 2026-12-04 |') "S001 (a six-cell row) was not tiered and stamped: $($new[2])"
+  Assert ($new[3] -ceq '| S002 | primary | 2026-01-02 | B | http://b | 2025 | human 2026-12-04 |') "S002 (already stamped) did not take the new tier and stamp: $($new[3])"
+  Assert ($new[4] -ceq $lines[4]) "S003, which was not named, was changed: $($new[4])"
+  # a second pass over a ledger that has the column does not add it again
+  $again = @(Set-LedgerTier $new $ix @('S003') 'secondary' 'human 2026-12-05')
+  Assert ($again[0] -ceq $new[0] -and $again[1] -ceq $new[1]) "the tiered column was added to the header a second time:`n$($again[0])`n$($again[1])"
+  Assert ($again[4] -ceq '| S003 | secondary | 2026-01-03 | C | http://c | 2025 | human 2026-12-05 |') "S003 was not tiered and stamped: $($again[4])"
+  Assert ($again[2] -ceq $new[2]) "a row that was not named changed on the second pass"
+}
+
+Test-Case "T46.16 (S45): an index whose index.meta names ANOTHER embedding model is re-embedded in full - nothing is reused, and the index is stamped with the model now in use" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"     # the test-only embedding: no Ollama, no model pulled
+    $d = Join-Path $sb "docs"; New-Item -ItemType Directory -Force $d | Out-Null
+    "alpha bravo charlie" | Set-Content "$d\note.txt" -Encoding ASCII
+    "delta echo foxtrot" | Set-Content "$d\other.txt" -Encoding ASCII
+    $ix = "$d\.index"
+    $o1 = (& $exe --reindex $d | Out-String)
+    Assert ($LASTEXITCODE -eq 0 -and $o1 -match 'Indexed (\d+) chunks') "first index failed: $o1"
+    $total = [int]$Matches[1]
+    # the same corpus and settings, but the index says it was built by another model (line 1 of index.meta)
+    $meta = @([System.IO.File]::ReadAllLines("$ix\index.meta"))
+    Assert ($meta.Count -ge 2) "setup: index.meta has no settings line"
+    [System.IO.File]::WriteAllText("$ix\index.meta", ("some-other-embedding-model`n" + $meta[1]), (New-Object System.Text.UTF8Encoding($false)))
+    $o2 = (& $exe --reindex $d | Out-String)
+    Assert ($o2 -notmatch 'Index up to date') "an index from another model was taken for current: $o2"
+    Assert ($o2 -match "embedded $total new, reused 0") "a changed embedding model did not force a full re-embed: $o2"
+    Assert (@([System.IO.File]::ReadAllLines("$ix\index.meta"))[0].Trim() -eq "test-hash-embedding") "the re-embedded index is not stamped with the model now in use"
+    $o3 = (& $exe --reindex $d | Out-String)
+    Assert ($o3 -match 'Index up to date') "after the full re-embed the next reindex was not skipped: $o3"
+  } finally {
+    $env:RAG_EMBED_MODEL = $keepModel
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "T46.16 (S45): the long-lived MCP server keeps the parsed index in memory between searches and re-reads it when the files change" {
+  if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe" }
+  $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+  if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+  $sb = New-Sandbox
+  $keepModel = $env:RAG_EMBED_MODEL
+  $proc = $null
+  try {
+    $env:RAG_EMBED_MODEL = "test-hash-embedding"
+    $d = Join-Path $sb "docs"; New-Item -ItemType Directory -Force $d | Out-Null
+    # DESIGN.md marks the folder as project docs (the server would otherwise fall back to <cwd>\docs)
+    "# Design`nStatus: DRAFT" | Set-Content "$d\DESIGN.md" -Encoding ASCII
+    "alpha bravo charlie" | Set-Content "$d\note.txt" -Encoding ASCII
+    "delta echo foxtrot" | Set-Content "$d\other.txt" -Encoding ASCII
+    $o1 = (& $exe --reindex $d | Out-String)
+    Assert ($LASTEXITCODE -eq 0 -and $o1 -match 'Indexed \d+ chunks') "setup: the index was not built: $o1"
+    $cj = "$d\.index\chunks.json"
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.UseShellExecute = $false
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.EnvironmentVariables.Remove("LOCALTOOLS_HYBRID") | Out-Null
+    $psi.EnvironmentVariables["LOCALTOOLS_DOCS_DIR"] = $d
+    $psi.EnvironmentVariables["RAG_EMBED_MODEL"] = "test-hash-embedding"
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}')
+    $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+    $proc.StandardInput.Flush()
+    $ctr = @{ n = 10 }
+    $search = {
+      $id = $ctr.n; $ctr.n++
+      $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":' + $id + ',"method":"tools/call","params":{"name":"search_datasheets","arguments":{"query":"delta echo foxtrot","k":1}}}')
+      $proc.StandardInput.Flush()
+      $deadline = [DateTime]::Now.AddSeconds(40)
+      while ([DateTime]::Now -lt $deadline) {
+        $t = $proc.StandardOutput.ReadLineAsync()
+        if (-not $t.Wait(20000)) { break }
+        $line = $t.Result; if ($null -eq $line) { break }
+        if ($line -match ('"id":' + $id + '[,}]')) { return ((($line | ConvertFrom-Json).result.content | ForEach-Object { $_.text }) -join "`n") }
+      }
+      return "(no answer from the server)"
+    }
+    $r1 = & $search
+    Assert ($r1 -cmatch '\[other\.txt\] \(score 1\.00\)' -and $r1 -cmatch 'delta echo foxtrot') "the first search did not return the exact chunk: $r1"
+    # the text on disk changes but size and write time stay: only a copy kept in memory can still answer with the old text
+    $stamp0 = (Get-Item -LiteralPath $cj).LastWriteTimeUtc; $len0 = (Get-Item -LiteralPath $cj).Length
+    $txt = [System.IO.File]::ReadAllText($cj)
+    Assert ($txt.Contains('delta echo foxtrot')) "setup: the chunk text is not in chunks.json"
+    [System.IO.File]::WriteAllText($cj, $txt.Replace('delta echo foxtrot', 'DELTA ECHO FOXTROT'), $u8)
+    (Get-Item -LiteralPath $cj).LastWriteTimeUtc = $stamp0
+    Assert ((Get-Item -LiteralPath $cj).Length -eq $len0) "setup: the tampered chunks.json changed size"
+    $r2 = & $search
+    Assert ($r2 -cmatch 'delta echo foxtrot' -and $r2 -cnotmatch 'DELTA ECHO FOXTROT') "the second search re-read an index whose files had not changed (the cache was not used): $r2"
+    # a change to the files (size and write time) is picked up on the next search
+    [System.IO.File]::AppendAllText($cj, " ", $u8)
+    $r3 = & $search
+    Assert ($r3 -cmatch 'DELTA ECHO FOXTROT') "the search after the index files changed still answered from the old copy: $r3"
+  } finally {
+    if ($proc) { try { $proc.Kill() } catch {} }
+    $env:RAG_EMBED_MODEL = $keepModel
+    Remove-Sandbox $sb
+  }
+}
+
 Test-Case "0.60.0 #2: dad-status-guard reads HEADINGS only, allows a brand-new STORIES.md, and has a .cmd wrapper" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox
@@ -21049,6 +21505,23 @@ Test-Case "S63 AC1 [e2e]: dad close-unit refuses a [feel] task without the sign-
       Assert ($g[-1].gate -eq 'close-unit-refusal' -and $g[-1].decision -eq 'block' -and $g[-1].reason -match 'T12\.3') "$label - the new gate-log row is not a block of close-unit-refusal that names T12.3: $($g[-1] | ConvertTo-Json -Compress)"
     } finally { Remove-Sandbox $sb }
   }
+}
+
+Test-Case "T46.16 (S40): the top-level feel refusal (-FeelReviewed without -FeelNote, Stop-FeelRefusal) warns once when the shell is elevated, and says nothing when it is not" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  $keep = $env:DAD_ASSUME_ELEVATED
+  try {
+    $p = New-FeelGateFixture $sb
+    $env:DAD_ASSUME_ELEVATED = '1'
+    $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'NEEDS -FeelNote') "setup: -FeelReviewed without -FeelNote was not refused by Stop-FeelRefusal:`n$($x.Out)"
+    Assert ($x.Out -match 'WARN this shell is ELEVATED') "the feel refusal printed no elevation warning:`n$($x.Out)"
+    Assert (@([regex]::Matches($x.Out, 'shell is ELEVATED')).Count -eq 1) "the elevation warning was printed more than once:`n$($x.Out)"
+    $env:DAD_ASSUME_ELEVATED = '0'
+    $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed")
+    Assert ($x.Code -eq 1 -and $x.Out -notmatch 'ELEVATED') "the feel refusal in a normal shell printed an elevation warning:`n$($x.Out)"
+  } finally { $env:DAD_ASSUME_ELEVATED = $keep; Remove-Sandbox $sb }
 }
 
 Test-Case "S63 AC2: -SkipVerify does not skip the feel gate - the same refusal, exit 1, nothing changed; -NoCommit and -AcceptShrink do not turn it off either" {

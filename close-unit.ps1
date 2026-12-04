@@ -512,8 +512,27 @@ function Get-FeelRefusal {
   }
   return $null
 }
+# T46.16 (S40): is this shell ELEVATED? (issue 16, 0.60.0 - warning only.) Printed ONCE, at the START of the
+# close, so a close that is refused (and exits long before the summary) says it too: "tools that refuse
+# elevation fail in ways that look like code bugs" matters most on a refusal. DAD_ASSUME_ELEVATED=1/0
+# overrides the probe (the test suite uses it; nothing else should).
+$script:elevWarned = $false
+function Write-ElevationWarn {
+  if ($script:elevWarned) { return }
+  $script:elevWarned = $true
+  $elev = $false
+  try {
+    if ($env:DAD_ASSUME_ELEVATED -eq '1') { $elev = $true }
+    elseif ($env:DAD_ASSUME_ELEVATED -eq '0') { $elev = $false }
+    else { $elev = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
+  } catch { $elev = $false }
+  if ($elev) {
+    Write-Host "  WARN this shell is ELEVATED (Administrator). Every command the agent runs has admin rights, and tools that refuse elevation will fail. Unless you chose this, close the editor/terminal and start it NON-elevated. (dad doctor reports it too.)" -ForegroundColor Yellow
+  }
+}
 # Print a feel refusal, log it as every refusal of this script is logged, and end with exit 1.
 function Stop-FeelRefusal([string[]]$Lines) {
+  Write-ElevationWarn
   Write-Host $Lines[0] -ForegroundColor Red
   foreach ($l in @($Lines | Select-Object -Skip 1)) { Write-Host "             $l" -ForegroundColor Yellow }
   $cause = (($Lines[0] -replace '^\[close-unit\]\s*', '') -replace '\s*Nothing was ticked or committed\.\s*$', '')
@@ -531,6 +550,7 @@ function Stop-FeelRefusal([string[]]$Lines) {
 # 'exit <code>': the function is only ever the last act of a process. What it assigns is local to the
 # function; every value a helper reads back through $script: is written through $script: here too.
 function Invoke-CloseUnitSteps {
+Write-ElevationWarn
 # The same refusals again, first: the seam cannot record a sign-off for a unit without a feel gate either.
 $feelRefusal = Get-FeelRefusal
 if ($feelRefusal) { Stop-FeelRefusal $feelRefusal }
@@ -823,6 +843,10 @@ if (-not $SkipVerify) {
         Write-GateLog "block" "$Id not closed: fast tests ran zero tests"
         exit 1
       }
+      # T46.16 (S41): exit 0 with NO countable output is accepted HERE on purpose and refused on the story path
+      # below. The fast line is an optional quick subset a project names freely (a script, a linter, a scan) and a
+      # task close only claims the BUILD plus that subset; a story close claims verification, so there "no test
+      # count" is the "green run of nothing". Only an explicit count of 0 refuses a task close. The note says so.
       if ($fcount -lt 0) { $notes.Add("fast tests passed (exit 0; no test count in the output)") }
       else { $notes.Add("fast tests verified ($fcount test(s) ran)") }
     }
@@ -1465,16 +1489,9 @@ if ($problems.Count -eq 0 -and $storyClosed) {
 # path in a delete is a system-wide mistake, and tools that (rightly) refuse to run elevated fail in ways
 # that look like code bugs. One project's dashboard carried the note "agent shell is elevated" for weeks as
 # the reason its human smoke tests could not be run by the agent. Nobody chose that; say it every close.
-# DAD_ASSUME_ELEVATED=1/0 overrides the probe (the test suite uses it; nothing else should).
-$elevated = $false
-try {
-  if ($env:DAD_ASSUME_ELEVATED -eq '1') { $elevated = $true }
-  elseif ($env:DAD_ASSUME_ELEVATED -eq '0') { $elevated = $false }
-  else { $elevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
-} catch { $elevated = $false }
-if ($elevated) {
-  $warns.Add("this shell is ELEVATED (Administrator). Every command the agent runs has admin rights, and tools that refuse elevation will fail. Unless you chose this, close the editor/terminal and start it NON-elevated. (dad doctor reports it too.)")
-}
+# T46.16 (S40): the warning itself is printed by Write-ElevationWarn at the START of the close (a refused
+# close prints it too); this call is a no-op safety net.
+Write-ElevationWarn
 
 # --- stamp for the stop guard -----------------------------------------------------------------
 # dad-guard.ps1 blocks a turn from ending on uncommitted, unverified code. A clean close IS the

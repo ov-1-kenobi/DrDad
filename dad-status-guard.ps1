@@ -91,17 +91,34 @@ try {
   foreach ($a in @($AllowStory, $env:DAD_CLOSE_UNIT_STORY)) { if ($a) { $allowed[$a.Trim()] = $true } }
 
   # Which STORIES.md files are in play? Any path whose leaf is STORIES.md (the docs folder can be moved).
+  # T46.16 (S39): a STORIES.md that was MOVED or RENAMED is compared against the file it came from ($oldOf),
+  # not waved through as "new" - moving the file used to be a way to mark a story DONE by hand.
   $paths = @()
+  $oldOf = @{}
   if ($Staged) {
-    $paths = @(& git -C $top diff --cached --name-only --diff-filter=AM 2>$null | Where-Object { $_ -match '(^|/)STORIES\.md$' })
+    foreach ($ln in @(& git -C $top -c core.quotepath=false diff --cached --name-status -M --diff-filter=AMR 2>$null)) {
+      $cols = "$ln" -split "`t"
+      if ($cols.Count -ge 3 -and $cols[0] -match '^R' -and $cols[2] -match '(^|/)STORIES\.md$') { $paths += $cols[2]; $oldOf[$cols[2]] = $cols[1] }
+      elseif ($cols.Count -ge 2 -and $cols[0] -notmatch '^R' -and $cols[1] -match '(^|/)STORIES\.md$') { $paths += $cols[1] }
+    }
   } else {
-    $paths = @(& git -C $top status --porcelain -uall 2>$null | ForEach-Object {
-      if ($_.Length -gt 3) { $_.Substring(3).Trim().Trim('"') } } | Where-Object { $_ -match '(^|/)STORIES\.md$' })
+    foreach ($ln in @(& git -C $top status --porcelain -uall 2>$null)) {
+      if ("$ln".Length -le 3) { continue }
+      $rest = "$ln".Substring(3).Trim()
+      if ($rest -match '^(.+) -> (.+)$') {
+        $o = $Matches[1].Trim('"'); $n = $Matches[2].Trim('"')
+        if ($n -match '(^|/)STORIES\.md$') { $paths += $n; $oldOf[$n] = $o }
+      } else {
+        $rest = $rest.Trim('"')
+        if ($rest -match '(^|/)STORIES\.md$') { $paths += $rest }
+      }
+    }
   }
   $bad = New-Object System.Collections.Generic.List[string]
   $badProj = @{}                                            # project folder -> $true, for where the log line goes
   foreach ($rel in $paths) {
-    $old = (& git -C $top show "HEAD:$rel" 2>$null | Out-String)
+    $oldRel = $rel; if ($oldOf.ContainsKey($rel)) { $oldRel = $oldOf[$rel] }
+    $old = (& git -C $top show "HEAD:$oldRel" 2>$null | Out-String)
     if ($LASTEXITCODE -ne 0) { continue }                   # the file is NEW in this commit: an import, allowed
     if ($Staged) { $new = (& git -C $top show ":$rel" 2>$null | Out-String) }
     else {
