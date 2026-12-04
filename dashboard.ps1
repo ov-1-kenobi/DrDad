@@ -122,9 +122,10 @@ try {
   }
   $closes = New-Object System.Collections.Generic.List[object]
   $skip = 0
-  if ($ClosingId) {
+  # A -ClosingId that is already in the history (a re-run of a closed unit, even an older one) adds nothing: the page is the one of the newest close.
+  $closingKnown = [bool]($ClosingId -and @($commits | Where-Object { $_.Id -ceq $ClosingId }).Count -gt 0)
+  if ($ClosingId -and -not $closingKnown) {
     [void]$closes.Add([pscustomobject]@{ Id = $ClosingId; Hash = ""; Date = ""; Rest = "" })
-    if ($commits.Count -gt 0 -and $commits[0].Id -ceq $ClosingId) { $skip = 1 }
   } elseif ($commits.Count -gt 0) {
     [void]$closes.Add([pscustomobject]@{ Id = $commits[0].Id; Hash = ""; Date = ""; Rest = $commits[0].Rest })
     $skip = 1

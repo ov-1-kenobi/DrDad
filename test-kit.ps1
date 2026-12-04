@@ -22259,6 +22259,24 @@ Test-Case "S66 AC10b (documents): CHEATSHEET.md and docs/GUIDE.md name 'dad dash
   Assert ($c2.Count -eq 0) ("seed: a first entry holding (S66) must pass, got: [" + ($c2 -join ' | ') + "]")
 }
 
+Test-Case "S66 AC7b (older re-run): re-running the close of an OLDER, already closed unit renders the same page bytes and makes no duplicate commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    [System.IO.File]::WriteAllText((Join-Path $p ".gitignore"), ".claude/`n", (New-Object System.Text.UTF8Encoding($false)))
+    git -C $p add -A 2>$null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "ignore state" 2>$null
+    $r = Invoke-CuDash $kit $p
+    Assert ($r.Code -eq 0) "close-unit of T2.2 exited $($r.Code):`n$($r.Out)"
+    $n0 = Get-GitCount $p
+    $r2 = (& cmd /c "`"$kit\dad.cmd`" close-unit -Id T2.1 -Title `"x`" -ProjectDir `"$p`" -NoReindex 2>&1" | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "the re-run of T2.1 exited ${LASTEXITCODE}:`n$r2"
+    Assert ((Get-GitCount $p) -eq $n0) "the re-run of an older closed unit made a commit ($(git -C $p log --oneline -1 | Out-String)):`n$r2"
+    $st = @(git -C $p status --porcelain -uall | Where-Object { $_ -cne ' M grades/gates-log.jsonl' })
+    Assert ($st.Count -eq 0) "the re-run left changes other than the gate log: $($st -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

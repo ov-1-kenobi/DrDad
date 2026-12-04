@@ -113,6 +113,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><strong>S63</strong>: B</li>
 <li><strong>S64</strong>: B</li>
 <li><strong>S65</strong>: A-</li>
+<li><strong>S66</strong>: A</li>
 <li><strong>S69</strong>: ?</li>
 </ul>
 </section>
@@ -128,7 +129,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T66.4</strong> documents and the CHANGELOG paragraph for S66 in `## 0.64.0 - in progress`; every stated count of `dad` subcommands still holds <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S66</strong> `dad dashboard` - every close regenerates a self-contained, computed `_site/dash.html` and commits it with the close   (R59) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T66.4</strong> documents and the CHANGELOG paragraph for S66 in `## 0.64.0 - in progress`; every stated count of `dad` subcommands still holds <span class="muted">c48b481 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T66.3</strong> inventory: `dad` lists and dispatches `dashboard`, the uninstall lists hold the new files, new-project / upgrade-project never ignore `_site/`, and the kit repo tracks its own `_site/dash.html` <span class="muted">50ac7b4 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T66.2</strong> [e2e] `dad close-unit` renders the page after the Snapshot step, commits it in the close's own commit, WARNs and goes on when the render fails, and rolls it back with the Snapshot on a refused close <span class="muted">a426855 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T66.1</strong> `dashboard.ps1` + `dashboard.cmd` write a self-contained, computed, deterministic `_site/dash.html` from doc-stats' facts, findings, grades and the recent closes <span class="muted">65cd462 2026-12-03</span></li>
@@ -137,14 +139,12 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T64.3</strong> ux-agent reads motion on frames over time, playtest-agent serves a `[feel]` unit in any project kind, and dev / ui / qa / hygiene carry R57 and the two bans <span class="muted">e2281a3 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T64.2</strong> `/build` takes a `[feel]` unit through ui-agent, ux-agent on the frames, qa-agent with `dad motion-check` and playtest-agent in any project kind, then STOPS and hands the owner the sign-off line; exit codes, UNVERIFIED, end of scope <span class="muted">7c2d624 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T64.1</strong> taskmap-agent and `/taskmap` tag experiential tasks `[feel]`: when, where in the heading, open tasks only, every added tag reported; the two bans for the agent that writes the task map <span class="muted">1afbbbb 2026-12-03</span></li>
-<li><span class="badge done">DONE</span> <strong>T46.32</strong> close-unit: an optional `Story test:` line in CLAUDE.md is what a story roll-up and a story-level close run; the full `Test:` runs on `-Full`, so no bypass is needed <span class="muted">957f4cd 2026-12-03</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[taskmap] story S50 is DONE but 1 of its task(s) are still [ ]: T50.2</li>
 <li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-11-30 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>
-<li>[grade] S66 (no card)</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 <li>[integrity] 1 unit(s) were ticked by a DOC-ONLY commit close-unit never made (message shape does not match close-unit's own '&lt;id&gt;' / '&lt;id&gt;: &lt;title&gt;'): T35.2 (commit aa21bd4: 'taskmap: shard S35 into T35.1-T35.2') - close-unit ticks and commits atomically and never writes a standalone docs-only commit, so this is the hand-tick signature (a model committed around a blocked or degraded close-unit). Re-close properly via close-unit, or revert the tick.</li>
 </ul>
