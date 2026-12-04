@@ -1,0 +1,48 @@
+name: ci
+
+# Runs the Build and Test commands that CLAUDE.md names, so the project is verified somewhere other than one
+# developer machine. The commands are READ FROM CLAUDE.md AT RUN TIME (the '- Build:' and '- Test:' lines, the
+# same backtick lines close-unit reads), so this file never needs editing after /design fills them in.
+# Until /design has filled them in, this workflow FAILS with a clear message: an unverified project must not
+# show a green check.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Add the toolchain your stack needs here (e.g. actions/setup-dotnet, actions/setup-node,
+      # actions/setup-python) once /design has chosen it. The runner already has git, PowerShell and node.
+
+      - name: Build and test with the commands from CLAUDE.md
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path CLAUDE.md)) { Write-Host "::error::CLAUDE.md is missing - nothing to read the Build and Test commands from"; exit 1 }
+          $raw = Get-Content CLAUDE.md -Raw
+          function Get-ClaudeCommand([string]$kind) {
+            $m = [regex]::Match($raw, "(?m)^\s*-\s*\*{0,2}$kind\*{0,2}\s*:\s*``([^``\r\n]+)``")
+            if (-not $m.Success) { $m = [regex]::Match($raw, "(?m)^\s*-\s*\*{0,2}$kind\*{0,2}\s*:\s*([^\r\n]+?)\s*$") }
+            if (-not $m.Success) { return "" }
+            $v = $m.Groups[1].Value.Trim()
+            if ($v -match '^<' -or $v -match 'set in .design') { return "" }
+            return $v
+          }
+          $failed = $false
+          foreach ($kind in 'Build', 'Test') {
+            $cmd = Get-ClaudeCommand $kind
+            if (-not $cmd) {
+              Write-Host "::error::CLAUDE.md has no real '- ${kind}:' command yet (still a placeholder or missing). Run /design (its architecture step fills it in); until then CI cannot verify this project."
+              $failed = $true
+              continue
+            }
+            Write-Host "== ${kind}: $cmd"
+            cmd /c "$cmd"
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::${kind} command failed (exit $LASTEXITCODE): $cmd"; $failed = $true; break }
+          }
+          if ($failed) { exit 1 }

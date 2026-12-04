@@ -9085,6 +9085,36 @@ Test-Case "scaffold general: docs + wiring + git + hook" {
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.11: scaffold writes a README.md and a ci.yml that runs CLAUDE.md's Build and Test lines; upgrade-project leaves existing ones alone" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "ci1"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p | Out-Null
+    $rd = Join-Path $p "README.md"; $ci = Join-Path $p ".github\workflows\ci.yml"
+    Assert (Test-Path $rd) "no README.md in the scaffold"
+    Assert (Test-Path $ci) "no .github/workflows/ci.yml in the scaffold"
+    Assert ((Get-Content $rd -Raw) -notmatch '__PROJECT_NAME__') "README project-name token not resolved"
+    Assert ((Get-Content $rd -Raw) -match '(?m)^# ci1\s*$') "README H1 is not the project folder name"
+    $y = Get-Content $ci -Raw
+    Assert ($y -match 'CLAUDE\.md') "workflow does not reference CLAUDE.md"
+    Assert ($y -match "'Build', 'Test'") "workflow does not run both the Build and Test lines"
+    Assert ($y -match 'exit 1') "workflow has no loud failure path for placeholder commands"
+    Assert ($y -match '::error::CLAUDE\.md has no real') "workflow has no error annotation for a placeholder Build/Test command"
+    if ($haveGit) {
+      Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+      $tracked = (git ls-files | Out-String); $ErrorActionPreference = $prev; Pop-Location
+      Assert ($tracked -match 'README\.md' -and $tracked -match '\.github/workflows/ci\.yml') "README/ci.yml not in the initial commit"
+    }
+    # an existing README / ci.yml is never overwritten, by upgrade-project or by a re-scaffold
+    [System.IO.File]::WriteAllText($rd, "MINE`n", (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($ci, "name: mine`n", (New-Object System.Text.UTF8Encoding($false)))
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "upgrade-project.ps1") $p 2>&1 | Out-Null
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+    Assert ((Get-Content $rd -Raw).Trim() -eq "MINE") "an existing README.md was overwritten"
+    Assert ((Get-Content $ci -Raw).Trim() -eq "name: mine") "an existing ci.yml was overwritten"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

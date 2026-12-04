@@ -79,6 +79,21 @@ Copy-Item (Join-Path $templates "_common\docs\STYLE.md") (Join-Path $proj "docs\
 Copy-Item (Join-Path $templates "_common\docs\UI-TOOLING.md") (Join-Path $proj "docs\UI-TOOLING.md") -Force
 New-Item -ItemType Directory -Force (Join-Path $proj "docs\sources") | Out-Null
 
+# A minimal README and a CI workflow (T46.11): the project is verifiable somewhere other than one machine.
+# Never overwrite one the folder already has. The workflow reads CLAUDE.md's Build/Test lines at run time, so
+# /design filling them in is all it needs, and it fails (not passes) while they are still placeholders.
+$readme = Join-Path $proj "README.md"
+if (-not (Test-Path -LiteralPath $readme)) {
+  $rt = (Get-Content (Join-Path $templates "_common\README.md") -Raw -Encoding UTF8).Replace("__PROJECT_NAME__", (Split-Path $proj -Leaf))
+  [System.IO.File]::WriteAllText($readme, $rt, (New-Object System.Text.UTF8Encoding($false)))
+}
+$ciDir = Join-Path $proj ".github\workflows"
+$ciFile = Join-Path $ciDir "ci.yml"
+if (-not (Test-Path -LiteralPath $ciFile)) {
+  New-Item -ItemType Directory -Force $ciDir | Out-Null
+  Copy-Item (Join-Path $templates "_common\.github\workflows\ci.yml") $ciFile
+}
+
 # Shared MCP config (RAG over this project's docs).
 Copy-Item (Join-Path $templates "_common\.mcp.json") (Join-Path $proj ".mcp.json") -Force
 $mp = Join-Path $proj ".mcp.json"

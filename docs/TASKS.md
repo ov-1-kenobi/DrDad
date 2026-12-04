@@ -943,7 +943,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T38.2
 - **Refs:** review "Also seen"; the companion architecture document, contradiction 4.
 
-### [ ] T46.11 - scaffold: a minimal README and a CI workflow that runs the Build and Test lines   (Story S46)
+### [x] T46.11 - scaffold: a minimal README and a CI workflow that runs the Build and Test lines   (Story S46)
 - **Goal:** a generated project is verifiable somewhere other than one developer machine.
 - **Touches:** `new-project.ps1`, `templates/`, `/design` (it fills the commands in once the stack is chosen).
 - **Acceptance:** a scaffolded project has both files; the workflow runs the commands from CLAUDE.md; a Test-Case covers their presence.
