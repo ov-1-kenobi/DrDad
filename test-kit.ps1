@@ -21469,6 +21469,169 @@ Test-Case "S64 AC1 + AC8: taskmap-agent.md and taskmap.md each hold the [feel] t
   }
 }
 
+# ---------------------------------------------------------------- T64.2: /build takes a [feel] unit through ui, ux, qa, playtest, then stops (R55, R56, C9) - S64 AC2, AC3, AC4, AC8 (build.md)
+# Prose for a model: the ANCHORS of global\commands\build.md, and their ORDER (C9, "What /build does with a [feel] unit, in this order").
+# Test-FeelSeeds: the real text has no missing anchor; then, per anchor, per word (or literal), a copy with that ONE word replaced
+# in the first sentence that holds the anchor must report exactly that anchor. Returns the failures as strings.
+function Test-FeelSeeds([string]$Name, [string]$Text, [object[]]$Anchors) {
+  $fails = New-Object System.Collections.ArrayList
+  $real = @(Get-FeelPromptProblems $Name $Text $Anchors)
+  if ($real.Count -gt 0) { [void]$fails.Add("the real text lacks: " + ($real -join ' | ')) }
+  foreach ($a in $Anchors) {
+    $want = "${Name}: $($a.Name)"
+    if ($a.Lit) {
+      $got = @(Get-FeelPromptProblems $Name $Text.Replace($a.Lit, 'XX') $Anchors)
+      if (-not ($got.Count -eq 1 -and $got[0] -eq $want)) { [void]$fails.Add("seed: removing '$($a.Lit)' must report exactly '$want' - got: [$($got -join ' | ')]") }
+      continue
+    }
+    foreach ($w in $a.Words) {
+      $sents = Split-FeelSentences $Text
+      $hit = -1
+      for ($i = 0; $i -lt $sents.Count; $i++) {
+        $all = $true
+        foreach ($x in $a.Words) { if (-not (Test-FeelWord $sents[$i] $x)) { $all = $false; break } }
+        if ($all) { $hit = $i; break }
+      }
+      if ($hit -lt 0) { [void]$fails.Add("seed: no sentence for '$($a.Name)'"); continue }
+      $sents[$hit] = $sents[$hit].Replace($w, 'XX')
+      $got = @(Get-FeelPromptProblems $Name ($sents -join ' ') $Anchors)
+      if (-not ($got.Count -eq 1 -and $got[0] -eq $want)) { [void]$fails.Add("seed: removing '$w' from the '$($a.Name)' sentence must report exactly '$want' - got: [$($got -join ' | ')]") }
+    }
+  }
+  return @($fails)
+}
+# Get-FeelOrderProblems: the first sentence holding each anchor's words, and those indexes must strictly increase.
+function Get-FeelOrderProblems([string]$Name, [object[]]$Sentences, [object[]]$Ordered) {
+  $out = New-Object System.Collections.ArrayList
+  $prev = -1
+  foreach ($a in $Ordered) {
+    $hit = -1
+    for ($i = 0; $i -lt $Sentences.Count; $i++) {
+      $all = $true
+      foreach ($w in $a.Words) { if (-not (Test-FeelWord $Sentences[$i] $w)) { $all = $false; break } }
+      if ($all) { $hit = $i; break }
+    }
+    if ($hit -lt 0) { [void]$out.Add("${Name}: $($a.Name) missing"); continue }
+    if ($hit -le $prev) { [void]$out.Add("${Name}: $($a.Name) out of order") }
+    $prev = $hit
+  }
+  return @($out)
+}
+function Get-FeelBuildSection([string]$Text, [string]$FromPattern, [string]$ToPattern) {
+  $lines = $Text -split "\r?\n"
+  $from = -1; $to = $lines.Count
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($from -lt 0) { if ($lines[$i] -match $FromPattern) { $from = $i } }
+    elseif ($ToPattern -and $lines[$i] -match $ToPattern) { $to = $i; break }
+  }
+  if ($from -lt 0) { return '' }
+  return (($lines[$from..($to - 1)]) -join "`n")
+}
+
+Test-Case "S64 AC2: build.md takes a [feel] unit through ui-agent, ux-agent, qa-agent, playtest-agent in ANY project kind, the sign-off relay, and STOPS - in that order" {
+  $buildPath = Join-Path $kit "global\commands\build.md"
+  $text = [System.IO.File]::ReadAllText($buildPath)
+  $ordered = @(
+    @{ Name = 'ui-agent builds a [feel] task';            Words = @('[feel]', 'ui-agent') },
+    @{ Name = 'ux-agent with dad motion-check';           Words = @('ux-agent', 'dad motion-check') },
+    @{ Name = 'qa-agent with dad motion-check';           Words = @('qa-agent', 'dad motion-check') },
+    @{ Name = 'playtest-agent ANY kind TEDD not required'; Words = @('playtest-agent', 'ANY project kind', 'docs/TEDD.md', 'not required') },
+    @{ Name = 'relay: sign-off line, contact sheet, protocol'; Words = @('-FeelReviewed -FeelNote', 'contact sheet', 'protocol') }
+  )
+  $stop = @(@{ Name = 'does NOT run close-unit for a [feel] unit and STOPS'; Words = @('does NOT run', 'close-unit', '[feel]', 'STOPS') })
+
+  $sents = Split-FeelSentences $text
+  $o = @(Get-FeelOrderProblems 'build.md' $sents $ordered)
+  Assert ($o.Count -eq 0) ("the real file's order: " + ($o -join ' | '))
+
+  # every word of every ordered anchor, seeded on its first sentence: reported as missing or out of order, and only for that anchor
+  foreach ($a in $ordered) {
+    foreach ($w in $a.Words) {
+      $s2 = @(Split-FeelSentences $text)
+      $hit = -1
+      for ($i = 0; $i -lt $s2.Count; $i++) {
+        $all = $true
+        foreach ($x in $a.Words) { if (-not (Test-FeelWord $s2[$i] $x)) { $all = $false; break } }
+        if ($all) { $hit = $i; break }
+      }
+      Assert ($hit -ge 0) "seed: no sentence for '$($a.Name)'"
+      $s2[$hit] = $s2[$hit].Replace($w, 'XX')
+      $got = @(Get-FeelOrderProblems 'build.md' $s2 $ordered)
+      # when the first passage loses a word the NEXT sentence that holds the rest takes over, so the report may name the neighbour: any problem counts
+      Assert ($got.Count -ge 1) "seed: removing '$w' from '$($a.Name)' was not reported - got: [$($got -join ' | ')]"
+    }
+  }
+
+  # the playtest passage moved above the ux-agent passage: out of order
+  $s3 = New-Object System.Collections.ArrayList
+  [void]$s3.AddRange(@(Split-FeelSentences $text))
+  $pi = -1; $ui = -1
+  for ($i = 0; $i -lt $s3.Count; $i++) {
+    if ($pi -lt 0 -and (Test-FeelWord $s3[$i] 'playtest-agent') -and (Test-FeelWord $s3[$i] 'ANY project kind')) { $pi = $i }
+    if ($ui -lt 0 -and (Test-FeelWord $s3[$i] 'ux-agent') -and (Test-FeelWord $s3[$i] 'dad motion-check')) { $ui = $i }
+  }
+  Assert ($pi -gt $ui -and $ui -ge 0) "the playtest passage must come after the ux-agent passage (playtest $pi, ux $ui)"
+  $moved = $s3[$pi]; $s3.RemoveAt($pi); $s3.Insert($ui, $moved)
+  $got = @(Get-FeelOrderProblems 'build.md' @($s3) $ordered)
+  Assert (@($got | Where-Object { $_ -like '*out of order*' }).Count -ge 1) "seed: the playtest passage moved above ux-agent was not reported out of order - got: [$($got -join ' | ')]"
+
+  # the stop sentence, seeded word by word
+  $f = @(Test-FeelSeeds 'build.md' $text $stop)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+
+  # step 3b (from the line starting 3b. to the line starting 4.) holds [feel] and ANY project kind
+  $s3b = Get-FeelBuildSection $text '^3b\.' '^4\.'
+  Assert ($s3b.Length -gt 0) "step 3b was not found in build.md"
+  $step3b = @(
+    @{ Name = 'step 3b holds [feel]';            Lit = '[feel]' },
+    @{ Name = 'step 3b holds ANY project kind';  Lit = 'ANY project kind' }
+  )
+  $f = @(Test-FeelSeeds 'step 3b' $s3b $step3b)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+}
+
+Test-Case "S64 AC3: build.md pins the five exit codes with what the caller does, 3 and 4 never a pass, no exit code closes a feel gate, and /build tags an untagged unit" {
+  $text = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\build.md"))
+  $codes = @(
+    @{ Name = 'code 1 with P1';                       Words = @('`1`', 'P1') },
+    @{ Name = 'code 2 with run again';                Words = @('`2`', 'run again') },
+    @{ Name = 'codes 3 and 4 with UNVERIFIED';        Words = @('`3`', '`4`', 'UNVERIFIED') },
+    @{ Name = 'codes 3 and 4 never a pass';           Words = @('`3`', '`4`', 'never a pass') },
+    @{ Name = 'no exit code closes or waives a feel gate'; Words = @('no exit code', 'closes', 'waives', 'feel gate') },
+    @{ Name = '/build writes [feel] into the heading of an untagged UNVERIFIED unit'; Words = @('UNVERIFIED', 'not tagged', 'writes', '[feel]', 'heading') }
+  )
+  $f = @(Test-FeelSeeds 'build.md' $text $codes)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+}
+
+Test-Case "S64 AC4: build.md ends a scope with the open [feel] tasks, their sign-off lines and the exempt ids, and says a standing answer never satisfies a feel gate" {
+  $text = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\build.md"))
+  $end = Get-FeelBuildSection $text '^## End of scope' '^## '
+  Assert ($end.Length -gt 0) "## End of scope was not found in build.md"
+  $endAnchors = @(
+    @{ Name = 'end of scope: dad doc-stats -HumanGates'; Lit = 'dad doc-stats -HumanGates' },
+    @{ Name = 'end of scope: [feel]';                    Lit = '[feel]' },
+    @{ Name = 'end of scope: sign-off';                  Lit = 'sign-off' },
+    @{ Name = 'end of scope: exempt with reason';        Words = @('exempt', 'reason') }
+  )
+  $f = @(Test-FeelSeeds 'End of scope' $end $endAnchors)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+
+  $standing = @(@{ Name = 'a standing answer never satisfies a feel gate'; Words = @('standing answer', 'never', 'feel gate') })
+  $f = @(Test-FeelSeeds 'build.md' $text $standing)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+}
+
+Test-Case "S64 AC8 (build.md): build.md says an agent never removes a [feel] tag and never writes grades/feel-exempt.txt" {
+  $text = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\build.md"))
+  $bans = @(
+    @{ Name = 'ban: never remove [feel]';                 Words = @('never', 'remove', '[feel]') },
+    @{ Name = 'ban: never write grades/feel-exempt.txt';  Words = @('never', 'write', 'grades/feel-exempt.txt') }
+  )
+  $f = @(Test-FeelSeeds 'build.md' $text $bans)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

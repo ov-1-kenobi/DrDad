@@ -4,6 +4,9 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Added - `/build` takes a `[feel]` unit through ui-agent, ux-agent, qa-agent and playtest-agent, then stops (S64: T64.2)
+`global/commands/build.md` now says, for a task tagged `[feel]`: ui-agent builds it; ux-agent reviews the surface and its motion on the frames of `dad motion-check`, with the five exit codes and what the caller does (3 and 4 are UNVERIFIED, never a pass, and no exit code closes or waives a feel gate); an untagged unit whose motion ux-agent reports UNVERIFIED gets `[feel]` written into its heading by `/build`; qa-agent's acceptance runs `dad motion-check`; playtest-agent is spawned in any project kind; the orchestrator relays the protocol, the contact sheet and the sign-off line and does NOT run `close-unit`; a standing answer never satisfies a feel gate; the end-of-scope report lists open `[feel]` tasks and exempt ids; an agent never removes a `[feel]` tag or writes `grades/feel-exempt.txt`. Four cases (`S64 AC2`, `AC3`, `AC4`, `AC8 (build.md)`) hold the anchors and their order, each seeded word by word.
+
 ### Added - `Story test:` in CLAUDE.md and `close-unit -Full` (T46.32)
 An optional `- Story test: <command>` line (placeholders `{story}`, `{n}`) is what a story roll-up and a story-level close run instead of the full `Test:`; `-Full` runs `Test:` at that close, and the output says `tests (story S61, story test)` or `(story S61, FULL)`. No line: unchanged. The build check, the order/WIP gates and the zero-tests refusal stay. This repository's CLAUDE.md gains the line (S63 pattern: 55 cases, about 150 s, against about 17 minutes) and its Validation gate says the full suite runs at the end of an epic or major run and before a release.
 

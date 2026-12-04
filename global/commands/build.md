@@ -79,6 +79,7 @@ its dependencies satisfied, STOP and report the blocked tasks.
    component - spawn **ui-agent** instead of dev-agent. It is held to behaviour + accessibility gates and
    hands visual judgement back to me, because there is no exit code for taste. It will WAIT for my look;
    relay that and stop rather than closing the unit yourself.)*
+   *(A task tagged **`[feel]`** (it asks for motion, animation or a look nobody can test) is built by **ui-agent**, like a `[ui]` task - spawn it with the Task tool.)*
 2b. **UX review (visible surfaces ONLY).** After ui-agent builds the surface, RENDER IT AND CAPTURE A
    SCREENSHOT for the review: run the app (CLAUDE.md's run command / a preview) and screenshot the surface,
    or ask me to run it and paste one. Then spawn **ux-agent** WITH that screenshot - it `describe_image`s the
@@ -95,6 +96,17 @@ its dependencies satisfied, STOP and report the blocked tasks.
    a page nothing links to, a form with no labels, a view with no empty state. Skipping this pass is not
    silent: `doc-stats -Findings` reports `[ux]` when a project has visible surfaces but no commit records a
    review, exactly as it caught `ui-agent` never being routed.
+   For a **`[feel]` unit** you run `dad motion-check <url> -ProjectDir <project>` on the running surface FIRST and give **ux-agent** (Task tool) the path of the `contact-sheet.png` and of `summary.json` beside the screenshot: ux-agent reviews the surface AND its motion on those frames, and its P1 and P2 go back to ui-agent.
+   The five exit codes of that tool and what you do with each:
+   - `0` with MOVING - the page moves; whether it is the chosen KIND is still ux-agent's reading (P2) and my sign-off; with the note that the `Kind` line reads `no motion` or `static`, ux-agent reports P2.
+   - `1` - ux-agent reports `P1` (a surface that STYLE.md says moves is static) and qa-agent fails the acceptance back to the builder.
+   - `2` - the call was wrong: correct it and run again; it is not a result.
+   - `3` and `4` - the frames could not be captured: the motion is `UNVERIFIED`, written with the tool's message - not a failed test, and the build goes on.
+
+   Code `3` or `4` is never a pass.
+   In short: no exit code of the tool closes or waives a feel gate, `0` included.
+   On a `[feel]` unit you pass the word UNVERIFIED and the tool's message to me with the protocol, and the unit stays open until the console sign-off.
+   When ux-agent reports the motion UNVERIFIED on a unit that is not tagged, `/build` ITSELF writes `[feel]` into that task's heading in `docs/TASKS.md` (after `T<id> - `, before the title), and says in its output that it did and why; from then on the unit is a `[feel]` unit in every respect.
    - If it reports a file got MANGLED: spawn **librarian-agent** in RECOVER mode, restore on my OK, retry
      with a smaller edit. Never let it hand-reconstruct a broken file.
    - **If `close-unit` reports the verification surface SHRANK, that is a recovery, not a retry.** A file
@@ -126,6 +138,7 @@ its dependencies satisfied, STOP and report the blocked tasks.
      costs a whole session, and whether a heading exists is a grep, not a judgement.
 3. **qa-agent** -> write/run the tests. FAIL -> back to dev-agent with the details (max 3 rounds, then stop
    and summarize). PASS -> continue.
+   For a **`[feel]`** task the acceptance of **qa-agent** runs `dad motion-check` as the end-to-end check of the motion.
 3b. **Playtest (EXPERIENCE / TEDD projects, interactive units ONLY).** After qa passes, if the design doc is
    `docs/TEDD.md` (a game / sim / XR / interactive piece) and this unit is playable, spawn **playtest-agent**.
    It does NOT edit and does NOT score fun: it reads the TEDD's Vision + the built systems and returns a
@@ -135,6 +148,8 @@ its dependencies satisfied, STOP and report the blocked tasks.
    dev-agent with my words; if it feels right, close with `-Playtested`. As with the UX pass, nothing goes
    into TEDD / STORIES / TASKS - the commit is the record, and `doc-stats -Findings` reports `[playtest]` for
    an experience whose history shows no playtest.
+   BESIDE that case, for a **`[feel]` unit** spawn **playtest-agent** (Task tool) in ANY project kind - `docs/TEDD.md` is not required - and relay the look-and-feel protocol it draws from STYLE.md `## Motion`: what to watch for, for how long, at what window sizes.
+   The limit to experience projects above stays for a unit that is not `[feel]`.
 4. **Close it out by RUNNING the script** - do not perform these steps by hand:
    ```
    dad close-unit -Id <unit id> -Title "<short title>"
@@ -156,6 +171,9 @@ its dependencies satisfied, STOP and report the blocked tasks.
    ```
    dad close-unit -Id <unit id> -Title "<short title>" -Playtested -PlaytestNote "core loop + lose/respawn"
    ```
+   For a **`[feel]` unit** you relay to me the protocol, the path of the contact sheet and the COMPLETE sign-off command line for this unit - `dad close-unit -Id <unit id> -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"`, with `-UxReviewed` added where step 2b ran.
+   Then the orchestrator STOPS work on this unit and does NOT run `close-unit` for a `[feel]` unit, with the flag or without: I look and type the command in a terminal, or say what is wrong, and those words go back to ui-agent.
+   A standing answer ("take your recommended option") never satisfies a feel gate - it is given to a model, and a model's input is not a console.
 
 ## Per STORY (when close-unit reports `story <id> -> DONE`)
 **Do these steps NOW, before the next task.** The story is rolled up but not closed until step 7 has made
@@ -201,6 +219,9 @@ a labelled default, not an error. The summary is descriptive only and never a ga
 **librarian-agent** (AUDIT) and route approved fixes to their owners. It returns the STATUS narrative after
 its findings: write that into `docs/STATUS.md` in place of the sections below the `## Snapshot` block
 (leave the Snapshot block as `doc-stats` wrote it), then reindex. `grades/` + `docs/STATUS.md` are the running record.
+A run that ends with open `[feel]` tasks lists them in its end-of-scope report: the `[feel]` lines of `dad doc-stats -HumanGates`, each with its sign-off command line, and every exempt id with its reason.
+An agent never removes a `[feel]` tag from a task heading.
+An agent never writes `grades/feel-exempt.txt`.
 
 **Be decisive - act, don't narrate.** Spawn each subagent immediately and relay its result; never just
 describe the plan, and never re-print this command instead of running it. Do NOT ask permission for
