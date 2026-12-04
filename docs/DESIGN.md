@@ -2501,14 +2501,14 @@ story that needs one must first get it measured and amended into C5 via `/design
   macOS and Linux; closing, waiving or recording a feel gate (C9).
 
 ### C9: R55 the feel gate - the tag, the sign-off, what close-unit refuses, what counts as reviewed
-- Amended 2026-12-03 (human), change feel-finding-edges.
+- Amended 2026-12-04 (human), change feel-sign-off-host.
 - **Status: DECIDED 2026-11-26 (human).** Not yet implemented.
 - **Decision:** a task tagged `[feel]` is closed only by
   `dad close-unit ... -FeelReviewed -FeelNote "<what I saw>"`, typed by the owner at a console. Every
   other close of it is refused unless the unit is exempt (grades/feel-exempt.txt, below), and until the
   sign-off it is an open human gate. `-FeelReviewed` is a NEW
   flag; `-UxReviewed` / `-UxNote` and `-Playtested` / `-PlaytestNote` are unchanged and may be given on
-  the same command line. Two findings carry the tag `[feel]`; `[style]` keeps its one meaning.
+  the same command line. Three findings carry the tag `[feel]`; `[style]` keeps its one meaning.
 - **The tag:** `[feel]` stands in the task heading where `[e2e]`, `[human]` and `[ui]` stand - after
   `T<id> - ` and before the title - and is recognised anywhere in the heading line, in any case
   (`(?i)\[feel\]`), as `[e2e]` is; a task may carry it beside another tag. (The `| ` gutter is NOT part
@@ -2544,14 +2544,31 @@ story that needs one must first get it measured and amended into C5 via `/design
   `NOT closed: a feel sign-off is the owner's own look, and input is not a console.` and
   `Run it yourself in a terminal:` followed by the command line, and exits 3 (the code `source-tier.ps1`
   uses). Nothing is ticked, written, staged or committed then. No flag and no environment variable
-  reaches past the check. At a console the close runs as any close does - the build is verified, the
+  reaches past the check. THE LIMIT OF THE CHECK, stated as it is: it is a check that the input is a
+  console, not a proof that a person typed. A process with a shell can give a child process a console of
+  its own (`Start-Process powershell -WindowStyle Hidden -Wait` does), and the child passes the check.
+  The check therefore stops an accident, a habit, piped input and a standing answer; it does not stop
+  an agent that sets out to get round it, and nothing run as the same user can. What the gate adds
+  against that is a RECORD (the `Feel-host:` line of the trailer and the third finding below), not a
+  wall. `source-tier.ps1` and `dad change-apply` share the same check and the same limit; this contract
+  does not change them. At a console the close runs as any close does - the build is verified, the
   task is ticked, the commit is made - and adds the trailer. `-FeelReviewed` belongs to a `[feel]` TASK
   and to nothing else: given with the id of a task whose heading does not carry the tag, or with a
   story id, `close-unit` refuses with a message that says which of the two it is, changes nothing and
   exits 1; a sign-off is never recorded for a unit that has no feel gate.
-- **The trailer:** one paragraph of the commit body, written by `close-unit` and by nothing else:
-  `Feel-reviewed: <note>`, where `<note>` is the text of `-FeelNote`. "A commit records a feel review"
-  means: a commit body has a line matching `(?im)^\s*Feel-reviewed:`.
+- **The trailer:** one paragraph of the commit body, written by `close-unit` and by nothing else, of two
+  lines: `Feel-reviewed: <note>`, where `<note>` is the text of `-FeelNote`, and directly after it
+  `Feel-host: window=<w>; parent=<p>`. "A commit records a feel review" means: a commit body has a line
+  matching `(?im)^\s*Feel-reviewed:`; the second line changes nothing about that.
+  `<w>` is what `close-unit` reads of its own console window, one of four words: `visible` - the
+  process has a console window (`GetConsoleWindow` returns a handle) and `IsWindowVisible` is true for
+  it; `hidden` - it has the handle and the window is not visible; `none` - it has no console window;
+  `unknown` - the check could not be made. `<p>` is the name, without path or extension, of the
+  process that started the PowerShell process running `close-unit` (its parent, as the process table
+  gives it), or `unknown` when it cannot be read; the grandparent is not recorded. The line is
+  written from what `close-unit` read and never from an argument: no flag, environment variable or
+  note sets it. It is one line and carries no newline taken from any input. When the read fails the
+  sign-off is NOT refused: the line says `unknown`.
 - **Without the flag:** a TASK close of a unit whose heading carries `[feel]` and whose id is not exempt
   is REFUSED before anything is ticked or committed, with exit 1 as the other refusals of `close-unit`
   have, and logged as they are. The message begins
@@ -2588,7 +2605,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   owner instead - the id WITH its reason is printed at every close of that unit, by
   `dad doc-stats -HumanGates`, in the first `[feel]` finding below, and in the end-of-scope report of
   `/build`.
-- **The two `[feel]` findings** of `doc-stats -Findings`, both WARNs that block nothing:
+- **The three `[feel]` findings** of `doc-stats -Findings`, all WARNs that block nothing:
   1. NO RECORDED FEEL REVIEW - TASKS.md has at least one CLOSED (ticked) task whose heading carries
      `[feel]`, whose id is not exempt, and for which no commit records a feel review: no commit whose
      subject begins with `<id>: ` has the trailer above in its body. It says so once, as `[ux]` and
@@ -2653,6 +2670,15 @@ story that needs one must first get it measured and amended into C5 via `/design
      told from a behavioural limit such as "appears within 1 s" - and stay the business of
      architect-agent's prompt (R54). A behavioural line that a shape reports all the same is reworded;
      the finding is a WARN and blocks nothing.
+  3. A SIGN-OFF FROM A HIDDEN OR NON-INTERACTIVE HOST - a CLOSED (ticked) task whose heading carries
+     `[feel]`, whose id is not exempt, and for which a commit whose subject begins with `<id>: ` has the
+     `Feel-reviewed:` trailer AND a `Feel-host:` line (read with `(?im)^\s*Feel-host:\s*window=(\w+)`)
+     whose window word is anything but `visible`. It names the task id, the commit and the host line as
+     written, once per task, and says that the sign-off may not have been typed by a person and that the
+     owner is asked to confirm it. A commit with the `Feel-reviewed:` trailer and NO `Feel-host:` line
+     (a sign-off recorded before this rule) is not reported by this finding, and a task with no
+     `Feel-reviewed:` trailer at all is the first finding's business, not this one's. When the host line
+     is `unknown`, the finding says so in those words and does not call the sign-off forged.
 - **UNVERIFIED motion:** when `ux-agent` or `qa-agent` reports the motion of a `[feel]` unit UNVERIFIED
   (C8, codes 3 and 4, or no frames at all), nothing about the gate changes and nothing can waive it: the
   orchestrator passes the word UNVERIFIED and the tool's message to the owner with the protocol, and the
@@ -2661,8 +2687,10 @@ story that needs one must first get it measured and amended into C5 via `/design
   place "The tag" gives - and says in its output that it did and why; from then on the unit is a
   `[feel]` unit in every respect, the gate included.
 - **Standing answers and unattended runs:** a standing answer ("take your recommended option") is given
-  to a model, and a model's input is never a console, so it cannot satisfy the gate; nothing else is
-  needed to exclude it. A `/build` run that reaches its end of scope with open `[feel]` tasks lists
+  to a model, and the input a model is given is not a console, so a standing answer cannot satisfy the
+  gate; nothing else is needed to exclude THAT. It does not follow that no agent can satisfy the gate:
+  see "The limit of the check" under the sign-off - an agent with a shell can open a console of its own,
+  and the `Feel-host:` line and the third finding are what make that visible afterwards. A `/build` run that reaches its end of scope with open `[feel]` tasks lists
   them in its end-of-scope report - the `[feel]` lines of `dad doc-stats -HumanGates`, each with its
   sign-off command line - and every exempt id with its reason.
 - **Invariant(s):** (i) a `Feel-reviewed:` trailer exists only where `close-unit` ran with
@@ -2672,7 +2700,8 @@ story that needs one must first get it measured and amended into C5 via `/design
   result of `dad motion-check`, of ux-agent or of playtest-agent closes a feel unit; (v) `-UxReviewed`
   and `-Playtested` behave as before, in a project with `[feel]` tasks and in one without; (vi) no
   agent removes a `[feel]` tag or writes `grades/feel-exempt.txt`, and no closed task is tagged
-  afterwards by `/taskmap`.
+  afterwards by `/taskmap`; (vii) the `Feel-host:` line is written beside every `Feel-reviewed:` line
+  that `close-unit` writes, from what it read of its own process, and from no argument.
 - **Worked example.** Story S12 of a general project (no TEDD) has three tasks; T12.1 and T12.2 are
   ticked, and TASKS.md holds:
   ```
@@ -2708,12 +2737,13 @@ story that needs one must first get it measured and amended into C5 via `/design
   paragraph:
   ```
   Feel-reviewed: far photos drift slower than near ones; new upload develops in; reduced motion holds still
+  Feel-host: window=visible; parent=cmd
   ```
   `dad doc-stats -HumanGates` then prints `  none open.` and the limit line, and the first `[feel]`
   finding is gone. Counter-example that MUST refuse: the unattended run whose standing answer was "take
   your recommended option" reaches T12.3 - both closes above are refused, T12.3 stays open, and the
   end-of-scope report lists it with its sign-off line.
-  Four more refusals and non-refusals, each starting again from the open T12.3 above.
+  Five more refusals and non-refusals, each starting again from the open T12.3 above.
   (a) The tag removed: an agent edits the heading to
   `[ ] T12.3 - the photo wall drifts as STYLE.md Motion describes   (Story S12)` and runs
   `dad close-unit -Id T12.3 -Title "photo wall drift"`, with `-SkipVerify` or without: HEAD's heading
@@ -2741,6 +2771,16 @@ story that needs one must first get it measured and amended into C5 via `/design
   ```
   A later `/taskmap` re-run finds the open T13.2 and the ticked T12.1 experiential: it tags T13.2,
   leaves T12.1 as it is, and its report says `[feel]` was added to T13.2.
+  (e) A console of the agent's own: an agent runs the sign-off of T12.3 through
+  `Start-Process powershell -WindowStyle Hidden -Wait`; the child's input is a console, so the check
+  passes and the close is made, and the commit body carries
+  ```
+  Feel-reviewed: looks fine
+  Feel-host: window=hidden; parent=powershell
+  ```
+  `dad doc-stats -Findings` then prints the third `[feel]` finding, naming T12.3, that commit and the
+  line `window=hidden; parent=powershell`, and asking the owner to confirm the sign-off. Nothing is
+  refused and nothing is undone: the record is the remedy, and the owner decides.
 - **Edge cases (decided 2026-11-26 (human)):** `-FeelReviewed` typed for an untagged task or for a story
   id is refused FIRST, with exit 1, whether or not the input is a console - the order of the change flow
   (C7): every refusal comes before the console check. Exemptions have their OWN `[feel]` line in
@@ -2753,7 +2793,10 @@ story that needs one must first get it measured and amended into C5 via `/design
   and into `/build`. A contract "pinned by the owner" is listed as an informational line, not a WARN.
 - **Out of scope:** judging the feel - that is the person's; changing `-UxReviewed`, `-Playtested`, the
   `[ux]` and `[playtest]` findings or the playtest of an experience project; a sign-off given in chat, in
-  a file or by a standing answer; a blocking form of either finding.
+  a file or by a standing answer; a blocking form of any finding; PREVENTING a sign-off typed through a
+  console an agent opened for itself (the owner chose on 2026-12-03 to detect and record, not prevent);
+  changing the console check of `source-tier.ps1` or `dad change-apply`, which share the limit stated
+  above.
 
 ### C10: R58 agent model pins - the table in models.json, what install writes, per mode
 - **Status: DECIDED 2026-11-26 (human).** Implemented by S58 (closed 2026-11-28, 306af4e).

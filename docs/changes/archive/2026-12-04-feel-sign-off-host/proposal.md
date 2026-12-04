@@ -1,5 +1,5 @@
 # Change: feel-sign-off-host
-Status: PROPOSED
+Status: APPLIED 2026-12-04 (human)
 Design: docs/DESIGN.md
 Created: 2026-12-03
 
