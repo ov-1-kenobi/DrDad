@@ -97,6 +97,7 @@ echo     dad data-stats                dataset integrity: do the files match doc
 echo     dad grade-trends              grade direction over time
 echo     dad run-summary               wall-clock, files touched, findings, gate interventions, tokens - each with its source
 echo     dad doctor                    readiness check; prints the fix commands
+echo     dad dashboard [-ProjectDir ^<dir^>]   write _site\dash.html, the computed status page
 echo.
 echo   While a long pass runs (SECOND terminal):
 echo     dad watch                     alerts when nothing has been written for 3 minutes.

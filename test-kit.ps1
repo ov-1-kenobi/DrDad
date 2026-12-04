@@ -22158,6 +22158,71 @@ Test-Case "S66 AC8d (pre-existing page restored): a page that was committed befo
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S66: inventory + _site is tracked (T66.3)
+# AC9: new-project and upgrade-project never write a _site line into .gitignore (R59: _site/ is TRACKED).
+# AC10: `dad` lists and dispatches `dashboard`; the kit repo tracks its own _site/dash.html. The rest of the
+# inventory is held by the existing cases 'uninstall.ps1 lists every ...' (commands/agents only - dashboard is
+# a root script, not a global command), 'every .ps1 has a .cmd wrapper' and 'ASCII-only'.
+function Get-SiteIgnoreLines([string]$gi) {
+  if (-not (Test-Path -LiteralPath $gi)) { return @("<no .gitignore at $gi>") }
+  return @(Get-Content -LiteralPath $gi -Encoding UTF8 | Where-Object { $_ -match '^\s*/?_site/?\s*$' })
+}
+Test-Case "S66 AC9 (not ignored): new-project and upgrade-project write no _site line into .gitignore, on a fresh project, on an existing .gitignore and on a missing one; git does not ignore _site/dash.html" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $np = Join-Path $kit "new-project.ps1"; $up = Join-Path $kit "upgrade-project.ps1"
+    $p = Join-Path $sb "np"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $np general $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "new-project failed: exit $LASTEXITCODE`n$o"
+    $l = @(Get-SiteIgnoreLines "$p\.gitignore")
+    Assert ($l.Count -eq 0) "new-project wrote a _site line into .gitignore: $($l -join ' | ')"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "upgrade-project failed: exit $LASTEXITCODE`n$o"
+    $l = @(Get-SiteIgnoreLines "$p\.gitignore")
+    Assert ($l.Count -eq 0) "upgrade-project (existing .gitignore) wrote a _site line: $($l -join ' | ')"
+    # upgrade on an existing .gitignore that lacks the secret patterns: the append path
+    $p2 = Join-Path $sb "old"; New-Item -ItemType Directory -Force $p2 | Out-Null
+    [System.IO.File]::WriteAllText("$p2\CLAUDE.md", "# Project: t`n", (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText("$p2\.gitignore", "bin/`nobj/`ndocs/.index/`n", (New-Object System.Text.UTF8Encoding($false)))
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p2 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "upgrade-project (append path) failed: exit $LASTEXITCODE`n$o"
+    $l = @(Get-SiteIgnoreLines "$p2\.gitignore")
+    Assert ($l.Count -eq 0) "upgrade-project (append path) wrote a _site line: $($l -join ' | ')"
+    # upgrade on a folder with no .gitignore: the fresh-file path
+    $p3 = Join-Path $sb "bare"; New-Item -ItemType Directory -Force $p3 | Out-Null
+    [System.IO.File]::WriteAllText("$p3\CLAUDE.md", "# Project: t`n", (New-Object System.Text.UTF8Encoding($false)))
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p3 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "upgrade-project (no .gitignore) failed: exit $LASTEXITCODE`n$o"
+    Assert (Test-Path -LiteralPath "$p3\.gitignore") "upgrade-project did not write a .gitignore on a bare folder (the fresh-file path was not exercised)"
+    $l = @(Get-SiteIgnoreLines "$p3\.gitignore")
+    Assert ($l.Count -eq 0) "upgrade-project (fresh .gitignore) wrote a _site line: $($l -join ' | ')"
+    # git itself: _site/dash.html is not ignored in any of the three
+    foreach ($q in @($p, $p2, $p3)) {
+      git -C $q check-ignore -q _site/dash.html 2>$null
+      Assert ($LASTEXITCODE -eq 1) "git check-ignore _site/dash.html exited $LASTEXITCODE in $(Split-Path $q -Leaf), want 1 (not ignored)"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC10 (inventory): dad lists 'dad dashboard', dad dashboard -ProjectDir writes the page, and the kit repo tracks _site/dash.html" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $dadCmd = Join-Path $kit "dad.cmd"
+  $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)
+  $lines = @($u -split "\r?\n" | Where-Object { $_ -match '^\s+dad dashboard\b' })
+  Assert ($lines.Count -eq 1) "the usage has $($lines.Count) line(s) for 'dad dashboard', want 1:`n$u"
+  Assert ($lines[0].Contains('dad dashboard [-ProjectDir <dir>]')) "the usage line does not read 'dad dashboard [-ProjectDir <dir>]': $($lines[0])"
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $o = (& cmd /c "`"$dadCmd`" dashboard -ProjectDir `"$p`" 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 0) "dad dashboard exited $code, want 0:`n$o"
+    Assert (Test-Path -LiteralPath (Join-Path $p "_site\dash.html")) "dad dashboard wrote no _site\dash.html:`n$o"
+  } finally { Remove-Sandbox $sb }
+  $tracked = @(git -C $kit ls-files _site/dash.html 2>$null)
+  Assert ($tracked -contains "_site/dash.html") "the kit repo does not track _site/dash.html (git ls-files: '$($tracked -join ' ')')"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

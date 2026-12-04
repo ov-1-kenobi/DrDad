@@ -36,14 +36,14 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">64/68</span> done <span class="bar done"><span style="width:94%"></span></span> 64/68</li>
-<li>Tasks: <span id="tasks">240/261</span> done <span class="bar done"><span style="width:91%"></span></span> 240/261</li>
+<li>Tasks: <span id="tasks">241/261</span> done <span class="bar done"><span style="width:92%"></span></span> 241/261</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
 <p id="next-unit">T46.7 (Story S46)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="bar in-progress"><span style="width:65%"></span></span> 23/35</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S66</strong> `dad dashboard` - every close regenerates a self-contained, computed `_site/dash.html` and commits it with the close   (R59) <span class="bar in-progress"><span style="width:50%"></span></span> 2/4</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S66</strong> `dad dashboard` - every close regenerates a self-contained, computed `_site/dash.html` and commits it with the close   (R59) <span class="bar in-progress"><span style="width:75%"></span></span> 3/4</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S67</strong> 0.64.x - the docs and the owner's verification for the feel routing, the remaining feel-gate work and the dashboard   (R53, R55, R56, R59) <span class="bar in-progress"><span style="width:0%"></span></span> 0/4</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S68</strong> upgrade-project says what it discards - a refreshed kit-owned CLAUDE.md section that held project-local lines names them, and keeps a copy   (R15) <span class="bar in-progress"><span style="width:0%"></span></span> 0/2</li>
 </ul>
@@ -120,7 +120,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
 <li><span class="badge blocked">BLOCKED</span> T46.16 needs T46.15</li>
-<li><span class="badge blocked">BLOCKED</span> T66.4 needs T66.3</li>
 <li><span class="badge blocked">BLOCKED</span> T67.2 needs T66.4, T67.1</li>
 <li><span class="badge blocked">BLOCKED</span> T67.3 needs T67.2</li>
 <li><span class="badge blocked">BLOCKED</span> T67.4 needs T67.3, T67.1, T67.2, T66.4</li>
@@ -130,7 +129,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T66.2</strong> [e2e] `dad close-unit` renders the page after the Snapshot step, commits it in the close's own commit, WARNs and goes on when the render fails, and rolls it back with the Snapshot on a refused close <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T66.3</strong> inventory: `dad` lists and dispatches `dashboard`, the uninstall lists hold the new files, new-project / upgrade-project never ignore `_site/`, and the kit repo tracks its own `_site/dash.html` <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T66.2</strong> [e2e] `dad close-unit` renders the page after the Snapshot step, commits it in the close's own commit, WARNs and goes on when the render fails, and rolls it back with the Snapshot on a refused close <span class="muted">a426855 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T66.1</strong> `dashboard.ps1` + `dashboard.cmd` write a self-contained, computed, deterministic `_site/dash.html` from doc-stats' facts, findings, grades and the recent closes <span class="muted">65cd462 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>S64</strong> A `[feel]` unit is tagged, built, reviewed over time and handed to the owner - taskmap-agent, `/build`, ux-agent, playtest-agent and the dev / ui / qa guidance   (R55, R56, R57) <span class="muted">ba0596e 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T64.4</strong> [e2e] routing meets the gate on a fixture: the heading `/build` is told to write makes `dad close-unit` refuse and `dad doc-stats -HumanGates` list the unit, and the sign-off line `build.md` relays is the one the refusal prints; CHANGELOG paragraph for S64 <span class="muted">5500dc7 2026-12-03</span></li>
@@ -139,7 +139,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T64.1</strong> taskmap-agent and `/taskmap` tag experiential tasks `[feel]`: when, where in the heading, open tasks only, every added tag reported; the two bans for the agent that writes the task map <span class="muted">1afbbbb 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.32</strong> close-unit: an optional `Story test:` line in CLAUDE.md is what a story roll-up and a story-level close run; the full `Test:` runs on `-Full`, so no bypass is needed <span class="muted">957f4cd 2026-12-03</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.31</strong> close-unit: the grader's evidence file lists each task commit's `git show --stat` <span class="muted">f9ece69 2026-12-03</span></li>
-<li><span class="badge done">DONE</span> <strong>T46.30</strong> grade-trends: a recurring suggestion is the same SUGGESTION, not the same keyword <span class="muted">d223652 2026-12-03</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
