@@ -175,7 +175,18 @@ missing, that may simply be the truth of this project - say that instead of prob
 # So this counts consecutive READ-ONLY calls with no WRITE in between. A write (Edit/Write/NotebookEdit, or
 # a shell command, which can have effects) resets it. The threshold is deliberately generous - real work
 # reads a lot before writing - but 25 looks with nothing produced is not research, it is a spiral.
+#
+# CONFIGURABLE (T46.9): the review saw this rule fire 63 times on legitimate read-only exploration (25 reads
+# in a row). The limit applies ONLY to read-only calls - the identical-call rule (-MaxRepeats) and write
+# resets are untouched - so raising it loosens nothing about a stuck loop of identical or write calls.
+# Precedence: an explicit -SpiralLimit (tests) > the DAD_LOOPGUARD_SPIRAL_LIMIT environment variable (set it
+# machine-wide or in settings.json's "env" block; the hook runs with no arguments) > the default, 25.
+# A value that is not an integer >= 1 is ignored (fail open to the default).
 $SPIRAL_LIMIT = $SpiralLimit
+if (-not $PSBoundParameters.ContainsKey('SpiralLimit')) {
+  $envLimit = 0
+  if ([int]::TryParse([string]$env:DAD_LOOPGUARD_SPIRAL_LIMIT, [ref]$envLimit) -and $envLimit -ge 1) { $SPIRAL_LIMIT = $envLimit }
+}
 
 function Test-Spiral([string]$toolName, [string]$sessionId) {
   if (-not $sessionId) { $sessionId = "nosession" }

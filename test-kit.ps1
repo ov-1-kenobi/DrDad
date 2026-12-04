@@ -7443,6 +7443,52 @@ Test-Case "the loop guard sees EVERY tool, and catches a search spiral" {
   & powershell -NoProfile -ExecutionPolicy Bypass -File $lg -Reset | Out-Null
 }
 
+Test-Case "T46.9: loop-guard read-only spiral limit is configurable via DAD_LOOPGUARD_SPIRAL_LIMIT, default and repeat rule unchanged" {
+  $lg = Join-Path $kit "dad-loopguard.ps1"
+  $src = Get-Content $lg -Raw
+  Assert ($src -match '\[int\]\$SpiralLimit = 25,') "the default spiral limit is no longer 25"
+  Assert ($src -match '\[int\]\$MaxRepeats = 4') "the default repeat limit is no longer 4"
+  function Fire46($tool, $inp, $sess, $extra) {
+    (@{ session_id = $sess; tool_name = $tool; tool_input = $inp } | ConvertTo-Json -Compress) |
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $lg @extra 2>$null | Out-Null
+    return $LASTEXITCODE
+  }
+  $keep = $env:DAD_LOOPGUARD_SPIRAL_LIMIT
+  try {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $lg -Reset | Out-Null
+    $env:DAD_LOOPGUARD_SPIRAL_LIMIT = "8"
+    # distinct read-only calls: allowed past 5 (the test limit elsewhere), blocked exactly at 8
+    $hit = 0
+    for ($i = 1; $i -le 9; $i++) { if ((Fire46 "Read" @{ file_path = "e$i.md" } "t469a" @()) -eq 2) { $hit = $i; break } }
+    Assert ($hit -eq 8) "with DAD_LOOPGUARD_SPIRAL_LIMIT=8 the read-only spiral was cut at call $hit, not 8"
+    # an explicit -SpiralLimit still wins over the environment
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $lg -Reset | Out-Null
+    $hit2 = 0
+    for ($i = 1; $i -le 7; $i++) { if ((Fire46 "Read" @{ file_path = "p$i.md" } "t469b" @("-SpiralLimit", "5")) -eq 2) { $hit2 = $i; break } }
+    Assert ($hit2 -eq 5) "-SpiralLimit 5 did not override the environment (cut at $hit2)"
+    # a raised read limit does not loosen the identical-call rule: still blocked on the 4th
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $lg -Reset | Out-Null
+    $hit3 = 0
+    for ($i = 1; $i -le 6; $i++) { if ((Fire46 "Read" @{ file_path = "same.md" } "t469c" @()) -eq 2) { $hit3 = $i; break } }
+    Assert ($hit3 -eq 4) "identical calls were cut at $hit3, not 4, with the env limit raised"
+    # garbage values are ignored (default 25 stays): a 0 or negative that leaked through would cut at call 1,
+    # so 3 distinct reads per value, none blocked, is a cheap proof (the first block is far past call 3)
+    $gi = 0
+    foreach ($bad in @("0", "-3", "abc", "8.5", "")) {
+      $gi++
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $lg -Reset | Out-Null
+      $env:DAD_LOOPGUARD_SPIRAL_LIMIT = $bad
+      for ($i = 1; $i -le 3; $i++) {
+        $rc = Fire46 "Read" @{ file_path = "g$gi-$i.md" } "t469g$gi" @()
+        Assert ($rc -eq 0) "garbage DAD_LOOPGUARD_SPIRAL_LIMIT='$bad' blocked read $i - it must fall back to the default 25"
+      }
+    }
+  } finally {
+    if ($null -ne $keep) { $env:DAD_LOOPGUARD_SPIRAL_LIMIT = $keep } else { Remove-Item Env:DAD_LOOPGUARD_SPIRAL_LIMIT -ErrorAction SilentlyContinue }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $lg -Reset | Out-Null
+  }
+}
+
 Test-Case "iterative work is ONE AGENT PER UNIT, verified between, retry-limited" {
   # Three consecutive runs died inside a subagent and nowhere else: taskmap-agent 920 identical
   # `dir ... 2>nul` calls; scribe-agent 947 calls with STORIES.md never written; scribe-agent 1023 identical
