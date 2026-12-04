@@ -14629,6 +14629,95 @@ Test-Case "T68.1 S68 AC5 (copy line endings): a CRLF project gets a CRLF copy, a
   } finally { Remove-Sandbox $sb }
 }
 
+# T50.2 (Story S50 rework for change upgrade-discard-notice): the WIP line S50 adds beside T68.1's discard notice.
+# FIXTURES ONLY under %TEMP%. The owner's decision of 2026-12-03: a project WIP line the refresh drops from a
+# kit-owned section is put back under human-in-loop as it was (a number, or off) - never the default 10.
+$script:T502Rx = '(?im)^[ \t]*(?:[-*+][ \t]*)?\*{0,2}Human-gate WIP limit\*{0,2}[ \t]*:[^\r\n]*'
+function Get-T502Fixtures([string]$group) {
+  # a: T68.1's extra line in ## Working agreement so a discard WARN and copy happen; no WIP line anywhere
+  # b: the project's WIP line itself inside ## Working agreement (the only WIP line in the file)
+  $base = Get-T68Lines "`n" "Working agreement"
+  $res = @()
+  if ($group -eq "a") {
+    $res += @{ N = "a-heading"; Text = $base + "## Human-in-loop`n- step one`n"; Line = $null }
+    $res += @{ N = "a-noheading"; Text = $base; Line = $null }
+  } else {
+    foreach ($v in @("4", "25", "off", "bare-off")) {
+      $val = $v -replace "^bare-", ""
+      $line = "- Human-gate WIP limit: $val"
+      # bare-off: the project typed the line WITHOUT a bullet; the upgrade writes it back with "- "
+      $src = if ($v -like "bare-*") { "Human-gate WIP limit: $val" } else { $line }
+      $t = "# Project: t`n## Stack`n- x`n## Working agreement`n$src`n"
+      if ($v -ne "25") { $t += "`n## Human-in-loop`n- step one`n" }
+      $res += @{ N = "b-$v"; Text = $t; Line = $line; Src = $src }
+    }
+  }
+  return $res
+}
+function Get-T502WipLines([string]$raw) { return @([regex]::Matches($raw, $script:T502Rx) | ForEach-Object { $_.Value.Trim() }) }
+function Get-T502Quoted([string]$out) { return @(($out -split "`r?`n") | Where-Object { $_ -match '^\s*\| ' }) }
+
+Test-Case "T50.2 S50 (a) the added WIP line is never reported as discarded: a discard WARN and copy happen, the added default line is in neither" {
+  $sb = New-Sandbox
+  try {
+    foreach ($fx in (Get-T502Fixtures "a")) {
+      $p = Join-Path $sb $fx.N; New-Item -ItemType Directory -Force $p | Out-Null
+      $r = Invoke-T68Upgrade $p $fx.Text
+      Assert ($r.Code -eq 0) "($($fx.N)) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+      $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+      $w = @(Get-T502WipLines $raw)
+      Assert ($w.Count -eq 1 -and $w[0] -ceq "- Human-gate WIP limit: 10") "($($fx.N)) expected exactly one '- Human-gate WIP limit: 10', found: $($w -join ' / ')`n$raw"
+      $q = @(Get-T502Quoted $r.Out)
+      Assert ($q.Count -ge 1 -and ($q -join "`n").Contains("T68-LOCAL")) "($($fx.N)) fixture error: no discard WARN quoted the extra line:`n$($r.Out)"
+      Assert (-not (($q -join "`n") -match 'Human-gate WIP limit')) "($($fx.N)) the discard WARN quotes the WIP line:`n$($r.Out)"
+      $f = @(Get-ChildItem "$p\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue)
+      Assert ($f.Count -eq 1) "($($fx.N)) expected one copy file, found $($f.Count)"
+      Assert (-not (([System.IO.File]::ReadAllText($f[0].FullName)) -match 'Human-gate WIP limit')) "($($fx.N)) the copy holds the added WIP line"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T50.2 S50 (b) a WIP line inside a kit-owned section is named by the discard WARN and replaced openly: the project's own line (4, 25, off) lands under human-in-loop, never the default 10" {
+  $sb = New-Sandbox
+  try {
+    foreach ($fx in (Get-T502Fixtures "b")) {
+      $p = Join-Path $sb $fx.N; New-Item -ItemType Directory -Force $p | Out-Null
+      $r = Invoke-T68Upgrade $p $fx.Text
+      Assert ($r.Code -eq 0) "($($fx.N)) upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+      $q = @(Get-T502Quoted $r.Out)
+      Assert ($r.Out.Contains("## Working agreement") -and (($q -join "`n").Contains($fx.Src))) "($($fx.N)) the discard WARN does not name '## Working agreement' and quote $($fx.Src):`n$($r.Out)"
+      $f = @(Get-ChildItem "$p\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue)
+      Assert ($f.Count -eq 1 -and ([System.IO.File]::ReadAllText($f[0].FullName)).Contains($fx.Src)) "($($fx.N)) the copy file does not hold $($fx.Src)"
+      $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+      $w = @(Get-T502WipLines $raw)
+      Assert ($w.Count -eq 1 -and $w[0] -ceq $fx.Line) "($($fx.N)) expected exactly one WIP line, '$($fx.Line)' (the project's own, not the default), found: $($w -join ' / ')`n$raw"
+      Assert (-not ($raw -match 'Human-gate WIP limit: 10')) "($($fx.N)) the default 10 was written for a project that had its own line:`n$raw"
+      Assert (-not ((Get-T68Section $raw "## Working agreement") -match 'Human-gate WIP limit')) "($($fx.N)) the WIP line is still under ## Working agreement"
+      Assert ((Get-S50HumanSection $p).Contains($fx.Line)) "($($fx.N)) the WIP line is not under the human-in-loop heading:`n$raw"
+      Assert ($r.Out.Contains("kit-owned section")) "($($fx.N)) the output does not say the line sat in a kit-owned section:`n$($r.Out)"
+      Assert (-not $r.Out.Contains("the project had no human-gate WIP limit")) "($($fx.N)) the output still says the project had no WIP limit:`n$($r.Out)"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T50.2 S50 (c) a second run warns about nothing and adds nothing: no discard WARN, no ADDED or MOVED note, no second copy, CLAUDE.md byte-identical" {
+  $sb = New-Sandbox
+  try {
+    foreach ($fx in @((Get-T502Fixtures "a") + (Get-T502Fixtures "b"))) {
+      $p = Join-Path $sb $fx.N; New-Item -ItemType Directory -Force $p | Out-Null
+      $r1 = Invoke-T68Upgrade $p $fx.Text
+      Assert ($r1.Code -eq 0) "($($fx.N)) first run failed: exit $($r1.Code). Output: $($r1.Out)"
+      $before = Get-S50Bytes $p
+      $r2 = Invoke-S50Upgrade $p
+      Assert ($r2.Code -eq 0) "($($fx.N)) second run failed: exit $($r2.Code). Output: $($r2.Out)"
+      Assert (-not $r2.Out.Contains("refresh discards")) "($($fx.N)) the second run printed a discard WARN:`n$($r2.Out)"
+      Assert (-not $r2.Out.Contains("ADDED to CLAUDE.md") -and -not $r2.Out.Contains("MOVED in CLAUDE.md")) "($($fx.N)) the second run reports adding or moving a WIP line:`n$($r2.Out)"
+      Assert (@(Get-ChildItem "$p\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue).Count -eq 1) "($($fx.N)) a second upgrade-discarded file appeared"
+      Assert ((Get-S50Bytes $p) -eq $before) "($($fx.N)) the second run changed CLAUDE.md:`n$([System.IO.File]::ReadAllText("$p\CLAUDE.md"))"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "0.61.0 #5: a roll-up writes machine-made close evidence; the grade card must quote it and may not exceed its cap" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox

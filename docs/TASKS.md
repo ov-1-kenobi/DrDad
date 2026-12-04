@@ -1279,7 +1279,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T68.2 - README / GUIDE say kit sections are rewritten on upgrade and project rules go under a heading of their own; the CHANGELOG paragraph for S68   (Story S68)
 - archived: docs/archive/TASKS-S68.md (commit 5c53250)
 
-### [ ] T50.2 - S50's WIP-limit insertion stays correct beside T68.1's discard notice: the added line is never reported as discarded, a WIP line in a kit-owned section is named and replaced openly, a second run is quiet   (Story S50)
+### [x] T50.2 - S50's WIP-limit insertion stays correct beside T68.1's discard notice: the added line is never reported as discarded, a WIP line in a kit-owned section is named and replaced openly, a second run is quiet   (Story S50)
 - **Owner decision (2026-12-03):** case (b) is a CODE CHANGE, not only a note: when the refresh drops a project's WIP line from a kit-owned section, the upgrade re-adds THAT line (its number, or `off`) under Human-in-loop - never the default 10 - and says it moved it. Open questions, "S50 WIP line inside a kit-owned section" (RESOLVED).
 - **Goal:** rework of DONE Story S50 for change upgrade-discard-notice (R15 as amended, applied 2026-12-03): pin, with cases, how S50's `Add-HumanGateLimit` (runs on `$out` AFTER the section refresh) behaves now that T68.1 reports and copies every line a kit-section refresh discards.
 - **Touches:** `test-kit.ps1` (new cases directly after the last `T68.1` case; find it with `Select-String -Path .\test-kit.ps1 -Pattern '^\s*Test-Case .*(T68\.1|S50)'`), `upgrade-project.ps1` (ONLY the S50 end-of-run note near lines 494-504, step 3 below).

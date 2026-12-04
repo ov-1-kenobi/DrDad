@@ -384,6 +384,10 @@ foreach ($s in $tmplSecs) { $p = Get-KitPrefix $s[0]; if ($p -and -not $tmplByPr
 $out = New-Object System.Collections.Generic.List[string]
 $discarded = New-Object System.Collections.Generic.List[object]
 $discardedPath = $null
+# T50.2 (owner decision 2026-12-03): the first WIP line a kit-section refresh discards, so the upgrade can put the
+# project's OWN line (a number, or off) back under the human-in-loop heading instead of adding the default.
+$wipDropped = $null
+$wipLineRx = '(?i)^\s*(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit\*{0,2}\s*:'
 $seenPrefixes = @()
 foreach ($s in $projSecs) {
   $p = Get-KitPrefix $s[0]
@@ -403,6 +407,9 @@ foreach ($s in $projSecs) {
     }
     if ($dropped.Count -gt 0) {
       $discarded.Add(@{ Header = $s[0]; Lines = $dropped.ToArray() })
+      if (-not $wipDropped) {
+        foreach ($wl in $dropped) { if ($wl -match $wipLineRx) { $wipDropped = @{ Header = $s[0]; Line = ([string]$wl).Trim() }; break } }
+      }
       Write-Host "  WARN: CLAUDE.md '$($s[0])' held $($dropped.Count) line(s) the kit's section does not - the refresh discards them:" -ForegroundColor Yellow
       $shown = 0
       foreach ($dl in $dropped) {
@@ -483,7 +490,12 @@ function Add-HumanGateLimit($lines, [string]$line, [string]$newHeading) {
 }
 $wipNewHeading = @($tmplSecs | ForEach-Object { $_[0] } | Where-Object { $_ -match $wipHeadRx }) | Select-Object -First 1
 if (-not $wipNewHeading) { $wipNewHeading = "## Human-in-loop" }
-$wipAddedWhere = Add-HumanGateLimit $out $wipLine $wipNewHeading
+# T50.2: a project WIP line the refresh just dropped from a kit-owned section is put back as it was (its number, or
+# off) - never the default. It is still in the discard list above, so the WARN and the copy name it; the line
+# ADDED here is never in that list.
+$wipUse = $wipLine
+if ($wipDropped) { $wipUse = $wipDropped.Line; if ($wipUse -notmatch '^[-*+]\s') { $wipUse = "- $wipUse" } }
+$wipAddedWhere = Add-HumanGateLimit $out $wipUse $wipNewHeading
 
 # S68: keep a full copy of what the refresh discards, BEFORE CLAUDE.md is rewritten. Never fatal.
 if ($discarded.Count -gt 0) {
@@ -541,7 +553,13 @@ if ($cmNow -match '(?m)^\s*-\s*\*{0,2}Test\*{0,2}\s*:' -and $cmNow -notmatch '(?
 # S50: the human-gate WIP limit is no longer an OPTIONAL note - step 3 ADDED it when the project had no
 # such line (Add-HumanGateLimit). Say what was added, why, and how to change or decline it. A project
 # that already had a line (a number, or 'off') was left alone, and nothing is printed for it.
-if ($wipAddedWhere) {
+if ($wipAddedWhere -and $wipDropped) {
+  Write-Host ""
+  Write-Host "  MOVED in CLAUDE.md $wipAddedWhere (the project's own WIP line sat in kit-owned section '$($wipDropped.Header)' and was discarded there - see the WARN above):" -ForegroundColor Yellow
+  Write-Host "          $wipUse" -ForegroundColor Cyan
+  Write-Host "        Your value is kept as it was, not the default $wipDefault. Keep it under the human-in-loop heading: the refresh" -ForegroundColor Yellow
+  Write-Host "        rewrites kit-owned sections. An upgrade never changes a line that is already there." -ForegroundColor Yellow
+} elseif ($wipAddedWhere) {
   Write-Host ""
   Write-Host "  ADDED to CLAUDE.md $wipAddedWhere (the project had no human-gate WIP limit):" -ForegroundColor Yellow
   Write-Host "          $wipLine" -ForegroundColor Cyan
