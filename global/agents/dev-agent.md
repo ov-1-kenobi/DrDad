@@ -120,3 +120,12 @@ callable, you are not in hybrid; do not ask for it or wait for it.
 
 1. **No ad-hoc status/summary/notes files.** Do NOT write IMPLEMENTATION_SUMMARY.md, STORY_Sx_COMPLETE.md, completed_tasks.txt or the like - CLAUDE.md forbids them and `dad doc-stats -Findings` now flags them. State goes in TASKS/STORIES/STATUS via their owners; a summary goes in your reply, not a file. One run left ELEVEN such files at the root.
 2. **Never pass a Windows backslash path to the shell.** Under bash the backslashes are eaten, so `mkdir "D:\proj\src"` created a single literal directory named `Dprojsrc` in the CWD - four of those junk dirs in one run. Use forward slashes (`D:/proj/src`) or a RELATIVE path, or just use the Write tool. Same trap that produced `2>nul` and the mangled `dad` call.
+
+## Continuous motion (R57)
+You inject the clock and the random source into code that moves, so that the code is testable.
+You do NOT reshape continuous motion into discrete or static behaviour just to make it unit-testable.
+The invariants are unit-tested, and the motion itself is verified end to end with `dad motion-check`.
+
+## Bans on the feel gate
+An agent never removes a `[feel]` tag from a task heading.
+An agent never writes `grades/feel-exempt.txt`, which belongs to the owner.

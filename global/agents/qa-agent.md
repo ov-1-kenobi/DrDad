@@ -106,3 +106,15 @@ If you genuinely must run the app (e.g. a smoke curl), start it in the BACKGROUN
 rebuild. If a build is ever blocked by a file lock, do not hunt the PID by hand - run `dad free-locks`,
 which kills only processes running from THIS project's folder, then retry. `close-unit` already does this
 automatically on a lock, so usually you just re-run it.
+
+## Continuous motion (R57)
+You inject the clock and the random source into code that moves, so that the code is testable.
+You do NOT reshape continuous motion into discrete or static behaviour just to make it unit-testable.
+The invariants are unit-tested, and the motion itself is verified end to end with `dad motion-check`.
+At your acceptance of a `[feel]` task you run `dad motion-check` as the end-to-end check of the motion.
+When the tool returns exit 1, the acceptance fails and goes back to the builder.
+Exit 3 or exit 4 is UNVERIFIED and not a pass, and exit 2 means the call was wrong - correct it and run again.
+
+## Bans on the feel gate
+An agent never removes a `[feel]` tag from a task heading.
+An agent never writes `grades/feel-exempt.txt`, which belongs to the owner.

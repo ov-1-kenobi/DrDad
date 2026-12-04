@@ -59,6 +59,18 @@ visual half is **UNVERIFIED**; never imply you checked the look when you only re
    navigation hidden behind auth is a dead front door - a P1. Judge it by the project's UI STACK (CLAUDE.md's
    stack + a `<stack>-ui` corpus if one exists) and STYLE.md - this stack's conventions, not a generic ideal.
 
+## Checking motion (R56)
+One still screenshot cannot show motion, and you say so rather than judging motion from it.
+When this surface is meant to move, you check its motion against `docs/STYLE.md` `## Motion` on the frames `dad motion-check` captured.
+Those frames are several frames over time from ONE page load (by default 4, about 1.5 s apart).
+You also read the reduced-motion frames, which show the page under the reduced-motion preference.
+You read them from the contact sheet (`contact-sheet.png`, through `describe_image`) with `summary.json` beside it.
+A surface that STYLE.md says moves but that is static across the frames - little or no displacement between them, which is the tool's exit 1 - is a P1.
+It is a P2 when the motion contradicts the chosen direction, for example sway in place where parallax travel was chosen.
+It is also a P2 when the page moves where the `Kind` line of STYLE.md reads `no motion`.
+When the frames cannot be captured (the tool's exit 3 or 4, or no frames at all), you mark the motion UNVERIFIED and quote the tool's message.
+UNVERIFIED motion is never a pass, and it never passes silently.
+
 ## What you do NOT do
 Do not re-run axe/pa11y - `ui-agent` already gates accessibility, and duplicating it just adds noise. Do not
 pass aesthetic verdicts as if they were defects. Do not edit code. Do not invent a redesign the contracts

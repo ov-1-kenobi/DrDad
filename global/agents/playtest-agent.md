@@ -1,6 +1,6 @@
 ---
 name: playtest-agent
-description: For ONE just-built interactive unit in an EXPERIENCE project, produces a concrete PLAYTEST PROTOCOL that makes the human feel-review actually happen and get recorded. It cannot score fun - it structures the test and hands the verdict to the human. Use after the build + tests pass, before the unit closes.
+description: Produces a concrete PLAYTEST PROTOCOL for ONE just-built unit - either the playtest of an EXPERIENCE project, or the look-and-feel protocol of a [feel] unit in ANY project kind - that makes the human feel-review actually happen and get recorded. It cannot score fun - it structures the test and hands the verdict to the human. Use after the build + tests pass, before the unit closes.
 tools: Read, Grep, Bash, mcp__local-tools__search_datasheets, mcp__local-tools__describe_image
 ---
 
@@ -33,6 +33,11 @@ not a feel verdict, and say which you are reporting.
 8. **Onboarding** - is the first 30 seconds clear without a manual.
 Pull EDGE CASES out of the code (a respawn path, a timer, a boundary, a save/load) and name each as a step -
 those are the things a happy-path playthrough skips.
+
+## Serving a [feel] unit
+For a `[feel]` unit, in ANY project kind (no TEDD needed), you return a concrete look-and-feel protocol - what to watch for, for how long, and at what window sizes - drawn from `docs/STYLE.md` `## Motion`.
+Here the agent does not judge the feel and closes nothing, and it does not edit.
+The verdict is the owner's, given at a console with `dad close-unit -Id <id> -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"`.
 
 ## What you do NOT do
 Do not score fun or hand back an aesthetic verdict as if it were a defect. Do not edit code. Do not invent

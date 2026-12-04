@@ -21632,6 +21632,137 @@ Test-Case "S64 AC8 (build.md): build.md says an agent never removes a [feel] tag
   Assert ($f.Count -eq 0) ($f -join ' || ')
 }
 
+# ---------------------------------------------------------------- T64.3: ux, playtest, dev, ui, qa, hygiene carry the motion check, the [feel] protocol, R57 and the two bans - S64 AC5, AC6, AC7, AC8 (agents), AC10 (frontmatter)
+# Prose for a model: ANCHORS in global\agents\*.md (Test-FeelSeeds, T64.2), not that a model follows them.
+function Get-FeelAgentText([string]$Name) { return [System.IO.File]::ReadAllText((Join-Path $kit "global\agents\$Name")) }
+# the body of an agent file: everything after the closing --- of the frontmatter
+function Get-FeelAgentBody([string]$Text) {
+  $m = [regex]::Match($Text, '(?s)\A---\r?\n.*?\r?\n---\r?\n(.*)\z')
+  if ($m.Success) { return $m.Groups[1].Value }
+  return $Text
+}
+
+Test-Case "S64 AC5: ux-agent.md reads motion on frames over time from docs/STYLE.md ## Motion - P1 static, P2 contradicting or under no motion, UNVERIFIED never a pass - and every anchor is seeded" {
+  $text = Get-FeelAgentBody (Get-FeelAgentText 'ux-agent.md')
+  $anchors = @(
+    @{ Name = 'STYLE.md ## Motion';                      Words = @('STYLE.md', '## Motion') },
+    @{ Name = 'dad motion-check';                        Lit = 'dad motion-check' },
+    @{ Name = 'frames from ONE page load';               Words = @('frames', 'ONE page load') },
+    @{ Name = 'the reduced-motion frames';               Lit = 'reduced-motion frames' },
+    @{ Name = 'the contact sheet';                       Lit = 'contact sheet' },
+    @{ Name = 'P1 for a declared-moving surface that is static'; Words = @('P1', 'moves', 'static') },
+    @{ Name = 'P2 motion contradicts the direction (sway vs parallax)'; Words = @('P2', 'contradicts', 'sway', 'parallax') },
+    @{ Name = 'P2 a page that moves under no motion';    Words = @('P2', 'no motion') },
+    @{ Name = 'UNVERIFIED when frames cannot be captured'; Words = @('UNVERIFIED', 'captured') },
+    @{ Name = 'UNVERIFIED is never a pass';              Words = @('never', 'pass', 'UNVERIFIED') },
+    @{ Name = 'one still screenshot cannot show motion'; Lit = 'cannot show motion' }
+  )
+  $f = @(Test-FeelSeeds 'ux-agent.md' $text $anchors)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+}
+
+# the description line of playtest-agent: names the [feel] use, no longer says the agent is for an EXPERIENCE project only
+function Get-PlaytestDescriptionProblems([string]$Text) {
+  $out = @()
+  $m = [regex]::Match($Text, '(?m)^description:(.*)$')
+  if (-not $m.Success) { return @('no description: line') }
+  $d = $m.Groups[1].Value
+  if (-not $d.Contains('[feel]')) { $out += 'the description does not hold [feel]' }
+  if ($d.Contains('in an EXPERIENCE project')) { $out += 'the description still says in an EXPERIENCE project' }
+  return @($out)
+}
+
+Test-Case "S64 AC6: playtest-agent.md serves a [feel] unit in ANY project kind with a look-and-feel protocol from STYLE.md ## Motion, judges nothing, closes nothing, keeps its playtest text and its description names both uses" {
+  $text = Get-FeelAgentText 'playtest-agent.md'
+  $body = Get-FeelAgentBody $text
+  $anchors = @(
+    @{ Name = 'the [feel] literal';                 Lit = '[feel]' },
+    @{ Name = 'ANY project kind';                   Lit = 'ANY project kind' },
+    @{ Name = 'protocol: what to watch for, how long, window sizes'; Words = @('protocol', 'what to watch for', 'how long', 'window sizes') },
+    @{ Name = 'STYLE.md ## Motion';                 Words = @('STYLE.md', '## Motion') },
+    @{ Name = 'does not judge and closes nothing';  Words = @('does not judge', 'closes nothing') },
+    @{ Name = 'kept playtest text: -Playtested';    Lit = '-Playtested' },
+    @{ Name = 'kept playtest text: TEDD';           Lit = 'TEDD' },
+    @{ Name = 'kept playtest text: Launch';         Lit = 'Launch' }
+  )
+  $f = @(Test-FeelSeeds 'playtest-agent.md' $body $anchors)
+  Assert ($f.Count -eq 0) ($f -join ' || ')
+
+  $d = @(Get-PlaytestDescriptionProblems $text)
+  Assert ($d.Count -eq 0) ("the real description: " + ($d -join ' | '))
+  $seed1 = $text.Replace('look-and-feel protocol of a [feel] unit', 'look-and-feel protocol of a XX unit')
+  Assert ($seed1 -ne $text) "seed: the description wording has changed - re-point the seed"
+  $g = @(Get-PlaytestDescriptionProblems $seed1)
+  Assert ($g.Count -eq 1 -and $g[0] -like '*does not hold [[]feel]*') "seed: a description without [feel] must report exactly that - got: [$($g -join ' | ')]"
+  $seed2 = $text.Replace('the playtest of an EXPERIENCE project', 'the playtest in an EXPERIENCE project')
+  Assert ($seed2 -ne $text) "seed: the description wording has changed - re-point the seed"
+  $g = @(Get-PlaytestDescriptionProblems $seed2)
+  Assert ($g.Count -eq 1 -and $g[0] -like '*in an EXPERIENCE project*') "seed: a description that says in an EXPERIENCE project must report exactly that - got: [$($g -join ' | ')]"
+}
+
+Test-Case "S64 AC7: dev-agent.md, ui-agent.md and qa-agent.md inject the clock and the random source and do not reshape continuous motion; qa-agent.md runs dad motion-check on a [feel] task with its exit codes" {
+  $r57 = @(
+    @{ Name = 'inject the clock and the random source';       Words = @('inject', 'clock', 'random source') },
+    @{ Name = 'NOT reshape continuous motion to be unit-testable'; Words = @('NOT', 'reshape', 'continuous motion', 'unit-testable') }
+  )
+  $qa = @(
+    @{ Name = 'qa runs dad motion-check on a [feel] task';    Words = @('dad motion-check', '[feel]') },
+    @{ Name = 'qa: exit 1 fails the acceptance';              Words = @('exit 1', 'fails') },
+    @{ Name = 'qa: exit 3 and 4 UNVERIFIED not a pass';       Words = @('3', '4', 'UNVERIFIED', 'not a pass') }
+  )
+  foreach ($n in @('dev-agent.md', 'ui-agent.md', 'qa-agent.md')) {
+    $a = @($r57)
+    if ($n -eq 'qa-agent.md') { $a = @($r57 + $qa) }
+    $f = @(Test-FeelSeeds $n (Get-FeelAgentBody (Get-FeelAgentText $n)) $a)
+    Assert ($f.Count -eq 0) ($f -join ' || ')
+  }
+}
+
+Test-Case "S64 AC8 (agents): dev-agent.md, qa-agent.md, ui-agent.md and hygiene-agent.md each say an agent never removes a [feel] tag and never writes grades/feel-exempt.txt" {
+  $bans = @(
+    @{ Name = 'ban: never remove [feel]';                 Words = @('never', 'remove', '[feel]') },
+    @{ Name = 'ban: never write grades/feel-exempt.txt';  Words = @('never', 'write', 'grades/feel-exempt.txt') }
+  )
+  foreach ($n in @('dev-agent.md', 'qa-agent.md', 'ui-agent.md', 'hygiene-agent.md')) {
+    $f = @(Test-FeelSeeds $n (Get-FeelAgentBody (Get-FeelAgentText $n)) $bans)
+    Assert ($f.Count -eq 0) ($f -join ' || ')
+  }
+}
+
+# frontmatter shape: --- / name: <file> / description: / tools: / --- , in that order, nothing between, no model: line
+function Get-FeelFrontmatterProblems([string]$File, [string]$Text) {
+  $out = New-Object System.Collections.ArrayList
+  $lines = @($Text -split "\r?\n")
+  $base = [System.IO.Path]::GetFileNameWithoutExtension($File)
+  if ($lines.Count -lt 5) { return @("${File}: too short") }
+  if ($lines[0] -ne '---')                         { [void]$out.Add("${File}: line 1 is not ---") }
+  if ($lines[1] -ne "name: $base")                 { [void]$out.Add("${File}: line 2 is not 'name: $base'") }
+  if ($lines[2] -notmatch '^description:\s*\S')    { [void]$out.Add("${File}: line 3 is not a description: line") }
+  if ($lines[3] -notmatch '^tools:\s*\S')          { [void]$out.Add("${File}: line 4 is not a tools: line") }
+  if ($lines[4] -ne '---')                         { [void]$out.Add("${File}: line 5 is not the closing ---") }
+  return @($out)
+}
+
+Test-Case "S64 AC10 (frontmatter): the eight agent files S64 edits each begin ---, name:, description:, tools:, --- in that order with no model: line" {
+  $names = @('taskmap-agent.md', 'ux-agent.md', 'playtest-agent.md', 'dev-agent.md', 'ui-agent.md', 'qa-agent.md', 'hygiene-agent.md', 'architect-agent.md')
+  foreach ($n in $names) {
+    $text = Get-FeelAgentText $n
+    $p = @(Get-FeelFrontmatterProblems $n $text)
+    Assert ($p.Count -eq 0) ("the real file: " + ($p -join ' | '))
+    Assert ($text -notmatch '(?m)^model:') "$n carries a model: line (S58 adds it to the INSTALLED copies only)"
+  }
+  # seeds, on the first of the files each: a line between, a swapped order, a wrong name, a tools line lost
+  $t = Get-FeelAgentText 'dev-agent.md'
+  $g = @(Get-FeelFrontmatterProblems 'dev-agent.md' ($t -replace '(?m)^(description:.*)$', "`$1`nmodel: opus"))
+  Assert ($g.Count -ge 1 -and (($g -join '|') -like '*tools:*')) "seed: a model: line after description: was not reported - got: [$($g -join ' | ')]"
+  $g = @(Get-FeelFrontmatterProblems 'dev-agent.md' ($t -replace '(?m)^name: dev-agent', 'name: dev-agent-x'))
+  Assert ($g.Count -eq 1 -and $g[0] -like '*line 2*') "seed: a wrong name: was not reported - got: [$($g -join ' | ')]"
+  $g = @(Get-FeelFrontmatterProblems 'dev-agent.md' ($t -replace '(?m)^tools:', 'toolz:'))
+  Assert ($g.Count -eq 1 -and $g[0] -like '*line 4*') "seed: a lost tools: line was not reported - got: [$($g -join ' | ')]"
+  $g = @(Get-FeelFrontmatterProblems 'dev-agent.md' ($t -replace '(?m)^description:', 'descr:'))
+  Assert ($g.Count -eq 1 -and $g[0] -like '*line 3*') "seed: a lost description: line was not reported - got: [$($g -join ' | ')]"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

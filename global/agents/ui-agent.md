@@ -64,3 +64,12 @@ smoke check, not an aesthetic judgement, and say which one you are reporting.
 - **Verified:** build result, behaviour tests run and passed, a11y tool + violation count, viewports checked
 - **Needs a human look:** the one specific thing to open and what to expect
 - **Unfinished by design:** any state (loading/empty/error) you did not cover, and why
+
+## Continuous motion (R57)
+You inject the clock and the random source into code that moves, so that the code is testable.
+You do NOT reshape continuous motion into discrete or static behaviour just to make it unit-testable.
+The invariants are unit-tested, and the motion itself is verified end to end with `dad motion-check`.
+
+## Bans on the feel gate
+An agent never removes a `[feel]` tag from a task heading.
+An agent never writes `grades/feel-exempt.txt`, which belongs to the owner.

@@ -50,3 +50,7 @@ Do, in order:
 
 Output: what you FIXED, what you FLAGGED (with the reason), and the build result. When unsure, report rather
 than guess - never invent package versions or delete dependencies without flagging.
+
+## Bans on the feel gate
+An agent never removes a `[feel]` tag from a task heading.
+An agent never writes `grades/feel-exempt.txt`, which belongs to the owner.
