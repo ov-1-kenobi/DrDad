@@ -974,7 +974,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T43.2
 - **Refs:** CHANGELOG 0.61.0, issue 8: "The experience template (TEDD.md) is unchanged."
 
-### [ ] T46.15 - stories and tasks that describe pre-0.60.0 behavior get a dated "superseded" note   (Story S46)
+### [x] T46.15 - stories and tasks that describe pre-0.60.0 behavior get a dated "superseded" note   (Story S46)
 - **Goal:** S30 and T30.3 no longer read as if a bare `-AcceptShrink` "still works with a warning".
 - **Touches:** `docs/STORIES.md` (S30, about lines 1245 and 1255), `docs/TASKS.md` (T30.3, about lines 2907 and 2911) - add a note; do not rewrite the history.
 - **Acceptance:** each of the four places carries "superseded by 0.60.0 (commit 7eef38b): ..." beside the old sentence.

@@ -22478,6 +22478,35 @@ Test-Case "S66 AC7b (older re-run): re-running the close of an OLDER, already cl
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.15: S30 (STORIES.md) and T30.3 (archive/TASKS-S30.md) carry 'superseded by 0.60.0 (commit 7eef38b)' beside each old bare -AcceptShrink sentence" {
+  $note = 'superseded by 0.60.0 (commit 7eef38b)'
+  $old = @(
+    @{ f = 'docs\STORIES.md';            s = 'Existing `-AcceptShrink` calls are unchanged.' },
+    @{ f = 'docs\STORIES.md';            s = '`-AcceptShrink` alone still passes with the warning.' },
+    @{ f = 'docs\archive\TASKS-S30.md';  s = '`-AcceptShrink` alone still works with a warning;' },
+    @{ f = 'docs\archive\TASKS-S30.md';  s = 'Existing `-AcceptShrink` calls without `-Reason` behave as before' }
+  )
+  # Check-Places returns the list of places whose old sentence is not followed by the note ON THE SAME LINE
+  function Check-Places([hashtable]$texts) {
+    $bad = @()
+    foreach ($o in $old) {
+      $line = @($texts[$o.f] -split "`r?`n" | Where-Object { $_.Contains($o.s) })
+      if ($line.Count -ne 1) { $bad += "$($o.f): '$($o.s)' found on $($line.Count) lines"; continue }
+      $i = $line[0].IndexOf($o.s)
+      if ($line[0].IndexOf($note, $i) -lt 0) { $bad += "$($o.f): no note after '$($o.s)'" }
+    }
+    return $bad
+  }
+  $texts = @{}
+  foreach ($f in ($old | ForEach-Object { $_.f } | Select-Object -Unique)) { $texts[$f] = [System.IO.File]::ReadAllText((Join-Path $kit $f)) }
+  $bad = @(Check-Places $texts)
+  Assert ($bad.Count -eq 0) "a pre-0.60.0 -AcceptShrink sentence has no superseded note: $($bad -join ' | ')"
+  # seeded defect on an in-memory copy: remove ONE note, the check must name exactly that place
+  $seed = @{ 'docs\STORIES.md' = $texts['docs\STORIES.md'].Replace(' (superseded by 0.60.0 (commit 7eef38b): a bare `-AcceptShrink` without `-Reason` is refused; `-AcceptShrink -Reason "<who approved it, when, why>"` is required.)', ''); 'docs\archive\TASKS-S30.md' = $texts['docs\archive\TASKS-S30.md'] }
+  $badSeed = @(Check-Places $seed)
+  Assert ($badSeed.Count -eq 1 -and $badSeed[0] -match 'alone still passes') "the seeded defect (one note removed) was not caught exactly once: $($badSeed -join ' | ')"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

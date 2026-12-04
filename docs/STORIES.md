@@ -1242,7 +1242,7 @@
   - The same pattern set is used in `Find-ShrunkFiles` (the per-file "which file lost markers" report) for BOTH the working-tree file and the same file at the baseline commit, so a `[Fact]` -> `[RealIpfsFact]` conversion shows no shrink in either.
   - Discovery fails OPEN: if the scan errors, the ratchet falls back to the base markers and prints a one-line note; it never blocks a close on its own bug (R28).
   - The count never double-counts one line carrying two markers (counting stays per line, as today).
-  - `close-unit.ps1` gains `-Reason "<text>"`. With `-AcceptShrink`, the reason is stamped into the commit as a trailer `Shrink-accepted: <reason> (human)` and into the gate-log line; `-AcceptShrink` WITHOUT `-Reason` still works but adds a warning that no reason was recorded; `-Reason` without a shrink to accept is ignored with a note. Existing `-AcceptShrink` calls are unchanged.
+  - `close-unit.ps1` gains `-Reason "<text>"`. With `-AcceptShrink`, the reason is stamped into the commit as a trailer `Shrink-accepted: <reason> (human)` and into the gate-log line; `-AcceptShrink` WITHOUT `-Reason` still works but adds a warning that no reason was recorded; `-Reason` without a shrink to accept is ignored with a note. Existing `-AcceptShrink` calls are unchanged. (superseded by 0.60.0 (commit 7eef38b): a bare `-AcceptShrink` without `-Reason` is refused (exit 1, nothing ticked); `-AcceptShrink -Reason "<who approved it, when, why>"` (ten characters or more) is required.)
   - `recover-lost.ps1`: no behavior change; a test pins that converting an attribute while keeping every method name reports nothing lost.
 - **Data / interfaces:** `ratchet.ps1` (marker discovery, `Find-ShrunkFiles`), `close-unit.ps1` (`-Reason`, trailer, warning), `test-kit.ps1` (fixture cases). Not changed: `docs/DESIGN.md` (R28 and R29 do not pin the marker list), `recover-lost.ps1` logic, the baseline file format.
 - **Dependencies:** none.
@@ -1252,7 +1252,7 @@
   - [x] AC3: `Find-ShrunkFiles` reports no shrunk file for the conversion in AC1.
   - [x] AC4: a real removal of 3 tests with the derived attribute present still trips the ratchet (the fix does not blind it).
   - [x] AC5: a scan error falls back to the base markers with a note and exit code unchanged.
-  - [x] AC6: `close-unit -AcceptShrink -Reason "..."` puts the `Shrink-accepted:` trailer in the commit; `-AcceptShrink` alone still passes with the warning.
+  - [x] AC6: `close-unit -AcceptShrink -Reason "..."` puts the `Shrink-accepted:` trailer in the commit; `-AcceptShrink` alone still passes with the warning. (superseded by 0.60.0 (commit 7eef38b): a bare `-AcceptShrink` without `-Reason` is refused; `-AcceptShrink -Reason "<who approved it, when, why>"` is required.)
   - [x] AC7: a `recover-lost` fixture where an attribute is converted but every method name stays reports nothing lost.
   - [x] AC8: run read-only on `D:\projects\GalacticDataNetwork\gdn1` (no `-Update`, its baseline file untouched) the ratchet counts the baseline plus every derived-attribute test line (observed 2026-10-09: baseline 227, current 239 = 227 + 11 `[RealIpfsFact]` + 1 `[RealIpfsEnvFact]`; the report's 228/219 came from an earlier snapshot of that repo).
   - [x] AC9: the full `test-kit.ps1` prints `0 failed`.
