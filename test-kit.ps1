@@ -20349,6 +20349,60 @@ Test-Case "S63 AC3: the sign-off with 'y' piped in is refused with exit 3 from c
   Assert ($between -notmatch '(?i)env:|GetEnvironmentVariable|\[Environment\]') "an environment variable is read between the console check and the call of Invoke-CloseUnitSteps:`n$between"
 }
 
+Test-Case "S63 change c7-owner-answers: no environment variable decides the feel refusals, the FEEL GATE or the sign-off - close-unit.ps1 reads only DAD_CLOSE_UNIT_STORY and DAD_ASSUME_ELEVATED, feel-lib.ps1 none (C7 `"Test seam`")" {
+  $envRead = '(?i)\benv:|GetEnvironmentVariable|\[(System\.)?Environment\]'
+  $parse = {
+    param([string]$file)
+    $tok = $null; $perr = $null
+    $a = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tok, [ref]$perr)
+    Assert (@($perr).Count -eq 0) "$file does not parse: $(@($perr | ForEach-Object { $_.Message }) -join '; ')"
+    return $a
+  }
+  $envVars = {
+    param($node)
+    @($node.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.DriveName -eq 'env' }, $true))
+  }
+  $cuPath = Join-Path $kit "close-unit.ps1"
+  $flPath = Join-Path $kit "feel-lib.ps1"
+  $cuAst = & $parse $cuPath
+  $flAst = & $parse $flPath
+
+  # a. the refusals and the FEEL GATE block of close-unit.ps1
+  foreach ($fn in @('Get-FeelRefusal', 'Stop-FeelRefusal')) {
+    $def = @($cuAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fn }, $true))
+    Assert ($def.Count -eq 1) "close-unit.ps1 defines $fn $($def.Count) times, expected once"
+    $vars = & $envVars $def[0]
+    if ($vars.Count -gt 0) { Assert $false "close-unit.ps1 $fn reads $($vars[0].VariablePath.UserPath) at line $($vars[0].Extent.StartLineNumber) - no environment variable decides a feel refusal (C7 Test seam)" }
+    Assert ($def[0].Extent.Text -notmatch $envRead) "close-unit.ps1 $fn reads the environment"
+  }
+  $lines = @([System.IO.File]::ReadAllLines($cuPath))
+  $i0 = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].StartsWith('# --- 0h) FEEL GATE')) { $i0 = $i; break } }
+  Assert ($i0 -ge 0) "close-unit.ps1 has no line beginning '# --- 0h) FEEL GATE'"
+  $i1 = -1
+  for ($i = $i0 + 1; $i -lt $lines.Count; $i++) { if ($lines[$i].StartsWith('# --- ')) { $i1 = $i; break } }
+  Assert ($i1 -gt $i0) "close-unit.ps1 has no line beginning '# --- ' after the 0h) FEEL GATE block"
+  $gate = ($lines[$i0..($i1 - 1)]) -join "`n"
+  Assert ($gate -notmatch $envRead) "the 0h) FEEL GATE block of close-unit.ps1 reads the environment"
+  $gtok = $null; $gerr = $null
+  $gAst = [System.Management.Automation.Language.Parser]::ParseInput($gate, [ref]$gtok, [ref]$gerr)
+  $gv = & $envVars $gAst
+  if ($gv.Count -gt 0) { Assert $false "the 0h) FEEL GATE block of close-unit.ps1 reads $($gv[0].VariablePath.UserPath) - no environment variable decides the gate" }
+
+  # b. feel-lib.ps1: the whole file
+  $flText = [System.IO.File]::ReadAllText($flPath)
+  Assert ($flText -notmatch $envRead) "feel-lib.ps1 reads the environment"
+  $fv = & $envVars $flAst
+  if ($fv.Count -gt 0) { Assert $false "feel-lib.ps1 reads $($fv[0].VariablePath.UserPath) at line $($fv[0].Extent.StartLineNumber) - it has none" }
+
+  # c. every env: name in close-unit.ps1 is one of the two known
+  $allowed = @('DAD_CLOSE_UNIT_STORY', 'DAD_ASSUME_ELEVATED')
+  foreach ($v in (& $envVars $cuAst)) {
+    $name = $v.VariablePath.UserPath -replace '^(?i)env:', ''
+    Assert ($allowed -ccontains $name) "close-unit.ps1 line $($v.Extent.StartLineNumber) uses `$env:$name - a NEW environment variable; decide here whether it reaches the yes path (C7 Test seam), then add it to this case"
+  }
+}
+
 Test-Case "S63 AC4: -FeelReviewed without -FeelNote, with an empty one and with one of only spaces is refused with exit 1 - not 3, also with redirected input - by a message naming -FeelNote; nothing changed" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox
