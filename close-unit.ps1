@@ -985,6 +985,12 @@ $statusFile = Join-Path $docs "STATUS.md"
 if (Test-Path $tasksFile)   { $origTasks = [System.IO.File]::ReadAllText($tasksFile) }
 if (Test-Path $storiesFile) { $origStories = [System.IO.File]::ReadAllText($storiesFile) }
 if (Test-Path $statusFile)  { $origStatus = [System.IO.File]::ReadAllText($statusFile) }
+# The computed status page (R59, S66) joins the Snapshot's undo: its text before this run, or $null when absent.
+$dashFile = Join-Path $proj "_site\dash.html"
+$siteDir = Join-Path $proj "_site"
+$origDash = $null
+$siteDirExisted = Test-Path -LiteralPath $siteDir
+if (Test-Path -LiteralPath $dashFile) { $origDash = [System.IO.File]::ReadAllText($dashFile) }
 $commitFailed = $false
 $rolledBack = $false
 $script:storyFlipped = $null
@@ -1002,6 +1008,11 @@ function Restore-Bookkeeping {
   if ($null -ne $origTasks -and [System.IO.File]::ReadAllText($tasksFile) -ne $origTasks) { [System.IO.File]::WriteAllText($tasksFile, $origTasks, $enc); $undone = $true }
   if ($null -ne $origStories -and [System.IO.File]::ReadAllText($storiesFile) -ne $origStories) { [System.IO.File]::WriteAllText($storiesFile, $origStories, $enc); $undone = $true }
   if ($null -ne $origStatus -and (Test-Path $statusFile) -and [System.IO.File]::ReadAllText($statusFile) -ne $origStatus) { [System.IO.File]::WriteAllText($statusFile, $origStatus, $enc) }
+  # The page: put back when it changed; deleted when this run created it (and _site\ with it when this run made
+  # that too and it is empty now).
+  if ($null -ne $origDash) { if ((Test-Path -LiteralPath $dashFile) -and [System.IO.File]::ReadAllText($dashFile) -ne $origDash) { [System.IO.File]::WriteAllText($dashFile, $origDash, $enc) } }
+  elseif (Test-Path -LiteralPath $dashFile) { Remove-Item -LiteralPath $dashFile -Force }
+  if (-not $siteDirExisted -and (Test-Path -LiteralPath $siteDir) -and -not @(Get-ChildItem -LiteralPath $siteDir -Force).Count) { Remove-Item -LiteralPath $siteDir -Force }
   if ($null -ne $origRecipes) { $rp = Join-Path $docs "RECIPES.md"; if ((Test-Path $rp) -and [System.IO.File]::ReadAllText($rp) -ne $origRecipes) { [System.IO.File]::WriteAllText($rp, $origRecipes, $enc) } }
   # An evidence file that was there before this run (a story re-opened by hand and rolled up again) is put
   # back, not deleted: deleting it would leave a tracked file missing after a close that did not happen.
@@ -1013,6 +1024,18 @@ function Restore-Bookkeeping {
   }
   $script:bookUndone = $true      # from here on the tagged notes ($bookNote) describe state that is gone
   return $undone
+}
+
+# Regenerate _site\dash.html (R59, S66) - never fatal: a dashboard that cannot be rendered is a WARN, not a
+# reason to refuse a verified close. Called only with no problem so far. Never '2>&1' the native call.
+function Invoke-DashRender {
+  try {
+    $dp = Join-Path $kit "dashboard.ps1"
+    if (-not (Test-Path -LiteralPath $dp)) { $warns.Add("dashboard NOT regenerated (dashboard.ps1 missing) - run: dad dashboard"); return }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $dp -ProjectDir $proj -ClosingId $Id | Out-Null
+    if ($LASTEXITCODE -eq 0) { Add-BookNote "_site\dash.html regenerated" "_site\dash.html regenerated" }
+    else { $warns.Add("dashboard NOT regenerated (exit $LASTEXITCODE) - run: dad dashboard") }
+  } catch { $warns.Add("dashboard NOT regenerated ($($_.Exception.Message)) - run: dad dashboard") }
 }
 
 # --- 1) tick the unit ---
@@ -1256,6 +1279,8 @@ if (-not $NoCommit) {
       # unit's own commit. Written only while nothing has failed so far; if the commit/verify then fails,
       # the aggregate refusal below logs a block after it (honest sequence).
       if ($problems.Count -eq 0) { Write-GateLog "allow" $allowText; $script:allowLogged = $true }
+      # The computed status page, after the Snapshot step and before staging so `git add -A` takes it into this commit.
+      if ($problems.Count -eq 0) { Invoke-DashRender }
       git add -A | Out-Null
       $stagedFiles = @(git diff --cached --name-only)
       $staged = ($stagedFiles -join "`n").Trim()
@@ -1360,8 +1385,10 @@ if (-not $NoCommit) {
     finally { $ErrorActionPreference = $prevEap; Pop-Location }
   }
 }
-elseif ($storyClosed -and $problems.Count -eq 0) {
-  $warns.Add("-NoCommit: story $storyClosed is marked DONE on disk but NOT committed. The pre-commit guard refuses a hand commit of that marker; a human who means it sets DAD_ALLOW_STATUS_EDIT=1 for that commit.")
+elseif ($problems.Count -eq 0) {
+  # -NoCommit: render at the point the commit block would, so the page on disk matches the tick.
+  Invoke-DashRender
+  if ($storyClosed) { $warns.Add("-NoCommit: story $storyClosed is marked DONE on disk but NOT committed. The pre-commit guard refuses a hand commit of that marker; a human who means it sets DAD_ALLOW_STATUS_EDIT=1 for that commit.") }
 }
 
 # --- 4b) REFUSED before the commit: no commit, and the bookkeeping goes back (T46.22) ---

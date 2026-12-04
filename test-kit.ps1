@@ -22038,6 +22038,126 @@ Test-Case "S66 AC6 (deterministic): two runs are byte-identical, -ClosingId of t
   } finally { Remove-Sandbox $sb }
 }
 
+
+# ---------------------------------------------------------------- S66: close-unit renders the page (T66.2)
+function Invoke-CuDash([string]$kitDir, [string]$p, [string[]]$more = @()) {
+  $extra = ($more | ForEach-Object { " $_" }) -join ""
+  $out = (& cmd /c "`"$kitDir\dad.cmd`" close-unit -Id T2.2 -Title `"x`" -ProjectDir `"$p`" -NoReindex$extra 2>&1" | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+function Get-GitCount([string]$p) { return [int]((git -C $p rev-list --count HEAD | Out-String).Trim()) }
+
+Test-Case "S66 AC7 [e2e] (in the close commit): dad close-unit of T2.2 commits _site/dash.html in its own commit, the tree is clean, a later dashboard run and a re-run of the close leave it clean" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    # close-unit's own state files (.claude\) are ignored in a real project (new-project writes the line); the fixture has none
+    [System.IO.File]::WriteAllText((Join-Path $p ".gitignore"), ".claude/`n", (New-Object System.Text.UTF8Encoding($false)))
+    git -C $p add -A 2>$null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "ignore state" 2>$null
+    $r = Invoke-CuDash $kit $p
+    Assert ($r.Code -eq 0) "close-unit exited $($r.Code):`n$($r.Out)"
+    $files = @(git -C $p show --name-only --format= HEAD)
+    Assert ($files -contains '_site/dash.html') "the close commit does not hold _site/dash.html (it holds: $($files -join ', ')):`n$($r.Out)"
+    $st = @(git -C $p status --porcelain -uall)
+    Assert ($st.Count -eq 0) "the tree is not clean after the close: $($st -join ' | ')"
+    $d = Invoke-Dashboard $p
+    Assert ($d.Code -eq 0) "dashboard.ps1 exited $($d.Code):`n$($d.Out)"
+    $st = @(git -C $p status --porcelain -uall)
+    Assert ($st.Count -eq 0) "dashboard.ps1 without -ClosingId dirtied the tree: $($st -join ' | ')"
+    $n0 = Get-GitCount $p
+    $r2 = Invoke-CuDash $kit $p
+    Assert ((Get-GitCount $p) -eq $n0) "the re-run of the close made a new commit ($(git -C $p log --oneline -1 | Out-String)):`n$($r2.Out)"
+    # a re-run appends its gate-log line to the tracked grades\gates-log.jsonl (the commit guard treats it as kit noise); nothing else may change
+    $st = @(git -C $p status --porcelain -uall | Where-Object { $_ -cne ' M grades/gates-log.jsonl' })
+    Assert ($st.Count -eq 0) "the tree is not clean after the re-run (apart from the gate log): $($st -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC8 (never fatal): a dashboard.ps1 that exits 1 gives a WARN naming the dashboard, the close exits 0 and HEAD is the close commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $kc = Join-Path $sb "kitcopy"; New-Item -ItemType Directory -Force $kc | Out-Null
+    foreach ($pat in @("*.ps1", "*.cmd", "*.json", "VERSION")) { Copy-Item -Path (Join-Path $kit $pat) -Destination $kc -Force }
+    [System.IO.File]::WriteAllText((Join-Path $kc "dashboard.ps1"), "exit 1`n", (New-Object System.Text.UTF8Encoding($false)))
+    $r = Invoke-CuDash $kc $p
+    Assert ($r.Code -eq 0) "close-unit exited $($r.Code) with a failing dashboard, expected 0:`n$($r.Out)"
+    Assert ($r.Out -match '(?m)WARN.*dashboard') "no WARN line naming the dashboard:`n$($r.Out)"
+    Assert ((git -C $p log --format=%s -1 | Out-String).Trim() -like 'T2.2*') "HEAD is not the close commit: $(git -C $p log --oneline -1 | Out-String)"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p "_site\dash.html"))) "a page exists although the render failed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC8b (rolled back): a close refused before the commit, and a commit that does not land, leave _site\dash.html as it was (or absent) with no new commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    # (1) refused BEFORE the commit: closing T2.2 rolls S2 up, and -RequireGrade finds no card for S2
+    $p = New-DashboardFixture $sb
+    $d = Invoke-Dashboard $p
+    Assert ($d.Code -eq 0) "dashboard.ps1 exited $($d.Code):`n$($d.Out)"
+    $dashFile = Join-Path $p "_site\dash.html"
+    [System.IO.File]::AppendAllText($dashFile, "<!-- old page -->`n")
+    $h0 = (Get-FileHash -LiteralPath $dashFile -Algorithm SHA256).Hash
+    $n0 = Get-GitCount $p
+    $r = Invoke-CuDash $kit $p @("-RequireGrade")
+    Assert ($r.Code -ne 0) "the close without a grade card was not refused:`n$($r.Out)"
+    Assert ((Get-GitCount $p) -eq $n0) "the refused close made a commit"
+    Assert ((Test-Path -LiteralPath $dashFile) -and (Get-FileHash -LiteralPath $dashFile -Algorithm SHA256).Hash -ceq $h0) "the refused close changed _site\dash.html"
+    # (2) the commit does not land (a pre-commit hook refuses it) AFTER the page was rendered: page absent before -> absent after
+    $sb2 = New-Sandbox
+    $p2 = New-DashboardFixture $sb2
+    [System.IO.File]::WriteAllText((Join-Path $p2 ".git\hooks\pre-commit"), "#!/bin/sh`nexit 1`n", (New-Object System.Text.UTF8Encoding($false)))
+    $m0 = (Get-FileHash -LiteralPath (Join-Path $p2 "docs\TASKS.md") -Algorithm SHA256).Hash
+    $n2 = Get-GitCount $p2
+    $r2 = Invoke-CuDash $kit $p2
+    Assert ($r2.Code -ne 0) "a close whose commit was refused by the hook exited 0:`n$($r2.Out)"
+    Assert ((Get-GitCount $p2) -eq $n2) "a commit landed through the refusing hook"
+    Assert ((Get-FileHash -LiteralPath (Join-Path $p2 "docs\TASKS.md") -Algorithm SHA256).Hash -ceq $m0) "the tick was not rolled back, so the fixture does not exercise the undo:`n$($r2.Out)"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p2 "_site\dash.html"))) "_site\dash.html was left behind by a close whose commit did not land"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p2 "_site"))) "the empty _site\ folder was left behind"
+    Remove-Sandbox $sb2
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC8c (-NoCommit): close-unit -NoCommit renders _site\dash.html, makes no commit and says where" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $n0 = Get-GitCount $p
+    $r = Invoke-CuDash $kit $p @("-NoCommit")
+    Assert ($r.Code -eq 0) "close-unit -NoCommit exited $($r.Code):`n$($r.Out)"
+    Assert (Test-Path -LiteralPath (Join-Path $p "_site\dash.html")) "_site\dash.html was not written by a -NoCommit close:`n$($r.Out)"
+    Assert ((Get-GitCount $p) -eq $n0) "a -NoCommit close made a commit"
+    Assert ($r.Out -match 'dash\.html regenerated') "the close does not say where the page was written:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC8d (pre-existing page restored): a page that was committed before the run is byte-identical after a close whose commit does not land" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $d = Invoke-Dashboard $p
+    Assert ($d.Code -eq 0) "dashboard.ps1 exited $($d.Code):`n$($d.Out)"
+    $dashFile = Join-Path $p "_site\dash.html"
+    [System.IO.File]::AppendAllText($dashFile, "<!-- old page -->`n")
+    git -C $p add -A 2>$null; git -C $p -c user.name=t -c user.email=t@t commit -q -m "old page" 2>$null
+    [System.IO.File]::WriteAllText((Join-Path $p ".git\hooks\pre-commit"), "#!/bin/sh`nexit 1`n", (New-Object System.Text.UTF8Encoding($false)))
+    $h0 = (Get-FileHash -LiteralPath $dashFile -Algorithm SHA256).Hash
+    $m0 = (Get-FileHash -LiteralPath (Join-Path $p "docs\TASKS.md") -Algorithm SHA256).Hash
+    $n0 = Get-GitCount $p
+    $r = Invoke-CuDash $kit $p
+    Assert ($r.Code -ne 0) "a close whose commit was refused by the hook exited 0:`n$($r.Out)"
+    Assert ((Get-GitCount $p) -eq $n0) "a commit landed through the refusing hook"
+    Assert ((Get-FileHash -LiteralPath (Join-Path $p "docs\TASKS.md") -Algorithm SHA256).Hash -ceq $m0) "the tick was not rolled back:`n$($r.Out)"
+    Assert ((Test-Path -LiteralPath $dashFile) -and (Get-FileHash -LiteralPath $dashFile -Algorithm SHA256).Hash -ceq $h0) "the pre-existing _site\dash.html is not as it was before the failed close"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
