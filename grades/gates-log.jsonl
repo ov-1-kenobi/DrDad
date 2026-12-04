@@ -1030,3 +1030,6 @@
 {"v":1,"ts":"2026-12-04T03:31:07.207Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 794, stories 68, tasks 261)","session":""}
 {"v":1,"ts":"2026-12-04T03:32:00.660Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 794, stories 68, tasks 261)","session":""}
 {"v":1,"ts":"2026-12-04T03:32:02.667Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S64","session":""}
+{"v":1,"ts":"2026-12-04T03:48:52.886Z","gate":"loop-guard","decision":"block","tool":"Bash","reason":"BLOCKED: \u00272\u003enul\u0027 is cmd.exe syntax and this is not cmd.exe. Under Bash it does not silence stderr - it redirects it into a FILE named \u0027nul\u0027 (a reserved device name on Windows), so you get empty output and NO error message, and cannot tell a missing path from an empty one. A real run of this kit loop","session":"be6ab3fe-c8c2-4ff4-bb86-bae688a09534"}
+{"v":1,"ts":"2026-12-04T03:50:37.312Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 800, stories 68, tasks 261)","session":""}
+{"v":1,"ts":"2026-12-04T03:50:38.650Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T66.1","session":""}

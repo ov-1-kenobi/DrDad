@@ -288,6 +288,22 @@ if (Test-Path -LiteralPath $hgClaude) {
   elseif ($hgText -match '(?im)^\s*(?:[-*+]\s*)?\*{0,2}Human-gate WIP limit\*{0,2}\s*:') { $humanGateLimitOff = $true }
 }
 
+# S66/T66.1: facts for `dad dashboard` - each open story with its task progress, and the open tasks that wait
+# on an unfinished task. Added to -Json only; no other output of this script reads them.
+$openStories = @()
+foreach ($osid in $storyIds) {
+  if ($storiesDone -contains $osid) { continue }
+  $osT = @($tasks | Where-Object { $_.Story -eq $osid })
+  $osOpen = @($osT | Where-Object { -not $_.Done })
+  $osBlocked = @($osOpen | Where-Object { (Get-UnmetDeps $_).Count -gt 0 })
+  $openStories += [pscustomobject]@{ id = $osid; tasksDone = ($osT.Count - $osOpen.Count); tasksTotal = $osT.Count; tasksBlocked = $osBlocked.Count; waitingOnOwner = ($humanGateStories -contains $osid) }
+}
+$blockedTasks = @()
+foreach ($bt in $unchecked) {
+  $bu = @(Get-UnmetDeps $bt)
+  if ($bu.Count -gt 0) { $blockedTasks += "$($bt.Id) needs $($bu -join ', ')" }
+}
+
 $result = [ordered]@{
   design        = $designName
   designStatus  = $designStatus
@@ -301,6 +317,8 @@ $result = [ordered]@{
   humanGateStories = $humanGateStories
   humanGateTasks   = $humanGateTasks
   humanGateLimit   = $humanGateLimit
+  openStories      = $openStories
+  blockedTasks     = $blockedTasks
 }
 
 # "Does a commit subject mention this id?" - asked with BOUNDARIES: the id must not be preceded by a letter

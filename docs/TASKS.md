@@ -1454,7 +1454,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T65.3 - the release of the 0.64.0 cut: the CHANGELOG paragraphs for the shipped part of S63 and for S65, the end report with its before -> after numbers, the date, and the full suite once   (Story S65)
 - archived: docs/archive/TASKS-S65.md (commit af3dc55)
 
-### [ ] T66.1 - `dashboard.ps1` + `dashboard.cmd` write a self-contained, computed, deterministic `_site/dash.html` from doc-stats' facts, findings, grades and the recent closes   (Story S66)
+### [x] T66.1 - `dashboard.ps1` + `dashboard.cmd` write a self-contained, computed, deterministic `_site/dash.html` from doc-stats' facts, findings, grades and the recent closes   (Story S66)
 - **Goal:** `dashboard.ps1 -ProjectDir <dir>` writes ONE offline page whose every figure is computed from the files, with the kit's own palette, text labels beside colours, reduced motion honoured and byte-identical output on the same tree. Story S66 AC1-AC6.
 - **Touches:** `dashboard.ps1` (new, kit root), `dashboard.cmd` (new, kit root), `test-kit.ps1`. `doc-stats.ps1` ONLY if a fact the page needs is not in its `-Json` output - then add a field to `$result` WITHOUT changing any byte of its other outputs (text, `-Findings`, `-HumanGates`, `-UpdateStatus`); say so in the report.
 - **Do:**

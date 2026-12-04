@@ -21877,6 +21877,167 @@ Test-Case "S64 AC10 (roll-up): the global agents and commands S61-S64 edited are
   }
 }
 
+# ---------------------------------------------------------------- S66: dad dashboard (T66.1)
+# A sandbox project for dashboard.ps1 (and, from T66.2, close-unit): a DONE story S1, an in-progress S2 with
+# the ready task T2.2, S3 whose only open task is [human], S4 whose only open task waits on T2.2, one grade
+# card, a gates log, a STATUS.md with a narrative section holding a unique literal and a non-ASCII task title.
+function New-DashboardFixture([string]$sb) {
+  $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs","$p\grades" | Out-Null
+  $u8 = New-Object System.Text.UTF8Encoding($false)
+  $e = [string][char]0x00E9
+  [System.IO.File]::WriteAllText("$p\CLAUDE.md", "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 1```n", $u8)
+  [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", "# Design`n`nStatus: LOCKED`n", $u8)
+  [System.IO.File]::WriteAllText("$p\docs\STORIES.md", ("# Stories`n`n### Story S1: First   <!-- Status: DONE closed:close-unit -->`n`n### Story S2: Second   <!-- Status: TODO -->`n`n### Story S3: Third   <!-- Status: TODO -->`n`n### Story S4: Fourth   <!-- Status: TODO -->`n"), $u8)
+  $tm = @("# Task map", "", "## Tasks", "",
+          "### [x] T1.1 - first thing   (Story S1)", "- **Goal:** a", "",
+          "### [x] T2.1 - caf$e au lait   (Story S2)", "- **Goal:** b", "",
+          "### [ ] T2.2 - second thing   (Story S2)", "- **Goal:** c", "",
+          "### [ ] T3.1 - [human] look at it   (Story S3)", "- **Goal:** d", "",
+          "### [ ] T4.1 - fourth thing   (Story S4)", "- **Goal:** e", "- **Depends on:** T2.2")
+  [System.IO.File]::WriteAllText("$p\docs\TASKS.md", (($tm -join "`n") + "`n"), $u8)
+  [System.IO.File]::WriteAllText("$p\grades\S1_GRADE.md", "# Story S1 : report card`n`n**Current grade: B**  (as of 2026-11-01, iteration 1)`n`n## Grade history`n| 1 | 2026-11-01 | B | initial |`n", $u8)
+  [System.IO.File]::WriteAllText("$p\grades\gates-log.jsonl", "{`"gate`":`"tests`",`"decision`":`"allow`",`"reason`":`"fixture`"}`n", $u8)
+  [System.IO.File]::WriteAllText("$p\docs\STATUS.md", "# Status`n`n## Snapshot`n- DESIGN: LOCKED   Stories: 1/4   Tasks: 2/5`n`n## Done (recent, newest first)`n- ZEBRA-LITERAL-7731 <b>kept</b> & whole`n`n## Notes for the next session`n- nothing`n", $u8)
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git init -q; git config core.autocrlf false
+  git add -A
+  git -c user.name=t -c user.email=t@t commit -q -m "base"
+  foreach ($c in @("T1.1: first thing", "S1: First", "T2.1: caf$e au lait")) {
+    git -c user.name=t -c user.email=t@t commit -q --allow-empty -m $c
+  }
+  $ErrorActionPreference = $prev; Pop-Location
+  return $p
+}
+function Invoke-Dashboard([string]$p, [string[]]$more = @()) {
+  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dashboard.ps1") -ProjectDir $p @more 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out; Page = (Join-Path $p "_site\dash.html") }
+}
+
+Test-Case "S66 AC1 (self-contained): dashboard.ps1 exits 0 on the fixture, writes _site\dash.html, and the page holds no external URL" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $r = Invoke-Dashboard $p
+    Assert ($r.Code -eq 0) "dashboard.ps1 exited $($r.Code), expected 0:`n$($r.Out)"
+    Assert (Test-Path -LiteralPath $r.Page) "_site\dash.html was not written:`n$($r.Out)"
+    $t = [System.IO.File]::ReadAllText($r.Page)
+    foreach ($bad in @('http://', 'https://', 'src="//', 'href="//', '@import url')) {
+      Assert (-not $t.Contains($bad)) "the page holds '$bad'"
+    }
+    Assert ($t.Contains('<style>')) "the page has no inline <style>"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC2 (ASCII): the page has no byte above 0x7F and the fixture's non-ASCII title character is written as an entity" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $r = Invoke-Dashboard $p
+    Assert ($r.Code -eq 0) "dashboard.ps1 exited $($r.Code):`n$($r.Out)"
+    $bytes = [System.IO.File]::ReadAllBytes($r.Page)
+    $hi = @($bytes | Where-Object { $_ -gt 127 }).Count
+    Assert ($hi -eq 0) "the page holds $hi byte(s) above 0x7F"
+    $t = [System.IO.File]::ReadAllText($r.Page)
+    Assert ($t.Contains('caf&#233; au lait')) "the title 'caf<e-acute> au lait' is not on the page as 'caf&#233; au lait'"
+    Assert (-not $t.Contains("`r")) "the page holds a carriage return (LF only expected)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC3 (reduced motion): a prefers-reduced-motion: reduce block turns animation and transition off" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $r = Invoke-Dashboard $p
+    Assert ($r.Code -eq 0) "dashboard.ps1 exited $($r.Code):`n$($r.Out)"
+    $t = [System.IO.File]::ReadAllText($r.Page)
+    $m = [regex]::Match($t, '(?s)@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)\s*\{(.*?)\n\}')
+    Assert $m.Success "no '@media (prefers-reduced-motion: reduce)' block"
+    Assert ($m.Groups[1].Value -match 'animation:\s*none') "the reduced-motion block does not set animation: none"
+    Assert ($m.Groups[1].Value -match 'transition:\s*none') "the reduced-motion block does not set transition: none"
+    Assert ($t -match '@keyframes') "the page animates nothing (no @keyframes), so the block proves nothing"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC4 (labels + palettes): each of the four state classes is rendered with its text label, and a dark palette exists" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $r = Invoke-Dashboard $p
+    Assert ($r.Code -eq 0) "dashboard.ps1 exited $($r.Code):`n$($r.Out)"
+    $t = [System.IO.File]::ReadAllText($r.Page)
+    $want = [ordered]@{ 'done' = 'DONE'; 'in-progress' = 'IN PROGRESS'; 'blocked' = 'BLOCKED'; 'waiting-on-owner' = 'WAITING ON THE OWNER' }
+    foreach ($k in $want.Keys) {
+      $rx = 'class="[^"]*\b' + [regex]::Escape($k) + '\b[^"]*"[^>]*>\s*' + [regex]::Escape($want[$k]) + '\s*<'
+      Assert ($t -match $rx) "no element of class '$k' holds the text '$($want[$k])'"
+    }
+    Assert ($t -match '@media\s*\(\s*prefers-color-scheme:\s*dark\s*\)') "no prefers-color-scheme: dark block"
+    # on the fixture the real rows use the states: S2 in progress, S3 waiting, S4 blocked
+    Assert ($t -match 'in-progress">IN PROGRESS</span> <strong>S2<') "S2 is not shown IN PROGRESS"
+    Assert ($t -match 'waiting-on-owner">WAITING ON THE OWNER</span> <strong>S3<') "S3 (only open task [human]) is not shown WAITING ON THE OWNER"
+    Assert ($t -match 'blocked">BLOCKED</span> <strong>S4<') "S4 (only open task waits on T2.2) is not shown BLOCKED"
+    Assert ($t -match 'done">DONE</span> <strong>T2\.1<') "the recent close T2.1 is not shown DONE"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC5 (computed): the page's design status, stories, tasks and next unit equal doc-stats -Json; the grade, the [human] task, a finding and the composed narrative are on it" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $r = Invoke-Dashboard $p
+    Assert ($r.Code -eq 0) "dashboard.ps1 exited $($r.Code):`n$($r.Out)"
+    $t = [System.IO.File]::ReadAllText($r.Page)
+    $jt = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Json 2>$null | Out-String)
+    $j = $jt.Substring($jt.IndexOf('{')) | ConvertFrom-Json
+    Assert ($j.tasksTotal -eq 5 -and $j.tasksDone -eq 2) "fixture: doc-stats counts changed ($($j.tasksDone)/$($j.tasksTotal)), expected 2/5"
+    $pick = { param($id) $m = [regex]::Match($t, "id=`"$id`">([^<]*)<"); if ($m.Success) { $m.Groups[1].Value } else { "(missing)" } }
+    Assert ((& $pick 'design-status') -ceq [string]$j.designStatus) "design status on the page [$(& $pick 'design-status')] != doc-stats [$($j.designStatus)]"
+    Assert ((& $pick 'stories') -ceq "$($j.storiesDone)/$($j.storiesTotal)") "stories on the page [$(& $pick 'stories')] != doc-stats [$($j.storiesDone)/$($j.storiesTotal)]"
+    Assert ((& $pick 'tasks') -ceq "$($j.tasksDone)/$($j.tasksTotal)") "tasks on the page [$(& $pick 'tasks')] != doc-stats [$($j.tasksDone)/$($j.tasksTotal)]"
+    Assert ((& $pick 'next-unit') -ceq [string]$j.nextTask) "next unit on the page [$(& $pick 'next-unit')] != doc-stats [$($j.nextTask)]"
+    Assert ($t -match '<strong>S1</strong>: B') "the grade of S1 (B) is not on the page"
+    Assert ($t -match 'T3\.1 - \[human\] look at it') "the [human] task T3.1 is not on the page"
+    $ft = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>$null | Out-String)
+    $fl = @($ft -split "`r?`n" | Where-Object { $_ -match '^\s+\[[a-z]+\]' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -notmatch '\(HEAD|have closed since' })
+    Assert ($fl.Count -ge 1) "fixture: doc-stats -Findings printed no finding line to look for:`n$ft"
+    $esc = $fl[0].Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;')
+    Assert ($t.Contains($esc)) "the finding line is not on the page: $($fl[0])"
+    $ci = $t.IndexOf('composed')
+    $li = $t.IndexOf('ZEBRA-LITERAL-7731 &lt;b&gt;kept&lt;/b&gt; &amp; whole')
+    Assert ($li -ge 0) "the narrative literal is not on the page, verbatim and HTML-escaped"
+    Assert ($ci -ge 0 -and $ci -lt $li) "the narrative is not under a 'composed' heading"
+    Assert ($t -match '(?s)<h2>[^<]*composed, not computed[^<]*</h2>.*<pre>[^<]*ZEBRA-LITERAL-7731') "the narrative literal is not in a <pre> after the composed heading"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S66 AC6 (deterministic): two runs are byte-identical, -ClosingId of the newest close changes nothing, and the page holds no time of day that is not in the fixture's files" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-DashboardFixture $sb
+    $r1 = Invoke-Dashboard $p
+    Assert ($r1.Code -eq 0) "dashboard.ps1 exited $($r1.Code):`n$($r1.Out)"
+    $h1 = (Get-FileHash -LiteralPath $r1.Page -Algorithm SHA256).Hash
+    Start-Sleep -Milliseconds 1100
+    $r2 = Invoke-Dashboard $p
+    Assert ((Get-FileHash -LiteralPath $r2.Page -Algorithm SHA256).Hash -ceq $h1) "two runs on the same tree wrote different bytes"
+    $r3 = Invoke-Dashboard $p @("-ClosingId", "T2.1")
+    Assert ($r3.Code -eq 0) "dashboard.ps1 -ClosingId T2.1 exited $($r3.Code):`n$($r3.Out)"
+    Assert ((Get-FileHash -LiteralPath $r3.Page -Algorithm SHA256).Hash -ceq $h1) "a run with -ClosingId (the newest close) wrote different bytes than a run without it"
+    $t = [System.IO.File]::ReadAllText($r1.Page)
+    $files = (@("$p\CLAUDE.md", "$p\docs\DESIGN.md", "$p\docs\STORIES.md", "$p\docs\TASKS.md", "$p\docs\STATUS.md", "$p\grades\S1_GRADE.md") | ForEach-Object { [System.IO.File]::ReadAllText($_) }) -join "`n"
+    foreach ($m in [regex]::Matches($t, '\b\d{1,2}:\d{2}\b')) {
+      Assert ($files.Contains($m.Value)) "the page holds the time '$($m.Value)', which is in none of the fixture's files"
+    }
+    Assert (-not $t.Contains($p)) "the page holds the absolute path of the project"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
