@@ -930,7 +930,13 @@ $allowText = "clean close: $Id"
 if (-not $SkipVerify) {
   $ratchet = Join-Path $kit "ratchet.ps1"
   if (Test-Path $ratchet) {
-    $rOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $ratchet -ProjectDir $proj 2>&1 | Out-String
+    # Relax EAP around the native call and judge by $LASTEXITCODE (as the commit block does): under
+    # Stop, PS 5.1 turns the child's FIRST stderr line (2>&1) into a terminating NativeCommandError
+    # right here, so the fail-open check below was never reached (T46.20 item 3).
+    $prevEapR = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $rOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $ratchet -ProjectDir $proj 2>&1 | Out-String }
+    catch { $rOut = "ratchet crashed: CategoryInfo $($_.Exception.Message)" }
+    finally { $ErrorActionPreference = $prevEapR }
     $rCode = $LASTEXITCODE
     # FAIL OPEN on a broken checker. Exit 1 means "something shrank"; a CRASH (bad path, unreadable file,
     # a bug of mine) must not block a legitimate close. A gate that fails closed on its own defects stops
@@ -1503,7 +1509,13 @@ if (-not $script:allowLogged) { Write-GateLog "allow" $allowText; $script:allowL
 # state worth ratcheting to - never on a failed close, or a bad run would raise the bar it just failed.
 try {
   $ratchet = Join-Path $kit "ratchet.ps1"
-  if (Test-Path $ratchet) { & powershell -NoProfile -ExecutionPolicy Bypass -File $ratchet -ProjectDir $proj -Update | Out-Null }
+  if (Test-Path $ratchet) {
+    # NOTE: outside T46.20's text - an extra fix found while testing item 3 (leaked stderr into a landed close).
+    # Same fail-open as the check above (T46.20 item 3): a ratchet crash here must not leak its stderr
+    # into a close that already landed.
+    $prevEapU = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { & powershell -NoProfile -ExecutionPolicy Bypass -File $ratchet -ProjectDir $proj -Update 2>$null | Out-Null } finally { $ErrorActionPreference = $prevEapU }
+  }
 } catch { }
 Write-Host "close-unit OK" -ForegroundColor Green
 }   # === end of Invoke-CloseUnitSteps

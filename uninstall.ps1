@@ -1,7 +1,8 @@
 # uninstall.ps1 - reverse what install.ps1 did to %USERPROFILE%\.claude (and \.copilot\hooks).
 # Default: remove the kit's commands/agents, restore settings.json from its .bak, and remove the
 #          Copilot CLI hook file (dad.json) that install.ps1 -CopilotCli writes.
-# -Full:   also remove the Ollama -cc model variants and the OLLAMA_* tuning env vars.
+# -Full:   also remove the Ollama -cc model variants and the OLLAMA_* tuning env vars (sandboxable with
+#          -OllamaCommand / -EnvTarget, see the parameters; under -ClaudeDir neither is touched by default).
 # Never removes: the kit folder, the npm Claude Code CLI, or the VS Code extension (manual).
 #
 # Usage:  powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 [-Full]
@@ -20,7 +21,14 @@ param(
   [string]$ClaudeDir = "",
   # -CopilotDir is the same idea for the Copilot CLI hooks dir (install.ps1 -CopilotCli writes dad.json
   # there). Same reason: the removal has to be runnable against a sandbox instead of the real machine.
-  [string]$CopilotDir = ""
+  [string]$CopilotDir = "",
+  # -OllamaCommand and -EnvTarget scope the -Full block the way -ClaudeDir scopes the rest (S1, DESIGN R35).
+  # -OllamaCommand is the program that lists and removes models (default: the real 'ollama' on PATH);
+  # -EnvTarget is where the three OLLAMA_* variables are unset: 'User' (the real default) or 'Process'
+  # (the running process only - what a test passes). Under -ClaudeDir (a sandbox) -Full touches NEITHER the
+  # real ollama NOR the real User variables unless the caller names a fake command / a non-User target.
+  [string]$OllamaCommand = "",
+  [ValidateSet('','User','Process')][string]$EnvTarget = ""
 )
 $ErrorActionPreference = "Stop"
 $claude = if ($ClaudeDir) { $ClaudeDir } else { Join-Path $env:USERPROFILE ".claude" }
@@ -74,7 +82,14 @@ if (Test-Path $bak) {
   Write-Host "  restored settings.json from settings.json.bak"
 } else {
   Write-Host "  no settings.json.bak found - leaving settings.json as-is." -ForegroundColor Yellow
-  Write-Host "  (It redirects Claude Code to local Ollama; delete/edit it by hand to get defaults back.)" -ForegroundColor Yellow
+  # Mode-accurate: only a LOCAL install's settings carry the Ollama base-URL redirect (its presence is how
+  # use-model and dad-doctor read the mode); a Cloud or Hybrid install's settings have no redirect.
+  $leftRaw = if (Test-Path $settings) { Get-Content $settings -Raw } else { "" }
+  if ($leftRaw -match 'ANTHROPIC_BASE_URL') {
+    Write-Host "  (It redirects Claude Code to local Ollama - a Local install; delete/edit it by hand to get defaults back.)" -ForegroundColor Yellow
+  } else {
+    Write-Host "  (It has no Ollama redirect - a Cloud or Hybrid install - but still holds the kit's env switches and model pin; edit it by hand to get defaults back.)" -ForegroundColor Yellow
+  }
   # But DO drop the Stop hook. Uninstalling removes dad-guard.ps1's folder from the picture; a hook left
   # pointing at a deleted script would fire on every single turn and fail.
   if (Test-Path $settings) {
@@ -125,18 +140,27 @@ if (Test-Path $cdad) {
 
 if ($Full) {
   Write-Host "`n== -Full: removing model variants ==" -ForegroundColor Cyan
-  if (Get-Command ollama -ErrorAction SilentlyContinue) {
-    $list = (ollama list | Out-String)
+  # The scoping: a sandbox run (-ClaudeDir) never reaches the real ollama or the real User variables on its own.
+  $ollamaCmd = if ($OllamaCommand) { $OllamaCommand } elseif ($ClaudeDir) { "" } else { "ollama" }
+  $envTarget = if ($EnvTarget) { $EnvTarget } elseif ($ClaudeDir) { "" } else { "User" }
+  if (-not $ollamaCmd) {
+    Write-Host "  SKIP (sandbox): model removal - -ClaudeDir is set and no -OllamaCommand was given" -ForegroundColor DarkGray
+  } elseif (Get-Command $ollamaCmd -ErrorAction SilentlyContinue) {
+    $list = (& $ollamaCmd list | Out-String)
     # Variant names come from models.json so this never goes stale - current entries and retired ones.
     $variants = Get-FullRemovalModelNames (Join-Path $PSScriptRoot "models.json")
     foreach ($m in $variants) {
-      if ($list -like "*$m*") { ollama rm $m; Write-Host "  removed $m" } else { Write-Host "  ($m not present)" }
+      if ($list -like "*$m*") { & $ollamaCmd rm $m; Write-Host "  removed $m" } else { Write-Host "  ($m not present)" }
     }
   } else { Write-Host "  ollama not found - skipped" -ForegroundColor Yellow }
 
   Write-Host "== -Full: removing Ollama tuning env vars ==" -ForegroundColor Cyan
-  foreach ($v in @("OLLAMA_FLASH_ATTENTION","OLLAMA_KV_CACHE_TYPE","OLLAMA_KEEP_ALIVE")) {
-    [Environment]::SetEnvironmentVariable($v, $null, "User"); Write-Host "  unset $v (User)"
+  if (-not $envTarget) {
+    Write-Host "  SKIP (sandbox): OLLAMA_* env vars - -ClaudeDir is set and no -EnvTarget was given" -ForegroundColor DarkGray
+  } else {
+    foreach ($v in @("OLLAMA_FLASH_ATTENTION","OLLAMA_KV_CACHE_TYPE","OLLAMA_KEEP_ALIVE")) {
+      [Environment]::SetEnvironmentVariable($v, $null, $envTarget); Write-Host "  unset $v ($envTarget)"
+    }
   }
 }
 

@@ -93,12 +93,41 @@ if ($Staged) {
     } | ForEach-Object { $_.FullName }
 }
 
+# Test seam (T46.20): delete the named file AFTER the listing, to reproduce a file that vanishes between
+# the listing and the read without racing a second process. Unset in normal use.
+# TEST SEAM ONLY: honoured only when DAD_TEST_SANDBOX=1 is ALSO set, and only for a file under the scan root
+# (both resolved to long form); anything else is silently ignored, so it can never delete outside the scan.
+if ($env:DAD_SCAN_TEST_DELETE_AFTER_LIST -and $env:DAD_TEST_SANDBOX -eq '1' -and -not $Staged) {
+  try {
+    $seamRoot = (Get-Item -LiteralPath $Path -Force).FullName.TrimEnd([char]92)
+    $seamFile = (Get-Item -LiteralPath $env:DAD_SCAN_TEST_DELETE_AFTER_LIST -Force).FullName
+    if ($seamFile.StartsWith($seamRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $seamFile -Force -ErrorAction SilentlyContinue }
+  } catch { }
+}
+
 # --- scan ---
 $findings = New-Object System.Collections.Generic.List[object]
+$vanished = New-Object System.Collections.Generic.List[string]
+$unreadable = New-Object System.Collections.Generic.List[string]
 foreach ($f in $files) {
-  if ((Get-Item -LiteralPath $f).Length -gt 2MB) { continue }
+  # The tree is LISTED first and read later, so a file can be gone by now (another run's probe in _tmp):
+  # skip it with a note. A file that exists but cannot be opened (held exclusively) is a named WARN -
+  # never "clean" without saying so. Shared read (ReadWrite) so a log another process is appending to
+  # is still scanned. _tmp\ is deliberately NOT skipped: a secret in scratch is still a secret.
+  if (-not (Test-Path -LiteralPath $f)) { $vanished.Add($f); continue }
+  $lines = $null; $fs = $null
+  try {
+    if ((Get-Item -LiteralPath $f).Length -gt 2MB) { continue }
+    $fs = New-Object System.IO.FileStream($f, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8, $true)
+    $lines = New-Object System.Collections.Generic.List[string]
+    while ($null -ne ($ln = $sr.ReadLine())) { $lines.Add($ln) }
+  } catch {
+    if (-not (Test-Path -LiteralPath $f)) { $vanished.Add($f) } else { $unreadable.Add($f) }
+    continue
+  } finally { if ($fs) { $fs.Dispose() } }
   $lineNo = 0
-  foreach ($line in [System.IO.File]::ReadLines($f)) {
+  foreach ($line in $lines) {
     $lineNo++
     if ($line.Length -gt 4000) { continue }
     # Honor the standard allowlist markers as well as ours, so existing repos keep working.
@@ -126,6 +155,9 @@ if (-not $Staged) {
     Write-Host "              scan it deliberately with:  scan-secrets.cmd -Path `"$refDir`"" -ForegroundColor DarkYellow
   }
 }
+
+foreach ($v in $vanished) { Write-Host "scan-secrets: NOTE - $v vanished before it was read; skipped." -ForegroundColor DarkYellow }
+foreach ($u in $unreadable) { Write-Host "scan-secrets: WARN - $u could NOT be read (locked or access denied); NOT scanned." -ForegroundColor Yellow }
 
 if ($findings.Count -eq 0) {
   if (-not $Quiet) { Write-Host "scan-secrets: clean ($($files.Count) file(s) scanned)" -ForegroundColor Green }

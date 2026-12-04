@@ -55,16 +55,25 @@ function Get-DoneStories([string]$text) {
   return $done
 }
 
+# The project that owns a STORIES.md found at <rel> (relative to the git toplevel): the folder above its docs
+# folder (docs\STORIES.md -> the project), or the file's own folder where the docs folder was moved.
+function Get-ProjectOf([string]$top, [string]$rel) {
+  $d = Split-Path -Parent ($rel -replace '/', '\')
+  if ($d -and (Split-Path -Leaf $d) -ieq 'docs') { $d = Split-Path -Parent $d }
+  if (-not $d) { return $top }
+  return (Join-Path $top $d)
+}
+
 # Gate log (DESIGN C3/C3b): one `block` line per REFUSAL via dad-gates-log.ps1, which builds the line (and a
 # fresh log's genesis line) itself. It has its OWN try/catch on purpose: the whole body below sits in
 # `try { ... } catch { exit 0 }`, so an error escaping from here would turn a refusal into an allow.
 # NOTE: the arg clean-up is a FIFTH copy of the one in ratchet.ps1, close-unit.ps1, dad-guard.ps1 and
 # dad-loopguard.ps1 (no shared dot-source on a hook path); keep it in step with those four.
-function Write-GateLog([string]$decision, [string]$why) {
+function Write-GateLog([string]$decision, [string]$why, [string]$logProj) {
   try {
     $why = ([regex]::Replace([string]$why, '\s+', ' ')).Replace([string][char]34, "'").Trim()
     if ($why.Length -gt 300) { $why = $why.Substring(0, 300) }
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "dad-gates-log.ps1") -ProjectDir $proj -Gate "status-guard" -Decision $decision -Reason $why 2>$null | Out-Null
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "dad-gates-log.ps1") -ProjectDir $logProj -Gate "status-guard" -Decision $decision -Reason $why 2>$null | Out-Null
   } catch { }
 }
 
@@ -90,6 +99,7 @@ try {
       if ($_.Length -gt 3) { $_.Substring(3).Trim().Trim('"') } } | Where-Object { $_ -match '(^|/)STORIES\.md$' })
   }
   $bad = New-Object System.Collections.Generic.List[string]
+  $badProj = @{}                                            # project folder -> $true, for where the log line goes
   foreach ($rel in $paths) {
     $old = (& git -C $top show "HEAD:$rel" 2>$null | Out-String)
     if ($LASTEXITCODE -ne 0) { continue }                   # the file is NEW in this commit: an import, allowed
@@ -102,7 +112,7 @@ try {
     $was = Get-DoneStories $old
     $now = Get-DoneStories $new
     foreach ($id in $now.Keys) {
-      if (-not $was.ContainsKey($id) -and -not $allowed.ContainsKey($id)) { $bad.Add("$id ($rel)") }
+      if (-not $was.ContainsKey($id) -and -not $allowed.ContainsKey($id)) { $bad.Add("$id ($rel)"); $badProj[(Get-ProjectOf $top $rel)] = $true }
     }
   }
   if ($bad.Count -eq 0) { exit 0 }
@@ -118,7 +128,12 @@ try {
   Write-Host "  (A HUMAN who means to mark it by hand sets DAD_ALLOW_STATUS_EDIT=1 for that one commit.)" -ForegroundColor DarkGray
   # The ONLY log call in this script, after the message so a slow log never delays what the human reads.
   $mode = if ($Staged) { "staged" } else { "working tree" }
-  Write-GateLog "block" "story marked DONE outside close-unit ($mode): $($bad -join ', ')"
+  # Where the line goes (T46.20 item 7): in the pre-commit hook this runs from the TOP of the work tree with no
+  # -ProjectDir, so $proj is the git toplevel - which for a project that is a SUBFOLDER of a larger repository is
+  # not the project's grades. In -Staged mode the line goes to the folder that holds the refused STORIES.md
+  # (the project), once per project; -WorkingTree (close-unit) was given its project and keeps it.
+  $logDirs = if ($Staged -and $badProj.Count) { @($badProj.Keys) } else { @($proj) }
+  foreach ($ld in $logDirs) { Write-GateLog "block" "story marked DONE outside close-unit ($mode): $($bad -join ', ')" $ld }
   exit 1
 } catch {
   exit 0

@@ -17,7 +17,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 600 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 640 checks and must print
   `0 failed`; `test-kit.ps1 -Only <regex>` runs just the cases whose name matches), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;

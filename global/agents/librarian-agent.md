@@ -82,7 +82,8 @@ STORIES/TASKS done roll-ups, the next ready task, recent completions with their 
 any blockers the orchestrator reported to you (date them; clear resolved ones). STATUS is DERIVED - on any
 conflict the sources win; never treat it as truth. The steps, in order:
 1. Run `dad doc-stats -UpdateStatus` (first hard rule below). The SCRIPT writes the `## Snapshot` block;
-   you never edit that block.
+   you never edit that block. Run it PLAIN: never pass `-NarrativeApplied` - that switch stamps the narrative as
+   fresh and is the orchestrator's to pass after it has written your narrative.
 2. Compose the sections that sit below the Snapshot - `## Done`, `## In progress / next ready`,
    `## Issues & blockers`, `## Notes for the next session` - under the template's headings.
 3. RETURN them in your reply as ONE fenced markdown block, ready to paste, with no `## Snapshot` section

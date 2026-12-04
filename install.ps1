@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
 # Safe to re-run. It detects its own location, so the folder can live anywhere.
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1           CLOUD mode (Anthropic API), the default (no flag).
-#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Local    LOCAL mode: Ollama redirect + offline flags.
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Local    LOCAL mode: redirects Claude Code to Ollama (the offline switches are set in EVERY mode).
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Hybrid   HYBRID: cloud agent + local 5080 tools.
 # A no-flag re-run KEEPS an already-installed Local or Hybrid mode (contract C6); -Cloud forces Cloud explicitly.
 # -Local combined with -Cloud or -Hybrid exits non-zero before anything is written.
@@ -11,7 +11,7 @@
 # models.json 'cloud' id (the manifest is the ONE place the tiers are listed; the closing lines print them). The Ollama
 # base-URL redirect is dropped - and its ABSENCE is what use-model and dad-doctor read back as "cloud" mode
 # (no separate marker file). The local-tools RAG still uses Ollama on the GPU if present, so cloud mode
-# VERIFIES the embed/vision models are pulled (else RAG degrades to a literal keyword scan).
+# VERIFIES the embed/vision models are pulled (else semantic search is unavailable: dad docs-find falls back to a literal keyword scan, the MCP search_datasheets and indexing fail).
 # -Hybrid: the cloud agent loop of -Cloud PLUS the 5080 offered to the cloud model as a drudge co-processor -
 # it sets LOCALTOOLS_HYBRID=1, which turns on the local_generate MCP tool (implementation guesses, test data)
 # and pulls a local generation model. The presence of LOCALTOOLS_HYBRID is what dad-doctor reads as "hybrid".
@@ -109,7 +109,7 @@ foreach ($t in @(@("ollama",$haveOllama),@("dotnet",$haveDotnet),@("node",$haveN
 $models = ""
 if ($haveOllama) { $models = (ollama list | Out-String) }
 $haveNomic = $models -match "nomic-embed-text"
-# Devstral is the default model; step 1 pulls it if missing.
+# The manifest default model is pulled by step 1 (sync-models) if missing.
 if (-not $haveDotnet){ Write-Host "  [stop] .NET 8+ SDK required to build the server. Install it, then re-run." -ForegroundColor Yellow }
 
 $kitVersion = if (Test-Path (Join-Path $root "VERSION")) { (Get-Content (Join-Path $root "VERSION") -Raw).Trim() } else { "unknown" }
@@ -120,18 +120,19 @@ Write-Host "`n== 1) Models ==" -ForegroundColor Cyan
 if ($cloudLoop) {
   # Cloud/hybrid: the AGENT LOOP is Anthropic (aliases resolve to models.json 'cloud'), so we do NOT build the
   # local chat zoo. But the local-tools RAG still runs on Ollama if it is up - so verify the support models are
-  # pulled (else search/describe_image quietly degrade to a literal scan). Hybrid also needs a generation model
+  # pulled (else the MCP search_datasheets / indexing / describe_image fail; only dad docs-find falls back to a literal keyword scan). Hybrid also needs a generation model
   # for local_generate. This is the "your 5080 is not idle in cloud mode" guarantee, made explicit.
   $mf1 = Get-Content (Join-Path $root "models.json") -Raw | ConvertFrom-Json
   $draftTag = $mf1.models | Where-Object { $_.default } | Select-Object -First 1 -ExpandProperty from
-  if (-not $draftTag) { $draftTag = "devstral" }
+  # No literal model name: a manifest with no default entry falls back to its first entry that has a base tag.
+  if (-not $draftTag) { $draftTag = $mf1.models | Where-Object { $_.from } | Select-Object -First 1 -ExpandProperty from }
   if ($haveOllama) {
     Ensure-OllamaModel $mf1.embedModel  "semantic RAG - search_datasheets / corpus"
     Ensure-OllamaModel $mf1.visionModel "describe_image - the offline UI screenshot review"
-    if ($Hybrid) { Ensure-OllamaModel $draftTag "local_generate - the 5080 drudge co-processor" }
+    if ($Hybrid -and $draftTag) { Ensure-OllamaModel $draftTag "local_generate - the 5080 drudge co-processor" }
     else { Write-Host "  aliases resolve to Anthropic ids via models.json 'cloud' (add -Hybrid to also run local_generate)." -ForegroundColor Green }
   } else {
-    Write-Host "  [warn] ollama not found - RAG will fall back to a LITERAL keyword scan (no GPU semantics)." -ForegroundColor Yellow
+    Write-Host "  [warn] ollama not found - the MCP search_datasheets and indexing will fail (only dad docs-find falls back to a literal keyword scan)." -ForegroundColor Yellow
     if ($Hybrid) { Write-Host "  [warn] hybrid needs Ollama for local_generate; install Ollama.Ollama, then re-run install.cmd -Hybrid." -ForegroundColor Yellow }
   }
 } elseif ($haveOllama) {
@@ -235,7 +236,7 @@ Get-ChildItem (Join-Path $root "global\agents") -File | ForEach-Object {
 Write-Host "  agent model pins: $pinned pinned (mode $mode)"
 Write-Host "  commands: /scaffold /research /document /design /taskmap /proto /spec /build /assets /tidy /stories /diagram /audit /grade /retro /corpus /assess /change   agents: requirements/architect/taskmap/dev/ui/ux/playtest/grade/scribe/hygiene/qa/doc-researcher/research/survey/security/librarian/corpus/codebase-analyst"
 
-$mode7 = switch ($mode) { 'Hybrid' { "HYBRID: Anthropic API + local 5080 tools" } 'Cloud' { "CLOUD: Anthropic API" } default { "LOCAL: Ollama redirect + offline flags" } }
+$mode7 = switch ($mode) { 'Hybrid' { "HYBRID: Anthropic API + local 5080 tools" } 'Cloud' { "CLOUD: Anthropic API" } default { "LOCAL: Ollama redirect (the offline switches are set in every mode)" } }
 Write-Host "`n== 7) Install settings.json ($mode7) ==" -ForegroundColor Cyan
 Write-Host "  MODE: $mode - $modeReason" -ForegroundColor Cyan
 $dst = Join-Path $claude "settings.json"
@@ -490,7 +491,7 @@ if ($Hybrid) {
   Write-Host "Your GPU is still used: local-tools RAG (search/corpus/describe_image) runs on Ollama if present." -ForegroundColor Cyan
   Write-Host "Next: 1) make sure Claude Code is logged in - it uses your normal Anthropic auth (run 'claude' once if unsure)." -ForegroundColor Green
   Write-Host "      2) RESTART Claude Code - hooks (the dad-guard stop guard) load at startup." -ForegroundColor Green
-  Write-Host "      3) Open a project in VS Code, run /scaffold then index_datasheets (RAG uses Ollama if present, else a literal scan)." -ForegroundColor Green
+  Write-Host "      3) Open a project in VS Code, run /scaffold then index_datasheets (RAG needs Ollama: without it search_datasheets and indexing fail, only dad docs-find falls back to a literal scan)." -ForegroundColor Green
   Write-Host "Local resilience mode: install.cmd -Local" -ForegroundColor Cyan
 } else {
   # The Local closing lines read the manifest, as the Cloud and Hybrid ones do (S51 AC4): the default entry,
@@ -503,7 +504,7 @@ if ($Hybrid) {
   $defLocalAlias = if ($defLocal -and $defLocal.alias) { " (alias '$($defLocal.alias)')" } else { "" }
   $localAliases = @($mfl.models | ForEach-Object { $_.alias }) -join " / "
   $optionalPulls = @($mfl.models | Where-Object { -not $_.autoPull } | ForEach-Object { "$($_.from) ($($_.alias))" }) -join ", "
-  Write-Host "MODE = LOCAL (Ollama redirect + offline flags) [$modeReason]" -ForegroundColor Green
+  Write-Host "MODE = LOCAL (Ollama redirect; the offline switches are set in every mode) [$modeReason]" -ForegroundColor Green
   Write-Host "DEFAULT model = $defLocalName$defLocalAlias. Switch with use-model.cmd: $localAliases." -ForegroundColor Green
   Write-Host "Next: 1) RESTART Ollama (quit from tray, reopen) so tuning + the new models are live." -ForegroundColor Green
   Write-Host "      2) RESTART Claude Code - hooks (the dad-guard stop guard) load at startup." -ForegroundColor Green

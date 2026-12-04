@@ -2845,8 +2845,8 @@ Test-Case "S51 AC3: coder resolves to Qwen3.8 27B in Local and Opus 5.5 in Cloud
   # R35: nothing here reaches the real profile or the real Ollama. use-model and dad-doctor run with
   # USERPROFILE pointed at a sandbox profile; sync-models and dad-doctor run with PATH narrowed to a FAKE
   # ollama.cmd that only echoes a model list (the case refuses to launch if 'ollama' resolves anywhere else).
-  # uninstall.ps1 -Full is NOT run: its model removal and OLLAMA_* unsets are not scoped by -ClaudeDir, so the
-  # list of names it would remove is read from its own function, lifted out of the script by the parser.
+  # uninstall.ps1 -Full is NOT run here (the T46.20 case below runs it, scoped by -OllamaCommand / -EnvTarget):
+  # the list of names it would remove is read from its own function, lifted out of the script by the parser.
   $retiredName = 'qwen3-coder-30b-cc'   # the retired entry: named here only to prove it is still removed
   $coderLocal = 'qwen3.8-27b-cc'; $coderBase = 'qwen3.8:27b'; $coderCloud = 'claude-opus-5-5'
   $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
@@ -2876,7 +2876,8 @@ Test-Case "S51 AC3: coder resolves to Qwen3.8 27B in Local and Opus 5.5 in Cloud
   foreach ($e in $mf.models) { Assert ($names -contains $e.name) "uninstall -Full would not remove $($e.name)" }
   $unText = Get-Content $unPath -Raw
   Assert ([regex]::Matches($unText, 'Get-FullRemovalModelNames').Count -ge 2) "uninstall.ps1 defines Get-FullRemovalModelNames but its -Full block does not call it"
-  Assert ([regex]::Matches($unText, '\bollama\s+rm\b').Count -eq 1) "uninstall.ps1 must have exactly one removal call, fed by Get-FullRemovalModelNames"
+  Assert ([regex]::Matches($unText, '&\s*\$ollamaCmd\s+rm\b').Count -eq 1) "uninstall.ps1 must have exactly one removal call (& `$ollamaCmd rm, the -OllamaCommand-scoped one), fed by Get-FullRemovalModelNames"
+  Assert ($unText -notmatch '(?m)^\s*ollama\s+rm\b') "uninstall.ps1 has a bare 'ollama rm' - the removal must go through the -OllamaCommand-scoped call"
 
   $sb = New-Sandbox
   $real = Get-RealMachineSnapshot
@@ -3383,6 +3384,75 @@ Test-Case "the kit itself is clean of credentials" {
   Assert ($LASTEXITCODE -eq 0) "scan-secrets found something in the kit"
 }
 
+# T46.20 item 1: a file held open by another process, or gone between the listing and the read, ended the scan
+# with an exception (package-kit then exited 1). Vanished -> skipped with a note; unreadable -> a named WARN.
+Test-Case "T46.20 (1): scan-secrets names a locked file as a WARN and still scans the rest - a real secret next to it is still found" {
+  $sb = New-Sandbox
+  $lock = $null
+  try {
+    Set-Content "$sb\clean.md" 'nothing here' -Encoding UTF8
+    Set-Content "$sb\held.log" 'being written' -Encoding UTF8
+    $lock = [System.IO.File]::Open("$sb\held.log", [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb -Quiet 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    Assert ($code -eq 0) "a locked file ended the scan (exit $code):`n$out"
+    Assert ($out -match 'WARN - .*held\.log.* could NOT be read') "the unreadable file was not named in a WARN:`n$out"
+    Set-Content "$sb\leak.md" ("gh" + "p_" + ('d' * 36)) -Encoding UTF8
+    $out2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb -Quiet 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 1) "a real secret beside a locked file was not reported (exit $LASTEXITCODE):`n$out2"
+    $ErrorActionPreference = $prev
+  } finally { if ($lock) { $lock.Dispose() }; Remove-Sandbox $sb }
+}
+
+Test-Case "T46.20 (1): scan-secrets skips a file that vanished between the listing and the read, with a note" {
+  $sb = New-Sandbox
+  try {
+    Set-Content "$sb\clean.md" 'nothing here' -Encoding UTF8
+    Set-Content "$sb\probe.txt" 'gone soon' -Encoding UTF8
+    $env:DAD_SCAN_TEST_DELETE_AFTER_LIST = "$sb\probe.txt"; $env:DAD_TEST_SANDBOX = '1'
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb -Quiet 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($code -eq 0) "a vanished file ended the scan (exit $code):`n$out"
+    Assert ($out -match 'probe\.txt vanished before it was read') "the vanished file was not noted:`n$out"
+  } finally { Remove-Item Env:\DAD_SCAN_TEST_DELETE_AFTER_LIST, Env:\DAD_TEST_SANDBOX -ErrorAction SilentlyContinue; Remove-Sandbox $sb }
+}
+
+Test-Case "T46.20 (1): the scan-secrets delete seam does nothing without DAD_TEST_SANDBOX=1 and never deletes outside the scan root" {
+  $sb = New-Sandbox; $other = New-Sandbox
+  try {
+    $root = Join-Path $sb "root"; New-Item -ItemType Directory -Force $root | Out-Null
+    Set-Content "$root\inside.txt" 'keep me' -Encoding UTF8
+    Set-Content "$other\outside.txt" 'keep me too' -Encoding UTF8
+    $ss = Join-Path $kit "scan-secrets.ps1"
+    # second variable missing: the file under the root must survive
+    $env:DAD_SCAN_TEST_DELETE_AFTER_LIST = "$root\inside.txt"; Remove-Item Env:\DAD_TEST_SANDBOX -ErrorAction SilentlyContinue
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $root -Quiet | Out-Null
+    Assert (Test-Path "$root\inside.txt") "the seam deleted a file without DAD_TEST_SANDBOX=1"
+    # second variable set, but the file is OUTSIDE the scan root: it must survive
+    $env:DAD_SCAN_TEST_DELETE_AFTER_LIST = "$other\outside.txt"; $env:DAD_TEST_SANDBOX = '1'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $root -Quiet | Out-Null
+    Assert (Test-Path "$other\outside.txt") "the seam deleted a file outside the scan root"
+  } finally { Remove-Item Env:\DAD_SCAN_TEST_DELETE_AFTER_LIST, Env:\DAD_TEST_SANDBOX -ErrorAction SilentlyContinue; Remove-Sandbox $sb; Remove-Sandbox $other }
+}
+
+Test-Case "T46.20 (1): scan-secrets reads a file another process holds open for WRITING (shared read) and reports the secret in it" {
+  $sb = New-Sandbox
+  $w = $null
+  try {
+    Set-Content "$sb\live.log" ("gh" + "p_" + ('e' * 36)) -Encoding UTF8
+    $w = [System.IO.File]::Open("$sb\live.log", [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write, [System.IO.FileShare]::ReadWrite)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($code -eq 1) "a secret in a file held open for writing was not reported (exit $code):`n$out"
+    Assert ($out -match 'live\.log') "the finding did not name the file:`n$out"
+  } finally { if ($w) { $w.Dispose() }; Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- scaffold / upgrade / close-unit
 Write-Host "-- stop guard --" -ForegroundColor Cyan
 
@@ -3548,6 +3618,126 @@ Test-Case "uninstall removes the Copilot CLI hook file (sandboxed)" {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "uninstall.ps1") -ClaudeDir $fakeClaude -CopilotDir $fakeHooks 2>&1 | Out-Null
     Assert (Test-Path (Join-Path $fakeHooks "dad.json")) "uninstall deleted a dad.json that contained no DAD guard reference"
   } finally { Remove-Sandbox $sb }
+}
+
+# T46.20 item 8: uninstall -Full had no sandbox scope, so the suite could only READ its model-removal and
+# OLLAMA_* block. -OllamaCommand names the program, -EnvTarget the variable scope; under -ClaudeDir neither
+# the real ollama nor the real User variables are touched unless the caller names a fake / a non-User target.
+Test-Case "T46.20 (8): uninstall -Full runs in a sandbox - a fake ollama gets list + rm for the installed variants, the OLLAMA_* unsets hit the Process target, the real User variables and PATH ollama are untouched" {
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  $nRet = "$(@($mf.retired | Where-Object { $_ -and $_.name })[0].name)"
+  $nCur = "$($mf.models[0].name)"
+  Assert ($nRet -and $nCur) "models.json needs one current and one retired entry"
+  $sb = New-Sandbox
+  try {
+    Assert ($sb.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) "sandbox is not under TEMP: $sb"
+    $stub = Join-Path $sb "stub-bin"; New-Item -ItemType Directory -Force $stub | Out-Null
+    $fakeClaude = Join-Path $sb ".claude"; $fakeHooks = Join-Path $sb "hooks"
+    New-Item -ItemType Directory -Force $fakeClaude, $fakeHooks | Out-Null
+    $fakeLog = Join-Path $sb "fake.log"; $trapLog = Join-Path $sb "trap.log"
+    # the model the fake does NOT list: the first current name that is not a substring of the fake's list
+    $absent = "$(@($mf.models | ForEach-Object { $_.name } | Where-Object { $_ -ne $nCur -and $_ -ne $nRet -and ("$nCur $nRet") -notlike "*$_*" })[0])"
+    Assert ($absent) "models.json has no third current name to prove an absent variant is left alone"
+    $body = @('@echo off', 'echo %*>>"{0}"', 'if /i "%1"=="list" goto lst', 'exit /b 0', ':lst', 'echo NAME', "echo ${nCur}:latest", "echo ${nRet}:latest", 'exit /b 0')
+    [System.IO.File]::WriteAllText((Join-Path $stub "fake-ollama.cmd"), (($body -join "`r`n") -f $fakeLog) + "`r`n", [System.Text.Encoding]::ASCII)
+    # a TRAP named ollama on the child's PATH: a run that ignores -OllamaCommand / -ClaudeDir lands here, not on the real ollama
+    [System.IO.File]::WriteAllText((Join-Path $stub "ollama.cmd"), (("@echo off`r`necho %*>>`"{0}`"`r`nexit /b 0`r`n") -f $trapLog), [System.Text.Encoding]::ASCII)
+    $un = Join-Path $kit "uninstall.ps1"
+    $run = {
+      param([string]$Extra)
+      $c = @(
+        "`$env:PATH='$stub;$env:SystemRoot\System32;$PSHOME'",
+        "`$env:OLLAMA_FLASH_ATTENTION='1'; `$env:OLLAMA_KV_CACHE_TYPE='q8_0'; `$env:OLLAMA_KEEP_ALIVE='5m'",
+        "& '$un' -Full -ClaudeDir '$fakeClaude' -CopilotDir '$fakeHooks' $Extra",
+        "'ENV=' + `$env:OLLAMA_FLASH_ATTENTION + '|' + `$env:OLLAMA_KV_CACHE_TYPE + '|' + `$env:OLLAMA_KEEP_ALIVE",
+        'exit $LASTEXITCODE') -join "`n"
+      $enc = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($c))
+      $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -EncodedCommand $enc 2>&1 | Out-String)
+      $script:T4620Exit = $LASTEXITCODE
+      $o
+    }
+    $before = Get-RealMachineSnapshot
+    # (a) fake ollama + Process target: the fake is used, the variables are unset in the child, nothing real is touched
+    $o1 = & $run "-OllamaCommand '$(Join-Path $stub 'fake-ollama.cmd')' -EnvTarget Process"
+    Assert ($script:T4620Exit -eq 0) "sandboxed -Full run exited $script:T4620Exit : $o1"
+    $calls = if (Test-Path -LiteralPath $fakeLog) { @(Get-Content -LiteralPath $fakeLog) } else { @() }
+    Assert ($calls -contains "list") "the fake ollama was never asked for 'list' (log: $($calls -join ' / ')) : $o1"
+    Assert ($calls -contains "rm $nCur") "the installed variant $nCur was not removed through the fake (log: $($calls -join ' / '))"
+    Assert ($calls -contains "rm $nRet") "the installed RETIRED variant $nRet was not removed through the fake (log: $($calls -join ' / '))"
+    Assert (-not ($calls | Where-Object { $_ -like "rm $absent*" })) "a variant the fake did not list ($absent) was removed"
+    Assert ($o1 -match '\(Process\)' -and $o1 -match 'ENV=\|\|\s') "the three OLLAMA_* variables were not unset in the Process target: $o1"
+    Assert (-not (Test-Path -LiteralPath $trapLog)) "the PATH 'ollama' was called although -OllamaCommand named the fake"
+    # (b) -ClaudeDir alone: neither ollama (not even a trap on PATH) nor the environment is touched
+    $o2 = & $run ""
+    Assert ($script:T4620Exit -eq 0) "-Full under -ClaudeDir alone exited $script:T4620Exit : $o2"
+    Assert (-not (Test-Path -LiteralPath $trapLog)) "-Full under -ClaudeDir alone called the PATH ollama: $(Get-Content -LiteralPath $trapLog)"
+    Assert ($o2 -match 'SKIP \(sandbox\): model removal' -and $o2 -match 'SKIP \(sandbox\): OLLAMA_\* env vars') "-Full under -ClaudeDir alone did not say it skipped both parts: $o2"
+    Assert ($o2 -match 'ENV=1\|q8_0\|5m') "-Full under -ClaudeDir alone unset an environment variable: $o2"
+    # (c) the real default path is unchanged: no -ClaudeDir -> the real 'ollama' and the User target
+    $unText = Get-Content -LiteralPath $un -Raw
+    Assert ($unText -match '\$ollamaCmd = if \(\$OllamaCommand\) \{ \$OllamaCommand \} elseif \(\$ClaudeDir\) \{ "" \} else \{ "ollama" \}') "the default ollama command is no longer 'ollama' when there is no -ClaudeDir"
+    Assert ($unText -match '\$envTarget = if \(\$EnvTarget\) \{ \$EnvTarget \} elseif \(\$ClaudeDir\) \{ "" \} else \{ "User" \}') "the default environment target is no longer 'User' when there is no -ClaudeDir"
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $before.Keys) { Assert ("$($before[$k])" -ceq "$($after[$k])") "the sandboxed -Full run changed the REAL $k" }
+  } finally { Remove-Sandbox $sb }
+}
+
+# T46.20 item 4: the messages say what the mode IS. Only a Local install redirects to Ollama; the offline switches
+# are set in every mode; without Ollama only 'dad docs-find' falls back to a literal scan (MCP search/indexing fail).
+Test-Case "T46.20 (4): uninstall's no-backup message names the Ollama redirect only for a Local-shaped settings.json" {
+  $sb = New-Sandbox
+  try {
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $un = Join-Path $kit "uninstall.ps1"
+    $out = @{}
+    foreach ($c in @(@{ k = "Local"; json = '{ "env": { "ANTHROPIC_BASE_URL": "http://localhost:11434", "ANTHROPIC_MODEL": "seed" } }' }, @{ k = "Cloud"; json = '{ "env": { "ANTHROPIC_MODEL": "seed" } }' })) {
+      $cd = Join-Path $sb $c.k; New-Item -ItemType Directory -Force $cd | Out-Null
+      [System.IO.File]::WriteAllText((Join-Path $cd "settings.json"), $c.json, $enc)
+      $out[$c.k] = (& powershell -NoProfile -ExecutionPolicy Bypass -File $un -ClaudeDir $cd -CopilotDir (Join-Path $sb "nohooks") 2>&1 | Out-String)
+    }
+    Assert ($out.Local -match 'redirects Claude Code to local Ollama - a Local install') "a Local-shaped settings.json did not get the redirect message: $($out.Local)"
+    Assert ($out.Cloud -match 'no Ollama redirect - a Cloud or Hybrid install') "a Cloud-shaped settings.json did not get the no-redirect message: $($out.Cloud)"
+    Assert ($out.Cloud -notmatch 'redirects Claude Code to local Ollama') "a Cloud-shaped settings.json was told it redirects Claude Code to Ollama: $($out.Cloud)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.20 (4): install.ps1's header and labels do not call the offline switches Local-only, and no message says Cloud search falls back to a literal scan" {
+  $inst = Get-Content -LiteralPath (Join-Path $kit "install.ps1") -Raw
+  Assert ($inst -notmatch 'Ollama redirect \+ offline flags') "install.ps1 still says 'Ollama redirect + offline flags' (the switches are set in every mode; only Local redirects)"
+  foreach ($old in @('RAG will fall back to a LITERAL', 'RAG degrades to a literal', 'quietly degrade to a literal scan', 'else a literal scan\)')) {
+    Assert ($inst -notmatch $old) "install.ps1 still says search falls back to a literal scan without Ollama ('$old'): only dad docs-find does"
+  }
+  # the real message, from a sandboxed -Cloud install with no ollama on PATH (Get-SandboxChildPath has none)
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $m, (Join-Path $h "AppData\Local") | Out-Null
+    $real = Get-RealMachineSnapshot
+    $o = Invoke-SandboxInstall $h $m @("-Cloud")
+    $exit = $script:LastInstallExit
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed -Cloud install" }
+    Assert ($exit -eq 0) "sandboxed -Cloud install exited $exit : $o"
+    Assert ($o -match '\[warn\] ollama not found - the MCP search_datasheets and indexing will fail \(only dad docs-find falls back') "a Cloud install without Ollama did not print the corrected [warn]: $o"
+    Assert ($o -notmatch 'LITERAL keyword scan \(no GPU') "the old [warn] wording is still printed"
+  } finally { Remove-Sandbox $sb }
+}
+
+# T46.20 item 4 (manifest part): the local default name is the manifest's, not a typed 'devstral'.
+Test-Case "T46.20 (8b): install.ps1 types no model name - the draft-tag fall-back and the Local closing lines come from models.json" {
+  $inst = Get-Content -LiteralPath (Join-Path $kit "install.ps1") -Raw
+  $hits = @([regex]::Matches($inst, '(?i)devstral[a-z0-9:.-]*') | ForEach-Object { $_.Value } | Select-Object -Unique)
+  Assert ($hits.Count -eq 0) "install.ps1 still names a local model literally: $($hits -join ', ') - take it from models.json"
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  foreach ($e in $mf.models) { Assert ($inst -notmatch [regex]::Escape("$($e.name)")) "install.ps1 types the manifest model name $($e.name)" }
+  Assert ($inst -match '\$draftTag = \$mf1\.models \| Where-Object \{ \$_\.from \}') "the draft-tag fall-back no longer reads the manifest"
+}
+
+# T46.20 item 5: /design runs security-agent online in step 2b, so /research is not "the only online mode".
+Test-Case "T46.20 (5): design.md step 0 does not call /research the only online mode" {
+  $d = Get-Content -LiteralPath (Join-Path $kit "global\commands\design.md") -Raw
+  Assert ($d -notmatch '(?i)\bonly\s+online\s+mode\b') "design.md still calls /research 'the only online mode' while step 2b runs security-agent online"
+  Assert ($d -match 'security-agent" - ONLINE') "design.md no longer says its security-agent step is online - re-check this case"
 }
 
 # S25 / C5f: compare EVERY 'MEASURED <date> against GitHub Copilot CLI <v>' stamp with the constant, not
@@ -5651,6 +5841,73 @@ Test-Case "close-unit REFUSES to close over a shrink, and only ratchets on succe
     $base = Get-Content "$p\.claude\.dad-ratchet.json" -Raw | ConvertFrom-Json
     Assert ($base.tests -eq 1) "the baseline was not lowered to the accepted number ($($base.tests))"
   } finally { Remove-Sandbox $sb }
+}
+
+# T46.20 item 2: the older (non-PowerShell) scan matched bin/obj/node_modules/.git/.claude anywhere in the FULL
+# path, including the path that leads to the project, so a project under ...\z\bin\proj counted 0 tests.
+Test-Case "T46.20 (2): the ratchet counts [Fact] in a project whose path ABOVE the project contains a folder named bin, and still skips bin\ below it" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "z\bin\proj"
+    New-Item -ItemType Directory -Force "$p\tests","$p\bin","$p\obj" | Out-Null
+    "public class T {`r`n    [Fact]`r`n    public void One() { }`r`n}" | Set-Content "$p\tests\ApiTests.cs" -Encoding UTF8
+    "public class B {`r`n    [Fact]`r`n    public void Built() { }`r`n}" | Set-Content "$p\bin\Built.cs" -Encoding UTF8
+    "public class O {`r`n    [Fact]`r`n    public void Obj() { }`r`n}" | Set-Content "$p\obj\Obj.cs" -Encoding UTF8
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "ratchet.ps1") -ProjectDir $p -Update | Out-Null
+    $base = Get-Content "$p\.claude\.dad-ratchet.json" -Raw | ConvertFrom-Json
+    Assert ($base.tests -eq 1) "expected 1 test (tests\ counted, bin\ and obj\ below the project skipped), got $($base.tests)"
+  } finally { Remove-Sandbox $sb }
+}
+
+# T46.20 item 3: close-unit captured the ratchet with 2>&1 under ErrorActionPreference=Stop, so the child's first
+# stderr line became a terminating NativeCommandError and the fail-open branch (R28) was never reached.
+function New-RatchetFailOpenFixture([string]$sb) {
+  $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs","$p\tests","$p\locked" | Out-Null
+  "# Task map`n`n## Tasks`n`n### [ ] T1.1 - a   (Story S1)`n- **Goal:** x" | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+  "# Stories`n`n### Story S1: One   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+  "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 1``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+  "public class T {`r`n    [Fact]`r`n    public void One() { }`r`n}" | Set-Content "$p\tests\ApiTests.cs" -Encoding UTF8
+  "locked/`n" | Set-Content "$p\.gitignore" -Encoding ASCII
+  "public class L {`r`n    [Fact]`r`n    public void Held() { }`r`n}" | Set-Content "$p\locked\Held.cs" -Encoding UTF8
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git init -q; git config core.autocrlf false
+  git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+  $ErrorActionPreference = $prev; Pop-Location
+  return $p
+}
+
+Test-Case "T46.20 (3): a ratchet that crashes on a locked .cs file fails OPEN through close-unit - no NativeCommandError, the close completes and says the shrink was not verified" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  $lock = $null
+  try {
+    $p = New-RatchetFailOpenFixture $sb
+    $lock = [System.IO.File]::Open("$p\locked\Held.cs", [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::None)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "close-unit.ps1") -Id T1.1 -Title "a" -ProjectDir $p -NoReindex 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($out -notmatch 'NativeCommandError') "close-unit stopped on a NativeCommandError:`n$out"
+    Assert ($code -eq 0) "close-unit exited $code instead of failing open:`n$out"
+    Assert ($out -match 'ratchet could not run') "the fail-open branch was not reported:`n$out"
+  } finally { if ($lock) { $lock.Dispose() }; Remove-Sandbox $sb }
+}
+
+# NOTE: this passes WITHOUT the item-3 fix (the switch is caught inside ratchet.ps1, stdout only); it pins the existing path.
+Test-Case "T46.20 (3): pins the EXISTING fail-open path - DAD_RATCHET_FAIL_DISCOVERY=1 does not stop close-unit (the locked-.cs case proves the fix)" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-RatchetFailOpenFixture $sb
+    $env:DAD_RATCHET_FAIL_DISCOVERY = '1'
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "close-unit.ps1") -Id T1.1 -Title "a" -ProjectDir $p -NoReindex 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($out -notmatch 'NativeCommandError') "close-unit stopped on a NativeCommandError:`n$out"
+    Assert ($code -eq 0) "close-unit exited $code when only attribute discovery failed:`n$out"
+  } finally { Remove-Item Env:\DAD_RATCHET_FAIL_DISCOVERY -ErrorAction SilentlyContinue; Remove-Sandbox $sb }
 }
 
 Test-Case "close-unit Test-BuildOutputCurrent: lock-blocked build with current output is not killed" {
@@ -11940,9 +12197,12 @@ Test-Case "0.60.0 #4: every close regenerates the STATUS.md Snapshot in its own 
     $x = Invoke-Pf $p @("-Id","T2.1","-Title","u"); Assert ($x.Code -eq 0) "re-run:`n$($x.Out)"
     Assert ([System.IO.File]::ReadAllText("$p\docs\STATUS.md") -eq $before) "a re-run of a closed unit rewrote STATUS.md"
 
-    # the librarian's refresh (plain -UpdateStatus) resets the narrative age
+    # the librarian's refresh (plain -UpdateStatus) does NOT touch the narrative age; the orchestrator's
+    # -NarrativeApplied, passed after it has written the prose, resets it (T46.20 item 6)
     & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -UpdateStatus | Out-Null
-    Assert ([System.IO.File]::ReadAllText("$p\docs\STATUS.md") -match 'units closed since: 0') "a plain -UpdateStatus did not reset the narrative age"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\STATUS.md") -match 'units closed since: 2') "a plain -UpdateStatus changed the narrative age"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -UpdateStatus -NarrativeApplied | Out-Null
+    Assert ([System.IO.File]::ReadAllText("$p\docs\STATUS.md") -match 'units closed since: 0') "-UpdateStatus -NarrativeApplied did not reset the narrative age"
 
     # freshness check: fresh -> silent; hand-set stale counts -> [status]; old narrative -> [status]
     $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String)
@@ -11959,6 +12219,68 @@ Test-Case "0.60.0 #4: every close regenerates the STATUS.md Snapshot in its own 
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.20 item 6: only -UpdateStatus -NarrativeApplied stamps the narrative as refreshed; a plain run and close-unit's -FromClose never do" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    "# Design`n`nStatus: LOCKED" | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    "# Stories`n`n### Story S1: One   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+    "# Task map`n`n## Tasks`n`n### [ ] T1.1 - a   (Story S1)`n- **Goal:** x" | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+    Copy-Item (Join-Path $kit "templates\_common\docs\STATUS.md") "$p\docs\STATUS.md"
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $today = (Get-Date).ToString("yyyy-MM-dd")
+    $line = { ([regex]::Match([System.IO.File]::ReadAllText("$p\docs\STATUS.md"), '(?m)^- Narrative sections below last refreshed[^:]*:\s*(\S+);\s*units closed since:\s*(\d+)')) }
+    $set = { param($d, $n) $s = [System.IO.File]::ReadAllText("$p\docs\STATUS.md") -replace '(?m)^(- Narrative sections below last refreshed[^:]*:)\s*\S+;\s*units closed since:\s*\d+', "`$1 $d; units closed since: $n"; [System.IO.File]::WriteAllText("$p\docs\STATUS.md", $s, (New-Object System.Text.UTF8Encoding($false))) }
+    # a plain run on a STATUS that never had a narrative must not claim one
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -UpdateStatus | Out-Null
+    $m = & $line
+    Assert ($m.Success -and $m.Groups[1].Value -ne $today) "a plain -UpdateStatus stamped today as the narrative date: $($m.Value)"
+    # an old narrative stays exactly as it was across a plain run
+    & $set "2026-01-02" 5
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -UpdateStatus | Out-Null
+    $m = & $line
+    Assert ($m.Groups[1].Value -eq "2026-01-02" -and $m.Groups[2].Value -eq "5") "a plain -UpdateStatus changed the narrative line: $($m.Value)"
+    # close-unit's -FromClose counts up and never stamps a fresh date, even with -NarrativeApplied beside it
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -UpdateStatus -FromClose -NarrativeApplied | Out-Null
+    $m = & $line
+    Assert ($m.Groups[1].Value -eq "2026-01-02" -and $m.Groups[2].Value -eq "6") "-FromClose did not just count up: $($m.Value)"
+    # the orchestrator's switch, after it has written the prose, is the one that stamps today / 0
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -UpdateStatus -NarrativeApplied | Out-Null
+    $m = & $line
+    Assert ($m.Groups[1].Value -eq $today -and $m.Groups[2].Value -eq "0") "-NarrativeApplied did not stamp today / 0: $($m.Value)"
+    # the prose the orchestrators are told to run names the switch
+    foreach ($rel in @("global\commands\audit.md", "global\commands\build.md")) {
+      Assert ((Get-Content (Join-Path $kit $rel) -Raw) -match 'doc-stats -UpdateStatus -NarrativeApplied') "$rel does not tell the orchestrator to pass -NarrativeApplied after applying the narrative"
+    }
+    Assert ((Get-Content (Join-Path $kit "global\agents\librarian-agent.md") -Raw) -match 'never pass `-NarrativeApplied`') "librarian-agent.md does not tell the librarian to leave -NarrativeApplied to the orchestrator"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.20 item 7: the pre-commit status guard logs to the PROJECT's grades when the project is a subfolder of a larger repository" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $mono = Join-Path $sb "mono"; $p = Join-Path $mono "app"
+    New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", "# Stories`n`n### Story S1: One   <!-- Status: TODO -->`n- x`n", $utf8)
+    Push-Location $mono; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+    $ErrorActionPreference = $prev; Pop-Location
+    # the hook lives at the top of the work tree, exactly where the repository's own .git is
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "install-hooks.ps1") -ProjectDir $mono | Out-Null
+    Assert (Test-Path "$mono\.git\hooks\pre-commit") "setup: the hook was not installed at the top of the work tree"
+    $forged = [System.IO.File]::ReadAllText("$p\docs\STORIES.md").Replace("<!-- Status: TODO -->", "<!-- Status: DONE closed:close-unit -->")
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $forged, $utf8)
+    git -C $mono add -A 2>&1 | Out-Null
+    $o = (git -C $mono -c user.name=a -c user.email=a@a commit -m "S1 DONE" 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -ne 0) "the hook let a hand-written DONE marker through:`n$o"
+    $sg = @(Get-GL $p "status-guard")
+    Assert ($sg.Count -eq 1 -and $sg[0].decision -eq "block" -and $sg[0].reason -match '\bS1\b') "the refusal is not in the PROJECT's grades\gates-log.jsonl ($($sg.Count) line(s)):`n$o"
+    Assert (-not (Test-Path "$mono\grades")) "a grades folder was created at the top of the larger repository, outside the project"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "0.60.0 #10: the API surface skips TEST projects, is written to .claude\ (not docs\), and is never committed" {
   if ($SkipBuild) { Skip-Case "-SkipBuild: needs the built local-tools.exe and a dotnet build of a fixture" }
   if (-not $haveGit) { Skip-Case "git is not installed" }

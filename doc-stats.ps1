@@ -7,7 +7,10 @@
 #   doc-stats.ps1 -UpdateStatus          WRITE the Snapshot line into docs/STATUS.md, deterministically
 #   doc-stats.ps1 -UpdateStatus -FromClose   the same, called by close-unit on every close: the counts are
 #                                        refreshed, and the "narrative last refreshed" line COUNTS UP instead
-#                                        of being reset (only a plain -UpdateStatus, i.e. /audit status, resets it)
+#                                        of being reset
+#   doc-stats.ps1 -UpdateStatus -NarrativeApplied   the same, passed by the ORCHESTRATOR only AFTER it has written the librarian's
+#                                        narrative into STATUS.md: the ONLY form that stamps the narrative date as today / 0.
+#                                        A plain -UpdateStatus leaves that line as it was (it writes counts, not prose)
 #   doc-stats.ps1 -Contract C6           does contract C6 exist? exit 0 + its heading and line, or exit 1
 #   doc-stats.ps1 -Contract *            list every contract in the design doc
 #   doc-stats.ps1 -Findings              the STATE findings, computed - the librarian must not author these
@@ -21,7 +24,7 @@
 # directory). That is how a stray scaffold - CLAUDE.md, .mcp.json, docs\, git init - landed in the
 # wrong folder. These scripts are invoked by MODELS, which typo parameter names.
 [CmdletBinding()]
-param([string]$ProjectDir = ".", [switch]$Json, [switch]$UpdateStatus, [switch]$FromClose, [string]$Contract = "", [switch]$Findings, [switch]$Junk, [switch]$HumanGates)
+param([string]$ProjectDir = ".", [switch]$Json, [switch]$UpdateStatus, [switch]$FromClose, [switch]$NarrativeApplied, [string]$Contract = "", [switch]$Findings, [switch]$Junk, [switch]$HumanGates)
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "feel-lib.ps1")
 
@@ -1315,12 +1318,17 @@ if ($UpdateStatus) {
   $today = (Get-Date).ToString("yyyy-MM-dd")
   # Narrative freshness. The Snapshot is generated; the sections below it are prose the librarian composes
   # and the orchestrator applies, and nothing said how old they were. A plain -UpdateStatus is the /audit refresh (/audit
-  # status), so it stamps today and zero; -FromClose is close-unit, which keeps the date and counts up.
-  $narrDate = $today; $narrCount = 0
+  # status) runs this as step 1, BEFORE any narrative exists, so it must not claim freshness: the date is stamped
+  # today / 0 only by -NarrativeApplied, which the orchestrator passes AFTER it has written the narrative (T46.20 item 6).
+  # A plain run keeps the line as it was; -FromClose is close-unit, which keeps the date and counts up (and never
+  # stamps a fresh date, even if -NarrativeApplied is also given).
+  $narrDate = "never"; $narrCount = 0
+  $prev = [regex]::Match([System.IO.File]::ReadAllText($statusPath), '(?m)^- Narrative sections below last refreshed[^:]*:\s*(\S+);\s*units closed since:\s*(\d+)')
+  if ($prev.Success) { $narrDate = $prev.Groups[1].Value; $narrCount = [int]$prev.Groups[2].Value }
   if ($FromClose) {
-    $narrDate = "never"; $narrCount = 1
-    $prev = [regex]::Match([System.IO.File]::ReadAllText($statusPath), '(?m)^- Narrative sections below last refreshed[^:]*:\s*(\S+);\s*units closed since:\s*(\d+)')
-    if ($prev.Success) { $narrDate = $prev.Groups[1].Value; $narrCount = [int]$prev.Groups[2].Value + 1 }
+    if ($prev.Success) { $narrCount = $narrCount + 1 } else { $narrCount = 1 }
+  } elseif ($NarrativeApplied) {
+    $narrDate = $today; $narrCount = 0
   }
   $snapshot = @(
     "## Snapshot",

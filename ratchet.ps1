@@ -75,7 +75,9 @@ $testCount = 0
 $srcFiles = @()
 try {
   $srcFiles = Get-ChildItem $proj -Recurse -File -Include *.cs,*.fs,*.vb,*.py,*.ts,*.tsx,*.js,*.jsx,*.go,*.rs,*.java,*.kt -ErrorAction SilentlyContinue |
-    Where-Object { $p = $_.FullName.Split([char]92); ($p -notcontains 'bin') -and ($p -notcontains 'obj') -and
+    Where-Object { $rel0 = $_.FullName
+                   if ($rel0.StartsWith($proj, [System.StringComparison]::OrdinalIgnoreCase)) { $rel0 = $rel0.Substring($proj.Length) }
+                   $p = $rel0.Split([char]92); ($p -notcontains 'bin') -and ($p -notcontains 'obj') -and
                    ($p -notcontains 'node_modules') -and ($p -notcontains '.git') -and ($p -notcontains '.claude') }
 } catch { }
 

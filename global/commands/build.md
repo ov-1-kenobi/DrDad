@@ -218,7 +218,7 @@ was forgotten, the script falls back to the session pointer window and labels it
 a labelled default, not an error. The summary is descriptive only and never a gate. Then spawn
 **librarian-agent** (AUDIT) and route approved fixes to their owners. It returns the STATUS narrative after
 its findings: write that into `docs/STATUS.md` in place of the sections below the `## Snapshot` block
-(leave the Snapshot block as `doc-stats` wrote it), then reindex. `grades/` + `docs/STATUS.md` are the running record.
+(leave the Snapshot block as `doc-stats` wrote it), then run `dad doc-stats -UpdateStatus -NarrativeApplied` (stamps the narrative as refreshed - only after it is written), then reindex. `grades/` + `docs/STATUS.md` are the running record.
 A run that ends with open `[feel]` tasks lists them in its end-of-scope report: the `[feel]` lines of `dad doc-stats -HumanGates`, each with its sign-off command line, and every exempt id with its reason.
 An agent never removes a `[feel]` tag from a task heading.
 An agent never writes `grades/feel-exempt.txt`.
