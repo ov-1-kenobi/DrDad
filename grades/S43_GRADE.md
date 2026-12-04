@@ -1,13 +1,48 @@
 # Story S43 - Refactor - scope and work in progress are bounded by rules the human owns : report card
 
-**Current grade: B**  (as of 2026-11-10, iteration 1)
+**Current grade: B**  (as of 2026-12-04, iteration 2)
 
 ## Grade history
 | Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
 |------|-------------------|-------|--------------------------------------------|
 | 1    | 2026-11-10        | B     | initial implementation (commits c9ed856, 3cfa8af, b442187), graded by code review only |
+| 2    | 2026-12-04        | B     | T46.16 (21253bd) fixed suggestions 1-3 and pinned the duplicates (7); suggestion 4 ([dev]) still open, so no rise; read-only re-grade |
 
 ## Assessment (this iteration)
+
+### Iteration 2 (2026-12-04) - re-grade after T46.16 (commit 21253bd)
+
+Judged by reading code and test cases only; I have no shell and ran nothing, so no suite result is claimed.
+Source for what T46.16 did: `docs/TASKS.md:987` to `docs/TASKS.md:993` (T46.16 text) and the Open questions
+entry '[design] T46.16 items closed for the owner' (`docs/TASKS.md:1587`).
+
+- Suggestion 1 (WIP gate fails open): fixed. `close-unit.ps1:660` now adds a WARN "human-gate WIP limit NOT
+  checked for this close: doc-stats -Json gave no answer" when a limit is set and the count is missing.
+  I did not locate a case asserting that exact text (grep of `test-kit.ps1` for it found none), so the fix is
+  code-verified, not test-pinned; the T46.16 text lists it as fixed with tests, which I could not confirm.
+- Suggestion 2 (Serves check): fixed in code. `doc-stats.ps1:513` to `doc-stats.ps1:515` strips the Goal's HTML
+  comments, `doc-stats.ps1:517` raises a finding when there is no Goal section, and `doc-stats.ps1:527` needs a
+  quote of 12 or more characters. Test: the `0.61.0 #8` case at `test-kit.ps1:14005`; I did not confirm it pins
+  the new behaviour.
+- Suggestion 3 (human-gate title): the match in `doc-stats.ps1:99` is `\s-\s+Human\s` - "Human-readable" no
+  longer matches, so the false positive is gone; one shared `Test-HumanTask` replaces the copies. Pin not located.
+- Suggestion 4 (e2e on a story-level close): NOT addressed. `close-unit.ps1:681` still requires `$myTaskStory`,
+  and neither the T46.16 text nor the closed-with-reason entry mentions it. This is a critical [dev]
+  suggestion still open, so the grade does not rise.
+- Suggestion 7 (mechanical): partly resolved. Test `T46.16 (S43 drift pin): close-unit.ps1 and doc-stats.ps1
+  carry the SAME human-gate limit regex, ...` at `test-kit.ps1:12293` pins the three duplicated definitions
+  (limit regex, title regex, exempt parser) so a lone change fails; they are still written twice by design.
+  `if ($Json)` is now on its own line (`doc-stats.ps1:1313`). The 0g, 0f, 0e, 0b label order
+  (`close-unit.ps1:605`, `close-unit.ps1:637`, `close-unit.ps1:676`, `close-unit.ps1:703`) was closed as cosmetic.
+- Suggestion 6 ("exactly ONE"): closed with a reason in the Open questions entry: intended, a taskmap rule.
+  The [human] options already recorded: enforce exactly one, or reword to "at least one".
+- Suggestion 5 ([human], hand-closed story): still open; nothing in T46.16 touches it. Options on record: run
+  it through close-unit after a green full suite, or record the exception and decide whether the kit repo opts
+  into `grades/e2e-exempt.txt` and a WIP limit (this repo has none, see `docs/TASKS.md:1473`).
+
+Grade stays B: suggestion 4, a [dev] item, is unresolved, and no close evidence exists.
+
+### Iteration 1 - unchanged
 
 How this story was closed: it was implemented directly from a review's issue list and marked DONE by hand
 at the owner's request. It was NOT closed through close-unit, so there is no close evidence file
@@ -84,6 +119,16 @@ from reading the source and the test bodies.
   live-run by the grader; no close evidence file; a final full suite run is pending.
 
 ## Suggestions (prioritized; tag each so the team knows who acts)
+Status as of iteration 2 (2026-12-04), code-read only:
+- 1 resolved (`close-unit.ps1:660`, commit 21253bd); test not located.
+- 2 resolved (`doc-stats.ps1:513` to `doc-stats.ps1:527`; case `0.61.0 #8`).
+- 3 resolved (`doc-stats.ps1:99`); pin not located.
+- 4 STILL OPEN ([dev]): story-level close e2e check, `close-unit.ps1:681`.
+- 5 STILL OPEN ([human]): options as recorded in the original text below.
+- 6 closed with a reason (intended taskmap rule); options: enforce exactly one, or reword.
+- 7 resolved in part: case `T46.16 (S43 drift pin)` pins the duplicates; labels closed as cosmetic.
+
+Original list (iteration 1):
 1. [dev] Make the WIP gate say so when it cannot count: at `close-unit.ps1:483`, when the limit line exists
    and `$wip` is null, print a warning and write a gate-log line (or refuse) - today a broken doc-stats
    silently disables the rule. Add an assertion to the `0.61.0 #7` case.

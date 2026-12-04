@@ -1,13 +1,50 @@
 # Story S44 - Refactor - the working documents stay small, and a source's tier says who set it : report card
 
-**Current grade: B**  (as of 2026-11-10, iteration 1)
+**Current grade: A-**  (as of 2026-12-04, iteration 2)
 
 ## Grade history
 | Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
 |------|-------------------|-------|--------------------------------------------|
 | 1    | 2026-11-10        | B     | initial implementation (commits e4ad399, 79f6f4a), graded by code review only |
+| 2    | 2026-12-04        | A-    | T46.16 re-grade (commit 21253bd, by reading code and test cases; nothing was run): both lock-gate holes and the doc-stats and stamping-writer test gaps are closed with cases; the archive-tasks fence and half-done fixes are in code with no case I could find; [human] items 9-11 and the source-tier docs path stay open, so not A |
 
-## Assessment (this iteration)
+## Assessment - Iteration 2 (2026-12-04, T46.16 acceptance)
+
+Method: read-only. I had no shell, so I did not run the suite or any case; every verdict below is from reading
+the code and the Test-Case bodies. Line numbers are those of the current tree; the iteration-1 text below
+cites the 2026-11-10 tree and its lines no longer resolve.
+
+- HOLE 1 (cited id with no ledger row): fixed. `source-stats.ps1:217` builds `$noRow` from `$cited.Keys`, and
+  `source-stats.ps1:218-223` prints DO NOT LOCK and exits 1. Case: `0.61.0 #17: only a human-stamped tier counts; ...`
+  (`test-kit.ps1:15463`), assertion at `test-kit.ps1:15498` (a citation with no ledger row is blocked).
+- HOLE 2 (invented tier such as `primary-ish`): fixed. `source-stats.ps1:216` now blocks any cited tier that is not
+  primary/secondary; the WARN branch stays at `source-stats.ps1:152`. Same case, assertions at
+  `test-kit.ps1:15501-15503`. I could not seed a defect to prove the case can fail.
+- close-unit ignoring the archive child's exit code: fixed. `close-unit.ps1:1213` warns on a non-zero
+  `$LASTEXITCODE` with the command to re-run. No case found for the warning itself.
+- Half-done archive run: fixed in code. `archive-tasks.ps1:89-94` skips a body the archive already holds and only
+  stubs TASKS.md. No case found that interrupts between the two writes.
+- Archive left on disk when the close does not land: covered by `close-unit.ps1:1052-1053` (restore or remove the
+  archive file) and the cases `T46.16 (S39): a close whose commit does not land puts STATUS.md, the close evidence and the task archive back too ...`
+  (`test-kit.ps1:12086`), `T46.22 (f)` (`test-kit.ps1:14747`) and `T46.22 (h)` (`test-kit.ps1:14831`).
+- doc-stats size findings: executed now. `T46.16 (S44): doc-stats says when the design ... or TASKS.md ... is too large`
+  (`test-kit.ps1:12318`; 410 KB assertion at `test-kit.ps1:12352`) against `doc-stats.ps1:541-545`.
+- Stamping writer: moved into `Set-LedgerTier` (`source-tier.ps1:44`), called at `source-tier.ps1:119`, with the
+  `IsInputRedirected` refusal still the only command-line entry (`source-tier.ps1:108`). Case:
+  `T46.16 (S44): source-tier's stamping writer (Set-LedgerTier) sets the tier and 'human <date>' ...` (`test-kit.ps1:12360`).
+- Fence-aware body end: fixed in code, `archive-tasks.ps1:75-80` tracks `$inFence`. I found no case with a `#` line
+  inside a fence, so this one is unproven by a test.
+- Summary wording: `source-stats.ps1:255` now reads "a citation, a source file or a tier does not hold up".
+- Step 3b order: `global/commands/design.md:110` sits between step 3 (line 107) and step 4 (line 117).
+- Still open: `source-tier.ps1:32` still hard-codes `docs\SOURCES.md` (minor; no reason recorded).
+
+Why A- and not A: every critical [dev] suggestion (1, 2, 3, 4, 6) is resolved, so the grade may rise. It stops
+short of A because suggestion 5 and the half-done half of 3 rest on code alone, `source-tier.ps1:32` is open,
+and [human] items 9-11 are not all decided (below).
+
+### Iteration 1 - unchanged
+
+## Assessment (original, written 2026-11-10)
 
 How this story was closed: implemented directly from a review's issue list and marked DONE by hand at the
 owner's request, NOT through close-unit. There is no close evidence file (`grades/S44_EVIDENCE.md` does not
@@ -95,6 +132,22 @@ pending. Nothing below claims the suite is green. Everything here is from readin
   - No close evidence file exists for this story.
 
 ## Suggestions (prioritized; tag each so the team knows who acts)
+
+### Status at iteration 2 (2026-12-04)
+1. RESOLVED - `source-stats.ps1:217-223`, case `0.61.0 #17 ...` (`test-kit.ps1:15498`).
+2. RESOLVED - `source-stats.ps1:216`, same case (`test-kit.ps1:15503`).
+3. RESOLVED in code - `close-unit.ps1:1213` (exit-code warn) and `archive-tasks.ps1:89-94` (no double append); no case for either found.
+4. RESOLVED - case `T46.16 (S44): doc-stats says when the design ... is too large` (`test-kit.ps1:12318`).
+5. RESOLVED in code - `archive-tasks.ps1:75-80`; no case found.
+6. RESOLVED - `Set-LedgerTier` (`source-tier.ps1:44`), case `T46.16 (S44): source-tier's stamping writer ...` (`test-kit.ps1:12360`).
+7. RESOLVED - `source-stats.ps1:255`.
+8. RESOLVED - `global/commands/design.md:110` now precedes step 4 (`design.md:117`).
+9. STILL OPEN [human] - T46.17 item (1) (2026-12-03) accepted S38-S45 as closed by hand; no close evidence exists. Options recorded: stay DONE on code review, or re-close through close-unit after a clean full run.
+10. STILL OPEN [human] - `local-tools/Rag.cs:369` skips `archive\` under every root; T46.17 item (5) asks it and I found no recorded decision. Options: intended, or limit to the project docs folder.
+11. STILL OPEN [human] - header-switched tier gate; T46.17 item (6) asks it and I found no recorded decision. Option: WARN when the `tiered` column is absent.
+Also open (not in the original list): `source-tier.ps1:32` hard-codes `docs\SOURCES.md`.
+
+### Original list (iteration 1, unchanged)
 1. [dev] Close HOLE 1: make `-LockCheck` block when a cited id has no ledger row (`source-stats.ps1:196`
    iterates `$rows.Keys` only), and add an assertion for it to the `0.61.0 #17` case.
 2. [dev] Close HOLE 2: treat a tier that is not primary/secondary/unknown as unassessed for the lock gate

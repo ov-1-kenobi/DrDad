@@ -1,13 +1,63 @@
 # Story S40 - Refactor - the dashboard and the scratch folder keep themselves current : report card
 
-**Current grade: B**  (as of 2026-11-10, iteration 1)
+**Current grade: A-**  (as of 2026-12-04, iteration 2)
 
 ## Grade history
 | Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
 |------|-------------------|-------|--------------------------------------------|
 | 1    | 2026-11-10        | B     | initial implementation (commits 782acb4, 5e3f0ae, ab4f9c9 per the story's Dev notes) |
+| 2    | 2026-12-04        | A-    | T46.16 re-grade: all five [dev] items fixed with cases and the [mechanical] `}if ($Json)` slip is gone; the STORIES.md wording item and the [human] hand-close decision stay open |
 
 ## Assessment (this iteration)
+
+### Iteration 2 (2026-12-04) - re-check of the iteration-1 suggestions for T46.16
+
+How this was graded: by READING the code and the Test-Cases only. I have no shell and could NOT run any
+case named below; I do not claim they pass. There is still **no close evidence file**
+(`grades/S40_EVIDENCE.md` does not exist), so there is no Evidence line to quote and no grade cap from one.
+The line numbers below are those of the tree at commit 21253bd; the iteration-1 numbers have moved.
+
+- Correctness: the two caveats of iteration 1 are wording only and still stand (see suggestion 7). The
+  behaviours themselves are unchanged and the quality weak points (a)-(d) are closed:
+  - (a) age by the later of CreationTime and LastWriteTime: `D:\projects\DrDad\tidy.ps1:64-68`. The
+    case `0.60.0 #18: a STORY close sweeps old scratch out of _tmp\ ...` (test-kit.ps1:12983) now creates
+    `just-copied.bak` with an old write time and asserts it survives (test-kit.ps1:12993, 13001).
+  - (b) one tracked file no longer disables the sweep: tracked files are skipped one by one
+    (`D:\projects\DrDad\tidy.ps1:49-68`) and the line "N file(s) under _tmp/ are tracked by git and were
+    left alone" is printed (`D:\projects\DrDad\tidy.ps1:82-84`). Same case, tracked a.txt kept and
+    untracked b.txt swept (test-kit.ps1:13019-13023). Close-unit's report line parses the tmp-sweep output
+    (`D:\projects\DrDad\close-unit.ps1:1479`).
+  - (c) elevation warning on refusals: `Write-ElevationWarn` is now a function
+    (`D:\projects\DrDad\close-unit.ps1:520-532`), called at the start of the close
+    (`D:\projects\DrDad\close-unit.ps1:553`) and from `Stop-FeelRefusal`
+    (`D:\projects\DrDad\close-unit.ps1:535`), once only (`$script:elevWarned`). The old call site at
+    `D:\projects\DrDad\close-unit.ps1:1494` is a no-op safety net. Case
+    `T46.16 (S40): a close that is REFUSED still warns when the shell is elevated (and says nothing when it is not)`
+    (test-kit.ps1:12214) refuses a story close over a red suite and asserts exactly one warning, then none
+    when not elevated; the sibling case `T46.16 (S40): the top-level feel refusal (-FeelReviewed without
+    -FeelNote, Stop-FeelRefusal) warns once ...` (test-kit.ps1:21510) covers the feel path. Not traced by me:
+    every one of the 18 `exit` statements; the two cases cover the test-failure and the feel refusals.
+  - (d) Snapshot regex anchored: `D:\projects\DrDad\doc-stats.ps1:675-681` reads only the `## Snapshot`
+    block (up to the next `## ` heading) for both the counts and the narrative line
+    (`D:\projects\DrDad\doc-stats.ps1:693`).
+  - (e) the duplicated five-line elevation probe in `dad-doctor.ps1` is NOT merged; it was not a numbered
+    suggestion and I leave it as a cosmetic note.
+  - (f) `}if ($Json)` is gone: `D:\projects\DrDad\doc-stats.ps1:1313` has `if ($Json)` on its own line and a
+    search for `}if (` in doc-stats.ps1 finds nothing.
+- Acceptance: the AC1 gap is closed by `T46.16 (S40): doc-stats [status] - a template dashboard on a
+  project with work done is flagged; the ten-close line holds at 10 (9 is quiet); only the '## Snapshot'
+  block is read` (test-kit.ps1:12176): positive "no generated Snapshot" (test-kit.ps1:12190), prose counts
+  outside the block do not satisfy it (test-kit.ps1:12195), prose above a current Snapshot does not make it
+  stale (test-kit.ps1:12202), and the 9 / 10 boundary (test-kit.ps1:12204-12210). The AC2 note that the
+  story-level close path (`-Id S1`) does not exercise the sweep was not a numbered suggestion and is
+  unchanged. AC3 unchanged.
+- Verification mode (iteration 2): code-review only; the cases run in `New-Sandbox` fixtures
+  (`DAD_ASSUME_ELEVATED` restored in a `finally`, test-kit.ps1:12230). Task T46.16's own record says the new
+  cases were shown failing against a seeded defect; I did not see that either.
+- Why A-, not A: every [dev] item is resolved, but the story is still a hand close with no evidence file
+  and no run of the cases by me, one [mechanical] wording item is open, and the [human] decision is open.
+
+### Iteration 1 - unchanged
 
 How this story was closed: implemented directly from a review's issue list and marked DONE by hand at
 the owner's request, NOT through close-unit. There is no close evidence file (`grades/S40_EVIDENCE.md`
@@ -87,6 +137,18 @@ suite is NOT confirmed green for this story. The story header also still reads `
     `finally` (`test-kit.ps1:9424`); no real elevation is needed or changed. Not seen run.
 
 ## Suggestions (prioritized; tag each so the team knows who acts)
+
+Status as of iteration 2 (2026-12-04), numbers as in iteration 1:
+- 1 [dev] RESOLVED - `D:\projects\DrDad\tidy.ps1:64-68`; assertion in `0.60.0 #18: ...` (test-kit.ps1:12993, 13001).
+- 2 [dev] RESOLVED - per-file skip plus a reported note, `D:\projects\DrDad\tidy.ps1:49-68, 82-84`; same case (test-kit.ps1:13019-13023).
+- 3 [dev] RESOLVED - `T46.16 (S40): doc-stats [status] - a template dashboard ...` (test-kit.ps1:12176), incl. the 9 / 10 boundary.
+- 4 [dev] RESOLVED - `D:\projects\DrDad\close-unit.ps1:520-556`; `T46.16 (S40): a close that is REFUSED still warns ...` (test-kit.ps1:12214) and the feel-refusal sibling (test-kit.ps1:21510).
+- 5 [dev] RESOLVED - `D:\projects\DrDad\doc-stats.ps1:675-681`; same doc-stats case (test-kit.ps1:12176).
+- 6 [mechanical] RESOLVED - `D:\projects\DrDad\doc-stats.ps1:1313` (no `}if (` left in the file); no case, a style fix.
+- 7 [mechanical] STILL OPEN - `docs/STORIES.md:1426` still says "units closed since" and AC2 (`docs/STORIES.md:1434`) still says "a task close does not sweep". Scribe owns the file; it was not part of T46.16's closed-with-a-reason list either. Wording only.
+- 8 [human] STILL OPEN - the hand close with no `grades/S40_EVIDENCE.md` and the `R: pending, see T46.5` marker. Options already recorded in the original item: run `close-unit -Id S40 -RequireGrade` once the suite is green, or accept the hand close as recorded. The owner's 2026-12-03 acceptance of S38's hand close (T46.17) is a precedent, not a decision for S40.
+
+Original list (iteration 1), kept unchanged:
 1. [dev] `tidy.ps1:57`: judge age by the later of `CreationTime` and `LastWriteTime`, so a file copied
    into `_tmp` recently (Copy-Item keeps the source's write time) is not swept from under a working
    agent. Add an assertion to the `0.60.0 #18` case with a freshly copied old file.

@@ -1,13 +1,52 @@
 # Story S39 - Refactor - close-unit is the only writer of close state, and a refusal cannot be walked around : report card
 
-**Current grade: B**  (as of 2026-11-10, iteration 1)
+**Current grade: B**  (as of 2026-12-04, iteration 2)
 
 ## Grade history
 | Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
 |------|-------------------|-------|--------------------------------------------|
 | 1    | 2026-11-10        | B     | initial implementation (commits 6565b0f, 7eef38b, 12c3180 per the story's Dev notes) |
+| 2    | 2026-12-04        | B     | T46.16 (commit 21253bd) closed suggestions 1, 3 and 4 with tests; 2 is half done; 5 and 6 decided by the owner (T46.17); 7 is open as a [design] question. Grade unchanged. |
 
-## Assessment (this iteration)
+## Iteration 2 (2026-12-04) - re-grade for T46.16
+How this was graded: by reading source and test cases only. I have no shell, so NO test was run and I did not
+observe any case pass; "resolved" below means the code and the named Test-Case read as covering the point.
+
+- Suggestion 1 (hyphen with no space): resolved. `close-unit.ps1:1311` now requires a colon or a spaced
+  hyphen (`(\s*:\s*|\s+-\s+)`, comment "NOT S3-compatible") and `close-unit.ps1:1312` strips it in a loop.
+  Test: `test-kit.ps1:12890` to `test-kit.ps1:12893` (the `T2.2-compatible storage layer` close must keep its
+  first word) inside the commit-subject case near `test-kit.ps1:12874`.
+- Suggestion 2 (missing cases): half open. The hyphen case in 1 was added, but the list at
+  `test-kit.ps1:12875` still holds ONE case (`t2.1 - unit two`; no doubled prefix) and the comment at
+  `test-kit.ps1:12881` ("a title that merely MENTIONS the id later") still has no assertion under it. The
+  `while` loop at `close-unit.ps1:1312` is therefore still not exercised with a doubled prefix. [dev], low
+  risk, not critical.
+- Suggestion 3 (roll-back coverage): resolved. `T46.16 (S39): a close whose commit does not land puts
+  STATUS.md, the close evidence and the task archive back too, ...` (`test-kit.ps1:12086`) hashes STATUS.md,
+  TASKS.md, the evidence file and the archive at the roll-up and at the story-level close. RECIPES.md is not
+  in that fixture's assertions - a small remainder. The ratchet-baseline question is answered by
+  `T46.16 (S39): an accepted shrink whose commit does not land leaves the ratchet baseline where it was ...`
+  (`test-kit.ps1:12126`; baseline stays 10 after the failed commit, becomes 4 only when the close lands).
+- Suggestion 4 (guard trust anchors): partly resolved. The renamed or moved STORIES.md is now compared against
+  the file it came from: `dad-status-guard.ps1:99` diffs with `-M --diff-filter=AMR`; test
+  `T46.16 (S39): dad-status-guard compares a MOVED / RENAMED STORIES.md with the file it came from ...`
+  (`test-kit.ps1:12151`, -Staged and -WorkingTree). `DAD_CLOSE_UNIT_STORY` is still honoured from any caller
+  (`dad-status-guard.ps1:91`); it was closed with a reason in the Open questions entry '[design] T46.16 items
+  closed for the owner' (`docs/TASKS.md:1587`): same trust level as `DAD_ALLOW_STATUS_EDIT`; options: a
+  one-time token file close-unit writes and the guard consumes, or accept as residual risk. Still open, owner's.
+- Suggestion 5 ([human], residual routes): decided 2026-12-03 under T46.17 (`docs/TASKS.md:1001`): the three
+  routes are ACCEPTED as residual risk. Closed.
+- Suggestion 6 ([human], S39 closed by hand): decided 2026-12-03 under T46.17 (item 1): S38-S45 ACCEPTED as
+  closed by hand. Closed; there is still no `grades/S39_EVIDENCE.md`.
+- Suggestion 7 (`docs/API-SURFACE.md` hard-coded): still open. `close-unit.ps1:1370` keeps the literal in
+  `$kitNoise` (and `close-unit.ps1:128`, `close-unit.ps1:804` to `close-unit.ps1:807` use it too). It is
+  recorded in `docs/TASKS.md:1587` with the options: derive from `$docs`, or drop the entry now the surface
+  lives in `.claude\`. A [design] choice for the owner.
+
+Grade: B, unchanged. The critical [dev] items (rollback coverage, the guard's rename route) are resolved, but
+suggestion 2, the env-var trust question (4) and suggestion 7 stay open, and nothing was run. Not raised to A.
+
+## Assessment (this iteration) - Iteration 1 - unchanged
 
 How this was graded: by reading source and tests only. No test run was observed by this grader. The last
 full suite run reported to me (309 passed, 2 failed, the two fixed and re-checked one at a time) predates a
@@ -63,6 +102,16 @@ no close evidence file (`grades/S39_EVIDENCE.md` does not exist).
   currently pass is unconfirmed until the pending full run.
 
 ## Suggestions (prioritized; tag each so the team knows who acts)
+Status as of iteration 2 (2026-12-04, read not run):
+- 1 RESOLVED - `T46.16` prefix fix, `close-unit.ps1:1311`; test-kit.ps1:12893 (commit 21253bd and earlier same-day fix).
+- 2 OPEN (half) - hyphen case added; doubled-prefix and "mentions the id later" cases still missing.
+- 3 RESOLVED - `T46.16 (S39): a close whose commit does not land ...` and `... an accepted shrink whose commit does not land ...`.
+- 4 PARTLY - moved/renamed STORIES.md resolved (`T46.16 (S39): dad-status-guard compares a MOVED / RENAMED ...`); `DAD_CLOSE_UNIT_STORY` open, options: one-time token file, or accept as residual risk.
+- 5 CLOSED by owner decision 2026-12-03 (T46.17): residual risk accepted.
+- 6 CLOSED by owner decision 2026-12-03 (T46.17): closed by hand accepted.
+- 7 OPEN - [design]; options: derive from `$docs`, or drop the entry.
+
+Original list (iteration 1):
 1. [dev] `close-unit.ps1:994` - the prefix pattern `\s*[:\-]\s*` accepts a hyphen with no space around it,
    so `-Id S3 -Title "S3-compatible storage"` commits as "S3: compatible storage". Require a colon, or a
    hyphen with whitespace before it, and add the case to the test at `test-kit.ps1:9261`.

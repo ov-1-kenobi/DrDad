@@ -1,13 +1,53 @@
 # Story S38 - Refactor: generated project files are portable and belong where they are used : report card
 
-**Current grade: B**  (as of 2026-11-10, iteration 1)
+**Current grade: A**  (as of 2026-12-04, iteration 2)
 
 ## Grade history
 | Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
 |------|-------------------|-------|--------------------------------------------|
 | 1    | 2026-11-10        | B     | initial implementation (commits ddeb376, b635882, cc76ad8 per the story's Dev notes) |
+| 2    | 2026-12-04        | A     | T46.16 re-grade: all four [dev] items fixed with cases (hook DAD_HOME route + kit-not-found, offline external docs dir, rooted ';' first root, csproj marker); [human] item decided by the owner (T46.17); one [design] half and two cosmetic [mechanical] leftovers stay open |
 
 ## Assessment (this iteration)
+
+### Iteration 2 (2026-12-04) - re-check of the iteration-1 suggestions for T46.16
+
+How this was graded: by READING the code and the Test-Cases only. I have no shell and could NOT run any of
+the cases named below; I do not claim they pass. There is still **no close evidence file**
+(`grades/S38_EVIDENCE.md` does not exist), so there is no Evidence line to quote and no grade cap from one.
+The owner accepted S38 as closed by hand (docs/TASKS.md:1001, T46.17 decision (1), 2026-12-03).
+
+- **Correctness:** both iteration-1 edge cases are fixed in the code.
+  - Edge case 1: upgrade-project.ps1:146-156 now rewrites a missing absolute docs dir only when its
+    parent folder carries this project's name (`$sameProjectName`, upgrade-project.ps1:151); otherwise it
+    leaves it and prints "NOT changed" (upgrade-project.ps1:154). Pinned by part (d) of
+    `0.60.0 #1 upgrade path: ...` (test-kit.ps1:11932-11940), beside the moved-project part (c).
+  - Edge case 2: docs-dir.ps1:32-34 takes the first root of a `;` list as primary whether rooted or
+    relative, matching the server. Case `T46.16 (S38): Resolve-DocsDir takes the first root of a ';' list
+    as primary when it is ROOTED ...` (test-kit.ps1:12032) asserts both the rooted-first-root result
+    (test-kit.ps1:12044) and the fallback when that root holds no docs (test-kit.ps1:12048).
+- **Acceptance:** the AC1 gap is closed. `0.61.0 hook: the v2 pre-commit hook really runs the kit DAD_HOME
+  names, and says 'kit not found' when neither path resolves` (test-kit.ps1:15611) points `DAD_HOME` at a
+  second folder whose scanner leaves a marker (test-kit.ps1:15626, 15631), then breaks both routes and
+  asserts a non-zero commit with "DrDad kit not found" and not "secret scan failed" (test-kit.ps1:15641-15643).
+  The AC3 csproj-marker half now has a behavioural case: `T46.16 (S38): the csproj-marker half of
+  IsTestProject ...` (test-kit.ps1:12052) builds three non-test-named projects, one with
+  `<IsTestProject>true</IsTestProject>`, and asserts only that one is absent (test-kit.ps1:12080-12082).
+  It is skipped under `-SkipBuild` (test-kit.ps1:12053), so the Story test line does not run it - only the
+  full suite does.
+- **Design / Hygiene:** unchanged from iteration 1. `${DAD_HOME}` expansion, the unmeasured premise of the
+  portable form, was measured by the owner on 2026-12-03 (docs/TASKS.md:908, T46.6: Claude Code expands it;
+  I read only the Claude Code half of that result line).
+- **Quality leftovers (cosmetic):** `local-tools/ApiSurface.cs:88` still carries the redundant
+  `!asm.EndsWith(".Tests")` test (any own name ending `.Tests` is already in `testNames` via
+  local-tools/ApiSurface.cs:77 and :184); `api-surface.ps1:118` still explains LF in terms of `docs\*.md`
+  although the file now lands in `.claude\`. The indent slip at new-project.ps1:122 is gone (new-project.ps1:118-121).
+- **Why A, not A+ territory:** every [dev] item is resolved with a case that I read; what is left is one
+  owner-level heuristic choice and two cosmetic lines. Not having run the cases is the main residual risk.
+- **Verification mode (iteration 2):** all re-checked cases are sandboxed (`New-Sandbox`; the hook case
+  restores `DAD_HOME` in `finally`, test-kit.ps1:15644). Code-review verified 2026-12-04, not live-run by me.
+
+### Iteration 1 (2026-11-10) - original assessment, unchanged
 
 How this was graded: by READING the source and the test cases. I did not run anything. The story was
 implemented directly from a review's issue list and marked DONE by hand at the owner's request, not closed
@@ -86,6 +126,26 @@ individually and a final full run is still pending. Nothing below claims the sui
     evidence file, and the final full suite run is pending.
 
 ## Suggestions (prioritized; tag each so the team knows who acts)
+
+Status as of iteration 2 (2026-12-04), suggestion numbers as in iteration 1:
+- 1 [dev] RESOLVED - case `0.61.0 hook: the v2 pre-commit hook really runs the kit DAD_HOME names, and says
+  'kit not found' when neither path resolves` (test-kit.ps1:15611).
+- 2 [dev] RESOLVED - upgrade-project.ps1:146-156 (same-project-name rule plus a "NOT changed" note); part (d)
+  of `0.60.0 #1 upgrade path: ...` (test-kit.ps1:11932).
+- 3 [dev] RESOLVED - docs-dir.ps1:30-34; case `T46.16 (S38): Resolve-DocsDir takes the first root ...`
+  (test-kit.ps1:12032).
+- 4 [human] RESOLVED by owner decision - T46.17 (1) "S38-S45 ACCEPTED as closed by hand" (docs/TASKS.md:1001);
+  `${DAD_HOME}` expansion measured in T46.6 (docs/TASKS.md:908).
+- 5 [dev] first half RESOLVED - case `T46.16 (S38): the csproj-marker half of IsTestProject ...`
+  (test-kit.ps1:12052). Second half STILL OPEN as a [design] owner decision: a product project named
+  `*.Spec` / `*.Test` is skipped whole by the name rule (local-tools/ApiSurface.cs:184). Options already
+  recorded in the Open questions entry "[design] T46.16 items closed for the owner" (docs/TASKS.md:1587):
+  drop `Specs?`/`Tests?` from the name rule and rely on the csproj marker, or print the skipped project
+  names in the result line (local-tools/ApiSurface.cs:173).
+- 6 [mechanical] PARTLY open - the indent at new-project.ps1:122 is fixed; still open: the redundant
+  `.Tests` condition at local-tools/ApiSurface.cs:88 and the stale `docs\*.md` comment at api-surface.ps1:118.
+
+Iteration-1 suggestions as written (kept for the record):
 1. [dev] Make AC1 prove the `DAD_HOME` route: in the case at `test-kit.ps1:8851`, point `DAD_HOME` at a
    second kit copy whose scanner behaves observably differently (or make the hook's fallback dead) and
    assert the commit still passes; add the neither-resolves commit and assert it aborts with the

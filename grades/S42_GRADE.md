@@ -1,12 +1,43 @@
 # Story S42 - Refactor - grades rest on facts the grader cannot fake, and repeated suggestions force a retro : report card
 
-**Current grade: B**  (as of 2026-11-10, iteration 1)
+**Current grade: B+**  (as of 2026-12-04, iteration 2)
 
 ## Grade history
 | Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
 |------|-------------------|-------|--------------------------------------------|
 | 1    | 2026-11-10        | B     | initial implementation (T42.1 + T42.2, commits dabcd2e and 004828c per the story's Dev notes) |
+| 2    | 2026-12-04        | B+    | T46.16 (commit 21253bd, plus same-day fixes under T46.22) resolved every [dev]/[mechanical] suggestion; two [human] items stay open |
 
+## Iteration 2 (2026-12-04) - re-grade after T46.16
+Method: code and test cases READ, nothing run (no shell). Source: task T46.16 (`docs/TASKS.md:984-998`) and the
+Open questions entry '[design] T46.16 items closed for the owner' (`docs/TASKS.md:1587`). Paths are relative to
+`D:\projects\DrDad`.
+- Fail-open evidence check (old 1): closed. `close-unit.ps1:249` now returns a problem when the evidence file
+  has no 'Evidence (close-unit' line; `close-unit.ps1:263-266` returns a problem when the card has no readable
+  `Current grade:` line against a cap. Tests: the T46.22 cases at `test-kit.ps1:9511`, `9606`, `9727`, `9767`,
+  `9792` (the `0.61.0 #5` family), named in T46.16 as fixed the same day.
+- Unknown reported as fact (old 2): closed. `close-unit.ps1:303-306` sets `$findingsKnown` only when doc-stats
+  exited 0 and printed STATE FINDINGS; `close-unit.ps1:317-319` caps at B and writes "unknown (doc-stats did not
+  run)" otherwise. The isolated findings-only cap is `test-kit.ps1:12275`, 'T46.16 (S42): an open finding naming
+  the story caps the grade at B ALONE ...' - it asserts zero blocked closes, a counted finding, no 'unknown', and
+  `grade cap: B`. T46.16 reports it seen failing against a seeded defect (reported there, not re-run by me).
+- No-task-map path (old 5): closed. `close-unit.ps1:241-245` says the fresh-evidence run still checks the CAP
+  (only the quote is skipped); `close-unit.ps1:262` carries the way out. Recorded reason in the Open questions
+  entry: "(S42) no-task-map story: covered by `T46.22 (i)`".
+- grade-trends silent (old 6): closed. `close-unit.ps1:622` warns "recurring-suggestion check (retro gate) NOT
+  run ... grade-trends -Json gave no answer" (the gate is `close-unit.ps1:610-629`).
+- Mechanical (old 7): half done. The usage header lists `-RecordRetro` and `-EnsureBaseline`
+  (`grade-trends.ps1:20-21`). The trailing word-boundary on the grade regex is still absent at
+  `close-unit.ps1:258` (`grade-trends.ps1:92` has it); harmless, left as is.
+- Still open, [human]: old 3 - the owner answered on 2026-12-03 (T46.17, `docs/TASKS.md:1001`): the recurrence
+  rule IS too broad and T46.30 narrows it; I did not read T46.30's code, so the gate is not re-judged here.
+  Old 4 - the `-SkipVerify` cap question (T46.17 item 4) has no recorded answer in the T46.17 decision line;
+  options: (a) give a `-SkipVerify` roll-up a cap, (b) accept it as intended. S42 itself remains hand-closed
+  with no evidence file; the owner accepted S38-S45 as closed by hand (T46.17 decision 1).
+- Grade: B+. Every [dev] suggestion is resolved; held below A by the two open [human] items, the unconfirmed
+  T46.30 narrowing, and no live run by this grader.
+
+### Iteration 1 - unchanged
 ## Assessment (this iteration)
 What was read: `close-unit.ps1:203-322`, `close-unit.ps1:434-464`, `close-unit.ps1:866-890`, all of
 `grade-trends.ps1` (241 lines), `test-kit.ps1:9650-9795`, and the matching lines of the three prompt
@@ -87,6 +118,16 @@ files. Story text: `docs/STORIES.md:1451`. Tasks: `docs/TASKS.md:3421` and `docs
   - AC2: Code-review verified 2026-11-10, not live-run - same reason.
 
 ## Suggestions (prioritized; tag each so the team knows who acts)
+Status at iteration 2 (2026-12-04):
+- 1 [dev] RESOLVED - `close-unit.ps1:249`, `:263-266`; T46.22 cases in the `0.61.0 #5` family.
+- 2 [dev] RESOLVED - `close-unit.ps1:303-319`; `test-kit.ps1:12275` 'T46.16 (S42)'.
+- 3 [human] OPEN - owner said yes, narrow it (T46.17); implemented by T46.30, not verified here.
+- 4 [human] OPEN - -SkipVerify cap: options (a) cap it, (b) accept; no recorded answer.
+- 5 [dev] RESOLVED - cap applies on the fresh-evidence run (`close-unit.ps1:241-245`); covered by T46.22 (i).
+- 6 [dev] RESOLVED - warning at `close-unit.ps1:622`.
+- 7 [mechanical] PARTLY - header done (`grade-trends.ps1:20-21`); boundary at `close-unit.ps1:258` not added.
+
+Original list (iteration 1):
 1. [dev] Make the evidence check fail closed: when the evidence file exists but has no Evidence line
    (`close-unit.ps1:253`), or the card has no parsable current grade (`close-unit.ps1:262`), return a
    problem instead of passing; add an assertion for each to the `0.61.0 #5` case.

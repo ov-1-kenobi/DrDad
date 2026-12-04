@@ -1,11 +1,45 @@
 # Story S45 - Refactor: the search index reuses its embeddings and is cheap to read : report card
 
-**Current grade: B**  (as of 2026-11-10, iteration 1)
+**Current grade: B**  (as of 2026-12-04, iteration 2)
 
 ## Grade history
 | Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
 |------|-------------------|-------|--------------------------------------------|
 | 1    | 2026-11-10        | B     | initial implementation (commit dd541c7, T45.1) |
+| 2    | 2026-12-04        | B     | T46.16 re-grade (commit 21253bd + c350ec4): [dev] 2-3 and [mechanical] 4 fixed; [dev] 1 fixed in code but no Test-Case found for it, so no raise; [human] 5-6 still open |
+
+## Iteration 2 (2026-12-04) - re-grade for T46.16
+How this was graded: code and test-case reading only. I had no shell: I did not build, run the suite or see
+any case run, and I did not run `git blame` beyond the commit list. Verdicts below are what the code and the
+case text say, not observed results. Note: `local-tools/Rag.cs` is NOT in commit 21253bd; its fixes landed
+earlier in c350ec4 (2026-11-10, "fix the defects the cards found"), and T46.16 added only the missing cases.
+
+- Suggestion 1 (skip hides a pending caption / toggled flag): the code is fixed. `local-tools/Rag.cs:511-526`
+  folds `caption=`, `transcribe=` and `pending=<n>` into index.meta line 2 and takes the "Index up to date"
+  shortcut only when that line equals `Settings(0)`. CAVEAT: I found no Test-Case that flips
+  `LOCALTOOLS_CAPTION_IMAGES` / `LOCALTOOLS_TRANSCRIBE_AUDIO` or leaves a pending sidecar (grep for the env
+  names and `pending=` in `test-kit.ps1` finds none), although the suggestion asked for one. The only
+  index.meta assertions are in the other cases below. This is why the grade does not rise.
+- Suggestion 2 (unlabelled old index from another model stamped as current): fixed.
+  `local-tools/Rag.cs:593-597` probes one embedding when index.meta is empty and every chunk was reused, and
+  re-embeds everything on a length mismatch. Tested in `0.61.0 index: a reindex reuses unchanged chunks, ...`
+  (`test-kit.ps1:13995`, "an unlabelled index from another model was reused as if it were current").
+- Suggestion 3 (untested: changed model, in-memory cache): both closed by new cases.
+  `T46.16 (S45): an index whose index.meta names ANOTHER embedding model is re-embedded in full ...`
+  (`test-kit.ps1:12392`) asserts "embedded N new, reused 0", the new stamp and a skipped third run.
+  `T46.16 (S45): the long-lived MCP server keeps the parsed index in memory between searches and re-reads it
+  when the files change` (`test-kit.ps1:12423`) drives one server process over stdio and tampers with
+  chunks.json at equal size and write time, so only a cached copy can answer with the old text.
+  Both skip under `-SkipBuild`; I did not see the seeded-defect failure the CLAUDE.md rule asks for (the
+  T46.16 evidence is `grades/S46_EVIDENCE.md`, which I did not audit for this).
+- Suggestion 4 (stale comments): fixed. The class summary at `local-tools/Rag.cs:31-34` now says vectors are
+  "stored as float32 beside a JSON file of chunk text", and the swap comment at `local-tools/Rag.cs:627-631`
+  now describes the equal-count window and says the stamp check corrects it on the next query. No test
+  (none needed for a comment).
+- Suggestions 5 and 6 ([human]) are untouched by T46.16 and stay OPEN: see the status list.
+- Not re-checked: AC2 and the 2026-11-10 timings (still one unrecorded manual run); the full-suite result.
+
+## Iteration 1 - unchanged
 
 ## Assessment (this iteration)
 How this was graded: code review only. I read `local-tools/Rag.cs` in full (805 lines) and the one
@@ -65,6 +99,15 @@ re-checked individually; a final full run is still pending, so this card does no
     record that I found, so it cannot be re-checked.
 
 ## Suggestions (prioritized; tag each so the team knows who acts)
+Status at iteration 2 (2026-12-04, read-only review, nothing run):
+- 1 [dev] RESOLVED IN CODE (c350ec4, `local-tools/Rag.cs:511-526`); the requested Test-Case is NOT found - open as a test gap only.
+- 2 [dev] RESOLVED (c350ec4, `local-tools/Rag.cs:593-597`; test `0.61.0 index: a reindex reuses unchanged chunks, ...`, `test-kit.ps1:13995`).
+- 3 [dev] RESOLVED by `T46.16 (S45): an index whose index.meta names ANOTHER embedding model ...` (`test-kit.ps1:12392`) and `T46.16 (S45): the long-lived MCP server keeps the parsed index ...` (`test-kit.ps1:12423`), commit 21253bd.
+- 4 [mechanical] RESOLVED (c350ec4, `local-tools/Rag.cs:31-34` and `627-631`).
+- 5 [human] STILL OPEN - options already recorded: accept AC2 as one manual run with no evidence file, or script the measurement (like `examples/verification-2026-11/repro.ps1`) and re-close through close-unit after a full suite run.
+- 6 [human] STILL OPEN - options already recorded: confirm "rereads and rechunks every file; PDFs reparsed each time" is tracked under S46, or accept it as not done.
+
+Original list (iteration 1, unchanged):
 1. [dev] The skip at `local-tools/Rag.cs:512` keys only on corpus files + model. It now also swallows
    cases that used to be retried on every reindex: a caption or transcript that failed (deliberately not
    cached, `local-tools/Rag.cs:401`: "so a later run ... can succeed") and a toggled

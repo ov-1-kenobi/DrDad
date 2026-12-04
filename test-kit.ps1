@@ -105,6 +105,29 @@ function Get-SandboxWrites([string]$h) {
   $appData = Join-Path $long "AppData"
   Get-ChildItem -LiteralPath $long -Force -Recurse | Where-Object { $_.FullName -ne $appData -and $_.FullName -notlike (Join-Path $long "AppData\*") }
 }
+# Generated close evidence (grades\<story>_EVIDENCE.md, written by close-unit) is history, like CHANGELOG.md:
+# it quotes commit subjects and `git show --stat` file names ('use-model.cmd   |   3 +-'), which a prose regex
+# reads as an alias token. The prose cases skip it through this one test.
+function Test-GeneratedEvidence($f) {
+  ($f.Name -like '*_EVIDENCE.md') -and ((Split-Path -Leaf $f.DirectoryName) -eq 'grades')
+}
+# The alias check of 'prose never names a model alias...' as a function over a file list, so it is testable.
+function Get-ProseAliasFindings($files, [string[]]$aliases) {
+  $bad = @()
+  foreach ($f in $files) {
+    if ($f.Name -eq "CHANGELOG.md") { continue }   # history: 'plan' WAS an alias before 0.10.0
+    if (Test-GeneratedEvidence $f) { continue }    # generated close evidence: quotes git --stat file names
+    $text = Get-Content $f.FullName -Raw
+    foreach ($m in [regex]::Matches($text, '(?i)use-model(?:\.cmd|\.ps1)?\s+([a-z0-9|<> \-]+)')) {
+      foreach ($tok in ($m.Groups[1].Value -split '\|')) {
+        $tok = $tok.Trim()
+        if (-not $tok -or $tok -match '^<' -or $tok -match '\s') { continue }   # <any model>, prose tails
+        if ($aliases -notcontains $tok) { $bad += "$($f.Name): '$tok'" }
+      }
+    }
+  }
+  return $bad
+}
 function Get-KitFiles([string[]]$include) {
   Get-ChildItem $kit -Recurse -File -Include $include | Where-Object {
     $parts = $_.FullName.Split([char]92)
@@ -835,18 +858,7 @@ Test-Case "prose never names a model alias or roster count that is not real" {
   #     is a fact a script can settle, so it must be settled by one.
   $aliases = @((Get-Content (Join-Path $kit "models.json") -Raw | ConvertFrom-Json).models | ForEach-Object { $_.alias })
   Assert ($aliases.Count -ge 4) "could not read the alias list from models.json"
-  $badAlias = @()
-  foreach ($f in (Get-KitFiles @("*.md"))) {
-    if ($f.Name -eq "CHANGELOG.md") { continue }   # history: 'plan' WAS an alias before 0.10.0
-    $text = Get-Content $f.FullName -Raw
-    foreach ($m in [regex]::Matches($text, '(?i)use-model(?:\.cmd|\.ps1)?\s+([a-z0-9|<> \-]+)')) {
-      foreach ($tok in ($m.Groups[1].Value -split '\|')) {
-        $tok = $tok.Trim()
-        if (-not $tok -or $tok -match '^<' -or $tok -match '\s') { continue }   # <any model>, prose tails
-        if ($aliases -notcontains $tok) { $badAlias += "$($f.Name): '$tok'" }
-      }
-    }
-  }
+  $badAlias = @(Get-ProseAliasFindings @(Get-KitFiles @("*.md")) $aliases)
   Assert ($badAlias.Count -eq 0) "prose names model aliases that models.json does not define: $(($badAlias | Sort-Object -Unique) -join '; ')"
 
   $realCommands = @(Get-ChildItem (Join-Path $kit "global\commands") -Filter *.md -File).Count
@@ -854,6 +866,7 @@ Test-Case "prose never names a model alias or roster count that is not real" {
   $badCount = @()
   foreach ($f in (Get-KitFiles @("*.md"))) {
     if ($f.Name -eq "CHANGELOG.md") { continue }        # history: correct when written, not now
+    if (Test-GeneratedEvidence $f) { continue }         # generated close evidence: quotes commit subjects
     foreach ($m in [regex]::Matches((Get-Content $f.FullName -Raw), '(?i)\b(\d{1,2})\s+(?:slash\s+)?(commands|agents)\b')) {
       $n = [int]$m.Groups[1].Value
       $what = $m.Groups[2].Value.ToLower()
@@ -864,6 +877,23 @@ Test-Case "prose never names a model alias or roster count that is not real" {
   Assert ($badCount.Count -eq 0) "roster counts in prose have drifted from what ships: $(($badCount | Sort-Object -Unique) -join '; ')"
 }
 
+Test-Case "T46.35b: the prose alias check skips generated grades\*_EVIDENCE.md but still flags an ordinary .md" {
+  # S46_EVIDENCE.md holds 'use-model.cmd   |   3 +-' (git show --stat), which read as the alias '3'.
+  $aliases = @((Get-Content (Join-Path $kit "models.json") -Raw | ConvertFrom-Json).models | ForEach-Object { $_.alias })
+  $sb = New-Sandbox
+  try {
+    $g = Join-Path $sb "grades"; New-Item -ItemType Directory -Force $g | Out-Null
+    $line = "use-model.cmd                  |   3 +-"
+    Set-Content (Join-Path $g "S99_EVIDENCE.md") $line -Encoding ASCII
+    Set-Content (Join-Path $sb "NOTES.md") $line -Encoding ASCII
+    $evid = @(Get-ChildItem $g -File)
+    $plain = @(Get-ChildItem $sb -File)
+    Assert (@(Get-ProseAliasFindings $evid $aliases).Count -eq 0) "a generated grades\*_EVIDENCE.md was scanned as prose"
+    $hit = @(Get-ProseAliasFindings $plain $aliases)
+    Assert ($hit.Count -eq 1 -and $hit[0] -match "NOTES\.md: '3'") "an ordinary .md holding 'use-model.cmd | 3' was not flagged: $($hit -join '; ')"
+    Assert (-not (Test-GeneratedEvidence (Get-Item (Join-Path $sb "NOTES.md")))) "an ordinary .md was treated as generated evidence"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "S48 AC7: SUBAGENTS.md states the number of agents the kit installs and names every one of them" {
   # The case above reads a count only where DIGITS stand directly before the word "agents" or "commands".
   # SUBAGENTS.md said "This kit installs ten globally": a number word, with no "agents" after it, so it
