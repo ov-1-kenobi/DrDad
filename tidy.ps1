@@ -50,10 +50,14 @@ if ($TmpOnly) {
   # project does track (a .gitkeep, a kept fixture) is somebody's source. Those files are skipped one by
   # one - a single tracked file no longer switches the whole sweep off without a word.
   $trackedTmp = @()
-  if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $proj ".git"))) {
+  # T46.19: ask git, which walks UP - a project that is a subfolder of its repository has no .git of its own.
+  if (Get-Command git -ErrorAction SilentlyContinue) {
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    try { $trackedTmp = @(& git -C $proj ls-files -- "_tmp" 2>$null | ForEach-Object { (Join-Path $proj ($_ -replace '/', '\')).ToLowerInvariant() }) } catch { $trackedTmp = @() }
-    finally { $ErrorActionPreference = $prevEap }
+    # -z and core.quotepath=false: without them a name with a non-ASCII character comes back quoted and octal-escaped
+    # and never matches a FullName. git writes UTF-8, so the console decoding is switched for the call.
+    $prevEnc = $null; try { $prevEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+    try { $trackedTmp = @((@(& git -C $proj -c core.quotepath=false ls-files -z -- "_tmp" 2>$null) -join "") -split "`0" | Where-Object { $_ } | ForEach-Object { (Join-Path $proj ($_ -replace '/', '\')).ToLowerInvariant() }) } catch { $trackedTmp = @() }
+    finally { $ErrorActionPreference = $prevEap; if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } } }
   }
   $cut = (Get-Date).AddHours(-1 * [Math]::Max(0, $OlderThanHours))
   $all = @(Get-ChildItem -LiteralPath $tmpDir -Recurse -Force -File -ErrorAction SilentlyContinue)

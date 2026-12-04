@@ -29,7 +29,10 @@ if (-not (Test-Path -LiteralPath $ProjectDir)) {
   Write-Host "ERROR: -ProjectDir does not exist: $ProjectDir" -ForegroundColor Red
   exit 2
 }
-$proj = (Resolve-Path -LiteralPath $ProjectDir).Path.TrimEnd('\')
+# T46.19: the LONG form, once. A process's image path (Process.Path) is the long form, so a project given in 8.3 short
+# form (C:\Users\KOVERM~1\...) never matched the StartsWith below and a locking apphost was not found.
+$projArg = (Resolve-Path -LiteralPath $ProjectDir).Path.TrimEnd('\')   # as given: a dotnet command line may carry this spelling
+$proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName.TrimEnd('\')
 
 # Guard: refuse to operate on a root or a home directory. Path-scoping is what makes this safe, so a $proj
 # that is too broad (C:\, the user profile, Windows) would defeat the whole point. A real project has a
@@ -58,7 +61,7 @@ foreach ($p in (Get-Process -ErrorAction SilentlyContinue)) {
 try {
   foreach ($c in (Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" -ErrorAction SilentlyContinue)) {
     $cl = $c.CommandLine
-    if ($cl -and $cl.IndexOf($proj, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+    if ($cl -and (($cl.IndexOf($proj, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($cl.IndexOf($projArg, [System.StringComparison]::OrdinalIgnoreCase) -ge 0))) {
       if (-not ($targets | Where-Object { $_.Id -eq $c.ProcessId })) {
         $targets += @{ Id = [int]$c.ProcessId; Name = "dotnet"; Why = "command line references this project" }
       }

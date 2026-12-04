@@ -82,7 +82,9 @@ if (-not (Test-Path -LiteralPath $ProjectDir)) {
   Write-Host "ERROR: -ProjectDir does not exist: $ProjectDir" -ForegroundColor Red
   exit 2
 }
-$proj = (Resolve-Path -LiteralPath $ProjectDir).Path
+# T46.19: the LONG form, once (as tidy.ps1 and close-unit.ps1 take it since S47). Resolve-Path keeps an 8.3 short path
+# (C:\Users\KOVERM~1\...) while Get-ChildItem's FullName is always long, so cutting $proj.Length off a FullName garbled the name.
+$proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName; if ($proj.Length -gt [System.IO.Path]::GetPathRoot($proj).Length) { $proj = $proj.TrimEnd('\') }
 $feelExempt = Get-FeelExemptions $proj   # S63: read ONCE; grades\feel-exempt.txt, the owner's file
 # S63: the id of an exempt task, or $null (ids compare without case, as everywhere else)
 function Get-FeelExemptKey($t) {

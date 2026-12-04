@@ -12404,6 +12404,121 @@ Test-Case "S47 AC6: the ratchet counts a .ps1 suite when -ProjectDir is in 8.3 s
   } finally { Remove-Sandbox $sb }
 }
 
+# T46.19 (S47 follow-up): every other kit script that takes -ProjectDir was read for the same 8.3 mismatch
+# (Resolve-Path keeps C:\Users\KOVERM~1\..., FullName and Process.Path are long). doc-stats, api-surface and
+# free-locks compared or sliced; the other 17 do not (the table is in the T46.19 task report). Get-ShortPath
+# is the S47 cases' own cmd %~s trick in one place: $null when the volume holds no short name for the path.
+function Get-ShortPath([string]$Path) {
+  $full = (Get-Item -LiteralPath $Path).FullName
+  $s = [string](cmd /c "for %I in (`"$full`") do @echo %~sI" | Select-Object -First 1)
+  $s = $s.Trim()
+  if (-not $s -or -not (Test-Path -LiteralPath $s) -or $s -eq $full) { return $null }
+  return $s
+}
+
+Test-Case "T46.19: doc-stats names an orphan test project by its relative path when -ProjectDir is in 8.3 short form" {
+  $sb = New-Sandbox
+  $p = Join-Path $sb "long fixture folder\proj"
+  New-Item -ItemType Directory -Force "$p\docs","$p\tests\A.Tests" | Out-Null
+  $short = Get-ShortPath $p
+  # Skip-Case travels as an exception, so it is called BEFORE the case's own try
+  if (-not $short) { Remove-Sandbox $sb; Skip-Case "8.3 short names are disabled on the volume that holds TEMP" }
+  try {
+    "# Project: t" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    "x" | Set-Content "$p\App.sln" -Encoding ASCII
+    "<Project/>" | Set-Content "$p\tests\A.Tests\A.Tests.csproj" -Encoding ASCII
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $one = { param([string]$dir) $j = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $dir -Json 2>$null) -join "`n" | ConvertFrom-Json; @($j.orphanTests) }
+    $long = @(& $one $p)
+    Assert ($long.Count -eq 1 -and $long[0] -ceq 'tests\A.Tests\A.Tests.csproj') ("fixture: the long path gave [" + ($long -join '; ') + "]")
+    $got = @(& $one $short)
+    Assert ($got.Count -eq 1 -and $got[0] -ceq 'tests\A.Tests\A.Tests.csproj') ("the short path '$short' named the orphan test project [" + ($got -join '; ') + "] - FullName was cut by the SHORT path length")
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.19: api-surface -AnnotateFiles stamps the source file by its relative path when -ProjectDir is in 8.3 short form" {
+  $sb = New-Sandbox
+  $p = Join-Path $sb "long fixture folder\proj"
+  New-Item -ItemType Directory -Force "$p\docs","$p\src" | Out-Null
+  $short = Get-ShortPath $p
+  if (-not $short) { Remove-Sandbox $sb; Skip-Case "8.3 short names are disabled on the volume that holds TEMP" }
+  try {
+    Set-Content "$p\src\Widget.cs" -Encoding UTF8 @('namespace X;', 'public interface IWidget { }')
+    Set-Content "$p\docs\API-SURFACE.md" -Encoding UTF8 @('# API surface', '', '## This solution', '', '### X', '', '`interface IWidget`')
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "api-surface.ps1") -AnnotateFiles -ProjectDir $short -Quiet | Out-Null
+    $bank = Get-Content "$p\docs\API-SURFACE.md" -Raw
+    Assert ($bank -match '\(in src\\Widget\.cs\)') "the heading was not stamped '(in src\Widget.cs)' through the short path '$short':`n$bank"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.19: free-locks -WhatIf finds an app running from the project when -ProjectDir is in 8.3 short form" {
+  $sb = New-Sandbox
+  $p = Join-Path $sb "long fixture folder\proj"
+  New-Item -ItemType Directory -Force "$p\docs","$p\bin" | Out-Null
+  $short = Get-ShortPath $p
+  if (-not $short) { Remove-Sandbox $sb; Skip-Case "8.3 short names are disabled on the volume that holds TEMP" }
+  $ping = Join-Path $env:SystemRoot "System32\PING.EXE"
+  if (-not (Test-Path -LiteralPath $ping)) { Remove-Sandbox $sb; Skip-Case "ping.exe is not available" }
+  $proc = $null
+  try {
+    "# Project: t" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    Copy-Item -LiteralPath $ping "$p\bin\lockme.exe"
+    $proc = Start-Process -FilePath "$p\bin\lockme.exe" -ArgumentList "-n","60","127.0.0.1" -WindowStyle Hidden -PassThru
+    Start-Sleep -Milliseconds 500
+    $fl = Join-Path $kit "free-locks.ps1"
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $fl -ProjectDir $p -WhatIf 2>&1 | Out-String
+    Assert ($o -match "WOULD kill PID $($proc.Id)\b") "fixture: the long path did not find the app (PID $($proc.Id)):`n$o"
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $fl -ProjectDir $short -WhatIf 2>&1 | Out-String
+    Assert ($o -match "WOULD kill PID $($proc.Id)\b") "the short path '$short' did not find the app (PID $($proc.Id)) - Process.Path is long, StartsWith saw the short prefix:`n$o"
+  } finally {
+    if ($proc) { try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { } }
+    Start-Sleep -Milliseconds 200
+    Remove-Sandbox $sb
+  }
+}
+
+# T46.19 (a), from grades/S47_GRADE.md suggestion 4: a tracked file with a non-ASCII name under _tmp\ came back
+# from `git ls-files` quoted and octal-escaped ("caf\303\251.txt"), never matched a FullName, and was swept.
+Test-Case "T46.19: tidy -TmpOnly keeps a git-tracked file whose name has a non-ASCII character" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs","$p\_tmp" | Out-Null
+    "# Project: t" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    $name = "caf" + [char]0xE9 + ".txt"   # the kit text stays ASCII
+    $f = Join-Path "$p\_tmp" $name
+    $then = (Get-Date).AddHours(-9)
+    "a" | Set-Content -LiteralPath $f
+    (Get-Item -LiteralPath $f).LastWriteTime = $then; (Get-Item -LiteralPath $f).CreationTime = $then
+    Push-Location $p; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false; git add -f -A; git -c user.name=t -c user.email=t@t commit -q -m "tracks _tmp"
+    $ErrorActionPreference = $prev; Pop-Location
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "tidy.ps1") -ProjectDir $p -Fix -TmpOnly -OlderThanHours 1 | Out-String)
+    Assert (Test-Path -LiteralPath $f) "a git-tracked file with a non-ASCII name under _tmp\ was swept:`n$o"
+    Assert ($o -match 'tracked by git and were left alone') "the tracked file was kept but tidy did not say so:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+# T46.19 (b): the tracked list was asked for only when .git sat in the project folder itself.
+Test-Case "T46.19: tidy -TmpOnly keeps a git-tracked file when the project is a SUBFOLDER of its repository" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $repo = Join-Path $sb "repo"; $p = Join-Path $repo "sub proj"
+    New-Item -ItemType Directory -Force "$p\docs","$p\_tmp" | Out-Null
+    "# Project: t" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    $then = (Get-Date).AddHours(-9)
+    "a" | Set-Content "$p\_tmp\keep.txt"; (Get-Item "$p\_tmp\keep.txt").LastWriteTime = $then; (Get-Item "$p\_tmp\keep.txt").CreationTime = $then
+    Push-Location $repo; $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false; git add -f -A; git -c user.name=t -c user.email=t@t commit -q -m "tracks _tmp"
+    $ErrorActionPreference = $prev; Pop-Location
+    "b" | Set-Content "$p\_tmp\gone.txt"; (Get-Item "$p\_tmp\gone.txt").LastWriteTime = $then; (Get-Item "$p\_tmp\gone.txt").CreationTime = $then
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "tidy.ps1") -ProjectDir $p -Fix -TmpOnly -OlderThanHours 1 | Out-String)
+    Assert (Test-Path "$p\_tmp\keep.txt") "a git-tracked file under _tmp\ was swept when the project is a subfolder of the repository:`n$o"
+    Assert (-not (Test-Path "$p\_tmp\gone.txt")) "the untracked old file was kept:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "0.60.0 #16 (warning part): close-unit and dad-doctor WARN when the shell is elevated, and stay quiet when it is not" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox

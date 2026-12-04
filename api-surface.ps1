@@ -35,7 +35,9 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $kit = $PSScriptRoot
-$proj = (Resolve-Path -LiteralPath $ProjectDir).Path
+# T46.19: the LONG form, once (as tidy.ps1 and close-unit.ps1 take it since S47). Resolve-Path keeps an 8.3 short path
+# (C:\Users\KOVERM~1\...) while Get-ChildItem's FullName is always long, so cutting $proj.Length off a FullName garbled the name.
+$proj = (Get-Item -LiteralPath $ProjectDir -Force).FullName; if ($proj.Length -gt [System.IO.Path]::GetPathRoot($proj).Length) { $proj = $proj.TrimEnd('\') }
 $surface = Join-Path $proj ".claude\API-SURFACE.md"
 $legacySurface = Join-Path $proj "docs\API-SURFACE.md"
 # READ modes (-Lookup, -AnnotateFiles) fall back to a legacy docs\ copy when no new one exists yet, so a
