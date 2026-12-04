@@ -13357,6 +13357,107 @@ Test-Case "T46.31: the roll-up evidence file lists each task commit with its git
   Assert ($ga -match '## Task commits') "grade-agent is not told about the Task commits section"
 }
 
+# T46.32: CLAUDE.md's optional `Story test:` line is what a story roll-up and a story-level close run instead
+# of `Test:`; close-unit -Full runs `Test:` anyway. The stub Test: FAILS whenever fail.flag exists (it is
+# there from the start), so a close that ran it would be refused; the stub Story test: echoes its arguments.
+function Set-T4632Claude([string]$p, [string]$Build = "exit 0", [string]$StoryTest = "tools\fake-story.cmd {story} {n}", [switch]$NoStoryLine) {
+  "@echo off`r`necho Total: 2`r`necho story-test-args=%1/%2`r`nexit /b 0" | Set-Content "$p\tools\fake-story.cmd" -Encoding ASCII
+  "@echo off`r`necho Total: 0`r`nexit /b 0" | Set-Content "$p\tools\fake-story0.cmd" -Encoding ASCII
+  "x" | Set-Content "$p\fail.flag" -Encoding ASCII
+  $cm = "# Project: t`n`n## Build / test`n- Build: ``$Build```n- Test:  ``tools\fake-test.cmd``"
+  if (-not $NoStoryLine) { $cm += "`n- Story test: ``$StoryTest``" }
+  $cm | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+}
+Test-Case "T46.32 (a): a roll-up and a story-level close run the Story test: with {story} and {n} substituted (the text is shown) and not the failing Test:" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb; Set-T4632Claude $p
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "the roll-up was refused (the failing Test: ran?):`n$($x.Out)"
+    Assert ($x.Out -match 'tests \(story S1, story test\): tools\\fake-story\.cmd S1 1') "the roll-up does not show the substituted Story test command:`n$($x.Out)"
+    Assert ($x.Out -notmatch 'fake-test') "the roll-up ran or named the Test: command:`n$($x.Out)"
+    Assert ($x.Out -match 'tests verified \(2 test') "the Story test's count (2) was not the verified count:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 closed")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'tests \(story S1, story test\): tools\\fake-story\.cmd S1 1' -and $x.Out -notmatch 'fake-test') "the story-level close did not run the Story test:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.32 (b): -Full at a story close runs the full Test: instead of the Story test: and says FULL" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb; Set-T4632Claude $p
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u","-Full")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'tests \(story S1, FULL\): tools\\fake-test\.cmd' -and $x.Out -match 'TESTS FAILED') "-Full did not run the (failing) Test::`n$($x.Out)"
+    Assert ($x.Out -notmatch 'fake-story') "-Full also ran the Story test:`n$($x.Out)"
+    Remove-Item "$p\fail.flag" -Force
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u","-Full")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'tests verified \(3 test') "-Full with a green Test: did not close on its 3 tests:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.32 (c): with no Story test: line the roll-up runs Test: exactly as before - 'tests (story S1): ...', no 'story test' wording" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb; Set-T4632Claude $p -NoStoryLine
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'tests \(story S1\): tools\\fake-test\.cmd' -and $x.Out -match 'TESTS FAILED') "no Story test line: the failing Test: did not run as before:`n$($x.Out)"
+    Assert ($x.Out -notmatch 'story test|FULL') "no Story test line: the output carries new wording:`n$($x.Out)"
+    Remove-Item "$p\fail.flag" -Force
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u","-Full")
+    Assert ($x.Code -eq 0 -and $x.Out -match 'tests verified \(3 test' -and $x.Out -notmatch 'FULL') "no Story test line: -Full changed the output:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.32 (d): a Story test: that runs zero tests refuses the roll-up - nothing ticked or committed" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb; Set-T4632Claude $p -StoryTest "tools\fake-story0.cmd"
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $n0 = Get-PfCommitCount $p
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'TESTS RAN ZERO TESTS') "a Story test that ran zero tests was accepted:`n$($x.Out)"
+    Assert ((Get-PfCommitCount $p) -eq $n0 -and -not (Select-String "$p\docs\TASKS.md" -Pattern '^###\s*\[x\]\s*T1\.2' -Quiet)) "the refused roll-up committed or ticked T1.2"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.32 (e): a story close with a Story test: still verifies the build and still holds the order gate" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb; Set-T4632Claude $p -Build "exit 1"
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'BUILD FAILED') "a failing build did not refuse the close:`n$($x.Out)"
+    Set-T4632Claude $p
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    Set-T4632Claude $p -Build "exit 1"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'BUILD FAILED' -and $x.Out -notmatch 'story test') "the roll-up with a failing build was not refused by the build check:`n$($x.Out)"
+    Set-T4632Claude $p
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "roll-up:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T2.1","-Title","u")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'STORY S1 IS DONE BUT NOT CLOSED') "the order gate did not refuse a task of S2 while S1 owes its story-level close:`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.32 (f): the KIT's own CLAUDE.md has a Story test: line; its command (for a story id that selects few cases) runs and selects more than zero cases" {
+  $sb = New-Sandbox
+  try {
+    Copy-Item (Join-Path $kit "CLAUDE.md") (Join-Path $sb "CLAUDE.md")
+    $proj = $sb
+    . (Join-Path $kit "verify-lib.ps1")
+    $cmd = Get-ClaudeCommand 'Story test'
+    Assert ($cmd -ne "") "Get-ClaudeCommand 'Story test' found no line in the kit's CLAUDE.md"
+    Assert ($cmd.Contains('{story}') -and $cmd.Contains('T{n}')) "the line does not hold the {story} and {n} placeholders: $cmd"
+    $cmd = $cmd.Replace('{story}', 'S9999').Replace('{n}', '9999')
+    $o = (& cmd /c "cd /d `"$kit`" && $cmd" 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "the Story test command exited $($LASTEXITCODE):`n$o"
+    $m = [regex]::Match($o, "(?m)^-Only '.*': ran (\d+) of (\d+) case\(s\)")
+    Assert ($m.Success -and [int]$m.Groups[1].Value -gt 0) "the Story test command did not report selecting more than zero cases:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
 # T46.22: a close that ends INCOMPLETE for a reason found BEFORE the commit used to commit anyway, and only
 # then print the FAIL and exit 1. Found on a fixture: `close-unit -Id S1 -RequireGrade` with a card that does
 # not quote the evidence left the commit "S1: S1 polish" - which step 0b takes as proof the story was closed.
@@ -20414,7 +20515,7 @@ Test-Case "S63 AC3: the sign-off with 'y' piped in is refused with exit 3 from c
   $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tok, [ref]$perr)
   Assert (@($perr).Count -eq 0) "close-unit.ps1 does not parse: $(@($perr | ForEach-Object { $_.Message }) -join '; ')"
   $have = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
-  $wantParams = @('Id', 'Title', 'ProjectDir', 'BuildCommand', 'NoCommit', 'NoReindex', 'SkipVerify', 'RequireGrade', 'AcceptShrink', 'Reason', 'UxReviewed', 'UxNote', 'Playtested', 'PlaytestNote', 'FeelReviewed', 'FeelNote')
+  $wantParams = @('Id', 'Title', 'ProjectDir', 'BuildCommand', 'NoCommit', 'NoReindex', 'SkipVerify', 'RequireGrade', 'Full', 'AcceptShrink', 'Reason', 'UxReviewed', 'UxNote', 'Playtested', 'PlaytestNote', 'FeelReviewed', 'FeelNote')
   Assert (($have -join ',') -ceq ($wantParams -join ',')) "close-unit.ps1's param() block declares [$($have -join ', ')], expected exactly [$($wantParams -join ', ')] - the sign-off added -FeelReviewed and -FeelNote and NOTHING else"
   $text = [System.IO.File]::ReadAllText($path)
   $needle = '[Console]::IsInputRedirected'

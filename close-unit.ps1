@@ -7,6 +7,8 @@
 #   close-unit.ps1 -Id T8.1 -Title "Add EncryptionKey to LeanHashConfig"
 #   close-unit.ps1 -Id S3   -Title "Automatic GC"          (no task map: closes the story)
 #   close-unit.ps1 -Id T8.1 -NoCommit -NoReindex           (bookkeeping only)
+#   close-unit.ps1 -Id S3 -Title "..." -Full               (a story close runs CLAUDE.md's full Test: even when it has
+#                                                          a 'Story test:' line, which is what a story close runs otherwise)
 #   close-unit.ps1 -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "<what I saw>"
 #                                                          (a [feel] task: the OWNER, at a console)
 #
@@ -21,6 +23,7 @@ param(
   [switch]$NoReindex,
   [switch]$SkipVerify,
   [switch]$RequireGrade,
+  [switch]$Full,                 # T46.32: run the full Test: at a story close even when CLAUDE.md has a Story test: line
   [switch]$AcceptShrink,
   [string]$Reason = "",
   # A visible-surface unit that went through the ux-agent -> ui-agent design pass sets this, and the close
@@ -795,7 +798,8 @@ if (-not $SkipVerify) {
   # So a project may name a quick subset on an optional line in CLAUDE.md's Build / test section:
   #     - Fast test: `dotnet test --filter "Category=SourceScan"`
   # and close-unit runs it on every TASK close. No such line: nothing changes. A story close runs the
-  # full Test command instead, which contains the subset.
+  # Story test line instead when CLAUDE.md has one (T46.32), else the full Test command; either one
+  # contains the subset, and -Full always runs the full Test command.
   if (-not $predictedStory) {
     $fcmd = Get-ClaudeCommand 'Fast test'
     if ($fcmd) {
@@ -828,10 +832,19 @@ if (-not $SkipVerify) {
   # above (the full suite is too slow per task, and a partial story is not claiming verification yet).
   if ($predictedStory) {
     $tcmd = Get-ClaudeCommand 'Test'
+    # T46.32: an optional 'Story test:' line is what a roll-up / story-level close runs INSTEAD of the full
+    # Test: (placeholders {story} and {n} substituted); -Full runs Test: anyway. No such line: unchanged.
+    $testKind = ""
+    $scmd = Get-ClaudeCommand 'Story test'
+    if ($scmd -and -not $Full) {
+      $nDigits = [regex]::Match([string]$predictedStory, '\d+').Value
+      $tcmd = $scmd.Replace('{story}', [string]$predictedStory).Replace('{n}', $nDigits)
+      $testKind = ", story test"
+    } elseif ($scmd -and $Full) { $testKind = ", FULL" }
     if (-not $tcmd) {
       $warns.Add("story $predictedStory closing WITHOUT tests - no 'Test:' command in CLAUDE.md")
     } else {
-      Write-Host "[close-unit] tests (story $predictedStory): $tcmd" -ForegroundColor Cyan
+      Write-Host "[close-unit] tests (story $predictedStory$testKind): $tcmd" -ForegroundColor Cyan
       $t = Invoke-Verify $tcmd
       $count = Get-TestCount $t.Output
       if ($t.Code -ne 0) {

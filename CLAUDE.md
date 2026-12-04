@@ -48,12 +48,19 @@ plan mode to run these commands - execute their steps directly; if you land in p
   only compiled piece of the kit; `close-unit.ps1`'s `Get-ClaudeCommand 'Build'` parses this exact bullet
   label to verify a build before ticking a unit - without it, close-unit closes WITHOUT verification.
 - Test: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1`
-  -> the same suite as the validation gate below, parsed by `Get-ClaudeCommand 'Test'`. Until this bullet
+  -> the FULL suite, parsed by `Get-ClaudeCommand 'Test'`. close-unit runs it at a story roll-up or story-level
+  close only when there is no `Story test:` line below, or on `-Full` (T46.32). Until this bullet
   existed, closing a STORY here printed "closing WITHOUT tests" and verified the BUILD ONLY - the kit's own
   close gate was doing to itself exactly what the Build bullet's note warns about. close-unit refuses the
   close if the suite exits non-zero, and also if it reports ZERO tests (a green run of nothing verifies
   nothing). It runs the full suite deliberately, NOT `-SkipBuild`: the skip drops the MCP-server cases,
   which are the ones a C# change is most likely to break.
+- Story test: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "{story}\b|T{n}\.|all \.ps1 parse|if-EXPRESSION|variable is READ|config JSON parses|ASCII-only|line endings are consistent|VERSION is semver|version banner matches|placeholder preserved in ALL|uninstall\.ps1 lists every|frontmatter|referenced by a command exists|name the Task tool|shadows a|command echo matches|every \.ps1 has a \.cmd wrapper|models\.json is valid|Modelfiles remain|default model matches the manifest"`
+  -> what close-unit runs INSTEAD of `Test:` at a close that rolls a story up and at the story-level close
+  (T46.32; `{story}` becomes `S63`, `{n}` becomes `63`): the story's own cases plus the Fast test pattern.
+  Measured 2026-12-03 for S63: 55 cases in about 150 seconds (against about 17 minutes for the full suite).
+  `close-unit -Full` runs the full `Test:` at that close instead. The build check, the order/WIP gates and the
+  zero-tests refusal still apply. The pattern is a regex over case NAMES; it is one line on purpose.
 - Fast test: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "all \.ps1 parse|if-EXPRESSION|variable is READ|config JSON parses|ASCII-only|line endings are consistent|VERSION is semver|version banner matches|placeholder preserved in ALL|uninstall\.ps1 lists every|frontmatter|referenced by a command exists|name the Task tool|shadows a|command echo matches|every \.ps1 has a \.cmd wrapper|models\.json is valid|Modelfiles remain|default model matches the manifest"`
   -> the kit's quick static checks, parsed by `Get-ClaudeCommand 'Fast test'`: close-unit runs this on
   EVERY task close and refuses the close if a case fails or if the pattern selects nothing. 22 cases
@@ -66,7 +73,7 @@ plan mode to run these commands - execute their steps directly; if you land in p
   silently, so change the pattern in the same commit. It is one line on purpose - the parser reads the
   command up to the closing backtick on the bullet's own line.
 
-## Validation gate (filtered per task, full at story close and release)
+## Validation gate (filtered per task, the Story test at a story close, full at the end of an epic or major run and at release)
 **Per TASK - run the cases your change touches, by name:**
 ```
 .\test-kit.ps1 -SkipBuild -Only "<regex>"     (or test-kit.cmd; drop -SkipBuild when the C# server changed)
@@ -78,9 +85,13 @@ Find the cases by the story or task id in their names (`S47`, `T46\.23`), by the
 `Select-String -Path .\test-kit.ps1 -Pattern '^\s*Test-Case .*<word>'` lists them. They must print
 `0 failed`; don't say "done" until they do. close-unit adds the `Fast test:` above on every task close.
 
-**The FULL suite is the regression check** - `.\test-kit.ps1`, no `-Only`, no `-SkipBuild`. It must print
-`0 failed` at the story roll-up, at the story-level close (close-unit runs the `Test:` command itself) and
-before a release. CI runs the full suite on Windows (`.github/workflows/kit-ci.yml`), never a filtered
+**At a STORY close - the roll-up and the story-level close - close-unit runs the `Story test:` line above**
+(the story's own cases plus the quick static checks; the build is still verified, and so are the order/WIP
+gates and the zero-tests refusal). It must print `0 failed`.
+
+**The FULL suite is the regression check** - `.\test-kit.ps1`, no `-Only`, no `-SkipBuild`, or `close-unit
+-Full` at a story close. It must print `0 failed` at the end of an epic, at the end of a major run and before
+a release (the owner's policy of 2026-12-02). A story close runs it only with `-Full`. CI runs the full suite on Windows (`.github/workflows/kit-ci.yml`), never a filtered
 one. It covers: PowerShell parse, config JSON, ASCII-only text, python helpers, the dev-path placeholder,
 inventory consistency (uninstall lists vs actual command/agent files, agent frontmatter names, agents
 referenced by commands existing, commands naming the Task tool, description frontmatter), the secret
@@ -89,7 +100,7 @@ behavior on fixtures, the `dotnet build`, the MCP server's advertised tool list,
 Never run two suite runs in this tree at once.
 
 The known cost: a filtered run misses a case that pins the changed behaviour under an unrelated name
-(seen 2026-11-25); the story-close run then catches it. A change to the suite's own harness (`Test-Case`, `Skip-Case`, the summary) is the exception -
+(seen 2026-11-25); the full run at the end of the epic or major run, or before the release, then catches it. A change to the suite's own harness (`Test-Case`, `Skip-Case`, the summary) is the exception -
 run the full suite once for it.
 
 Add a `Test-Case` for any bug you fix here - that is how this gate stays useful.
@@ -120,7 +131,7 @@ closes. Seen on S58 AC4, S58 AC14, T58.4, T54.4 and T55.4, where qa had to seed 
 ## Working agreement
 - Confirm values against the design doc; cite it. Never invent - missing info is a question.
 - After each change: build + the cases the change touches (`test-kit.ps1 -Only`, see the validation gate).
-  Don't say "done" until they pass; the full suite runs at the story close and before a release. Keep
+  Don't say "done" until they pass; the story close runs the Story test, and the full suite runs at the end of an epic or major run and before a release. Keep
   changes small and scoped.
 - **Git checkpoints:** the scaffold made an initial commit; every passing `/build`/`/spec` unit is
   committed. If a file gets mangled, restore it from git (`/audit recover <file>`) - NEVER

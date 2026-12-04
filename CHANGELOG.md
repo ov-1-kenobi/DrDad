@@ -4,6 +4,9 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Added - `Story test:` in CLAUDE.md and `close-unit -Full` (T46.32)
+An optional `- Story test: <command>` line (placeholders `{story}`, `{n}`) is what a story roll-up and a story-level close run instead of the full `Test:`; `-Full` runs `Test:` at that close, and the output says `tests (story S61, story test)` or `(story S61, FULL)`. No line: unchanged. The build check, the order/WIP gates and the zero-tests refusal stay. This repository's CLAUDE.md gains the line (S63 pattern: 55 cases, about 150 s, against about 17 minutes) and its Validation gate says the full suite runs at the end of an epic or major run and before a release.
+
 ### Added - the grader's evidence file lists each task commit's `git show --stat` (T46.31)
 `grades/<story>_EVIDENCE.md` gains a `## Task commits` section after its existing lines: per task, `<sha7> <subject>` and the files changed (40 lines at most, then `... and N more files`), or `<task id>: no commit found`; grade-agent cites it instead of asking a human to run `git show`.
 
