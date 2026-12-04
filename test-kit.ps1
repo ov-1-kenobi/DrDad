@@ -21763,6 +21763,120 @@ Test-Case "S64 AC10 (frontmatter): the eight agent files S64 edits each begin --
   Assert ($g.Count -eq 1 -and $g[0] -like '*line 3*') "seed: a lost description: line was not reported - got: [$($g -join ' | ')]"
 }
 
+# T64.4: the words of build.md and the script's refusal agree. The sign-off line build.md relays is the first
+# line holding `dad close-unit` and `-FeelReviewed`; the code span in it that begins `dad close-unit` is the line.
+function Get-FeelBuildSignoff([string]$BuildText) {
+  foreach ($l in @($BuildText -split "`r?`n")) {
+    if ($l.Contains('dad close-unit') -and $l.Contains('-FeelReviewed')) {
+      $m = [regex]::Match($l, '`(dad close-unit[^`]*-FeelReviewed[^`]*)`')
+      if ($m.Success) { return $m.Groups[1].Value }
+      return $l.Trim()
+    }
+  }
+  return $null
+}
+# The words that start with '-' (flags), -UxReviewed left out: build.md's line may carry it, the refusal's never does.
+function Get-FeelSignoffFlags([string]$Line) {
+  return @([regex]::Matches($Line, '(?<![\w-])-[A-Za-z]+') | ForEach-Object { $_.Value } | Where-Object { $_ -cne '-UxReviewed' })
+}
+# One string per disagreement; none = the two lines agree, flag for flag, and both begin `dad close-unit`.
+function Get-FeelSignoffProblems([string]$RefusalLine, [string]$BuildText) {
+  $out = New-Object System.Collections.ArrayList
+  $b = Get-FeelBuildSignoff $BuildText
+  if (-not $RefusalLine) { [void]$out.Add('the refusal printed no line with -FeelReviewed') }
+  elseif (-not $RefusalLine.StartsWith('dad close-unit')) { [void]$out.Add("the refusal's line does not begin 'dad close-unit': $RefusalLine") }
+  if (-not $b) { [void]$out.Add('build.md has no line with dad close-unit and -FeelReviewed') }
+  elseif (-not $b.StartsWith('dad close-unit')) { [void]$out.Add("build.md's line does not begin 'dad close-unit': $b") }
+  if ($RefusalLine -and $b) {
+    $fa = (Get-FeelSignoffFlags $RefusalLine) -join ' '
+    $fb = (Get-FeelSignoffFlags $b) -join ' '
+    if ($fa -cne $fb) { [void]$out.Add("the flags differ: refusal [$fa] vs build.md [$fb]") }
+  }
+  return @($out)
+}
+
+Test-Case "S64 AC9 [e2e]: the heading /build writes ([feel] after the id) makes dad close-unit refuse and dad doc-stats -HumanGates list the unit, the refusal's sign-off line has build.md's flags in order, and the untagged T13.2 closes" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    # the second story, committed
+    $utf8bom = New-Object System.Text.UTF8Encoding($true)
+    $h1 = '### [ ] T13.1 - the upload tile develops in   (Story S13)'
+    $h1f = '### [ ] T13.1 - [feel] the upload tile develops in   (Story S13)'
+    $h2 = '### [ ] T13.2 - the upload form validates   (Story S13)'
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", ([System.IO.File]::ReadAllText("$p\docs\STORIES.md") + "`n`n### Story S13: Upload   <!-- Status: TODO -->`n"), $utf8bom)
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", ([System.IO.File]::ReadAllText("$p\docs\TASKS.md") + "`n`n$h1`n- **Goal:** a`n`n$h2`n- **Goal:** b`n"), $utf8bom)
+    Save-FeelFixture $p "story S13"
+    $hg = { (& cmd /c "`"$kit\dad.cmd`" doc-stats -HumanGates -ProjectDir `"$p`" 2>&1" | Out-String) }
+    # BEFORE the tag
+    $o = & $hg
+    Assert ($o -notmatch 'T13\.1') "BEFORE the tag, dad doc-stats -HumanGates already names T13.1:`n$o"
+    # what build.md tells the orchestrator to do: the tag after 'T13.1 - ' and before the title, one commit
+    $f = "$p\docs\TASKS.md"
+    $old = [System.IO.File]::ReadAllText($f)
+    $new = $old.Replace($h1, $h1f)
+    Assert ($new -cne $old) "fixture: T13.1's heading was not found, nothing was tagged"
+    [System.IO.File]::WriteAllText($f, $new, $utf8bom)
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git -c user.name=t -c user.email=t@t commit -q -am "tag T13.1 [feel]: motion UNVERIFIED"
+    $ErrorActionPreference = $prev; Pop-Location
+    # the refusal
+    $s0 = Get-FeelState $p
+    $x = Invoke-FeelClose $p @("-Id", "T13.1", "-Title", "upload tile") -ViaDad
+    Assert-FeelRefused $x "dad close-unit -Id T13.1 (tagged by the heading /build writes)" "T13.1" "upload tile"
+    Assert-FeelUnchanged $s0 $p "the refusal of T13.1"
+    # the listing
+    $o = & $hg
+    Assert ($o.Contains($h1f.Substring(8))) "dad doc-stats -HumanGates does not list 'T13.1 - [feel] the upload tile develops in   (Story S13)':`n$o"
+    # the two sign-off lines agree
+    $refLine = @($x.Out -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_.Contains('-FeelReviewed') })[0]
+    $buildText = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\build.md"))
+    $pr = @(Get-FeelSignoffProblems $refLine $buildText)
+    Assert ($pr.Count -eq 0) ("the refusal's sign-off line and build.md's differ: " + ($pr -join ' | '))
+    Assert ((Get-FeelSignoffFlags $refLine) -join ' ' -ceq '-Id -Title -FeelReviewed -FeelNote') "the refusal's flags are not -Id -Title -FeelReviewed -FeelNote: [$((Get-FeelSignoffFlags $refLine) -join ' ')]"
+    # seeds of the comparison: each assertion of Get-FeelSignoffProblems can fail
+    $g = @(Get-FeelSignoffProblems $refLine ($buildText.Replace(' -FeelNote "<what I saw>"', '')))
+    Assert (($g -join '|') -like '*the flags differ*') "seed: a build.md line without -FeelNote was not reported - got: [$($g -join ' | ')]"
+    $g = @(Get-FeelSignoffProblems $refLine ($buildText.Replace(' -Title "<short title>" -FeelReviewed', ' -FeelReviewed -Title "<short title>"')))
+    Assert (($g -join '|') -like '*the flags differ*') "seed: a build.md line with -Title and -FeelReviewed swapped was not reported - got: [$($g -join ' | ')]"
+    $g = @(Get-FeelSignoffProblems $refLine ($buildText.Replace('`dad close-unit -Id <unit id>', '`sudo dad close-unit -Id <unit id>')))
+    Assert (($g -join '|') -like "*build.md's line does not begin*") "seed: a build.md line that does not begin 'dad close-unit' was not reported - got: [$($g -join ' | ')]"
+    $g = @(Get-FeelSignoffProblems ($refLine.Substring(4)) $buildText)
+    Assert (($g -join '|') -like "*the refusal's line does not begin*") "seed: a refusal line that does not begin 'dad close-unit' was not reported - got: [$($g -join ' | ')]"
+    # the untagged neighbour is not caught
+    $y = Invoke-FeelClose $p @("-Id", "T13.2", "-Title", "form") -ViaDad
+    Assert ($y.Code -eq 0) "dad close-unit -Id T13.2 -Title form exited $($y.Code), expected 0:`n$($y.Out)"
+    Assert ([System.IO.File]::ReadAllText($f) -match '(?m)^### \[x\] T13\.2 ') "T13.2 was not ticked after its close:`n$($y.Out)"
+    Assert ([System.IO.File]::ReadAllText($f).Contains($h1f)) "T13.1 lost its [feel] heading while T13.2 closed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S64 AC10 (roll-up): the global agents and commands S61-S64 edited are ASCII with one line-ending style, global\agents holds 18 files, equal to the keys of agentModels" {
+  $files = @('agents\architect-agent.md', 'agents\dev-agent.md', 'agents\grade-agent.md', 'agents\hygiene-agent.md', 'agents\playtest-agent.md',
+             'agents\qa-agent.md', 'agents\taskmap-agent.md', 'agents\ui-agent.md', 'agents\ux-agent.md',
+             'commands\build.md', 'commands\design.md', 'commands\proto.md', 'commands\taskmap.md')
+  foreach ($rel in $files) {
+    $b = [System.IO.File]::ReadAllBytes((Join-Path $kit "global\$rel"))
+    $hi = @($b | Where-Object { $_ -gt 0x7F }).Count
+    Assert ($hi -eq 0) "global\$rel holds $hi byte(s) above 0x7F"
+    $crlf = 0; $lf = 0
+    for ($i = 0; $i -lt $b.Length; $i++) { if ($b[$i] -eq 10) { if ($i -gt 0 -and $b[$i - 1] -eq 13) { $crlf++ } else { $lf++ } } }
+    Assert (-not ($crlf -gt 0 -and $lf -gt 0)) "global\$rel mixes line endings: $crlf CRLF and $lf bare LF"
+  }
+  $n = @(Get-ChildItem (Join-Path $kit "global\agents") -File).Count
+  Assert ($n -eq 18) "global\agents holds $n files, expected 18"
+  $mj = Join-Path $kit "models.json"
+  if (Test-Path $mj) {
+    $m = [System.IO.File]::ReadAllText($mj) | ConvertFrom-Json
+    if ($m.PSObject.Properties.Name -contains 'agentModels') {
+      $k = @($m.agentModels.PSObject.Properties).Count
+      Assert ($k -eq $n) "global\agents holds $n files and agentModels has $k keys"
+    }
+  }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
