@@ -1104,3 +1104,5 @@
 {"v":1,"ts":"2026-12-04T15:28:45.583Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T68.1","session":""}
 {"v":1,"ts":"2026-12-04T15:36:21.274Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 868, stories 68, tasks 261)","session":""}
 {"v":1,"ts":"2026-12-04T15:36:26.421Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T68.2 (story S68 -\u003e DONE)","session":""}
+{"v":1,"ts":"2026-12-04T16:19:17.049Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 868, stories 68, tasks 261)","session":""}
+{"v":1,"ts":"2026-12-04T16:19:20.133Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S68","session":""}

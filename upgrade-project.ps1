@@ -491,14 +491,14 @@ if ($discarded.Count -gt 0) {
     $tmpDir = Join-Path $proj "_tmp"
     if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Force $tmpDir -ErrorAction Stop | Out-Null }
     $dpath = Join-Path $tmpDir ("upgrade-discarded-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + ".md")
-    $dl = New-Object System.Collections.Generic.List[string]
-    $dl.Add("# Lines discarded from CLAUDE.md by upgrade-project (kit $kitVer)"); $dl.Add("")
+    $copyLines = New-Object System.Collections.Generic.List[string]
+    $copyLines.Add("# Lines discarded from CLAUDE.md by upgrade-project (kit $kitVer)"); $copyLines.Add("")
     foreach ($d in $discarded) {
-      $dl.Add([string]$d.Header)
-      foreach ($x in $d.Lines) { $dl.Add([string]$x) }
-      $dl.Add("")
+      $copyLines.Add([string]$d.Header)
+      foreach ($x in $d.Lines) { $copyLines.Add([string]$x) }
+      $copyLines.Add("")
     }
-    [System.IO.File]::WriteAllText($dpath, (($dl -join $cmEol) + $cmEol), (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($dpath, (($copyLines -join $cmEol) + $cmEol), (New-Object System.Text.UTF8Encoding($false)))
     $discardedPath = $dpath
     Write-Host "        copy of every discarded line: $dpath" -ForegroundColor Yellow
   } catch {
