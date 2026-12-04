@@ -382,11 +382,37 @@ $tmplByPrefix = @{}
 foreach ($s in $tmplSecs) { $p = Get-KitPrefix $s[0]; if ($p -and -not $tmplByPrefix.ContainsKey($p)) { $tmplByPrefix[$p] = $s } }
 
 $out = New-Object System.Collections.Generic.List[string]
+$discarded = New-Object System.Collections.Generic.List[object]
+$discardedPath = $null
 $seenPrefixes = @()
 foreach ($s in $projSecs) {
   $p = Get-KitPrefix $s[0]
   if ($p -and $tmplByPrefix.ContainsKey($p)) {
     $t = $tmplByPrefix[$p]; $seenPrefixes += $p
+    # S68 (R15 as amended): name every project-local line the refresh discards. The template set is what the
+    # written text will hold (the same __DESIGN_DOC__ substitution as the write below); trimmed, case-sensitive.
+    $tmplSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+    foreach ($tl in @($t[1])) {
+      $tn = ([string]$tl -replace '__DESIGN_DOC__', "``docs/$docName``").Trim()
+      if ($tn -ne "") { [void]$tmplSet.Add($tn) }
+    }
+    $dropped = New-Object System.Collections.Generic.List[string]
+    foreach ($pl in @($s[1])) {
+      $pn = ([string]$pl).Trim()
+      if ($pn -ne "" -and -not $tmplSet.Contains($pn)) { $dropped.Add([string]$pl) }
+    }
+    if ($dropped.Count -gt 0) {
+      $discarded.Add(@{ Header = $s[0]; Lines = $dropped.ToArray() })
+      Write-Host "  WARN: CLAUDE.md '$($s[0])' held $($dropped.Count) line(s) the kit's section does not - the refresh discards them:" -ForegroundColor Yellow
+      $shown = 0
+      foreach ($dl in $dropped) {
+        if ($shown -ge 5) { break }
+        $dt = if ($dl.Length -gt 100) { $dl.Substring(0, 100) + "..." } else { $dl }
+        Write-Host "        | $dt" -ForegroundColor Yellow
+        $shown++
+      }
+      if ($dropped.Count -gt 5) { Write-Host "        ... and $($dropped.Count - 5) more" -ForegroundColor Yellow }
+    }
     Add-Section $out $t[0] $t[1]
     Write-Host "  CLAUDE.md: refreshed '$($t[0])'" -ForegroundColor Green
   } else {
@@ -459,6 +485,27 @@ $wipNewHeading = @($tmplSecs | ForEach-Object { $_[0] } | Where-Object { $_ -mat
 if (-not $wipNewHeading) { $wipNewHeading = "## Human-in-loop" }
 $wipAddedWhere = Add-HumanGateLimit $out $wipLine $wipNewHeading
 
+# S68: keep a full copy of what the refresh discards, BEFORE CLAUDE.md is rewritten. Never fatal.
+if ($discarded.Count -gt 0) {
+  try {
+    $tmpDir = Join-Path $proj "_tmp"
+    if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Force $tmpDir -ErrorAction Stop | Out-Null }
+    $dpath = Join-Path $tmpDir ("upgrade-discarded-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + ".md")
+    $dl = New-Object System.Collections.Generic.List[string]
+    $dl.Add("# Lines discarded from CLAUDE.md by upgrade-project (kit $kitVer)"); $dl.Add("")
+    foreach ($d in $discarded) {
+      $dl.Add([string]$d.Header)
+      foreach ($x in $d.Lines) { $dl.Add([string]$x) }
+      $dl.Add("")
+    }
+    [System.IO.File]::WriteAllText($dpath, (($dl -join $cmEol) + $cmEol), (New-Object System.Text.UTF8Encoding($false)))
+    $discardedPath = $dpath
+    Write-Host "        copy of every discarded line: $dpath" -ForegroundColor Yellow
+  } catch {
+    Write-Host "  WARN: could not write the copy of the discarded lines ($($_.Exception.Message)) - the lines are quoted above" -ForegroundColor Yellow
+  }
+}
+
 $text =((($out -join $cmEol) -replace '__DESIGN_DOC__', "``docs/$docName``")).TrimEnd() + $cmEol
 [System.IO.File]::WriteAllText($cmPath, $text, (New-Object System.Text.UTF8Encoding($false)))
 
@@ -501,6 +548,17 @@ if ($wipAddedWhere) {
   Write-Host "        close-unit now refuses the FIRST task of a new story while more than $wipDefault stories wait only on a human" -ForegroundColor Yellow
   Write-Host "        task; 'dad doc-stats -HumanGates' lists the open gates. The number is yours to change - or write" -ForegroundColor Yellow
   Write-Host "        '- Human-gate WIP limit: off' to decline. An upgrade never changes a line that is already there." -ForegroundColor Yellow
+}
+if ($discarded.Count -gt 0) {
+  Write-Host ""
+  Write-Host "  NOTE: kit sections of CLAUDE.md are rewritten on every upgrade. Project rules belong under a heading the kit" -ForegroundColor Yellow
+  Write-Host "        does not own (for example '## Project rules'). Lines the refresh discarded are quoted above" -ForegroundColor Yellow
+  if ($discardedPath) {
+    Write-Host "        and copied to $discardedPath; _tmp is swept at a story close once a file is an hour old," -ForegroundColor Yellow
+    Write-Host "        so move the lines now." -ForegroundColor Yellow
+  } else {
+    Write-Host "        (the copy could not be written - move them from the quotes above)." -ForegroundColor Yellow
+  }
 }
 if ($needsSecHeader) {
   Write-Host ""

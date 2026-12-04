@@ -14413,6 +14413,181 @@ Test-Case "S50 AC4: a document says that an upgrade adds the limit at 10 and tha
   Assert ($said.Count -ge 1) "none of README.md, docs\GUIDE.md and CHEATSHEET.md says, where it names 'Human-gate WIP limit', that an upgrade adds it at 10 and that 'off' declines it"
 }
 
+# T68.1 (Story S68, R15 as amended): an upgrade names, and first copies, every project-local line a kit-owned
+# CLAUDE.md section refresh discards. FIXTURES ONLY under %TEMP% - $kit locates the script, never -ProjectDir.
+$script:T68Extra = "- run keepalive.sh before every story close (T68-LOCAL)"
+function Invoke-T68Upgrade([string]$p, [string]$text) {
+  Write-S27File "$p\CLAUDE.md" $text
+  $up = Join-Path $kit "upgrade-project.ps1"
+  $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $p 2>&1 | Out-String)
+  return @{ Code = $LASTEXITCODE; Out = $o }
+}
+function Get-T68Section([string]$raw, [string]$header) {
+  # the trimmed, non-blank lines of one '## ' section of $raw
+  $res = @(); $in = $false
+  foreach ($l in ($raw -split "`r?`n")) {
+    if ($l -match '^## ') { $in = ($l -eq $header); continue }
+    if ($in -and $l.Trim() -ne "") { $res += $l.Trim() }
+  }
+  return ($res -join "`n")
+}
+function Get-T68Template([string]$header) {
+  $raw = [System.IO.File]::ReadAllText((Join-Path $kit "templates\generic\CLAUDE.md"))
+  return (Get-T68Section $raw $header).Replace('__DESIGN_DOC__', '`docs/DESIGN.md`')
+}
+function Get-T68Lines([string]$eol, [string]$extraIn) {
+  $l = @("# Project: t", "## Stack", "- x")
+  if ($extraIn -eq "Stack") { $l += $script:T68Extra }
+  $l += @("## Working agreement", "- Confirm values against the design doc; cite it. Never invent - missing info is a question.")
+  if ($extraIn -eq "Working agreement") { $l += $script:T68Extra }
+  return (($l -join $eol) + $eol)
+}
+
+Test-Case "T68.1 S68 AC1 (WARN names the section and the line): the refresh names what it discards and the kit's section wins" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force $p | Out-Null
+    $r = Invoke-T68Upgrade $p (Get-T68Lines "`n" "Working agreement")
+    Assert ($r.Code -eq 0) "upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    Assert ($r.Out -match 'WARN' -and $r.Out.Contains("## Working agreement") -and $r.Out.Contains($script:T68Extra)) "the output does not name the section and the discarded line:`n$($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert (-not $raw.Contains("T68-LOCAL")) "the discarded line is still in CLAUDE.md"
+    Assert ((Get-T68Section $raw "## Working agreement") -ceq (Get-T68Template "## Working agreement")) "the refreshed ## Working agreement is not the template's section"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T68.1 S68 AC2 (the copy): one _tmp\upgrade-discarded file holds the header and the line verbatim, and the output names it" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force $p | Out-Null
+    $r = Invoke-T68Upgrade $p (Get-T68Lines "`n" "Working agreement")
+    Assert ($r.Code -eq 0) "upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    $f = @(Get-ChildItem "$p\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue)
+    Assert ($f.Count -eq 1) "expected exactly one _tmp\upgrade-discarded-*.md, found $($f.Count)"
+    $ls = @([System.IO.File]::ReadAllText($f[0].FullName) -split "`r?`n")
+    $h = [array]::IndexOf($ls, "## Working agreement")
+    Assert ($h -ge 0) "the copy does not hold the line '## Working agreement'"
+    Assert ([array]::IndexOf($ls, $script:T68Extra, $h) -gt $h) "the extra line does not follow the header in the copy (verbatim)"
+    Assert ($r.Out.Contains($f[0].FullName)) "the output does not name the copy's path $($f[0].FullName):`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T68.1 S68 AC3 (nothing to discard): a second run and a CRLF template section with trailing blanks warn about nothing and write no copy" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force $p | Out-Null
+    $r1 = Invoke-T68Upgrade $p (Get-T68Lines "`n" "Working agreement")
+    Assert ($r1.Code -eq 0) "(i) first run failed: exit $($r1.Code)"
+    $r2 = Invoke-T68Upgrade $p ([System.IO.File]::ReadAllText("$p\CLAUDE.md"))
+    Assert ($r2.Code -eq 0) "(i) second run failed: exit $($r2.Code). Output: $($r2.Out)"
+    Assert ($r2.Out -notmatch 'refresh discards') "(i) the second run printed a discard WARN:`n$($r2.Out)"
+    Assert (@(Get-ChildItem "$p\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue).Count -eq 1) "(i) a second upgrade-discarded file appeared"
+    $q = Join-Path $sb "proj2"; New-Item -ItemType Directory -Force $q | Out-Null
+    $tm = [System.IO.File]::ReadAllText((Join-Path $kit "templates\generic\CLAUDE.md"))
+    $secLines = @(); $in = $false
+    foreach ($l in ($tm -split "`r?`n")) { if ($l -match '^## ') { $in = ($l -eq "## Working agreement") }; if ($in) { $secLines += $l } }
+    $txt = "# Project: t`r`n## Stack`r`n- x`r`n" + (($secLines -join "`r`n").Replace('__DESIGN_DOC__', '`docs/DESIGN.md`')) + "`r`n`r`n`r`n"
+    $r3 = Invoke-T68Upgrade $q $txt
+    Assert ($r3.Code -eq 0) "(ii) run failed: exit $($r3.Code). Output: $($r3.Out)"
+    Assert ($r3.Out -notmatch 'refresh discards') "(ii) a CRLF template section printed a discard WARN:`n$($r3.Out)"
+    Assert (-not (Test-Path "$q\_tmp\upgrade-discarded-*")) "(ii) a copy was written for a section with nothing to discard"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T68.1 S68 AC4 (project sections untouched): a line in ## Stack is kept and never reported" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force $p | Out-Null
+    $r = Invoke-T68Upgrade $p (Get-T68Lines "`n" "Stack")
+    Assert ($r.Code -eq 0) "upgrade-project failed: exit $($r.Code). Output: $($r.Out)"
+    Assert (-not $r.Out.Contains("T68-LOCAL")) "the output quotes a line of the project's own ## Stack:`n$($r.Out)"
+    $raw = [System.IO.File]::ReadAllText("$p\CLAUDE.md")
+    Assert ($raw.Contains("## Stack`n- x`n$($script:T68Extra)`n")) "the ## Stack section changed:`n$raw"
+    Assert (-not (Test-Path "$p\_tmp\upgrade-discarded-*")) "a copy was written for a project-owned section"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T68.1 S68 AC5 (line endings + ASCII copy): LF stays LF, CRLF stays CRLF, the copy has no byte above 0x7F" {
+  $sb = New-Sandbox
+  try {
+    $a = Join-Path $sb "lf"; New-Item -ItemType Directory -Force $a | Out-Null
+    $ra = Invoke-T68Upgrade $a (Get-T68Lines "`n" "Working agreement")
+    Assert ($ra.Code -eq 0) "(LF) failed: exit $($ra.Code). Output: $($ra.Out)"
+    Assert ([System.IO.File]::ReadAllBytes("$a\CLAUDE.md") -notcontains 13) "(LF) CR bytes found in an LF project's CLAUDE.md"
+    $b = Join-Path $sb "crlf"; New-Item -ItemType Directory -Force $b | Out-Null
+    $rb = Invoke-T68Upgrade $b (Get-T68Lines "`r`n" "Working agreement")
+    Assert ($rb.Code -eq 0) "(CRLF) failed: exit $($rb.Code). Output: $($rb.Out)"
+    Assert (Test-S27Crlf "$b\CLAUDE.md") "(CRLF) CLAUDE.md is not CRLF throughout (bare LF found)"
+    foreach ($d in @($a, $b)) {
+      $f = @(Get-ChildItem "$d\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue)
+      Assert ($f.Count -eq 1) "no copy in $d"
+      $bytes = [System.IO.File]::ReadAllBytes($f[0].FullName)
+      Assert (@($bytes | Where-Object { $_ -gt 127 }).Count -eq 0) "the copy in $d holds a byte above 0x7F (BOM or non-ASCII)"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T68.1 S68 (never fatal + copy first): an unwritable _tmp is a WARN, and the copy exists before a failed CLAUDE.md rewrite" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force $p | Out-Null
+    [System.IO.File]::WriteAllText("$p\_tmp", "i am a file", (New-Object System.Text.UTF8Encoding($false)))
+    $r = Invoke-T68Upgrade $p (Get-T68Lines "`n" "Working agreement")
+    Assert ($r.Code -eq 0) "(i) a copy that cannot be written was fatal: exit $($r.Code). Output: $($r.Out)"
+    Assert ($r.Out.Contains("could not write")) "(i) no 'could not write' WARN:`n$($r.Out)"
+    Assert (-not ([System.IO.File]::ReadAllText("$p\CLAUDE.md")).Contains("T68-LOCAL")) "(i) CLAUDE.md was not refreshed"
+    $q = Join-Path $sb "proj2"; New-Item -ItemType Directory -Force $q | Out-Null
+    Write-S27File "$q\CLAUDE.md" (Get-T68Lines "`n" "Working agreement")
+    (Get-Item "$q\CLAUDE.md").IsReadOnly = $true
+    try {
+      $up = Join-Path $kit "upgrade-project.ps1"
+      $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up -ProjectDir $q 2>&1 | Out-String)
+    } finally { (Get-Item "$q\CLAUDE.md").IsReadOnly = $false }
+    $f = @(Get-ChildItem "$q\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue)
+    Assert ($f.Count -eq 1) "(ii) the copy does not exist after a failed rewrite. Output: $o"
+    Assert ([System.IO.File]::ReadAllText($f[0].FullName).Contains($script:T68Extra)) "(ii) the copy does not hold the extra line"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T68.1 S68 AC1 (compare edges): a line equal to a template line after trimming is not discarded; a line differing only in case is" {
+  $sb = New-Sandbox
+  try {
+    $kitLine = "- Confirm values against the design doc; cite it. Never invent - missing info is a question."
+    $p = Join-Path $sb "trim"; New-Item -ItemType Directory -Force $p | Out-Null
+    $txt = "# Project: t`n## Stack`n- x`n## Working agreement`n   $kitLine   `n"
+    $r = Invoke-T68Upgrade $p $txt
+    Assert ($r.Code -eq 0) "(trim) failed: exit $($r.Code). Output: $($r.Out)"
+    Assert ($r.Out -notmatch 'refresh discards') "(trim) a line equal to a template line after trimming was reported:`n$($r.Out)"
+    Assert (-not (Test-Path "$p\_tmp\upgrade-discarded-*")) "(trim) a copy was written for a line that only differs in padding"
+    $q = Join-Path $sb "case"; New-Item -ItemType Directory -Force $q | Out-Null
+    $up = $kitLine.ToUpper()
+    $r2 = Invoke-T68Upgrade $q "# Project: t`n## Stack`n- x`n## Working agreement`n$up`n"
+    Assert ($r2.Code -eq 0) "(case) failed: exit $($r2.Code). Output: $($r2.Out)"
+    Assert ($r2.Out.Contains("refresh discards") -and $r2.Out.Contains($up)) "(case) a line differing only in case was not reported:`n$($r2.Out)"
+    $f = @(Get-ChildItem "$q\_tmp" -Filter "upgrade-discarded-*.md" -ErrorAction SilentlyContinue)
+    Assert ($f.Count -eq 1) "(case) expected one copy, found $($f.Count)"
+    Assert ([System.IO.File]::ReadAllText($f[0].FullName).Contains($up)) "(case) the copy does not hold the case-differing line"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T68.1 S68 AC5 (copy line endings): a CRLF project gets a CRLF copy, an LF project an LF copy" {
+  $sb = New-Sandbox
+  try {
+    $a = Join-Path $sb "lf"; New-Item -ItemType Directory -Force $a | Out-Null
+    $ra = Invoke-T68Upgrade $a (Get-T68Lines "`n" "Working agreement")
+    Assert ($ra.Code -eq 0) "(LF) failed: exit $($ra.Code). Output: $($ra.Out)"
+    $fa = @(Get-ChildItem "$a\_tmp" -Filter "upgrade-discarded-*.md")
+    Assert ($fa.Count -eq 1) "(LF) no copy"
+    Assert ([System.IO.File]::ReadAllBytes($fa[0].FullName) -notcontains 13) "(LF) the copy holds CR bytes"
+    $b = Join-Path $sb "crlf"; New-Item -ItemType Directory -Force $b | Out-Null
+    $rb = Invoke-T68Upgrade $b (Get-T68Lines "`r`n" "Working agreement")
+    Assert ($rb.Code -eq 0) "(CRLF) failed: exit $($rb.Code). Output: $($rb.Out)"
+    $fb = @(Get-ChildItem "$b\_tmp" -Filter "upgrade-discarded-*.md")
+    Assert ($fb.Count -eq 1) "(CRLF) no copy"
+    Assert (Test-S27Crlf $fb[0].FullName) "(CRLF) the copy is not CRLF throughout (bare LF found)"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "0.61.0 #5: a roll-up writes machine-made close evidence; the grade card must quote it and may not exceed its cap" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox
