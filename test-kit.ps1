@@ -5920,6 +5920,62 @@ Test-Case "grade-trends reads the STATED grade, not a capital letter in prose" {
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T46.30 grade-trends: a recurring suggestion is keyed on its OWN first sentence, once per card, under one theme" {
+  # Before: the theme regex ran over the WHOLE body, so 'test' / 'contract' (in almost every suggestion)
+  # made '[dev] tests / coverage' span nearly every card and one sentence head two keys.
+  $sb = New-Sandbox
+  try {
+    $g = Join-Path $sb "grades"; New-Item -ItemType Directory -Force $g | Out-Null
+    function Card46([string]$id, [string]$sug) {
+      $b = "# $id grade`n`n**Current grade: B**`n`n## Grade history`n| 1 | 2026-11-10 | B | initial |`n`n## Assessment`nprose`n`n## Suggestions`n$sug`n"
+      [System.IO.File]::WriteAllText((Join-Path $g "$($id)_GRADE.md"), $b, (New-Object System.Text.UTF8Encoding($false)))
+    }
+    # (a) four cards whose first sentence says 'add a test' but whose bodies differ -> ONE key
+    Card46 "S1" "1. [dev] Add a test for the bak branch. It also follows the contract text."
+    Card46 "S2" "1. [dev] Add a test for the empty case at foo.ps1:12. Different tail."
+    Card46 "S3" "1. [dev] Add a test for the locked case. Tail three."
+    Card46 "S4" "1. [dev] Add a test for the stale case.`n2. [dev] Add a test for a second thing on the same card."
+    # (b) later text says test, first sentence has no theme keyword -> must not count
+    Card46 "S5" "1. [dev] Rework the helper signature. Then add a test for it."
+    Card46 "S6" "1. [dev] Rework the helper signature again. Then add a test for it."
+    Card46 "S7" "1. [dev] Rework the helper signature once more. Then add a test for it."
+    # (c) first sentence hits two themes: filed under the earliest keyword only ('contract' before 'test')
+    Card46 "S8" "1. [human] Pin the contract with a test."
+    Card46 "S9" "1. [human] Pin the contract with a test, again."
+    Card46 "S10" "1. [human] Pin the contract with a test once more."
+    $j = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "grade-trends.ps1") -ProjectDir $sb -Json 2>&1 | Out-String) | ConvertFrom-Json
+    $rs = @($j.recurringSuggestions)
+    $tests = @($rs | Where-Object { $_ -match '^\[dev\] tests / coverage' })
+    Assert ($tests.Count -eq 1) "expected exactly one '[dev] tests / coverage' key, got: $($rs -join ' ; ')"
+    Assert ($tests[0] -match '- 4 cards \(S1, S2, S3, S4\)') "S4's two test suggestions must count once, and S5-S7 (test only after the first sentence) not at all: $($tests[0])"
+    Assert ($tests[0] -match "e\.g\. 'Add a test for the bak branch") "example is not the body that matched the key: $($tests[0])"
+    Assert (-not ($rs | Where-Object { $_ -match '^\[dev\] .*S5' })) "cards whose later text says test still count: $($rs -join ' ; ')"
+    $hum = @($rs | Where-Object { $_ -match '^\[human\]' })
+    Assert ($hum.Count -eq 1 -and $hum[0] -match '^\[human\] contract adherence - 3 cards') "a body must sit under its earliest-hit theme only: $($hum -join ' ; ')"
+    $ex = @($rs | ForEach-Object { [regex]::Match($_, "e\.g\. '(.*)'$").Groups[1].Value })
+    Assert (@($ex | Select-Object -Unique).Count -eq $ex.Count) "one sentence is listed under two keys: $($rs -join ' ; ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.30 grade-trends: three cards with the same suggestion text still print RECURRING SUGGESTIONS, and RETRO DUE at 5 closes" {
+  $sb = New-Sandbox
+  try {
+    $g = Join-Path $sb "grades"; New-Item -ItemType Directory -Force $g, (Join-Path $sb "docs") | Out-Null
+    foreach ($n in 1..3) {
+      $b = "# S$n grade`n`n**Current grade: B**`n`n## Grade history`n| 1 | 2026-11-10 | B | initial |`n`n## Suggestions`n1. [dev] Add a test for the same thing.`n"
+      [System.IO.File]::WriteAllText((Join-Path $g "S$($n)_GRADE.md"), $b, (New-Object System.Text.UTF8Encoding($false)))
+    }
+    [System.IO.File]::WriteAllText((Join-Path $g "retro-log.md"), "# Retro log`n- 2026-11-01 retro recorded; stories DONE: 0`n", (New-Object System.Text.UTF8Encoding($false)))
+    $st = @("# Stories",""); foreach ($n in 1..5) { $st += "### Story S${n}: s   <!-- Status: DONE -->" }
+    [System.IO.File]::WriteAllText((Join-Path $sb "docs\STORIES.md"), (($st -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "grade-trends.ps1") -ProjectDir $sb 2>&1 | Out-String)
+    Assert ($out -match 'RECURRING SUGGESTIONS - the same suggestion on 3\+ cards') "no RECURRING SUGGESTIONS heading:`n$out"
+    Assert ($out -match '\[dev\] tests / coverage - 3 cards') "same-text suggestion not counted:`n$out"
+    Assert ($out -match '5 stor\(y/ies\) closed since the last retro') "closes-since-retro line changed:`n$out"
+    Assert ($out -match 'RETRO DUE - run /retro now\.') "RETRO DUE line missing:`n$out"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "UI work is gated on behaviour and accessibility, not on looks" {
   $u = Get-Content (Join-Path $kit "global\agents\ui-agent.md") -Raw
   Assert ($u -match 'no exit code for taste') "ui-agent does not acknowledge the missing gate"

@@ -1143,7 +1143,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** Open questions, OWNER QUEUE items 12 and 13 and the RESOLVED answer of 2026-11-28 ("(12) CONFIRMED (a) and (b); add the missing case for (c), a design path with spaces. (13) CONFIRMED the pathspec commit; also REFUSE the apply up front while anything under `docs/changes` is already staged, and check the exit code of the undo's `git reset`, with a case"); DESIGN R51 and C7 "Order" (unchanged; this task does not edit DESIGN.md).
 - **Context:** the commit is `commit ... -- <design> docs/changes` with the kit identity (change-apply.ps1 near line 352) - unchanged. Fixtures are throwaway git repositories under `%TEMP%`, never the kit tree. PowerShell 5.1; ASCII only.
 
-### [ ] T46.30 - grade-trends: a recurring suggestion is the same SUGGESTION, not the same keyword   (Story S46)
+### [x] T46.30 - grade-trends: a recurring suggestion is the same SUGGESTION, not the same keyword   (Story S46)
 - **Goal:** `dad grade-trends` stops reporting "44 cards" for a keyword that is in nearly every card, so the RECURRING SUGGESTIONS list and the RETRO DUE hold point at real repeats a convention or task can clear.
 - **Touches:** `grade-trends.ps1`, `test-kit.ps1` (cases near the existing grade-trends cases - find them with `Select-String -Path .\test-kit.ps1 -Pattern '^\s*Test-Case .*(grade-trends|RECURRING)'`), `CHANGELOG.md` (one line under the open release section).
 - **Do:**

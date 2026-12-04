@@ -159,12 +159,26 @@ foreach ($c in $cards) {
     if (-not $sm.Success) { continue }
     $tag = $sm.Groups[1].Value.ToLower(); $body = $sm.Groups[2].Value.Trim()
     if ($body -match '^(none|nothing)\b') { continue }
+    # T46.30: key on the suggestion's OWN first sentence (or its first 160 characters), normalised:
+    # lower-case, markdown/backticks stripped, file:line citations and bare numbers collapsed. A theme
+    # counts only when its keyword is in THAT text, and a body is filed under the ONE theme whose keyword
+    # hits earliest (ties: the theme order above), so no sentence is listed under two themes.
+    $first = $body
+    $dot = [regex]::Match($first, '[.!?](\s|$)')
+    if ($dot.Success) { $first = $first.Substring(0, $dot.Index + 1) }
+    if ($first.Length -gt 160) { $first = $first.Substring(0, 160) }
+    $norm = $first.ToLower() -replace '[`*_]', ''
+    $norm = $norm -replace '[\w./\\-]+:\d+(-\d+)?', '<loc>'
+    $norm = $norm -replace '\b\d+\b', '#'
+    $bestK = $null; $bestAt = [int]::MaxValue
     foreach ($k in $themes.Keys) {
-      if ($body -match $themes[$k]) {
-        $key = "[$tag] $k"
-        if (-not $sugHits.ContainsKey($key)) { $sugHits[$key] = [pscustomobject]@{ Ids = (New-Object System.Collections.Generic.List[string]); Example = $body } }
-        if (-not $sugHits[$key].Ids.Contains($id)) { $sugHits[$key].Ids.Add($id) }
-      }
+      $tm = [regex]::Match($norm, $themes[$k], 'IgnoreCase')
+      if ($tm.Success -and $tm.Index -lt $bestAt) { $bestAt = $tm.Index; $bestK = $k }
+    }
+    if ($bestK) {
+      $key = "[$tag] $bestK"
+      if (-not $sugHits.ContainsKey($key)) { $sugHits[$key] = [pscustomobject]@{ Ids = (New-Object System.Collections.Generic.List[string]); Example = $body } }
+      if (-not $sugHits[$key].Ids.Contains($id)) { $sugHits[$key].Ids.Add($id) }
     }
   }
 }
