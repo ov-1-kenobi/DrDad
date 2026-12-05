@@ -414,12 +414,14 @@ screenshots, and no human ever judged the motion (the record, with its numbers, 
     yourself first (the committed heading then no longer carries the tag). A task that `HEAD` does not hold
     has nothing to compare and is not refused.
   - **What `dad doc-stats` says about the gate.** `-HumanGates` lists an open `[feel]` task and counts it
-    against the WIP limit, as above. `dad doc-stats -Findings` adds three `[feel]` lines besides the
+    against the WIP limit, as above. `dad doc-stats -Findings` adds four `[feel]` lines besides the
     contract one (each a WARN, none changes an exit code): a closed `[feel]` task with no recorded review -
     no commit whose subject begins `<id>: ` holds a `Feel-reviewed:` line - naming the ids and the sign-off
     line to type; the exemptions of `grades/feel-exempt.txt`, on a line of their own, with their reasons and
     the reminder that the file is the owner's; and a tag removed in an earlier commit - a heading that
-    carried `[feel]` in an earlier commit of the task map and does not now. An exempt task is not reported
+    carried `[feel]` in an earlier commit of the task map and does not now; and a sign-off whose
+    `Feel-host:` line (written beside `Feel-reviewed:` at close) records a hidden or non-interactive window,
+    named once per task for the owner to confirm. An exempt task is not reported
     as unreviewed.
   - **How a `[feel]` unit is tagged** (since 0.64.1). taskmap-agent, which `/taskmap` runs, tags a task
     `[feel]` when its acceptance is experiential - motion, animation, "looks like", depth, mood - in any
