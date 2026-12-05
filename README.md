@@ -270,7 +270,7 @@ moves, not whether the motion is the right kind. A task whose heading carries `[
 owner's sign-off, typed at a console - `dad close-unit ... -FeelReviewed -FeelNote "<what I saw>"`, refused
 with exit 3 from an agent's shell - or on an exemption with a reason in `grades/feel-exempt.txt`. Taking
 the tag out of a heading does not open the gate: only the owner removes the tag, and a task close whose
-heading lost the `[feel]` that `HEAD` carries is refused (exit 1, also with `-SkipVerify`).
+heading lost the `[feel]` that `HEAD` carries is refused (exit 1, also with `-SkipVerify` and `-FeelReviewed`).
 `dad doc-stats -HumanGates` lists an open `[feel]` task as a human gate and counts it against the WIP limit
 (an exempt one is listed apart, with its reason), and `dad doc-stats -Findings` reports a `[feel]` line for
 a closed task with no recorded review, for the exemptions, and for a tag removed in an earlier commit.
