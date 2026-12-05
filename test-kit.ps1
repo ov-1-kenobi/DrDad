@@ -9866,6 +9866,72 @@ Test-Case "close-unit Get-TestCount: last match wins; echo fixtures, decoy, and 
   Assert ($n -eq -1) "output with no count -> $n, expected -1"
 }
 
+# T46.39: Node's built-in test runner (node --test) prints '# tests N' (TAP) or '<info sign> tests N' (default
+# reporter). Fixtures below hold no non-ASCII literal: the info sign and its cp1252 mojibake are built with [char].
+function Get-T4639Fn {
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "verify-lib.ps1"), [ref]$null, [ref]$null)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-TestCount' }, $true)
+  Assert ($null -ne $fn) "Get-TestCount is not defined in verify-lib.ps1"
+  return $fn.Extent.Text
+}
+function New-T4639Tap([string]$total, [string]$pass) {
+  return ("TAP version 13`r`nok 1 - first`r`nok 2 - second`r`n1..14`r`n# tests $total`r`n# suites 0`r`n# pass $pass`r`n" +
+          "# fail 0`r`n# cancelled 0`r`n# skipped 0`r`n# todo 0`r`n# duration_ms 52.1`r`n")
+}
+
+Test-Case "T46.39 (a): Get-TestCount reads the Node TAP summary '# tests 14'" {
+  . ([scriptblock]::Create((Get-T4639Fn)))
+  $n = Get-TestCount (New-T4639Tap '14' '14')
+  Assert ($n -eq 14) "Node TAP summary '# tests 14' -> $n, expected 14"
+}
+
+Test-Case "T46.39 (b): '# tests 0' reads 0, not unknown" {
+  . ([scriptblock]::Create((Get-T4639Fn)))
+  $n = Get-TestCount (New-T4639Tap '0' '0')
+  Assert ($n -eq 0) "Node TAP summary '# tests 0' -> $n, expected 0 (the zero-tests gate must refuse it, not treat it as unknown)"
+}
+
+Test-Case "T46.39 (c): the default-reporter line and its mojibake form read N" {
+  . ([scriptblock]::Create((Get-T4639Fn)))
+  $info = [string][char]0x2139
+  $moji = ([string][char]0x00E2) + [char]0x201E + [char]0x00B9
+  foreach ($sign in @($info, $moji)) {
+    $label = (($sign.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ')
+    $out = "$sign tests 7`r`n$sign suites 0`r`n$sign pass 7`r`n$sign fail 0`r`n$sign cancelled 0`r`n$sign skipped 0`r`n$sign todo 0`r`n$sign duration_ms 31.4`r`n"
+    $n = Get-TestCount $out
+    Assert ($n -eq 7) "default-reporter summary with sign $label -> $n, expected 7"
+  }
+}
+
+Test-Case "T46.39 (d): a test NAME holding 'tests 99' earlier in the output does not win" {
+  . ([scriptblock]::Create((Get-T4639Fn)))
+  $out = "TAP version 13`r`n# Subtest: counts tests 99`r`n    ok 1 - inner`r`nok 2 - counts tests 99`r`n# tests 99`r`n" +
+         "ok 3 - third`r`n1..14`r`n# tests 14`r`n# suites 0`r`n# pass 14`r`n# fail 0`r`n# duration_ms 52.1`r`n"
+  $n = Get-TestCount $out
+  Assert ($n -eq 14) "earlier 'tests 99' name lines and a '# tests 99' decoy before the real '# tests 14' -> $n, expected 14"
+}
+
+Test-Case "T46.39 (e): a test NAME alone is not a count" {
+  . ([scriptblock]::Create((Get-T4639Fn)))
+  $n = Get-TestCount "TAP version 13`r`n# Subtest: counts tests 99`r`nok 1 - counts tests 99`r`n"
+  Assert ($n -eq -1) "output holding only test NAMES with 'tests 99' -> $n, expected -1"
+}
+
+Test-Case "T46.39 (f): a trailing-text 'tests N junk' line after the real count does not win (the line-end anchor)" {
+  . ([scriptblock]::Create((Get-T4639Fn)))
+  $out = (New-T4639Tap '14' '14') + "# tests 99 junk`r`ntests 5 slow`r`n"
+  $n = Get-TestCount $out
+  Assert ($n -eq 14) "real '# tests 14' followed by '# tests 99 junk' and 'tests 5 slow' -> $n, expected 14 (a line must END after the number)"
+}
+
+Test-Case "T46.39 (g): the cp437 decoding of the default-reporter info sign (U+0393 U+00E4 U+2563) reads N" {
+  . ([scriptblock]::Create((Get-T4639Fn)))
+  $sign = ([string][char]0x0393) + [char]0x00E4 + [char]0x2563
+  $out = "$sign tests 7`r`n$sign suites 0`r`n$sign pass 7`r`n$sign fail 0`r`n$sign duration_ms 31.4`r`n"
+  $n = Get-TestCount $out
+  Assert ($n -eq 7) "cp437-decoded info sign U+0393 U+00E4 U+2563 + space + 'tests 7' -> $n, expected 7"
+}
+
 Test-Case "upgrade-project migrates docs\COMMANDS.md -> RECIPES.md preserving entries" {
   $sb = New-Sandbox
   try {

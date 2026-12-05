@@ -4,6 +4,9 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Fixed - `Get-TestCount` reads Node's test-runner summary, so a green Node project closes (T46.39)
+`verify-lib.ps1` `Get-TestCount` gains a first pattern for the summary line of `node --test`: `# tests 14` (TAP) or `<info sign> tests 14` (default reporter, also its cp1252 mojibake form), anchored to a whole line so a test NAME holding `tests 99` never matches; the last match still wins and `# tests 0` reads 0, so the zero-tests gate still refuses it. Before, close-unit refused a green story-level close with "Could not find any evidence tests ran" and `dad proto-check` stayed YELLOW "no test count" (the owner's T67.3 run, 2026-12-05). `close-unit` and `proto-check` load the one function, so neither script changed. Cases `T46.39 (a)` to `(g)` in `test-kit.ps1`, each shown failing against a seeded defect.
+
 ### Changed - the evidence names the task being closed `not committed yet (this close)` (T46.38)
 In `grades/<story>_EVIDENCE.md` `## Task commits`, the task this close is closing (no commit exists yet when the evidence is written) now reads `<id>: not committed yet (this close)`; any other task without a commit keeps `<id>: no commit found`. Amends T46.31. Cases `T46.38 (a)` and `(b)` in `test-kit.ps1`; the `T46.31` case's no-commit task moved from the closing task to a hand-ticked one.
 

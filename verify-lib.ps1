@@ -50,8 +50,12 @@ function Invoke-Verify([string]$cmd) {
 # Each pattern takes its LAST match: runners print their totals at the END, so earlier "N passed" text (a
 # test NAME, a log line) must not win. 2026-10-01: a test named "...; 0 passed refuses" printed on a PASS
 # line made first-match read 0 and refuse a green 243-test run (T21.3).
+# Node's test runner (node --test) prints '# tests 14' (TAP) or '<info sign> tests 14' (default reporter, which
+# can arrive as the cp1252 mojibake of the sign); the first pattern reads that whole line and nothing else, and
+# '# tests 0' reads 0 so the zero-tests gate still refuses it (T46.39, found in the T67.3 run of 2026-12-05).
 function Get-TestCount([string]$out) {
-  foreach ($rx in @('(?im)^\s*Total:\s*(\d+)', '(?i)Total tests:\s*(\d+)', '(?i)Tests run:\s*(\d+)',
+  foreach ($rx in @('(?im)^[^A-Za-z0-9\r\n]{0,8}tests[ \t]+(\d+)[ \t]*\r?$',
+                    '(?im)^\s*Total:\s*(\d+)', '(?i)Total tests:\s*(\d+)', '(?i)Tests run:\s*(\d+)',
                     '(?i)(\d+)\s+passed', '(?i)Passed:\s*(\d+)', '(?i)(\d+)\s+test\(s\)')) {
     $ms = [regex]::Matches($out, $rx)
     if ($ms.Count -gt 0) { return [int]$ms[$ms.Count - 1].Groups[1].Value }
