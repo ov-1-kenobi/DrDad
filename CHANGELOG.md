@@ -4,6 +4,9 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Changed - the evidence names the task being closed `not committed yet (this close)` (T46.38)
+In `grades/<story>_EVIDENCE.md` `## Task commits`, the task this close is closing (no commit exists yet when the evidence is written) now reads `<id>: not committed yet (this close)`; any other task without a commit keeps `<id>: no commit found`. Amends T46.31. Cases `T46.38 (a)` and `(b)` in `test-kit.ps1`; the `T46.31` case's no-commit task moved from the closing task to a hand-ticked one.
+
 ### Changed - /design step 4a: in a TEDD project `## Experience vision` is the Goal (T46.37)
 `global/commands/design.md` step 4a gains one sentence, "In a TEDD project, `## Experience vision` is the Goal.", the convention `doc-stats` already follows for `Serves:` quotes; the finding texts are unchanged. Case `T46.37` in `test-kit.ps1`. The owner re-runs `install.cmd` to copy it to `%USERPROFILE%\.claude\commands\`.
 

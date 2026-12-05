@@ -14912,11 +14912,22 @@ Test-Case "0.61.0 #5: a roll-up writes machine-made close evidence; the grade ca
   Assert ($ga -match 'THE CLOSE EVIDENCE COMES FIRST' -and $ga -match 'grade cap: B') "grade-agent is not told to read and quote the close evidence"
 }
 
+# T46.38: a story-S1 task ticked by hand in the fixture (committed under a subject that is not "T1.3: ..."), so
+# it has NO commit of its own and is not the task being closed: the evidence must still say "no commit found".
+function Add-PfHandTickedTask([string]$p) {
+  $tk = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+  $tk = $tk.TrimEnd() + "`n`n### [x] T1.3 - unit 1.3, ticked by hand   (Story S1)`n- **Goal:** x`n"
+  [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tk, (New-Object System.Text.UTF8Encoding($false)))
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try { git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q --no-verify -m "fixture: tick the third unit by hand" 2>&1 | Out-Null }
+  finally { $ErrorActionPreference = $prev }
+}
 Test-Case "T46.31: the roll-up evidence file lists each task commit with its git show --stat, says 'no commit found' for a task without one, and keeps its Evidence line" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox
   try {
     $p = New-PfFixture $sb
+    Add-PfHandTickedTask $p   # T46.38: the no-commit task is T1.3, not the task being closed (T1.2)
     $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
     # Give the T1.1 commit a non-ASCII subject (built at runtime; this file stays ASCII) so the sanitising is reachable.
     $subjFile = Join-Path $sb "subj.txt"; $subjText = "T1.1: caf" + [char]0x00E9
@@ -14936,11 +14947,39 @@ Test-Case "T46.31: the roll-up evidence file lists each task commit with its git
     $c = @($sec | Where-Object { $_ -match '^[0-9a-f]{7} T1\.1: caf\?+$' })
     Assert ($c.Count -eq 1) "T1.1 commit line missing:`n$($sec -join "`n")"
     Assert (($sec -join "`n") -match '(?m)^ {4,}\S.*\|\s+\d+') "no indented git show --stat file line under the commit:`n$($sec -join "`n")"
-    Assert (($sec -join "`n") -match '(?m)^T1\.2: no commit found$') "a task with no commit yet is not reported as 'no commit found':`n$($sec -join "`n")"
+    Assert (($sec -join "`n") -match '(?m)^T1\.3: no commit found$') "a task with no commit yet is not reported as 'no commit found':`n$($sec -join "`n")"
     Assert (@($sec | Where-Object { $_ -match '^[0-9a-f]{7} T1\.1: caf\?+$' }).Count -eq 1) "the sanitised T1.1 subject line is missing:`n$($sec -join "`n")"
   } finally { Remove-Sandbox $sb }
   $ga = [System.IO.File]::ReadAllText((Join-Path $kit "global\agents\grade-agent.md"))
   Assert ($ga -match '## Task commits') "grade-agent is not told about the Task commits section"
+}
+
+Test-Case "T46.38 (a): the task whose close rolls the story up reads 'not committed yet (this close)' in the evidence" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "roll-up:`n$($x.Out)"
+    $ev = [System.IO.File]::ReadAllText("$p\grades\S1_EVIDENCE.md")
+    Assert ($ev -match '(?m)^T1\.2: not committed yet \(this close\)$') "the closing task T1.2 is not 'not committed yet (this close)':`n$ev"
+    Assert ($ev -notmatch '(?m)^T1\.2: no commit found') "the closing task T1.2 still reads 'no commit found':`n$ev"
+    Assert ($ev -match '(?m)^[0-9a-f]{7} T1\.1: ') "the commit line of the earlier task T1.1 was lost:`n$ev"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.38 (b): another task of the story with no commit still reads 'no commit found'" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    Add-PfHandTickedTask $p
+    $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "roll-up:`n$($x.Out)"
+    $ev = [System.IO.File]::ReadAllText("$p\grades\S1_EVIDENCE.md")
+    Assert ($ev -match '(?m)^T1\.3: no commit found$') "the hand-ticked task T1.3 (no commit, not being closed) does not read 'no commit found':`n$ev"
+    Assert ($ev -notmatch '(?m)^T1\.3: not committed yet') "T1.3 reads 'not committed yet' although it is not the task being closed:`n$ev"
+    Assert ($ev -match '(?m)^T1\.2: not committed yet \(this close\)$') "the closing task T1.2 lost its 'not committed yet (this close)' line:`n$ev"
+  } finally { Remove-Sandbox $sb }
 }
 
 # T46.32: CLAUDE.md's optional `Story test:` line is what a story roll-up and a story-level close run instead

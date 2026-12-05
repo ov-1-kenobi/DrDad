@@ -338,7 +338,11 @@ function Write-StoryEvidence([string]$storyId, [string]$testLine) {
     } finally { $ErrorActionPreference = $prevEap }
     foreach ($tid in @($ids | Select-Object -Skip 1)) {
       $hit = @($subjects | Where-Object { $_ -match '^(\S+) (.*)$' -and ($Matches[2] -ceq $tid -or $Matches[2].StartsWith("$($tid):")) })
-      if ($hit.Count -eq 0) { $tc += "$($tid): no commit found"; continue }
+      if ($hit.Count -eq 0) {
+        # T46.38: the task being closed has no commit YET - this evidence is written before its own commit.
+        if ($tid -ceq $Id) { $tc += "$($tid): not committed yet (this close)" } else { $tc += "$($tid): no commit found" }
+        continue
+      }
       foreach ($h in $hit) {
         $sha = ($h -split ' ', 2)[0]
         $tc += ([regex]::Replace($h, '[^\x20-\x7E]', '?'))
