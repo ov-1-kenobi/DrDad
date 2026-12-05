@@ -1116,3 +1116,6 @@
 {"v":1,"ts":"2026-12-04T23:43:58.046Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T1.4 not closed: -FeelReviewed IS FOR A [feel] TASK - \u0027T1.4\u0027 is not tagged [feel].","session":""}
 {"v":1,"ts":"2026-12-05T06:20:33.224Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 871, stories 68, tasks 267)","session":""}
 {"v":1,"ts":"2026-12-05T06:20:34.566Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T67.3","session":""}
+{"v":1,"ts":"2026-12-05T06:37:19.723Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T63.8 not closed: feel gate - a [feel] task closes only on the owner\u0027s console sign-off (-FeelReviewed -FeelNote)","session":""}
+{"v":1,"ts":"2026-12-05T06:44:48.259Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 882, stories 68, tasks 267)","session":""}
+{"v":1,"ts":"2026-12-05T06:44:49.378Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T46.36","session":""}

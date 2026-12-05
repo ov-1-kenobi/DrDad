@@ -30,8 +30,8 @@ $OutDir = (Resolve-Path $OutDir).Path
 $name = "DrDad-v$version"
 
 # --- refuse to package a tree with credentials in it ---
-& (Join-Path $kit "scan-secrets.ps1") -Path $kit -Quiet
-if ($LASTEXITCODE -ne 0) { Write-Host "package-kit: ABORTED - scan-secrets found something. Fix it first." -ForegroundColor Red; exit 1 }
+& (Join-Path $kit "scan-secrets.ps1") -Path $kit -Quiet -Strict
+if ($LASTEXITCODE -ne 0) { Write-Host "package-kit: ABORTED - scan-secrets found something or could not read a file (see above). Fix it first." -ForegroundColor Red; exit 1 }
 
 # _tmp is the kit's own gitignored scratch folder. The package is copied from the live folder, not from git,
 # so without this entry whatever sat in _tmp - notes, logs, a pasted report - shipped inside the release zip

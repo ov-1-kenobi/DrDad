@@ -978,7 +978,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T46.34 - change-lib / change-apply follow the amended C7: a Test-Case for each line change c7-owner-answers pinned (fence closing, unclosed fence, the design-side fence, ADDED into an empty section)   (Story S46)
 - archived: docs/archive/TASKS-S46.md (commit bf025de)
 
-### [ ] T46.36 - scan-secrets `-Strict`: an unreadable file FAILS the scan for package-kit (the deploy path); the pre-commit hook keeps the WARN   (Story S46)
+### [x] T46.36 - scan-secrets `-Strict`: an unreadable file FAILS the scan for package-kit (the deploy path); the pre-commit hook keeps the WARN   (Story S46)
 - **Goal:** a kit package or deployment is never built from a tree whose locked or access-denied file was not scanned; a commit is not blocked by one (the hook keeps T46.20's WARN and its exit code).
 - **Touches:** `scan-secrets.ps1` (the param block near line 27; the header's Usage / Exit codes comment, lines 7-12; the unreadable WARN near line 160 and the exit near lines 162-165), `scan-secrets.cmd` (one usage REM line), `package-kit.ps1` (the scan call at line 33 and its ABORTED message at line 34), `test-kit.ps1` (new cases directly after `T46.20 (1): the scan-secrets delete seam does nothing without DAD_TEST_SANDBOX=1 ...`, near line 3453), `CHANGELOG.md` (one line under `## 0.64.1 - in progress`, or the release then open). NOT touched: `install-hooks.ps1` (its hook line, near line 121, stays `-Staged -Quiet`), `publish-run.ps1` (it scans a transcript before a publish, not a package or a deployment).
 - **Do:**

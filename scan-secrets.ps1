@@ -8,8 +8,9 @@
 #   scan-secrets.ps1                      scan the current folder (tracked-ish files, skips bin/obj/.git)
 #   scan-secrets.ps1 -Path C:\src\App     scan a folder
 #   scan-secrets.ps1 -Staged              scan only git-staged files (what the pre-commit hook uses)
+#   scan-secrets.ps1 -Strict              an unreadable file is a FAILURE (package-kit / deployment); the hook does not pass it
 #
-# Exit codes: 0 = clean, 1 = findings, 2 = usage/error.
+# Exit codes: 0 = clean, 1 = findings (or, with -Strict, a file that could not be read), 2 = usage/error.
 # NEVER prints the matched value - only file:line, the pattern name, and a short SHA-256 fingerprint,
 # so a finding can be discussed and tracked without copying the secret anywhere.
 #
@@ -28,6 +29,7 @@ param(
   [string]$Path = ".",
   [switch]$Staged,
   [switch]$Quiet,
+  [switch]$Strict,
   [switch]$PatternsOnly
 )
 $ErrorActionPreference = "Stop"
@@ -157,9 +159,14 @@ if (-not $Staged) {
 }
 
 foreach ($v in $vanished) { Write-Host "scan-secrets: NOTE - $v vanished before it was read; skipped." -ForegroundColor DarkYellow }
-foreach ($u in $unreadable) { Write-Host "scan-secrets: WARN - $u could NOT be read (locked or access denied); NOT scanned." -ForegroundColor Yellow }
+foreach ($u in $unreadable) {
+  # -Strict (package-kit, the deployment path): a file that was not scanned is a FAILURE, never a warning.
+  if ($Strict) { Write-Host "scan-secrets: FAIL - $u could NOT be read (locked or access denied); NOT scanned (-Strict)." -ForegroundColor Red }
+  else { Write-Host "scan-secrets: WARN - $u could NOT be read (locked or access denied); NOT scanned." -ForegroundColor Yellow }
+}
 
 if ($findings.Count -eq 0) {
+  if ($Strict -and $unreadable.Count -gt 0) { exit 1 }
   if (-not $Quiet) { Write-Host "scan-secrets: clean ($($files.Count) file(s) scanned)" -ForegroundColor Green }
   exit 0
 }

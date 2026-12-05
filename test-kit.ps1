@@ -3468,6 +3468,108 @@ Test-Case "T46.20 (1): the scan-secrets delete seam does nothing without DAD_TES
   } finally { Remove-Item Env:\DAD_SCAN_TEST_DELETE_AFTER_LIST, Env:\DAD_TEST_SANDBOX -ErrorAction SilentlyContinue; Remove-Sandbox $sb; Remove-Sandbox $other }
 }
 
+# T46.36: -Strict makes an unreadable file a FAILURE for package-kit (the deploy path); the pre-commit hook keeps the WARN.
+Test-Case "T46.36 (a): scan-secrets -Strict fails on a locked file" {
+  $sb = New-Sandbox
+  $lock = $null
+  try {
+    Set-Content "$sb\clean.md" 'nothing here' -Encoding UTF8
+    Set-Content "$sb\held.log" 'being written' -Encoding UTF8
+    $lock = [System.IO.File]::Open("$sb\held.log", [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb -Quiet -Strict 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($code -eq 1) "-Strict did not fail on a locked file (exit $code):`n$out"
+    Assert ($out -match 'FAIL - .*held\.log.* could NOT be read') "the unreadable file was not named in a FAIL:`n$out"
+    Assert ($out -notmatch 'clean \(') "-Strict printed the clean line with an unscanned file:`n$out"
+  } finally { if ($lock) { $lock.Dispose() }; Remove-Sandbox $sb }
+}
+
+Test-Case "T46.36 (b): without -Strict a locked file is still a WARN and the exit is unchanged" {
+  $sb = New-Sandbox
+  $lock = $null
+  try {
+    Set-Content "$sb\clean.md" 'nothing here' -Encoding UTF8
+    Set-Content "$sb\held.log" 'being written' -Encoding UTF8
+    $lock = [System.IO.File]::Open("$sb\held.log", [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb -Quiet 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($code -eq 0) "a locked file without -Strict changed the exit (exit $code):`n$out"
+    Assert ($out -match 'WARN - .*held\.log.* could NOT be read') "the unreadable file was not named in a WARN:`n$out"
+    Assert ($out -notmatch 'FAIL - ') "a FAIL line appeared without -Strict:`n$out"
+  } finally { if ($lock) { $lock.Dispose() }; Remove-Sandbox $sb }
+}
+
+Test-Case "T46.36 (c): package-kit passes -Strict to scan-secrets and the pre-commit hook does not" {
+  $pk = @(Get-Content (Join-Path $kit "package-kit.ps1") | Where-Object { $_ -match 'scan-secrets\.ps1' -and $_ -match '-Strict' })
+  Assert ($pk.Count -ge 1) "package-kit.ps1 holds no line calling scan-secrets.ps1 with -Strict"
+  $hook = @(Get-Content (Join-Path $kit "install-hooks.ps1") | Where-Object { $_ -match 'scan-secrets\.ps1" -Staged' })
+  Assert ($hook.Count -ge 1) "install-hooks.ps1 holds no hook line calling scan-secrets.ps1 -Staged"
+  foreach ($h in $hook) { Assert ($h -notmatch '-Strict') "the pre-commit hook line passes -Strict: $h" }
+}
+
+Test-Case "T46.36 (d): a -Staged scan of a locked staged file - WARN without -Strict, FAIL with it" {
+  $sb = New-Sandbox
+  $lock = $null
+  $ss = Join-Path $kit "scan-secrets.ps1"
+  Push-Location $sb
+  try {
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & git init -q . 2>&1 | Out-Null
+    Set-Content "$sb\clean.md" 'nothing here' -Encoding UTF8
+    Set-Content "$sb\held.log" 'being written' -Encoding UTF8
+    & git -c user.name=t -c user.email=t@example.invalid add clean.md held.log 2>&1 | Out-Null
+    $lock = [System.IO.File]::Open("$sb\held.log", [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Staged -Quiet 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    Assert ($code -eq 0) "-Staged without -Strict changed the exit on a locked file (exit $code):`n$out"
+    Assert ($out -match 'WARN - .*held\.log.* could NOT be read') "the locked staged file was not named in a WARN:`n$out"
+    $out2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Staged -Quiet -Strict 2>&1 | Out-String)
+    $code2 = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($code2 -eq 1) "-Staged -Strict did not fail on a locked file (exit $code2):`n$out2"
+    Assert ($out2 -match 'FAIL - .*held\.log.* could NOT be read') "the locked staged file was not named in a FAIL:`n$out2"
+    Assert ($out2 -notmatch 'clean \(') "-Strict printed the clean line with an unscanned file:`n$out2"
+  } finally { Pop-Location; if ($lock) { $lock.Dispose() }; Remove-Sandbox $sb }
+}
+
+Test-Case "T46.36 (e): -Strict with a finding AND a locked file exits 1 and prints both the finding and the unreadable FAIL" {
+  $sb = New-Sandbox
+  $lock = $null
+  try {
+    Set-Content "$sb\leak.txt" ("gh" + "p_" + ('e' * 36)) -Encoding UTF8
+    Set-Content "$sb\held.log" 'being written' -Encoding UTF8
+    $lock = [System.IO.File]::Open("$sb\held.log", [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb -Quiet -Strict 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($code -eq 1) "-Strict with a finding and a locked file did not exit 1 (exit $code):`n$out"
+    Assert ($out -match 'POSSIBLE CREDENTIALS FOUND') "the finding block was not printed:`n$out"
+    Assert ($out -match 'leak\.txt:1') "the finding did not name the file and line:`n$out"
+    Assert ($out -match 'FAIL - .*held\.log.* could NOT be read') "the unreadable file was not named in a FAIL beside the finding:`n$out"
+  } finally { if ($lock) { $lock.Dispose() }; Remove-Sandbox $sb }
+}
+
+Test-Case "T46.36 (f): -Strict with a file that vanished after the listing stays exit 0 with the NOTE and no FAIL" {
+  $sb = New-Sandbox
+  try {
+    Set-Content "$sb\clean.md" 'nothing here' -Encoding UTF8
+    Set-Content "$sb\probe.txt" 'gone soon' -Encoding UTF8
+    $env:DAD_SCAN_TEST_DELETE_AFTER_LIST = "$sb\probe.txt"; $env:DAD_TEST_SANDBOX = '1'
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $sb -Quiet -Strict 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Assert ($code -eq 0) "-Strict failed on a vanished file (exit $code):`n$out"
+    Assert ($out -match 'probe\.txt vanished before it was read') "the vanished file was not noted under -Strict:`n$out"
+    Assert ($out -notmatch 'FAIL - ') "a FAIL line appeared for a vanished file under -Strict:`n$out"
+  } finally { Remove-Item Env:\DAD_SCAN_TEST_DELETE_AFTER_LIST, Env:\DAD_TEST_SANDBOX -ErrorAction SilentlyContinue; Remove-Sandbox $sb }
+}
+
 Test-Case "T46.20 (1): scan-secrets reads a file another process holds open for WRITING (shared read) and reports the secret in it" {
   $sb = New-Sandbox
   $w = $null

@@ -36,10 +36,10 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">67/68</span> done <span class="bar done"><span style="width:98%"></span></span> 67/68</li>
-<li>Tasks: <span id="tasks">258/267</span> done <span class="bar done"><span style="width:96%"></span></span> 258/267</li>
+<li>Tasks: <span id="tasks">259/267</span> done <span class="bar done"><span style="width:97%"></span></span> 259/267</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T46.36 (Story S46)</p></section>
+<p id="next-unit">T46.37 (Story S46)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S67</strong> 0.64.x - the docs and the owner's verification for the feel routing, the remaining feel-gate work and the dashboard   (R53, R55, R56, R59) <span class="bar in-progress"><span style="width:25%"></span></span> 1/4</li>
@@ -119,7 +119,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T46.37 needs T46.36</li>
 <li><span class="badge blocked">BLOCKED</span> T46.38 needs T46.37</li>
 <li><span class="badge blocked">BLOCKED</span> T63.9 needs T63.8</li>
 <li><span class="badge blocked">BLOCKED</span> T67.2 needs T67.1</li>
@@ -128,7 +127,9 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T67.3</strong> [human] [feel] the owner's verification run in a scratch project: an animated background through `/proto` and through `/build` shows the Motion choice, a feel gate held at the console and a contact sheet   (Story S67)   [WAITS-FOR-HUMAN] <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T46.36</strong> scan-secrets `-Strict`: an unreadable file FAILS the scan for package-kit (the deploy path); the pre-commit hook keeps the WARN <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T67.3</strong> [human] [feel] the owner's verification run in a scratch project: an animated background through `/proto` and through `/build` shows the Motion choice, a feel gate held at the console and a contact sheet   (Story S67)   [WAITS-FOR-HUMAN] <span class="muted">1621904 2026-12-05</span></li>
+<li><span class="badge done">DONE</span> <strong>T67.3</strong> [human] [feel] the owner's verification run in a scratch project: an animated background through `/proto` and through `/build` shows the Motion choice, a feel gate held at the console and a contact sheet   (Story S67)   [WAITS-FOR-HUMAN] <span class="muted">01f2506 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T50.2</strong> S50's WIP-limit insertion stays correct beside T68.1's discard notice: the added line is never reported as discarded, a WIP line in a kit-owned section is named and replaced openly, a second run is quiet <span class="muted">aa487e9 2026-12-04</span></li>
 <li><span class="badge done">DONE</span> <strong>S68</strong> upgrade-project says what it discards - a refreshed kit-owned CLAUDE.md section that held project-local lines names them, and keeps a copy   (R15) <span class="muted">dc87f34 2026-12-04</span></li>
 <li><span class="badge done">DONE</span> <strong>T68.2</strong> README / GUIDE say kit sections are rewritten on upgrade and project rules go under a heading of their own; the CHANGELOG paragraph for S68 <span class="muted">5c53250 2026-12-04</span></li>
@@ -136,17 +137,14 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">dbc5c80 2026-12-04</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.16</strong> work through the [dev] and [mechanical] suggestions still open on the S38-S45 grade cards <span class="muted">21253bd 2026-12-04</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.20</strong> three small defects seen while building S47: a locked file under `_tmp\` fails the secret scan, the ratchet's older scan excludes by the whole path, and close-unit stops on a locked source file <span class="muted">a98e7ff 2026-12-04</span></li>
-<li><span class="badge done">DONE</span> <strong>T46.34</strong> change-lib / change-apply follow the amended C7: a Test-Case for each line change c7-owner-answers pinned (fence closing, unclosed fence, the design-side fence, ADDED into an empty section) <span class="muted">bf025de 2026-12-04</span></li>
-<li><span class="badge done">DONE</span> <strong>T46.24</strong> doc-stats: the &quot;ticked by a doc-only commit&quot; check matches the task's own heading, not any line with `[x]` and the id <span class="muted">8c296fd 2026-12-04</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[design] DESIGN.md has grown to 253 KB (32 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[taskmap] story S46 is DONE but 4 of its task(s) are still [ ]: T46.36, T46.37, T46.38, T46.39</li>
+<li>[taskmap] story S46 is DONE but 3 of its task(s) are still [ ]: T46.37, T46.38, T46.39</li>
 <li>[taskmap] story S63 is DONE but 2 of its task(s) are still [ ]: T63.8, T63.9</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
-<li>[feel] 1 closed [feel] task(s) have NO recorded feel review (T67.3) - no commit 'T67.3: ...' carries a 'Feel-reviewed:' paragraph. A person looks and signs off with: dad close-unit -Id T67.3 -Title &quot;&lt;short title&gt;&quot; -FeelReviewed -FeelNote &quot;&lt;what I saw&gt;&quot; (WARN).</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
