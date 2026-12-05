@@ -4,6 +4,9 @@ All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>)
 
 ## 0.64.1 - in progress
 
+### Changed - /design step 4a: in a TEDD project `## Experience vision` is the Goal (T46.37)
+`global/commands/design.md` step 4a gains one sentence, "In a TEDD project, `## Experience vision` is the Goal.", the convention `doc-stats` already follows for `Serves:` quotes; the finding texts are unchanged. Case `T46.37` in `test-kit.ps1`. The owner re-runs `install.cmd` to copy it to `%USERPROFILE%\.claude\commands\`.
+
 ### Changed - `scan-secrets -Strict`: package-kit refuses a tree with an unreadable file (T46.36)
 `scan-secrets.ps1` gains `-Strict`: a locked or access-denied file prints `FAIL - <file> could NOT be read ... (-Strict)` (also under `-Quiet`), the exit is 1 and no `clean (...)` line is printed; without it the WARN and the exit codes are unchanged. `package-kit.ps1` passes it (the deploy to `D:\Tools` is `package-kit.ps1 -Folder`), the pre-commit hook does not. Never package during a suite run: a file held under `_tmp\` now stops the package, naming it. Cases `T46.36 (a)` to `(f)` in `test-kit.ps1`, including the `-Staged` path, a finding beside a locked file (exit 1, both printed) and a vanished file under `-Strict` (exit 0, NOTE only).
 

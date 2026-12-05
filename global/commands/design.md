@@ -117,9 +117,10 @@ vision model transcribes it to text - and use that as design input.)
 4. **Group into epics** under `## Epics` - lightweight, coarse feature groups (`E1`, `E2`, ...). Keep it light:
    a small project may have one epic or none. These are what `/stories` expands into stories.
 4a. **Check EVERY new epic against `## Goal` - before writing it.** Read the Goal section and find the clause
-   the epic serves. Show me the epic and that clause, QUOTED exactly, and WAIT for my confirmation. Then write
-   the epic with `- Serves: "<the quoted clause>"`. If no clause of the Goal covers it, say so plainly and
-   give me the two choices - do NOT stretch a clause to fit, and do not add the epic on your own:
+   the epic serves. In a TEDD project, `## Experience vision` is the Goal. Show me the epic and that clause,
+   QUOTED exactly, and WAIT for my confirmation. Then write the epic with `- Serves: "<the quoted clause>"`.
+   If no clause of the Goal covers it, say so plainly and give me the two choices - do NOT stretch a clause
+   to fit, and do not add the epic on your own:
      1. I AMEND the Goal: you add a dated line under `## Goal`
         (`- Amended <YYYY-MM-DD> (human): <new clause> - <why>`) in my words, then the epic may cite it; or
      2. the epic goes under `## Deferred (outside the Goal - recorded, not built)` with one line of why.

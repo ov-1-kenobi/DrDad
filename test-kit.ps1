@@ -3570,6 +3570,17 @@ Test-Case "T46.36 (f): -Strict with a file that vanished after the listing stays
   } finally { Remove-Item Env:\DAD_SCAN_TEST_DELETE_AFTER_LIST, Env:\DAD_TEST_SANDBOX -ErrorAction SilentlyContinue; Remove-Sandbox $sb }
 }
 
+Test-Case "T46.37: /design step 4a says that in a TEDD project ## Experience vision is the Goal" {
+  $lines = @(Get-Content (Join-Path $kit "global\commands\design.md"))
+  $start = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^4a\.') { $start = $i; break } }
+  Assert ($start -ge 0) "design.md has no line starting '4a.'"
+  $end = $lines.Count
+  for ($j = $start + 1; $j -lt $lines.Count; $j++) { if ($lines[$j] -match '^\d+[a-z]?\.\s') { $end = $j; break } }
+  $step = ($lines[$start..($end - 1)]) -join "`n"
+  Assert ($step -match '(?i)in\s+a\s+TEDD\s+project,\s+`## Experience vision`\s+is\s+the\s+Goal') "step 4a does not say that in a TEDD project `## Experience vision` is the Goal:`n$step"
+}
+
 Test-Case "T46.20 (1): scan-secrets reads a file another process holds open for WRITING (shared read) and reports the secret in it" {
   $sb = New-Sandbox
   $w = $null
