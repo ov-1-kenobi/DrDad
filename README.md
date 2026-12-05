@@ -219,7 +219,7 @@ also writes `%USERPROFILE%\.copilot\hooks\dad.json`, so the same stop guard and 
 installs the global commands/agents and `settings.json` (paths auto-fixed), and puts `dad` on your PATH.
 `uninstall.cmd` reverses it; `-Full` also removes the `-cc` model variants and the `OLLAMA_*` user variables.
 With `-ClaudeDir <dir>` (a sandbox run) `-Full` skips both (printed `SKIP (sandbox)`) unless
-`-OllamaCommand ollama -EnvTarget User` is also passed.
+`-OllamaCommand ollama -EnvTarget User` is passed; each flag lifts its own skip (`-OllamaCommand` brings back the model removal, `-EnvTarget` the `OLLAMA_*` unsets).
 
 (Prefer not to clone? A zipped release installs the same way - extract it and run `install.cmd`. The release
 asset is named `DrDad-v<x>.zip`. The config files inside carry a dev-path placeholder
