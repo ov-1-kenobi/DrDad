@@ -41,6 +41,61 @@ function Get-FeelSignOffLine([string]$Id, [string]$Title, [string]$Note) {
   return ('dad close-unit -Id ' + $Id + ' -Title "' + $shownTitle + '" -FeelReviewed -FeelNote "' + $shownNote + '"')
 }
 
+# C9 "The trailer" (T63.8), the host probe: where was the sign-off typed? Four functions; NOTHING runs at load
+# (the P/Invoke type is compiled inside Get-FeelHostWindow, on its first call). The line is written from what the
+# process reads of ITSELF and never from an argument: Get-FeelHostLine has no parameter.
+
+# The state of this process's console window: 'visible' (GetConsoleWindow gives a handle and IsWindowVisible is
+# true for it), 'hidden' (a handle, not visible) or 'none' (no console window). Does not catch: Get-FeelHostLine
+# turns any error into 'unknown'.
+function Get-FeelHostWindow {
+  if (-not ('DrDadFeel.Win' -as [type])) {
+    Add-Type -Namespace DrDadFeel -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);'
+  }
+  $h = [DrDadFeel.Win]::GetConsoleWindow()
+  if ($h -eq [IntPtr]::Zero) { return 'none' }
+  if ([DrDadFeel.Win]::IsWindowVisible($h)) { return 'visible' }
+  return 'hidden'
+}
+
+# The name (no path, no extension - Get-Process gives it so) of the process that started THIS PowerShell process.
+# The grandparent is not read (C9). Does not catch either.
+function Get-FeelHostParent {
+  $me = Get-CimInstance Win32_Process -Filter "ProcessId=$PID"
+  $pp = Get-Process -Id $me.ParentProcessId -ErrorAction Stop
+  return $pp.ProcessName
+}
+
+# The ONE place the line is spelled: 'Feel-host: window=<w>; parent=<p>'. <w> is $Window when it is EXACTLY one of
+# the four words (ordinal, lower case) and 'unknown' otherwise. <p>: every character below 0x20 removed (no newline
+# can reach the line), the text after the last '\' or '/', a final '.<letters or digits>' dropped, every character
+# outside [A-Za-z0-9_.-] removed; empty gives 'unknown'. The result is ONE line.
+function Format-FeelHostLine([string]$Window, [string]$Parent) {
+  $w = 'unknown'
+  foreach ($word in @('visible', 'hidden', 'none', 'unknown')) { if ($Window -ceq $word) { $w = $word } }
+  $p = ''
+  if ($Parent) {
+    $p = -join ($Parent.ToCharArray() | Where-Object { [int]$_ -ge 0x20 })
+    $cut = [Math]::Max($p.LastIndexOf('\'), $p.LastIndexOf('/'))
+    if ($cut -ge 0) { $p = $p.Substring($cut + 1) }
+    $p = $p -replace '\.[A-Za-z0-9]+$', ''
+    $p = $p -replace '[^A-Za-z0-9_.-]', ''
+  }
+  if (-not $p) { $p = 'unknown' }
+  return ('Feel-host: window=' + $w + '; parent=' + $p)
+}
+
+# The line close-unit writes under 'Feel-reviewed:' (T63.9 calls it). NO parameters: C9 "written from what
+# close-unit read and never from an argument". A probe that cannot decide gives 'unknown', never a guess; this
+# function never throws and never refuses anything (C9: when the read fails the sign-off is NOT refused).
+function Get-FeelHostLine {
+  $w = 'unknown'
+  try { $w = [string](Get-FeelHostWindow) } catch { $w = 'unknown' }
+  $p = 'unknown'
+  try { $p = [string](Get-FeelHostParent) } catch { $p = 'unknown' }
+  return (Format-FeelHostLine $w $p)
+}
+
 # C9 "A removed tag": the heading line of task <Id> in the COMMITTED (HEAD) version of the task map, or $null.
 # $null is also the answer for no git, no repository, no HEAD, a TASKS.md that is not in HEAD and a task that is
 # not in the committed file - there is nothing to compare, and that is not an error. Judges git by
@@ -67,21 +122,22 @@ function Get-CommittedTaskHeading([string]$ProjectDir, [string]$TasksPath, [stri
 }
 
 # C9 "The two [feel] findings", 1 (T63.5): the history of the project, read ONCE. Returns a list of
-# [pscustomobject]@{ Subject; Body } (newest first), or $null when there is no git, no repository or the log
+# [pscustomobject]@{ Hash; Subject; Body } (newest first; Hash is the short hash, T63.8), or $null when there is no git, no repository or the log
 # fails. Relaxes the error preference around git as Get-CommittedTaskHeading does; judges git by $LASTEXITCODE.
 function Get-FeelCommitLog([string]$ProjectDir) {
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
   $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
   try {
-    $raw = (@(git -C $ProjectDir log '--format=%x1e%s%x1f%B') | Out-String)
+    $raw = (@(git -C $ProjectDir log '--format=%x1e%h%x1f%s%x1f%B') | Out-String)
     if ($LASTEXITCODE -ne 0) { return $null }
   } finally { $ErrorActionPreference = $prev }
   $list = New-Object System.Collections.Generic.List[object]
   foreach ($rec in $raw.Split([char]0x1e)) {
     if (-not $rec.Trim()) { continue }
-    $parts = $rec.Split([char]0x1f, 2)
-    $body = ""; if ($parts.Count -gt 1) { $body = $parts[1] }
-    [void]$list.Add([pscustomobject]@{ Subject = $parts[0].Trim(); Body = $body })
+    $parts = $rec.Split([char]0x1f, 3)
+    $subject = ""; if ($parts.Count -gt 1) { $subject = $parts[1].Trim() }
+    $body = ""; if ($parts.Count -gt 2) { $body = $parts[2] }
+    [void]$list.Add([pscustomobject]@{ Hash = $parts[0].Trim(); Subject = $subject; Body = $body })
   }
   return ,$list
 }
@@ -92,6 +148,24 @@ function Test-FeelReviewRecorded($Log, [string]$Id) {
     if ($c.Subject.StartsWith($Id + ': ', [System.StringComparison]::OrdinalIgnoreCase) -and $c.Body -match '(?im)^\s*Feel-reviewed:') { return $true }
   }
   return $false
+}
+
+# C9 "The three [feel] findings", 3 (T63.8): over the commits of $Log (newest first) whose subject begins with
+# '<Id>: ' and whose body has a 'Feel-reviewed:' line, the FIRST 'Feel-host: window=<word>' line of the body is read.
+# A commit with no such line is skipped (a sign-off from before the rule is not reported). For the NEWEST commit with
+# a host line whose word is not 'visible' (compared without case - this library's choice, as the tag test is), returns
+# [pscustomobject]@{ Id; Hash; Window (as written); Line (the whole matched body line, trimmed) } and stops. Else $null.
+# One result per task id, so the finding is once per task.
+function Get-FeelHostFinding($Log, [string]$Id) {
+  foreach ($c in $Log) {
+    if (-not $c.Subject.StartsWith($Id + ': ', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+    if ($c.Body -notmatch '(?im)^\s*Feel-reviewed:') { continue }
+    $m = [regex]::Match($c.Body, '(?im)^\s*Feel-host:\s*window=(\w+)[^\r\n]*')
+    if (-not $m.Success) { continue }
+    if ($m.Groups[1].Value -ieq 'visible') { continue }
+    return [pscustomobject]@{ Id = $Id; Hash = $c.Hash; Window = $m.Groups[1].Value; Line = $m.Value.Trim() }
+  }
+  return $null
 }
 
 # C9 "Edge cases", the removed tag (T63.5): the ids of every task whose heading carried [feel] in ANY commit of

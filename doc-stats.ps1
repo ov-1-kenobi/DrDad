@@ -1004,12 +1004,16 @@ if ($Findings) {
     $f.Add("[feel] the contract check could not run: $($_.Exception.Message)")
   }
 
-  # --- [feel] THE GATE'S OWN FINDINGS (contract C9 "The two [feel] findings", 1, and "Edge cases"; S63) - WARN ---
+  # --- [feel] THE GATE'S OWN FINDINGS (contract C9 "The three [feel] findings" and "Edge cases"; S63, T63.8) - WARN ---
+  # C9 now has THREE [feel] findings; the third is the host finding below.
   # (1) a ticked [feel] task, not exempt, that no commit '<id>: ...' signed off with a 'Feel-reviewed:' line;
   # (2) the exemptions of grades\feel-exempt.txt, on a line of their own (every exempting line of the file, in file
-  #     order, whether or not its id is a [feel] task of the map); (3) a task whose heading carried [feel] in an
-  #     earlier commit of the task map and does not now (it stays reported once the removal is in the history).
-  # (2) needs no git; (1) and (3) do. They change no exit code. An error is ONE line.
+  #     order, whether or not its id is a [feel] task of the map);
+  # (3) a ticked, non-exempt [feel] task whose signing commit carries 'Feel-reviewed:' AND a 'Feel-host:' line whose
+  #     window word is not 'visible' (once per task, the newest such commit; a sign-off with no 'Feel-host:' line is
+  #     not reported); plus the edge case: a task whose heading carried [feel] in an earlier commit of the task map
+  #     and does not now (it stays reported once the removal is in the history).
+  # (2) needs no git; (1), (3) and the removed tag do. They change no exit code. An error is ONE line.
   try {
     if ($feelExempt.Count -gt 0) {
       $feelExList = @($feelExempt.Keys | ForEach-Object { "$_ - $($feelExempt[$_])" })
@@ -1032,6 +1036,17 @@ if ($Findings) {
           if ($feelMissing.Count -gt 0) {
             $feelSignId = $feelMissing[0]
             $f.Add("[feel] $($feelMissing.Count) closed [feel] task(s) have NO recorded feel review ($($feelMissing -join ', ')) - no commit '$feelSignId`: ...' carries a 'Feel-reviewed:' paragraph. A person looks and signs off with: dad close-unit -Id $feelSignId -Title `"<short title>`" -FeelReviewed -FeelNote `"<what I saw>`" (WARN).")
+          }
+          # (3) T63.8: a sign-off recorded from a hidden or non-interactive host - ONE line per task, over every
+          # closed non-exempt [feel] id (reviewed or not). No 'forged': the record is the remedy, the owner decides.
+          foreach ($feelHid in $feelClosed) {
+            $feelHf = Get-FeelHostFinding $feelLog $feelHid
+            if ($null -eq $feelHf) { continue }
+            if ($feelHf.Window -ieq 'unknown') {
+              $f.Add("[feel] the host of the feel sign-off of $($feelHf.Id) is UNKNOWN (commit $($feelHf.Hash): '$($feelHf.Line)') - close-unit could not read where it was typed. It may not have been typed by a person; the owner is asked to confirm it (WARN).")
+            } else {
+              $f.Add("[feel] the feel sign-off of $($feelHf.Id) was recorded from a HIDDEN or NON-INTERACTIVE host (commit $($feelHf.Hash): '$($feelHf.Line)') - it may not have been typed by a person; the owner is asked to confirm it (WARN).")
+            }
           }
         }
       }

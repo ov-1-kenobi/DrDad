@@ -22722,6 +22722,200 @@ Test-Case "S63 AC12 (unchanged): a project without a [feel] task, without the fi
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S63 (T63.8): change feel-sign-off-host - the host probe and the third [feel] finding
+# Commits a new file with this subject and one -m per paragraph; the commit is the fixture's next one (T12.3 stays as it is).
+function Save-FeelCommit([string]$p, [string]$subject, [string[]]$paras = @()) {
+  "x" | Set-Content ("$p\n" + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".txt")
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $ma = @('-m', $subject); foreach ($x in $paras) { $ma += @('-m', $x) }
+  git add -A; git -c user.name=t -c user.email=t@t commit -q @ma
+  $ErrorActionPreference = $prev; Pop-Location
+}
+# The fixture with T12.3 ticked by the commit <subject>; its body is ONE paragraph of these lines (a LF between them).
+function New-FeelHostFixture([string]$sb, [string]$subject, [string[]]$bodyLines) {
+  $p = New-FeelGateFixture $sb
+  Save-FeelTick $p $subject @(($bodyLines -join "`n"))
+  return $p
+}
+function Get-FeelHeadHash([string]$p) { return ((& git -C $p log -1 '--format=%h') | Out-String).Trim() }
+
+Test-Case "S63 change feel-sign-off-host (a): Format-FeelHostLine spells the line and keeps it one line; Get-FeelHostLine has no parameter, never throws and says unknown when both probes fail" {
+  $sb = New-Sandbox
+  try {
+    $child = @'
+. 'KIT\feel-lib.ps1'
+$LF = [string][char]10
+'R1=' + (Format-FeelHostLine 'visible' 'cmd')
+'R2=' + (Format-FeelHostLine 'hidden' 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe')
+'R3=' + (Format-FeelHostLine 'Visible' '')
+$r4 = Format-FeelHostLine 'maybe' ('cmd.exe' + $LF + 'Feel-reviewed: x')
+'R4=' + ($r4 -replace "`n", '<LF>')
+function Get-FeelHostWindow { throw 'x' }
+function Get-FeelHostParent { $null }
+try { 'R5=' + (Get-FeelHostLine) } catch { 'R5=THROWN ' + $_ }
+'@
+    $f = Join-Path $sb "a.ps1"
+    [System.IO.File]::WriteAllText($f, ($child.Replace('KIT', $kit)), (New-Object System.Text.UTF8Encoding($false)))
+    $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $f 2>&1 | ForEach-Object { [string]$_ })
+    $get = { param($k) @($o | Where-Object { $_.StartsWith($k + '=') } | ForEach-Object { $_.Substring($k.Length + 1) }) }
+    $r1 = @(& $get 'R1'); $r2 = @(& $get 'R2'); $r3 = @(& $get 'R3'); $r4 = @(& $get 'R4'); $r5 = @(& $get 'R5')
+    Assert ($r1.Count -eq 1 -and $r1[0] -ceq 'Feel-host: window=visible; parent=cmd') "('visible','cmd') gave <$($r1 -join '|')>; child output:`n$($o -join "`n")"
+    Assert ($r2.Count -eq 1 -and $r2[0] -ceq 'Feel-host: window=hidden; parent=powershell') "('hidden', a path to powershell.exe) gave <$($r2 -join '|')>"
+    Assert ($r3.Count -eq 1 -and $r3[0] -ceq 'Feel-host: window=unknown; parent=unknown') "('Visible','') gave <$($r3 -join '|')>"
+    Assert ($r4.Count -eq 1) "the injected text made $($r4.Count) output line(s) for R4, expected 1:`n$($o -join "`n")"
+    Assert ($r4[0] -cmatch '^Feel-host: window=unknown; parent=[A-Za-z0-9_.-]+$') "the injected text gave <$($r4[0])>: not one clean line with window=unknown"
+    Assert ($r4[0] -notmatch '<LF>') "a newline reached the host line: <$($r4[0])>"
+    Assert ($r4[0] -notmatch 'Feel-reviewed:') "the host line holds a 'Feel-reviewed:' trailer: <$($r4[0])>"
+    Assert ($r5.Count -eq 1 -and $r5[0] -ceq 'Feel-host: window=unknown; parent=unknown') "Get-FeelHostLine with both probes failing gave <$($r5 -join '|')>"
+
+    $tok = $null; $perr = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "feel-lib.ps1"), [ref]$tok, [ref]$perr)
+    Assert (@($perr).Count -eq 0) "feel-lib.ps1 does not parse"
+    $fd = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-FeelHostLine' }, $true))
+    Assert ($fd.Count -eq 1) "feel-lib.ps1 defines Get-FeelHostLine $($fd.Count) times, expected once"
+    $np = 0; if ($null -ne $fd[0].Parameters) { $np += @($fd[0].Parameters).Count }
+    if ($null -ne $fd[0].Body.ParamBlock) { $np += @($fd[0].Body.ParamBlock.Parameters).Count }
+    Assert ($np -eq 0) "Get-FeelHostLine takes $np parameter(s): the line is written from what close-unit read, never from an argument (C9)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 change feel-sign-off-host (b): the probe reads the real host - a hidden child says window=hidden, a child with no console window says window=none, a child of cmd says parent=cmd" {
+  $sb = New-Sandbox
+  try {
+    $lib = Join-Path $kit "feel-lib.ps1"
+    $own = (Get-Process -Id $PID).ProcessName
+    $words = @('visible', 'hidden', 'none', 'unknown')
+    $shape = '^Feel-host: window=(visible|hidden|none|unknown); parent=[A-Za-z0-9_.-]+$'
+    $read = { param($name) $t = Join-Path $sb $name; if (Test-Path -LiteralPath $t) { return ([System.IO.File]::ReadAllText($t)).Trim() } else { return '<no file>' } }
+    $cmdText = { param($name) ". '$lib'; Get-FeelHostLine | Set-Content -Encoding ASCII '$sb\$name'" }
+
+    # a hidden window (the agent's own hidden console, C9's worked example, case e)
+    $ct = & $cmdText 'hidden.txt'
+    Start-Process powershell -WindowStyle Hidden -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $ct
+    $got = & $read 'hidden.txt'
+    Write-Host "      probe read (Start-Process -WindowStyle Hidden): $got"
+    Assert ($got -cmatch $shape) "the hidden child wrote <$got>: not a host line of one of the four words"
+    Assert ($got -ceq "Feel-host: window=hidden; parent=$own") "the hidden child wrote <$got>, expected <Feel-host: window=hidden; parent=$own>"
+
+    # no console window at all
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'powershell.exe'
+    $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -Command "' + (& $cmdText 'none.txt') + '"'
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $pr = [System.Diagnostics.Process]::Start($psi)
+    [void]$pr.WaitForExit(120000)
+    $got = & $read 'none.txt'
+    Write-Host "      probe read (CreateNoWindow = true, UseShellExecute = false): $got"
+    Assert ($got -cmatch $shape) "the no-window child wrote <$got>: not a host line of one of the four words"
+    Assert ($got -ceq "Feel-host: window=none; parent=$own") "the no-window child wrote <$got>, expected <Feel-host: window=none; parent=$own>"
+
+    # a child of cmd
+    & cmd /c ("powershell -NoProfile -ExecutionPolicy Bypass -Command `"" + (& $cmdText 'cmd.txt') + "`"") | Out-Null
+    $got = & $read 'cmd.txt'
+    Write-Host "      probe read (cmd /c powershell): $got"
+    Assert ($got -cmatch $shape) "the child of cmd wrote <$got>: not a host line of one of the four words"
+    Assert ($got -cmatch '; parent=cmd$') "the child of cmd wrote <$got>, expected parent=cmd"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 change feel-sign-off-host (c): a Feel-reviewed: commit with a hidden or none host line is ONE [feel] line naming the task, the commit and the host line and asking the owner to confirm - no 'forged', no 'NO recorded feel review'; a visible host line is silent" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  foreach ($hl in @('window=hidden; parent=powershell', 'window=none; parent=svchost')) {
+    $sb = New-Sandbox
+    try {
+      $p = New-FeelHostFixture $sb 'T12.3: photo wall drift' @('Feel-reviewed: looks fine', "Feel-host: $hl")
+      $hash = Get-FeelHeadHash $p
+      $r = Invoke-FeelFindings $p
+      Assert ($r.Feel.Count -eq 1) "($hl) expected exactly ONE [feel] line, got $($r.Feel.Count):`n$($r.Out)"
+      $line = $r.Feel[0]
+      Assert ($line -cmatch 'HIDDEN or NON-INTERACTIVE') "($hl) the line lacks 'HIDDEN or NON-INTERACTIVE': $line"
+      Assert ($line.Contains('T12.3')) "($hl) the line does not name T12.3: $line"
+      Assert ($line.Contains($hash)) "($hl) the line does not name the commit $hash : $line"
+      Assert ($line.Contains($hl)) "($hl) the line does not hold the host line as written: $line"
+      Assert ($line -match '\bowner\b' -and $line -match 'confirm') "($hl) the line does not ask the owner to confirm: $line"
+      Assert ($r.Out -notmatch 'NO recorded feel review') "($hl) finding 1 fired as well:`n$($r.Out)"
+      Assert ($r.Out -notmatch '(?i)forged') "($hl) a line says 'forged':`n$($r.Out)"
+    } finally { Remove-Sandbox $sb }
+  }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelHostFixture $sb 'T12.3: photo wall drift' @('Feel-reviewed: looks fine', 'Feel-host: window=visible; parent=cmd')
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "a visible host gave [feel] line(s): $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 change feel-sign-off-host (d): a Feel-host: line that says unknown is called UNKNOWN - one [feel] line with the task and the commit, and the word 'forged' is never used" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelHostFixture $sb 'T12.3: photo wall drift' @('Feel-reviewed: looks fine', 'Feel-host: window=unknown; parent=unknown')
+    $hash = Get-FeelHeadHash $p
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "expected exactly ONE [feel] line, got $($r.Feel.Count):`n$($r.Out)"
+    $line = $r.Feel[0]
+    Assert ($line -cmatch 'UNKNOWN') "the line does not say UNKNOWN: $line"
+    Assert ($line.Contains('T12.3') -and $line.Contains($hash)) "the line does not name T12.3 and the commit $hash : $line"
+    Assert ($line -match '\bowner\b' -and $line -match 'confirm') "the line does not ask the owner to confirm: $line"
+    Assert ($r.Out -notmatch '(?i)forged') "a line says 'forged':`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 change feel-sign-off-host (e): finding 3 leaves alone a sign-off with no host line, another id's commit, an open task and an exempt task - and reports a task once, with the newer commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $hidden = "Feel-reviewed: looks fine`nFeel-host: window=hidden; parent=powershell"
+  $f3 = 'HIDDEN or NON-INTERACTIVE|is UNKNOWN'
+  # (i) a sign-off from before this rule: no host line, no [feel] line at all
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelHostFixture $sb 'T12.3: photo wall drift' @('Feel-reviewed: looks fine')
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "(i) a Feel-reviewed: commit with no Feel-host: line gave [feel] line(s): $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+  # (ii) the host line on T12.2's commit while T12.3's commit has no Feel-reviewed: - finding 1 only
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Save-FeelTick $p 'T12.3: photo wall drift'
+    Save-FeelCommit $p 'T12.2: upload form' @($hidden)
+    $r = Invoke-FeelFindings $p
+    $one = @($r.Feel | Where-Object { $_ -match 'NO recorded feel review' })
+    Assert ($one.Count -eq 1 -and $one[0] -match 'T12\.3') "(ii) finding 1 does not name T12.3: $($r.Feel -join ' | ')"
+    Assert ((@($r.Feel | Where-Object { $_ -match $f3 })).Count -eq 0) "(ii) finding 3 printed a line for another id's commit: $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+  # (iii) T12.3 still open, a commit 'T12.3: wip' carries the hidden paragraph
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Save-FeelCommit $p 'T12.3: wip' @($hidden)
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 0) "(iii) an open task gave [feel] line(s): $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+  # (iv) T12.3 exempt, the hidden paragraph committed: the exemptions line is there, finding 3 is not
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelHostFixture $sb 'T12.3: photo wall drift' @($hidden)
+    Set-FeelFixtureExemptions $p @('T12.3 # the owner watched it live')
+    $r = Invoke-FeelFindings $p
+    Assert ((@($r.Feel | Where-Object { $_ -match 'EXEMPT' })).Count -eq 1) "(iv) the exemptions line is not there once: $($r.Feel -join ' | ')"
+    Assert ((@($r.Feel | Where-Object { $_ -match $f3 })).Count -eq 0) "(iv) an exempt task got a finding-3 line: $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+  # (v) two commits 'T12.3: ...' with the hidden paragraph: ONE line, the newer commit
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelHostFixture $sb 'T12.3: photo wall drift' @($hidden)
+    $older = Get-FeelHeadHash $p
+    Save-FeelCommit $p 'T12.3: tweak' @($hidden)
+    $newer = Get-FeelHeadHash $p
+    Assert ($older -cne $newer) "fixture: the two commits have one hash"
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "(v) expected ONE [feel] line for two commits, got $($r.Feel.Count): $($r.Feel -join ' | ')"
+    Assert ($r.Feel[0].Contains($newer)) "(v) the line does not name the newer commit $newer : $($r.Feel[0])"
+    Assert (-not $r.Feel[0].Contains($older)) "(v) the line names the older commit $older : $($r.Feel[0])"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- S65: the documents of the 0.64.0 cut (T65.1)
 # What README, GUIDE and CHEATSHEET name for S65 AC1. Literal and case-sensitive, whitespace collapsed first
 # (the shape of T46.18: a name is what a reader searches for, and a name wrapped across a line break still
