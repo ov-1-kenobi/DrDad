@@ -23681,6 +23681,62 @@ Test-Case "S65 AC8: CHANGELOG's 0.64.0 heading, wherever it stands, has a date a
   Assert ($f.Count -eq 0) ("the release entry of 0.64.0: " + ($f -join ' | '))
 }
 
+# S67 AC8 (T67.4): what must hold of the FIRST release entry of CHANGELOG.md once a 0.64.x patch is dated. One
+# string per fault. The first '## ' heading after the title is the patch; its entry runs to the next '## '.
+# A placeholder (FULL-SUITE-PENDING, OWNER-WORDS-PENDING) anywhere in the file is a fault: the numbers are not in.
+function Get-PatchReleaseFaults {
+  param([string]$Changelog, [string]$Version)
+  $faults = @()
+  $text = $Changelog -replace "`r`n", "`n"
+  foreach ($p in 'OWNER-WORDS-PENDING', 'FULL-SUITE-PENDING', 'S67-NUMBERS-PENDING') {
+    if ($text.Contains($p)) { $faults += "CHANGELOG.md still holds the placeholder '$p'" }
+  }
+  $hm = [regex]::Match($text, '(?m)^## .*$')
+  if (-not $hm.Success) { return @($faults + 'CHANGELOG.md has no ## heading') }
+  $heading = $hm.Value.TrimEnd()
+  $hv = $null
+  $vm = [regex]::Match($heading, '^## 0\.64\.([1-9][0-9]*) - \d{4}-\d{2}-\d{2}$')
+  if (-not $vm.Success) {
+    $faults += "the first heading is '$heading', want '## 0.64.<n> - <YYYY-MM-DD>'"
+  } else { $hv = '0.64.' + $vm.Groups[1].Value }
+  $rest = $text.Substring($hm.Index + $hm.Length)
+  $nx = [regex]::Match($rest, '(?m)^## ')
+  $body = if ($nx.Success) { $rest.Substring(0, $nx.Index) } else { $rest }
+  if ($body -match '(?i)in progress') { $faults += "the first entry still holds 'in progress'" }
+  if (-not $body.Contains('(S67)')) { $faults += "the first entry does not name '(S67)'" }
+  if (-not $body.Contains('Feel-reviewed')) { $faults += "the first entry does not hold 'Feel-reviewed'" }
+  if ($null -ne $hv -and ([string]$Version).Trim() -cne $hv) { $faults += "VERSION '$(([string]$Version).Trim())' is not the version of the heading, '$hv'" }
+  $faults
+}
+
+Test-Case "S67 AC8: the first '## ' heading of CHANGELOG.md is '## 0.64.<n> - <YYYY-MM-DD>', its entry holds no 'in progress', names (S67) and holds Feel-reviewed, no placeholder is left in the file, and VERSION equals the heading's version" {
+  $nl = "`n"
+  $good = "# Changelog${nl}${nl}## 0.64.2 - 2026-12-06${nl}${nl}### Added - the documents (S67)${nl}Feel-reviewed: calm${nl}${nl}## 0.64.0 - 2026-12-02${nl}${nl}was in progress once${nl}"
+  $one = {
+    param([string]$Text, [string]$Version, [string]$Want, [string]$What)
+    $got = @(Get-PatchReleaseFaults $Text $Version)
+    Assert (($got.Count -eq 1) -and ($got[0] -ceq $Want)) ("seed: $What must report exactly [$Want], got: [" + ($got -join ' | ') + "]")
+  }
+  $f = @(Get-PatchReleaseFaults $good '0.64.2')
+  Assert ($f.Count -eq 0) ("seed: a dated entry with (S67) and Feel-reviewed must pass (an older entry below may say 'in progress'), got: [" + ($f -join ' | ') + "]")
+  $f = @(Get-PatchReleaseFaults $good.Replace("`n", "`r`n") "0.64.2`r`n")
+  Assert ($f.Count -eq 0) ("seed: CRLF text and VERSION with a newline must pass, got: [" + ($f -join ' | ') + "]")
+  & $one $good.Replace('## 0.64.2 - 2026-12-06', '## 0.64.2 - in progress') '0.64.2' "the first heading is '## 0.64.2 - in progress', want '## 0.64.<n> - <YYYY-MM-DD>'" "a heading left at 'in progress'"
+  & $one $good.Replace('## 0.64.2 - 2026-12-06', '## 0.64.0 - 2026-12-06') '0.64.0' "the first heading is '## 0.64.0 - 2026-12-06', want '## 0.64.<n> - <YYYY-MM-DD>'" "a first heading of 0.64.0"
+  & $one $good.Replace('Feel-reviewed: calm', 'Feel-reviewed: calm; In Progress.') '0.64.2' "the first entry still holds 'in progress'" "an 'In Progress.' line under a dated heading"
+  & $one $good.Replace('(S67)', '(S66)') '0.64.2' "the first entry does not name '(S67)'" "an entry without (S67)"
+  & $one $good.Replace('Feel-reviewed: calm', 'calm') '0.64.2' "the first entry does not hold 'Feel-reviewed'" "an entry without Feel-reviewed"
+  & $one $good '0.64.1' "VERSION '0.64.1' is not the version of the heading, '0.64.2'" "a VERSION that differs from the heading"
+  foreach ($p in 'OWNER-WORDS-PENDING', 'FULL-SUITE-PENDING', 'S67-NUMBERS-PENDING') {
+    & $one $good.Replace('calm', "calm $p") '0.64.2' "CHANGELOG.md still holds the placeholder '$p'" "'$p' in the entry"
+    & $one ($good + "${nl}$p${nl}") '0.64.2' "CHANGELOG.md still holds the placeholder '$p'" "'$p' in an older entry"
+  }
+  $cl = [System.IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md"))
+  $version = [System.IO.File]::ReadAllText((Join-Path $kit "VERSION"))
+  $f = @(Get-PatchReleaseFaults $cl $version)
+  Assert ($f.Count -eq 0) ("the release entry of the patch: " + ($f -join ' | '))
+}
+
 # ---------------------------------------------------------------- T64.1: taskmap-agent and /taskmap tag experiential tasks [feel] (R55) - S64 AC1, AC8
 # Prose for a model: this holds the ANCHORS, not that a model follows them (T64.4 holds that the words and the scripts agree).
 # Get-FeelPromptProblems: whitespace is collapsed first (the shape of T46.18); a sentence is the text between two sentence ends
