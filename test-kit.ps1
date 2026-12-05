@@ -23301,6 +23301,98 @@ Test-Case "S67 AC1 (gate): README + GUIDE together name dad doc-stats -HumanGate
   Assert ($m.Count -eq 0) ("seed: a name wrapped across a line break must still count, got: [" + ($m -join ' | ') + "]")
 }
 
+# ---------------------------------------------------------------- S67: the routing of a feel unit in the documents (T67.2)
+# What the documents name for the routing half of S67 AC1. Literal, case-sensitive, whitespace collapsed first (the
+# shape of T46.18). Takes the three texts; returns ONE string per fault, none when all is there.
+#  1. README + GUIDE together name the six names of the task. Two of them stood in README or GUIDE BEFORE the
+#     routing was written ('[feel]', '-FeelReviewed' - the gate's own prose), so their bare presence shows nothing
+#     (the qa finding recorded in T46.18 and again on T67.1).
+#  2. Each is therefore ALSO held where the new prose says it, in ONE sentence of README + GUIDE with the words that
+#     make it the statement of this story: 'playtest-agent' with 'any project kind', 'taskmap-agent' with '[feel]',
+#     'UNVERIFIED' with 'never a pass', '-FeelReviewed' with 'never runs' (/build never runs close-unit for the
+#     unit). A pair is reported only when both of its names are there (a missing name is reported once, by rule 1).
+#     The sentence rule is Get-ChangeCommandSentences - no second copy.
+#  3. CHEATSHEET alone names 'dad dashboard', and holds 'taskmap-agent' with '[feel]' and 'UNVERIFIED' with
+#     'never a pass' each in one sentence (its task-tags line: the agent writes the tag and /build stops at it).
+function Get-FeelRoutingDocMissing {
+  param([string]$Readme, [string]$Guide, [string]$Cheat)
+  $names = @('UNVERIFIED', 'playtest-agent', 'any project kind', 'taskmap-agent', '[feel]', '-FeelReviewed')
+  $docPairs = @(
+    @('playtest-agent', 'any project kind'),
+    @('taskmap-agent', '[feel]'),
+    @('UNVERIFIED', 'never a pass'),
+    @('-FeelReviewed', 'never runs')
+  )
+  $cheatPairs = @(
+    @('taskmap-agent', '[feel]'),
+    @('UNVERIFIED', 'never a pass')
+  )
+  $faults = @()
+  $docs = $Readme + "`n`n" + $Guide
+  $flatDocs = $docs -replace '\s+', ' '
+  foreach ($n in $names) {
+    if (-not $flatDocs.Contains($n)) { $faults += "neither README.md nor docs/GUIDE.md names: $n" }
+  }
+  $sentences = @(Get-ChangeCommandSentences $docs)
+  foreach ($p in $docPairs) {
+    if (-not ($flatDocs.Contains($p[0]) -and $flatDocs.Contains($p[1]))) { continue }
+    $together = @($sentences | Where-Object { $_.Contains($p[0]) -and $_.Contains($p[1]) }).Count
+    if ($together -eq 0) { $faults += "no sentence of README.md or docs/GUIDE.md holds '$($p[0])' together with '$($p[1])'" }
+  }
+  $flatCheat = $Cheat -replace '\s+', ' '
+  if (-not $flatCheat.Contains('dad dashboard')) { $faults += 'CHEATSHEET.md does not name: dad dashboard' }
+  $cheatSentences = @(Get-ChangeCommandSentences $Cheat)
+  foreach ($p in $cheatPairs) {
+    if (-not ($flatCheat.Contains($p[0]) -and $flatCheat.Contains($p[1]))) { continue }
+    $together = @($cheatSentences | Where-Object { $_.Contains($p[0]) -and $_.Contains($p[1]) }).Count
+    if ($together -eq 0) { $faults += "no sentence of CHEATSHEET.md holds '$($p[0])' together with '$($p[1])'" }
+  }
+  $faults
+}
+
+Test-Case "S67 AC1 (routing): README + GUIDE together name UNVERIFIED, playtest-agent with 'any project kind', taskmap-agent with [feel] and -FeelReviewed, each in the sentence that states the routing, and CHEATSHEET names dad dashboard" {
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8
+  $guide = Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8
+  $cheat = Get-Content (Join-Path $kit "CHEATSHEET.md") -Raw -Encoding UTF8
+  $m = @(Get-FeelRoutingDocMissing $readme $guide $cheat)
+  Assert ($m.Count -eq 0) ("the documents of the feel routing: " + ($m -join ' | '))
+
+  # Seeds: a set holding all passes; a missing name reports exactly that name; a near-miss is not a name; a name
+  # that stood there before the routing does not stand in for the sentence of the routing.
+  $nl = "`n"
+  $seedReadme = "taskmap-agent writes [feel] on an experiential task.${nl}playtest-agent is spawned in any project kind."
+  $seedGuide = "An exit 3 or 4 is UNVERIFIED, never a pass.${nl}/build hands over -FeelReviewed and never runs close-unit for the unit."
+  $seedCheat = "dad dashboard writes the page.${nl}taskmap-agent writes [feel] on a task. Exit 3 or 4 is UNVERIFIED, never a pass."
+  $m = @(Get-FeelRoutingDocMissing $seedReadme $seedGuide $seedCheat)
+  Assert ($m.Count -eq 0) ("seed: texts holding every name must pass, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme.Replace('any project kind', 'a project') $seedGuide $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: any project kind')) ("seed: texts without 'any project kind' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme $seedGuide $seedCheat.Replace('dad dashboard', 'the dashboard'))
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'CHEATSHEET.md does not name: dad dashboard')) ("seed: a CHEATSHEET without 'dad dashboard' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme $seedGuide.Replace('UNVERIFIED', 'unverified') $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: UNVERIFIED')) ("seed: 'unverified' in lower case is not the word the gate uses, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme.Replace('playtest-agent', 'the playtester') $seedGuide $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: playtest-agent')) ("seed: texts without 'playtest-agent' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme.Replace('taskmap-agent', '/taskmap') $seedGuide $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: taskmap-agent')) ("seed: texts without 'taskmap-agent' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme $seedGuide.Replace('-FeelReviewed', '-FeelNote') $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: -FeelReviewed')) ("seed: texts without '-FeelReviewed' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme.Replace('experiential task', 'experiential task, tagged [FEEL]').Replace('writes [feel]', 'writes the tag') ($seedGuide + "${nl}A [feel] task is gated.") $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of README.md or docs/GUIDE.md holds 'taskmap-agent' together with '[feel]'")) ("seed: '[feel]' in the gate's prose and 'taskmap-agent' in another sentence is not the tagging, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme.Replace('is spawned in any project kind.', "is spawned.${nl}It works in any project kind.") $seedGuide $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of README.md or docs/GUIDE.md holds 'playtest-agent' together with 'any project kind'")) ("seed: 'playtest-agent' and 'any project kind' in two sentences is not the routing, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme $seedGuide.Replace('UNVERIFIED, never a pass.', "UNVERIFIED.${nl}It is never a pass.") $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of README.md or docs/GUIDE.md holds 'UNVERIFIED' together with 'never a pass'")) ("seed: 'UNVERIFIED' without 'never a pass' in its sentence must be reported, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme ($seedGuide.Replace('never runs close-unit', 'runs close-unit') + "${nl}It never runs the tests.") $seedCheat)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of README.md or docs/GUIDE.md holds '-FeelReviewed' together with 'never runs'")) ("seed: '-FeelReviewed' where /build does not stop at the unit is not the routing, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme $seedGuide ($seedCheat.Replace('taskmap-agent writes [feel]', 'taskmap-agent writes the tag') + "${nl}A [feel] task is gated."))
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of CHEATSHEET.md holds 'taskmap-agent' together with '[feel]'")) ("seed: a CHEATSHEET whose taskmap-agent sentence lacks '[feel]' must be reported, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme $seedGuide $seedCheat.Replace('UNVERIFIED, never a pass', "UNVERIFIED.${nl}It is never a pass"))
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq "no sentence of CHEATSHEET.md holds 'UNVERIFIED' together with 'never a pass'")) ("seed: a CHEATSHEET that says UNVERIFIED without 'never a pass' must be reported, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelRoutingDocMissing $seedReadme.Replace('any project kind', "any${nl}   project kind") $seedGuide $seedCheat)
+  Assert ($m.Count -eq 0) ("seed: a name wrapped across a line break must still count, got: [" + ($m -join ' | ') + "]")
+}
+
 # S65 AC8 (T65.3): what must hold of the 0.64.0 entry of CHANGELOG.md once the cut is released. One string per
 # fault, so the case can name each. The entry is found WHEREVER its heading stands (Get-ChangelogEntry) and
 # VERSION is compared as [version]: the case still holds after 0.64.1 opens its own heading above it. A

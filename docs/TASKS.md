@@ -1330,7 +1330,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Refs:** Story S67 Behavior bullet 2, AC1, AC2; Story S63 Behavior (removed tag, human gate, `-Findings`); T63.3, T63.4, T63.5; T65.1 (the feel-gate text this extends; its case `S65 AC1`); the case `T46.18`.
 - **Context:** S67 AC1: "each name lands with the patch that ships it" - this task documents only what T63.3-T63.5 shipped; the `/build` routing and the tagging are T67.2's. `S65 AC1`'s check that no document holds `dad dashboard` applies only while `VERSION` reads `0.64.0` (T65.1), so it stands down by itself once the patch line bumps `VERSION`; nothing here re-points it. Safety: do not edit `docs/DESIGN.md`; ASCII only (`->`, `-`, straight quotes); keep each file's line endings; this task runs no script against any project.
 
-### [ ] T67.2 - README, GUIDE and CHEATSHEET name the `/build` routing of a feel unit, taskmap-agent's tagging, UNVERIFIED and `dad dashboard` as their 0.64.x patches ship them   (Story S67)
+### [x] T67.2 - README, GUIDE and CHEATSHEET name the `/build` routing of a feel unit, taskmap-agent's tagging, UNVERIFIED and `dad dashboard` as their 0.64.x patches ship them   (Story S67)
 - **Goal:** once S64 (and S66) have shipped, someone who reads the GUIDE or the CHEATSHEET finds how a `[feel]` unit is tagged and built and where `/build` stops, and the CHEATSHEET names `dad dashboard`. Story S67 AC1 (the routing half and `dad dashboard`), AC2.
 - **Touches:** `docs/GUIDE.md`, `README.md` (where it lists what a release added), `CHEATSHEET.md`, `test-kit.ps1`. Nothing in `global\` and no script.
 - **Do:**

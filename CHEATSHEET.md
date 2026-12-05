@@ -89,8 +89,11 @@ Tags in a task's heading in `docs/TASKS.md` that the gates read:
 - `[human]` - a task only a human can do (a live smoke test, a hardware check, a decision).
 - `[feel]` - a task accepted by how it looks and moves, which no test can see. `close-unit` refuses to close
   it - the line begins `[close-unit] FEEL GATE`, and `-SkipVerify` does not skip it - until the owner signs
-  off, or `grades/feel-exempt.txt` exempts the id WITH a reason. Nothing writes this tag for you in this
-  release: it is typed into the heading.
+  off, or `grades/feel-exempt.txt` exempts the id WITH a reason. taskmap-agent writes `[feel]` on an open
+  task whose acceptance is experiential (motion, animation, "looks like", depth, mood), and `/build` stops
+  at it: it hands the owner the protocol, the contact sheet's path and the sign-off line, and never runs
+  `close-unit` for that unit. `dad motion-check` exit 3 or 4 is UNVERIFIED, never a pass. GUIDE, "Motion
+  and feel", has the routing.
 
 | `close-unit` flag                              | Does                                                    |
 |------------------------------------------------|---------------------------------------------------------|

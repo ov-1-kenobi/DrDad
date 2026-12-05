@@ -343,9 +343,10 @@ Two tags in a task's title, written by `/taskmap`, are read by the gates:
   N stories are built and waiting only on human tasks, `close-unit` refuses to close the first task of a
   NEW story; tasks of stories already started still close. With no such line, or with `off` in place of
   the number, nothing is enforced. New projects start at 3.
-- `[feel]` - a third tag the gates read, since 0.64.0, typed into the heading (`/taskmap` does not write
-  this one): a task accepted by how it looks and moves. `close-unit` refuses to close it until the owner
-  has looked. It is described in the next section, with the things it belongs with.
+- `[feel]` - a third tag the gates read, since 0.64.0: a task accepted by how it looks and moves.
+  `close-unit` refuses to close it until the owner has looked. Since 0.64.1 `/taskmap` writes it on an
+  experiential task, and you may type it yourself. It is described in the next section, with the things
+  it belongs with.
 
 ### Motion and feel: STYLE.md `## Motion`, `dad motion-check` and the `[feel]` gate
 How a UI moves is chosen by a person and judged by a person. Two kit runs once built a near-static slideshow
@@ -420,10 +421,33 @@ screenshots, and no human ever judged the motion (the record, with its numbers, 
     the reminder that the file is the owner's; and a tag removed in an earlier commit - a heading that
     carried `[feel]` in an earlier commit of the task map and does not now. An exempt task is not reported
     as unreviewed.
-  - **Not in this release** (each comes with a later 0.64.x patch): nothing writes the tag for you - it is
-    typed into the task heading, `/taskmap` does not add it; and `/build` has no route of its own for a
-    `[feel]` task - its close is refused as above, and the refusal tells an agent to stop and hand the
-    sign-off line to the owner.
+  - **How a `[feel]` unit is tagged** (since 0.64.1). taskmap-agent, which `/taskmap` runs, tags a task
+    `[feel]` when its acceptance is experiential - motion, animation, "looks like", depth, mood - in any
+    project kind, general or experience, and a story whose Goal is experiential gets at least one. The tag
+    stands after `T<id> - `, beside `[e2e]` or `[human]`. A re-run over an existing task map tags OPEN
+    tasks only and never a ticked one, and the report names every tag it added by task id. The agent
+    never removes a tag and never writes `grades/feel-exempt.txt`, which are the owner's.
+  - **How `/build` builds a `[feel]` unit** (since 0.64.1). ui-agent builds it, as it builds a `[ui]` task.
+    `/build` then runs `dad motion-check` on the running surface and gives ux-agent the contact sheet and
+    `summary.json` beside the screenshot, so the review reads the motion over time and its P1 and P2 go
+    back to ui-agent. The acceptance of qa-agent runs `dad motion-check` as the end-to-end check of the
+    motion. playtest-agent is spawned in any project kind, with no `docs/TEDD.md` needed, and draws the
+    look-and-feel protocol from STYLE.md `## Motion`: what to watch for, for how long, at what window sizes.
+  - **Where `/build` stops.** `/build` hands the owner the protocol, the path of the contact sheet and the
+    COMPLETE sign-off line - `dad close-unit -Id <unit id> -Title "<short title>" -FeelReviewed -FeelNote
+    "<what I saw>"`, with `-UxReviewed` added where the UX pass ran - and then stops on that unit and
+    never runs `close-unit` for it, with the flag or without. The owner types the line in a terminal, or
+    says what is wrong and those words go back to ui-agent. A standing answer such as "take your
+    recommended option" never satisfies the gate, because it is given to a model and a model's input is
+    not a console. A run that ends with open `[feel]` tasks lists them in its end-of-scope report, each
+    with its sign-off line, and every exempt id with its reason.
+  - **UNVERIFIED.** Exit 3 or 4 of `dad motion-check` means the frames could not be captured: the motion
+    is UNVERIFIED, which is not a failed test and the build goes on, but it is never a pass. `/build`
+    passes the word and the tool's message to the owner with the protocol. Exit 1 (STYLE.md says the
+    surface moves and it is static) is a P1 from ux-agent and qa-agent fails the acceptance back to the builder, and exit 2 is a wrong
+    call to correct and run again. No exit code closes or waives the gate, 0 included: the unit stays open
+    until the console sign-off. When ux-agent reports the motion UNVERIFIED on a unit that is not tagged,
+    `/build` adds `[feel]` to the heading itself and says in its output that it did and why.
 
 ### Gate evidence: did the gates fire, and what did the run cost?
 Three read-mostly tools answer "were we actually protected?" with computed evidence, not narration:
