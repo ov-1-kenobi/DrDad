@@ -41,8 +41,10 @@ param(
   # A [feel] unit - a task whose acceptance is how it looks and moves - closes only on the OWNER's sign-off
   # (DESIGN R55, contract C9): -FeelReviewed with -FeelNote "<what I saw>", typed at a console. The script
   # refuses the pair when its input is not a console, and the close stamps "Feel-reviewed:" into the commit
-  # body - doc-stats -Findings flags a closed [feel] task that no such commit records. These two are ALL
-  # there is: no -Yes, no -Force and no environment variable reaches past the console check.
+  # body with a "Feel-host:" line under it (what the process read of its own window and parent, never an
+  # argument) - doc-stats -Findings flags a closed [feel] task that no such commit records, and a sign-off
+  # whose host line is not "visible". These two are ALL there is: no -Yes, no -Force, no host flag and no
+  # environment variable reaches past the console check.
   [switch]$FeelReviewed,
   [string]$FeelNote = ""
 )
@@ -1359,9 +1361,15 @@ if (-not $NoCommit) {
         $pnote = if ($PlaytestNote) { $PlaytestNote } else { "human playtest via playtest-agent protocol" }
         $trailers += @('-m', "Playtested: $pnote (human sign-off)")
       }
-      # C9 "The trailer": ONE paragraph of the commit body, the note as typed, nothing appended. Reached only
-      # for a task whose heading carries [feel]: Get-FeelRefusal refused every other use of the flag.
-      if ($FeelReviewed) { $trailers += @('-m', "Feel-reviewed: $FeelNote") }
+      # C9 "The trailer": ONE paragraph of the commit body, of TWO lines - 'Feel-reviewed: <note>' (the note as
+      # typed, nothing appended) and directly under it the host line, which is what THIS process read of its
+      # own console window and of its parent, now, after the console check has passed. Never from a flag, an
+      # environment variable or the note; a probe that cannot decide says 'unknown' and refuses nothing. ONE
+      # -m, so the two lines are one paragraph (two -m would make two). Reached only for a task whose heading
+      # carries [feel]: Get-FeelRefusal refused every other use of the flag. The exempt path with the sign-off
+      # reaches this same line (C9 invariant vii: the host line stands beside EVERY Feel-reviewed: line).
+      $feelHost = ""
+      if ($FeelReviewed) { $feelHost = Get-FeelHostLine; $trailers += @('-m', ("Feel-reviewed: $FeelNote" + "`n" + $feelHost)) }
       if ($script:shrinkAccepted -and $reasonText) { $trailers += @('-m', "Shrink-accepted: $reasonText (human)") }
 
       # (ii) A RE-RUN of a unit that already has its commit must not make another one. It always had
@@ -1404,7 +1412,11 @@ if (-not $NoCommit) {
           $notes.Add("committed: $last")
           if ($UxReviewed) { $notes.Add("UX pass recorded in the commit (UX-reviewed:)") }
           if ($Playtested) { $notes.Add("playtest recorded in the commit (Playtested:)") }
-          if ($FeelReviewed) { $notes.Add("feel sign-off recorded in the commit (Feel-reviewed:)") }
+          if ($FeelReviewed) {
+            $feelWindow = [regex]::Match($feelHost, 'window=(\w+)').Groups[1].Value
+            $notes.Add("feel sign-off recorded in the commit (Feel-reviewed: + Feel-host: window=$feelWindow)")
+            if ($feelWindow -cne 'visible') { $warns.Add("the feel sign-off of '$Id' was recorded from a host whose window reads '$feelWindow' - doc-stats -Findings will ask the owner to confirm it.") }
+          }
           if ($script:shrinkAccepted -and $reasonText) { $notes.Add("shrink acceptance recorded in the commit (Shrink-accepted:)") }
           $committed = $true
         }

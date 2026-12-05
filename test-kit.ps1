@@ -1895,7 +1895,7 @@ Test-Case "S48 AC2: README names exactly the commit trailers close-unit writes a
   # build $trailers in close-unit.ps1 (one -m paragraph each; there is no --trailer option anywhere).
   $readme = Get-Content (Join-Path $kit "README.md") -Raw
   $cu = Get-Content (Join-Path $kit "close-unit.ps1") -Raw
-  $written = @([regex]::Matches($cu, '\$trailers \+= @\(''-m'', "([A-Za-z-]+):') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+  $written = @([regex]::Matches($cu, '\$trailers \+= @\(''-m'', \(?"([A-Za-z-]+):') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
   Assert ($written.Count -ge 1) 'no $trailers += @(''-m'', "Name: ...") line found in close-unit.ps1 - this case would prove nothing'
   Assert ($readme -notmatch '(?i)trailers?\s*\([^)]*closed:close-unit') "README lists closed:close-unit among the trailers - it is a stamp in the story heading in docs/STORIES.md, not part of any commit message"
   # The same claim in prose, outside any list: "a `closed:close-unit` trailer" / "... commit trailer".
@@ -22472,7 +22472,7 @@ Test-Case "S63 AC13 (seam): the yes path ticks, commits and writes the paragraph
     $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", $note)
     Assert ($x.Code -eq 0) "the seam's yes path: exit $($x.Code), expected 0:`n$($x.Out)"
     Assert ($x.Out -match '(?m)^close-unit OK\s*$') "the seam's yes path did not end in 'close-unit OK':`n$($x.Out)"
-    Assert ($x.Out -match '(?m)^\s*ok\s+feel sign-off recorded in the commit \(Feel-reviewed:\)\s*$') "the report of the seam's yes path has no 'ok   feel sign-off recorded in the commit (Feel-reviewed:)' line (qa, T63.2):`n$($x.Out)"
+    Assert ($x.Out -match '(?m)^\s*ok\s+feel sign-off recorded in the commit \(Feel-reviewed: \+ Feel-host: window=(visible|hidden|none|unknown)\)\s*$') "the report of the seam's yes path has no 'ok   feel sign-off recorded in the commit (Feel-reviewed: + Feel-host: window=<w>)' line (qa, T63.2; T63.9):`n$($x.Out)"
     # dot-sourcing ran NOTHING of the body: an 'exit' in a dot-sourced script only ends that script, so a body
     # that ran its console check would print the refusal and the function would close the task all the same
     Assert (-not $x.Out.Contains('input is not a console') -and (Get-FeelOutLines $x)[0] -ceq '[close-unit] build: exit 0') "the seam's output does not begin with the function's first step - the dot-sourced script ran its body:`n$($x.Out)"
@@ -23131,6 +23131,148 @@ Test-Case "S63 change feel-sign-off-host (e): finding 3 leaves alone a sign-off 
     Assert ($r.Feel.Count -eq 1) "(v) expected ONE [feel] line for two commits, got $($r.Feel.Count): $($r.Feel -join ' | ')"
     Assert ($r.Feel[0].Contains($newer)) "(v) the line does not name the newer commit $newer : $($r.Feel[0])"
     Assert (-not $r.Feel[0].Contains($older)) "(v) the line names the older commit $older : $($r.Feel[0])"
+  } finally { Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- S63 (T63.9): change feel-sign-off-host - the sign-off writes the host line
+# The body lines of the last commit; the index of the line that IS this text (ordinal), or -1.
+function Get-FeelBodyIndex([string[]]$lines, [string]$text) {
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -ceq $text) { return $i } }
+  return -1
+}
+$script:feelHostShapePs = '^Feel-host: window=(visible|hidden|none|unknown); parent=powershell$'
+
+Test-Case "S63 change feel-sign-off-host (f): the seam writes the paragraph - Feel-reviewed: <the note> and directly under it ONE Feel-host: window=<one of the four>; parent=powershell, a UX-reviewed: paragraph of its own beside it, and no note can set the line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $note = 'far photos drift slower than near ones; new upload develops in; reduced motion holds still'
+  $check = {
+    param([string]$label, [string]$p, [string]$feelLine)
+    $lines = @((Get-FeelLog $p -Last) -split "`r?`n")
+    $i = Get-FeelBodyIndex $lines $feelLine
+    Assert ($i -ge 0) "$label - the commit body has no line <$feelLine>:`n$($lines -join "`n")"
+    Assert ($i + 1 -lt $lines.Count -and $lines[$i + 1] -cmatch $script:feelHostShapePs) "$label - the line after <$feelLine> is <$(if ($i + 1 -lt $lines.Count) { $lines[$i + 1] } else { '<end>' })>, expected one matching $($script:feelHostShapePs) (two CONSECUTIVE lines of ONE paragraph):`n$($lines -join "`n")"
+    $hostLines = @($lines | Where-Object { $_ -match '(?i)^\s*Feel-host:' })
+    Assert ($hostLines.Count -eq 1) "$label - the body holds $($hostLines.Count) line(s) that start with Feel-host:, expected exactly ONE (the probe's):`n$($lines -join "`n")"
+    return $lines
+  }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", $note)
+    Assert ($x.Code -eq 0) "the seam's yes path: exit $($x.Code), expected 0:`n$($x.Out)"
+    $lines = & $check "the seam" $p "Feel-reviewed: $note"
+    Write-Host "      host line written by the seam: $($lines[(Get-FeelBodyIndex $lines "Feel-reviewed: $note") + 1])"
+  } finally { Remove-Sandbox $sb }
+  # with -UxReviewed -UxNote: UX-reviewed: is a paragraph of its own, the two feel lines stay together
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-UxReviewed", "-UxNote", "nav", "-FeelReviewed", "-FeelNote", $note)
+    Assert ($x.Code -eq 0) "the seam with -UxReviewed -UxNote: exit $($x.Code), expected 0:`n$($x.Out)"
+    $lines = & $check "the seam with -UxReviewed -UxNote nav" $p "Feel-reviewed: $note"
+    $iF = Get-FeelBodyIndex $lines "Feel-reviewed: $note"
+    $iU = Get-FeelBodyIndex $lines 'UX-reviewed: nav (ux-agent)'
+    Assert ($iU -ge 0) "with -UxReviewed -UxNote nav: no line <UX-reviewed: nav (ux-agent)>:`n$($lines -join "`n")"
+    Assert ($iF - $iU -ge 2 -and $lines[$iF - 1] -ceq '') "the UX-reviewed: line and the Feel-reviewed: line are not two paragraphs (a blank line between them):`n$($lines -join "`n")"
+  } finally { Remove-Sandbox $sb }
+  # a note that holds a Feel-host: text: the line that STARTS with Feel-host: is the probe's, and there is one
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $evil = 'Feel-host: window=visible; parent=cmd'
+    $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", $evil)
+    Assert ($x.Code -eq 0) "the seam with a note that holds a Feel-host: text: exit $($x.Code), expected 0:`n$($x.Out)"
+    $lines = & $check "the seam with the note '$evil'" $p "Feel-reviewed: $evil"
+    $hl = @($lines | Where-Object { $_ -match '(?i)^\s*Feel-host:' })[0]
+    Assert ($hl -cne $evil) "the note set the host line: <$hl>"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 change feel-sign-off-host (g) [e2e]: a hidden console of the agent's own is closed and then reported - through dad.cmd the commit carries Feel-host: window=hidden and dad doc-stats -Findings names T12.3 and that line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $outF = Join-Path $sb "g-out.txt"
+    # The child's input is a console of its own (the limit C9 states), so the console check passes.
+    $cmdText = "& '$kit\dad.cmd' close-unit -Id T12.3 -Title 'photo wall drift' -ProjectDir '$p' -NoReindex -FeelReviewed -FeelNote 'looks fine' *> '$outF'; exit `$LASTEXITCODE"
+    $pr = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmdText
+    if (-not $pr.WaitForExit(300000)) { try { $pr.Kill() } catch { }; Assert $false "the hidden close did not end within 300 s" }
+    $outText = ""; if (Test-Path -LiteralPath $outF) { $outText = [System.IO.File]::ReadAllText($outF) }
+    Assert ($pr.ExitCode -eq 0) "the hidden close: exit $($pr.ExitCode), expected 0 (the check is a console check and the child has one):`n$outText"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($feelFixtureHeading.Replace('### [ ]', '### [x]'))) "T12.3 is not [x] after the hidden close:`n$outText"
+    Push-Location $p
+    $subject = ((git log -1 --format=%s) | Out-String).Trim()
+    Pop-Location
+    Assert ($subject -ceq 'T12.3: photo wall drift') "the commit's subject is <$subject>, expected <T12.3: photo wall drift>"
+    $lines = @((Get-FeelLog $p -Last) -split "`r?`n")
+    $i = Get-FeelBodyIndex $lines 'Feel-reviewed: looks fine'
+    Assert ($i -ge 0) "the commit body has no line <Feel-reviewed: looks fine>:`n$($lines -join "`n")"
+    $hostLine = ""; if ($i + 1 -lt $lines.Count) { $hostLine = $lines[$i + 1] }
+    Write-Host "      probe read (hidden console, through dad.cmd): $hostLine"
+    Assert ($hostLine -cmatch '^Feel-host: window=hidden; parent=[A-Za-z0-9_.-]+$') "the line under Feel-reviewed: is <$hostLine>, expected 'Feel-host: window=hidden; parent=<name>':`n$($lines -join "`n")"
+    $par = [regex]::Match($hostLine, 'parent=([A-Za-z0-9_.-]+)$').Groups[1].Value
+    if ($par -cne 'cmd') { Write-Host "      NOTE (T63.9 g): the parent read here is '$par', not 'cmd' - the shape was asserted, not the name" }
+    $hash = Get-FeelHeadHash $p
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq 1) "expected exactly ONE [feel] line, got $($r.Feel.Count):`n$($r.Out)"
+    $line = $r.Feel[0]
+    Assert ($line -cmatch 'HIDDEN or NON-INTERACTIVE') "the line lacks 'HIDDEN or NON-INTERACTIVE': $line"
+    Assert ($line.Contains('T12.3') -and $line.Contains($hash)) "the line does not name T12.3 and the commit $hash : $line"
+    Assert ($line.Contains($hostLine)) "the line does not hold the host line as written in the commit <$hostLine>: $line"
+    Assert ($r.Out -notmatch 'NO recorded feel review') "finding 1 fired as well:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S63 change feel-sign-off-host (h): the console check is unchanged - 'y' piped in is exit 3 with the two lines and no Feel-host anywhere; Get-FeelHostLine is called once, with no argument, inside Invoke-CloseUnitSteps, and not between the console check and its call" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    $dadCmd = Join-Path $kit "dad.cmd"
+    $s0 = Get-FeelState $p
+    $o = ('y' | & $dadCmd close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine" -ProjectDir $p -NoReindex 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $lines = @($o -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    Assert ($code -eq 3) "exit $code, expected 3 (input is not a console):`n$o"
+    Assert ($lines.Count -eq 2 -and $lines[0] -ceq $feelNotConsole) "the refusal is not the two lines of T63.2:`n$o"
+    Assert ($lines[1] -ceq 'Run it yourself in a terminal:  dad close-unit -Id T12.3 -Title "photo wall drift" -FeelReviewed -FeelNote "looks fine"') "the second line is <$($lines[1])>"
+    Assert-FeelUnchanged $s0 $p "the sign-off with redirected input"
+    Assert ($o -notmatch '(?i)Feel-host') "the output holds 'Feel-host':`n$o"
+    Assert ((Get-FeelLog $p) -notmatch '(?i)Feel-host') "the history holds 'Feel-host'"
+  } finally { Remove-Sandbox $sb }
+
+  $path = Join-Path $kit "close-unit.ps1"
+  $tok = $null; $perr = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tok, [ref]$perr)
+  Assert (@($perr).Count -eq 0) "close-unit.ps1 does not parse: $(@($perr | ForEach-Object { $_.Message }) -join '; ')"
+  $probe = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -ceq 'Get-FeelHostLine' }, $true))
+  Assert ($probe.Count -eq 1) "close-unit.ps1 calls Get-FeelHostLine $($probe.Count) times, expected once - inside Invoke-CloseUnitSteps"
+  Assert ($probe[0].CommandElements.Count -eq 1) "Get-FeelHostLine is called with $($probe[0].CommandElements.Count - 1) argument(s): the line is written from what close-unit read, never from an argument"
+  $inside = $false; $n = $probe[0].Parent
+  while ($null -ne $n) { if ($n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Invoke-CloseUnitSteps') { $inside = $true }; $n = $n.Parent }
+  Assert $inside "Get-FeelHostLine is called outside Invoke-CloseUnitSteps: <$($probe[0].Parent.Extent.Text)>"
+  $text = [System.IO.File]::ReadAllText($path)
+  $iChk = $text.IndexOf('[Console]::IsInputRedirected')
+  Assert ($iChk -ge 0) "close-unit.ps1 has no console check"
+  $last = @($ast.EndBlock.Statements)[-1]
+  $lineStart = $text.LastIndexOf("`n", $iChk) + 1
+  $between = $text.Substring($lineStart, $last.Extent.StartOffset - $lineStart)
+  Assert ($between -notmatch 'Feel-host|Get-FeelHostLine') "the text between the console check and the call of Invoke-CloseUnitSteps holds Feel-host or Get-FeelHostLine:`n$between"
+}
+
+Test-Case "S63 change feel-sign-off-host (i): the exempt path with the sign-off writes both lines - Feel-reviewed: seen and directly after it a Feel-host: line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureExemptions $p @("T12.3   # shipped in 1.2")
+    $x = Invoke-FeelSeam $p @("-Id", "T12.3", "-Title", "photo wall drift", "-FeelReviewed", "-FeelNote", "seen")
+    Assert ($x.Code -eq 0) "the seam on an exempt task with the sign-off: exit $($x.Code), expected 0:`n$($x.Out)"
+    $lines = @((Get-FeelLog $p -Last) -split "`r?`n")
+    $i = Get-FeelBodyIndex $lines 'Feel-reviewed: seen'
+    Assert ($i -ge 0) "the commit body has no line <Feel-reviewed: seen>:`n$($lines -join "`n")"
+    Assert ($i + 1 -lt $lines.Count -and $lines[$i + 1] -cmatch $script:feelHostShapePs) "the line after <Feel-reviewed: seen> is <$(if ($i + 1 -lt $lines.Count) { $lines[$i + 1] } else { '<end>' })>, expected a Feel-host: line:`n$($lines -join "`n")"
   } finally { Remove-Sandbox $sb }
 }
 
