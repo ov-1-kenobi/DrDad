@@ -1137,3 +1137,6 @@
 {"v":1,"ts":"2026-12-05T09:18:24.464Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"a56dd890-b1fc-4502-9d8d-b6e2b7f0e3f6"}
 {"v":1,"ts":"2026-12-05T15:48:23.879Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 898, stories 68, tasks 267)","session":""}
 {"v":1,"ts":"2026-12-05T15:48:26.149Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.8","session":""}
+{"v":1,"ts":"2026-12-05T15:48:44.322Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T63.9 not closed: -FeelReviewed IS FOR A [feel] TASK - \u0027T63.9\u0027 is not tagged [feel].","session":""}
+{"v":1,"ts":"2026-12-05T15:53:02.222Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 898, stories 68, tasks 267)","session":""}
+{"v":1,"ts":"2026-12-05T15:53:03.955Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.9","session":""}
