@@ -255,3 +255,67 @@ bf025de T46.34: change-lib cases for the amended C7
      docs/TASKS.md          |  2 +-
      grades/gates-log.jsonl |  2 ++
      test-kit.ps1           | 80 ++++++++++++++++++++++++++++++++++++++++++++++++++
+
+## Late close T46.41 (close-unit, 2026-12-05)
+
+Late close (close-unit, 2026-12-05): T46.41; no Test command in CLAUDE.md - tests NOT run
+
+21253bd T46.16: S38-S45 grade card suggestions worked
+     _site/dash.html        |  12 +-
+     close-unit.ps1         |  37 ++--
+     dad-status-guard.ps1   |  25 ++-
+     doc-stats.ps1          |  10 +-
+     docs-dir.ps1           |   6 +-
+     docs/STATUS.md         |   7 +-
+     docs/STORIES.md        |   2 +-
+     docs/TASKS.md          |   3 +-
+     grades/S46_EVIDENCE.md | 257 +++++++++++++++++++++++++++
+     grades/gates-log.jsonl |   4 +
+     source-tier.ps1        |  38 ++--
+     test-kit.ps1           | 473 +++++++++++++++++++++++++++++++++++++++++++++++++
+90c7a89 T46.36: scan-secrets -Strict for package-kit
+     CHANGELOG.md           |   3 ++
+     _site/dash.html        |  14 +++----
+     docs/STATUS.md         |   6 +--
+     docs/TASKS.md          |   2 +-
+     grades/gates-log.jsonl |   3 ++
+     package-kit.ps1        |   4 +-
+     scan-secrets.cmd       |   1 +
+     scan-secrets.ps1       |  11 +++++-
+     test-kit.ps1           | 102 +++++++++++++++++++++++++++++++++++++++++++++++++
+5a04925 T46.37: /design step 4a: Experience vision is the Goal in a TEDD project
+     CHANGELOG.md              |  3 +++
+     _site/dash.html           | 11 +++++------
+     docs/STATUS.md            |  6 +++---
+     docs/TASKS.md             |  2 +-
+     global/commands/design.md |  7 ++++---
+     grades/gates-log.jsonl    |  2 ++
+     test-kit.ps1              | 11 +++++++++++
+6ab5677 T46.38: evidence: the closing task reads not committed yet (this close)
+     CHANGELOG.md           |  3 +++
+     _site/dash.html        | 10 +++++-----
+     close-unit.ps1         |  6 +++++-
+     docs/STATUS.md         |  6 +++---
+     docs/TASKS.md          |  2 +-
+     grades/gates-log.jsonl |  2 ++
+     test-kit.ps1           | 41 ++++++++++++++++++++++++++++++++++++++++-
+693518d T46.39: Get-TestCount reads Node's test-runner summary
+     CHANGELOG.md           |  3 +++
+     _site/dash.html        |  9 +++----
+     docs/STATUS.md         |  6 ++---
+     docs/TASKS.md          |  2 +-
+     grades/gates-log.jsonl |  2 ++
+     test-kit.ps1           | 66 ++++++++++++++++++++++++++++++++++++++++++++++++++
+     verify-lib.ps1         |  6 ++++-
+19efda6 T46.40: TEDD, uninstall and audit wording follow-ups
+     CHANGELOG.md             |  3 +++
+     README.md                |  3 +++
+     _site/dash.html          |  8 ++++----
+     doc-stats.ps1            | 12 ++++++++----
+     docs/GUIDE.md            |  2 +-
+     docs/STATUS.md           |  4 ++--
+     docs/TASKS.md            |  2 +-
+     global/commands/audit.md |  5 +++--
+     grades/gates-log.jsonl   |  2 ++
+     test-kit.ps1             | 45 +++++++++++++++++++++++++++++++++++++++++++++
+T46.41: not committed yet (this close)

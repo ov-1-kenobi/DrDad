@@ -47,6 +47,7 @@ else. If it exists:
   the Delta column why (for example "capped at B: 2 closes blocked for failing tests").
 - Use the listed blocks and findings as leads: read the code they point at.
 - Its `## Task commits` section lists each task commit with its `git show --stat`; cite it for what a commit touched and never hand a `git show` to the human.
+- On a re-grade, read its `## Late close` blocks (the tasks closed after the roll-up, with that close's test result) and cite them; the card still quotes the original `Evidence (close-unit` line, never a line from a late block.
 If the file does not exist (a story closed by an older kit), say "no close evidence file" in the Assessment
 and do not claim the tests passed - you did not see them run.
 Grade on these axes, then a single overall grade (letter A-F):

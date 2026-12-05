@@ -2,6 +2,13 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.64.3 - in progress
+
+In progress.
+
+### Changed - a late close appends to the story's close evidence (T46.41)
+`close-unit` now appends a dated `## Late close <id> (close-unit, <date>)` block to an EXISTING `grades/<story>_EVIDENCE.md` when a task of an already-DONE story closes late, or the story gets a story-level re-close. The block holds that close's test result (`tests exit 0, <n> ran`) and the task commits the file does not name yet (sha-de-duplicated, with their `git show --stat` lines), plus `<id>: not committed yet (this close)` for the closing task. The original text and the first `Evidence (close-unit` line never change, so the grade card's quote and the grade cap are untouched; a story with no evidence file gets none; a refused close or a failed commit puts the file back byte-identical. The commit-line builder is now one helper shared by both writers. `grade-agent` is told to read the `## Late close` blocks on a re-grade. Measured: 5 new cases (`T46.41 (a)`-`(e)`), each shown failing against a seeded defect.
+
 ## 0.64.2 - 2026-12-05
 
 0.64.1 was deployed to D:\Tools on 2026-12-04 as a pre-release and never tagged or dated; its work is carried in this entry, and 0.64.2 is the version that is tagged.

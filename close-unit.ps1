@@ -275,11 +275,66 @@ function Test-GradeCard([string]$unitId) {
   return $null
 }
 
+# One task commit as evidence lines (T46.41; shared by the roll-up writer and the late-close writer): the
+# sanitised `<sha> <subject>` line, then its `git show --stat` file lines indented by 4 (capped at 40).
+function Get-CommitEvidenceLines([string]$h) {
+  $res = @()
+  $sha = ($h -split ' ', 2)[0]
+  $res += ([regex]::Replace($h, '[^\x20-\x7E]', '?'))
+  $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try { $stat = @(& git -C $proj show --stat --format= $sha 2>$null | Where-Object { $_ -and $_.Trim() }) } finally { $ErrorActionPreference = $prevEap }
+  $files = @($stat | Where-Object { $_ -notmatch '^\s*\d+ files? changed' })
+  foreach ($sl in @($files | Select-Object -First 40)) { $res += "    " + [regex]::Replace($sl, '[^\x20-\x7E]', '?') }
+  if ($files.Count -gt 40) { $res += "    ... and $($files.Count - 40) more files" }
+  return $res
+}
+
+# T46.41: a LATE close (a task of a story that was already DONE, or a story-level re-close of one) appends a
+# dated block to the story's existing evidence file: the task commits whose sha the file does not name yet and
+# that close's test result. Never rewrites the text above; never adds an `Evidence (close-unit` line.
+function Add-LateEvidenceBlock([string]$storyId, [string]$testLine, [string]$evPath) {
+  $today = Get-Date -Format 'yyyy-MM-dd'
+  $existing = [System.IO.File]::ReadAllText($evPath)
+  $ids = @()
+  if (Test-Path $tasksFile) {
+    foreach ($ln in (Get-Content $tasksFile -Encoding UTF8)) {
+      if ($ln -match '^###\s*\[[ x]\]\s*([A-Za-z0-9._-]+)' -and $ln -match ('\(Story\s+' + [regex]::Escape($storyId) + '\)')) {
+        $ids += ([regex]::Match($ln, '^###\s*\[[ x]\]\s*([A-Za-z0-9._-]+)')).Groups[1].Value
+      }
+    }
+  }
+  $subjects = @()
+  $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try {
+    if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $proj ".git"))) {
+      $subjects = @(& git -C $proj log --format='%h %s' 2>$null)
+    }
+  } finally { $ErrorActionPreference = $prevEap }
+  $body = @()
+  foreach ($tid in $ids) {
+    $hit = @($subjects | Where-Object { $_ -match '^(\S+) (.*)$' -and ($Matches[2] -ceq $tid -or $Matches[2].StartsWith("$($tid):")) })
+    if ($hit.Count -eq 0) {
+      if ($tid -ceq $Id) { $body += "$($tid): not committed yet (this close)" }
+      continue
+    }
+    foreach ($h in $hit) {
+      $sha7 = ($h -split ' ', 2)[0]
+      if ($sha7.Length -gt 7) { $sha7 = $sha7.Substring(0, 7) }
+      if ($existing.Contains($sha7)) { continue }
+      $body += @(Get-CommitEvidenceLines $h)
+    }
+  }
+  if ($body.Count -eq 0) { $body = @("(no new task commits)") }
+  $blk = @("## Late close $Id (close-unit, $today)", "", "Late close (close-unit, $today): ${Id}; $testLine", "") + $body
+  [System.IO.File]::WriteAllText($evPath, ($existing.TrimEnd() + "`n`n" + ($blk -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+}
+
 # --- the close EVIDENCE for a story that just rolled up (issue 5 option A) ----------------------
 # Facts only, computed here: what the story tests did at this close, how often closes of this story's
 # units were blocked for failing tests or a failing build (from the gate log), and which open doc-stats
 # findings name the story. A grade above B is not available to a story with test-failure blocks or open
-# findings. Written once, when the story turns DONE, so the card can quote a line that will not change.
+# findings. Written when the story turns DONE; the Evidence line itself is never rewritten, so the card can
+# quote a line that will not change. A late close (T46.41) appends a dated block below it instead.
 function Write-StoryEvidence([string]$storyId, [string]$testLine) {
   $ids = @($storyId)
   if (Test-Path $tasksFile) {
@@ -345,15 +400,7 @@ function Write-StoryEvidence([string]$storyId, [string]$testLine) {
         if ($tid -ceq $Id) { $tc += "$($tid): not committed yet (this close)" } else { $tc += "$($tid): no commit found" }
         continue
       }
-      foreach ($h in $hit) {
-        $sha = ($h -split ' ', 2)[0]
-        $tc += ([regex]::Replace($h, '[^\x20-\x7E]', '?'))
-        $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-        try { $stat = @(& git -C $proj show --stat --format= $sha 2>$null | Where-Object { $_ -and $_.Trim() }) } finally { $ErrorActionPreference = $prevEap }
-        $files = @($stat | Where-Object { $_ -notmatch '^\s*\d+ files? changed' })
-        foreach ($sl in @($files | Select-Object -First 40)) { $tc += "    " + [regex]::Replace($sl, '[^\x20-\x7E]', '?') }
-        if ($files.Count -gt 40) { $tc += "    ... and $($files.Count - 40) more files" }
-      }
+      foreach ($h in $hit) { $tc += @(Get-CommitEvidenceLines $h) }
     }
     $out += $tc
   } catch { }
@@ -1074,6 +1121,26 @@ function Invoke-DashRender {
   } catch { $warns.Add("dashboard NOT regenerated ($($_.Exception.Message)) - run: dad dashboard") }
 }
 
+# --- 0) T46.41: is this a LATE close? Decided BEFORE anything is ticked: the unit's parent story (a task's
+# `(Story Sx)`, or the unit itself at a story-level close) already carries `<!-- Status: DONE` in STORIES.md.
+$lateStory = $null
+try {
+  $lsId = $null
+  if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s*\[[ x]\]\s*$esc\b" -Quiet)) {
+    foreach ($ln in (Get-Content $tasksFile -Encoding UTF8)) {
+      # a task that is already [x] is a re-run of a finished close, not a late one: nothing is appended
+      if ($ln -match "^###\s*\[[ x]\]\s*$esc\b") { if ($ln -notmatch '^###\s*\[x\]' -and $ln -match '\(Story\s+([A-Za-z0-9._-]+)\)') { $lsId = $Matches[1] }; break }
+    }
+  }
+  elseif ((Test-Path $storiesFile) -and (Select-String -Path $storiesFile -Pattern "\b$esc\b" -Quiet)) { $lsId = $Id }
+  if ($lsId -and (Test-Path $storiesFile)) {
+    $lsEsc = [regex]::Escape($lsId)
+    foreach ($ln in (Get-Content $storiesFile -Encoding UTF8)) {
+      if ($ln -match '^#{1,6}\s' -and $ln -match "\b$lsEsc\b") { if ($ln -match '<!--\s*Status:\s*DONE\b') { $lateStory = $lsId }; break }
+    }
+  }
+} catch { $lateStory = $null }
+
 # --- 1) tick the unit ---
 $closedTask = $false
 $parentStory = $null
@@ -1189,6 +1256,21 @@ if ($script:storyFlipped) {
     $script:evidenceFresh = $script:storyFlipped
     Add-BookNote "close evidence written for the grader: grades\$($script:storyFlipped)_EVIDENCE.md (the card must quote its Evidence line)" "close evidence written for $($script:storyFlipped)"
   } catch { $warns.Add("could not write the close evidence for $($script:storyFlipped): $($_.Exception.Message)") }
+}
+elseif ($lateStory) {
+  # T46.41: a late close appends a dated block to an evidence file that already exists; none is created.
+  try {
+    $evLate = Join-Path $proj "grades\$($lateStory)_EVIDENCE.md"
+    if (Test-Path -LiteralPath $evLate) {
+      $tl = "no Test command in CLAUDE.md - tests NOT run"
+      if ($SkipVerify) { $tl = "tests NOT verified (-SkipVerify)" }
+      elseif ($tcmd -and $null -ne $count) { $tl = "tests exit 0, $count ran" }
+      $origEvidence = [System.IO.File]::ReadAllText($evLate)
+      $evidenceWritten = $evLate
+      Add-LateEvidenceBlock $lateStory $tl $evLate
+      Add-BookNote "close evidence refreshed for the grader: grades\$($lateStory)_EVIDENCE.md (late close $Id)" "late close evidence for $lateStory"
+    }
+  } catch { $warns.Add("could not append the late-close block for $($lateStory): $($_.Exception.Message)") }
 }
 if ($retroWarn.Count -gt 0) {
   $warns.Add("$($retroWarn.Count) grader suggestion(s) recur on 3+ cards and are still open - run /retro (close-unit holds the story close after 5 closes without one): " + (($retroWarn | Select-Object -First 3) -join ' | '))

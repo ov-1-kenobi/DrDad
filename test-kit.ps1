@@ -15093,6 +15093,113 @@ Test-Case "T46.38 (b): another task of the story with no commit still reads 'no 
   } finally { Remove-Sandbox $sb }
 }
 
+# T46.41: a late close (a task of a story that was already DONE, or a story-level re-close of one) appends a
+# dated `## Late close` block to the story's EXISTING evidence file; the original text and its Evidence line stay.
+function Add-PfLateTask([string]$p, [string]$tid) {
+  $tk = [System.IO.File]::ReadAllText("$p\docs\TASKS.md")
+  $tk = $tk.TrimEnd() + "`n`n### [ ] $tid - late unit   (Story S1)`n- **Goal:** x`n"
+  [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tk, (New-Object System.Text.UTF8Encoding($false)))
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try { git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q --no-verify -m "fixture: add late task $tid" 2>&1 | Out-Null }
+  finally { $ErrorActionPreference = $prev }
+}
+function Write-T4641Card([string]$p, [string]$x) {
+  $body = "# Story S1 - one : report card`n`n**Current grade: B**  (as of 2026-11-10, iteration 1)`n`n## Grade history`n| Iter | Date (YYYY-MM-DD) | Grade | Delta |`n|---|---|---|---|`n| 1 | 2026-11-10 | B | initial |`n`n## Assessment (this iteration)`n- Correctness: read tests/ApiTests.cs:1 and the ten cases in it. Acceptance: covered. Design: n/a.`n$x`n- Quality: fine. Hygiene: fine.`n`n## Suggestions (prioritized; tag each so the team knows who acts)`n1. [mechanical] nothing to do here beyond the usual tidy.`n" + ("padding so the card is not a stub. " * 20) + "`n"
+  New-Item -ItemType Directory -Force "$p\grades" | Out-Null
+  [System.IO.File]::WriteAllText("$p\grades\S1_GRADE.md", $body, (New-Object System.Text.UTF8Encoding($false)))
+}
+function Get-T4641Rolled([string]$sb) {
+  $p = New-PfFixture $sb
+  $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+  $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "roll-up:`n$($x.Out)"
+  return $p
+}
+Test-Case "T46.41 (a): a late task close of a DONE story appends a dated Late close block and keeps the original text" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Get-T4641Rolled $sb
+    $pre = [System.IO.File]::ReadAllText("$p\grades\S1_EVIDENCE.md")
+    Add-PfLateTask $p "T1.4"
+    $x = Invoke-Pf $p @("-Id","T1.4","-Title","u"); Assert ($x.Code -eq 0) "T1.4:`n$($x.Out)"
+    $post = [System.IO.File]::ReadAllText("$p\grades\S1_EVIDENCE.md")
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    Assert ($post.StartsWith($pre.TrimEnd("`n"))) "the pre-close text was not kept:`n$post"
+    Assert (@($post -split "`n" | Where-Object { $_ -match '^Evidence \(close-unit' }).Count -eq 1) "the file does not hold exactly one Evidence line:`n$post"
+    Assert ($post -match "(?m)^## Late close T1\.4 \(close-unit, $today\)$") "no Late close heading:`n$post"
+    Assert ($post -match "(?m)^Late close \(close-unit, $today\): T1\.4; tests exit 0, \d+ ran$") "no Late close line:`n$post"
+    Assert ($post.TrimEnd().EndsWith("T1.4: not committed yet (this close)")) "the block does not end with the closing task line:`n$post"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.41 (b): the next late close lists the earlier late task's commit once and does not re-list the roll-up commits" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Get-T4641Rolled $sb
+    Add-PfLateTask $p "T1.4"
+    $x = Invoke-Pf $p @("-Id","T1.4","-Title","u"); Assert ($x.Code -eq 0) "T1.4:`n$($x.Out)"
+    Add-PfLateTask $p "T1.5"
+    $x = Invoke-Pf $p @("-Id","T1.5","-Title","u"); Assert ($x.Code -eq 0) "T1.5:`n$($x.Out)"
+    $post = [System.IO.File]::ReadAllText("$p\grades\S1_EVIDENCE.md")
+    $i = $post.IndexOf("## Late close T1.5")
+    Assert ($i -gt 0) "no T1.5 block:`n$post"
+    $blk = $post.Substring($i)
+    Assert ($blk -match '(?m)^[0-9a-f]{7} T1\.4: ') "the T1.5 block does not list the T1.4 commit:`n$blk"
+    Assert ($blk -match '(?m)^ {4,}\S.*\|\s+\d+') "no indented git show --stat file line in the T1.5 block:`n$blk"
+    Assert (@($post -split "`n" | Where-Object { $_ -match '^[0-9a-f]{7} T1\.1: ' }).Count -eq 1) "a T1.1 commit line occurs more than once:`n$post"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.41 (c): a story-level re-close of a DONE story appends a block with the late task commits and its -RequireGrade card still passes" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Get-T4641Rolled $sb
+    Add-PfLateTask $p "T1.4"
+    $x = Invoke-Pf $p @("-Id","T1.4","-Title","u"); Assert ($x.Code -eq 0) "T1.4:`n$($x.Out)"
+    $ev = "$p\grades\S1_EVIDENCE.md"
+    $line = @([System.IO.File]::ReadAllLines($ev) | Where-Object { $_ -match '^Evidence \(close-unit' })[0]
+    Write-T4641Card $p "- $line"
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish","-RequireGrade")
+    Assert ($x.Code -eq 0) "the re-close was refused:`n$($x.Out)"
+    $post = [System.IO.File]::ReadAllText($ev)
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    $i = $post.IndexOf("## Late close S1 (close-unit, $today)")
+    Assert ($i -gt 0) "no Late close S1 block:`n$post"
+    Assert ($post.Substring($i) -match '(?m)^[0-9a-f]{7} T1\.4: ') "the S1 block does not list the T1.4 commit:`n$post"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.41 (d): a late close of a DONE story with no evidence file writes none" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-PfFixture $sb
+    $st = [System.IO.File]::ReadAllText("$p\docs\STORIES.md").Replace("### Story S1: One   <!-- Status: TODO -->", "### Story S1: One   <!-- Status: DONE closed:close-unit -->")
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $st, (New-Object System.Text.UTF8Encoding($false)))
+    $tk = [System.IO.File]::ReadAllText("$p\docs\TASKS.md").Replace("### [ ] T1.1", "### [x] T1.1").Replace("### [ ] T1.2", "### [x] T1.2")
+    [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tk, (New-Object System.Text.UTF8Encoding($false)))
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { git -C $p add -A 2>&1 | Out-Null; git -C $p -c user.name=t -c user.email=t@t commit -q --no-verify -m "state from an older kit" 2>&1 | Out-Null }
+    finally { $ErrorActionPreference = $prev }
+    Add-PfLateTask $p "T1.4"
+    $x = Invoke-Pf $p @("-Id","T1.4","-Title","u"); Assert ($x.Code -eq 0) "T1.4:`n$($x.Out)"
+    Assert (-not (Test-Path "$p\grades\S1_EVIDENCE.md")) "an evidence file was created by a late close of a story that had none"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.41 (e): a refused late close puts the evidence file back byte-identical" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Get-T4641Rolled $sb
+    $ev = "$p\grades\S1_EVIDENCE.md"
+    $pre = [System.IO.File]::ReadAllBytes($ev)
+    Write-T4641Card $p ""
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish","-RequireGrade")
+    Assert ($x.Code -eq 1 -and $x.Out -match 'does not quote the close evidence') "setup: the card without the Evidence line was not refused:`n$($x.Out)"
+    $post = [System.IO.File]::ReadAllBytes($ev)
+    Assert (([System.BitConverter]::ToString($pre)) -ceq ([System.BitConverter]::ToString($post))) "the evidence file changed after a refused late close:`n$([System.IO.File]::ReadAllText($ev))"
+  } finally { Remove-Sandbox $sb }
+}
+
 # T46.32: CLAUDE.md's optional `Story test:` line is what a story roll-up and a story-level close run instead
 # of `Test:`; close-unit -Full runs `Test:` anyway. The stub Test: FAILS whenever fail.flag exists (it is
 # there from the start), so a close that ran it would be refused; the stub Story test: echoes its arguments.

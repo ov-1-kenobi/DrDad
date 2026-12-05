@@ -36,10 +36,10 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">68/68</span> done <span class="bar done"><span style="width:100%"></span></span> 68/68</li>
-<li>Tasks: <span id="tasks">268/268</span> done <span class="bar done"><span style="width:100%"></span></span> 268/268</li>
+<li>Tasks: <span id="tasks">269/270</span> done <span class="bar done"><span style="width:99%"></span></span> 269/270</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">none</p></section>
+<p id="next-unit">T46.42 (Story S46)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <p class="muted">none</p>
 </section>
@@ -121,7 +121,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>S67</strong> 0.64.x - the docs and the owner's verification for the feel routing, the remaining feel-gate work and the dashboard   (R53, R55, R56, R59) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T46.41</strong> close-unit evidence: a late task or a re-close of a DONE story appends a dated block to `grades/&lt;story&gt;_EVIDENCE.md` with the new task commits and that close's test result <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S67</strong> 0.64.x - the docs and the owner's verification for the feel routing, the remaining feel-gate work and the dashboard   (R53, R55, R56, R59) <span class="muted">89d1b6a 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T67.4</strong> the release of a 0.64.x patch: the full suite once, the end report with its before -&gt; after numbers, the dated `## 0.64.&lt;n&gt;` entry; merge, tag and push only on the owner's go <span class="muted">101b85e 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>S63</strong> A `[feel]` task closes only on the owner's console sign-off - `close-unit -FeelReviewed -FeelNote`, the refusals, the exemption file, `-HumanGates` and the `[feel]` finding   (R55) <span class="muted">08035e6 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">db1b1d7 2026-12-05</span></li>
@@ -130,68 +131,56 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T63.8</strong> the host probe in `feel-lib.ps1` (`Get-FeelHostLine`: window visible / hidden / none / unknown, parent name) and the third `[feel]` finding of `doc-stats -Findings`: a sign-off recorded from a hidden or non-interactive host, named once per task for the owner to confirm <span class="muted">f819467 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T63.9</strong> [e2e] the feel sign-off writes `Feel-host:` under `Feel-reviewed:` in ONE paragraph, probed by `Invoke-CloseUnitSteps` at sign-off time; the console check (exit 3) is unchanged; a sign-off from a hidden console is closed and then reported <span class="muted">f5703e9 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T67.2</strong> README, GUIDE and CHEATSHEET name the `/build` routing of a feel unit, taskmap-agent's tagging, UNVERIFIED and `dad dashboard` as their 0.64.x patches ship them <span class="muted">dc10631 2026-12-05</span></li>
-<li><span class="badge done">DONE</span> <strong>T67.1</strong> README, GUIDE and CHEATSHEET name the rest of the feel gate as its 0.64.x patch ships it: the removed-tag refusal, `dad doc-stats -HumanGates` for open feel tasks, the findings for closed tasks and removed tags <span class="muted">9df14b2 2026-12-05</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[design] DESIGN.md has grown to 253 KB (32 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
+<li>[taskmap] story S46 is DONE but 1 of its task(s) are still [ ]: T46.42</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-05 T67.2 (dc10631): README / GUIDE / CHEATSHEET name the /build routing of a feel unit,
-  taskmap-agent's tagging, UNVERIFIED and `dad dashboard`.
-- 2026-12-05 T67.1 (9df14b2): the documents name the rest of the feel gate (removed-tag refusal,
-  `-HumanGates`, the findings for closed tasks and removed tags). GUIDE says four `[feel]` lines.
-- 2026-12-05 T46.39 (693518d): `Get-TestCount` reads Node's test-runner summary (found in the owner's
-  T67.3 run).
-- 2026-12-05 T46.38 (6ab5677): close-unit evidence reads `&lt;id&gt;: not committed yet (this close)`.
-- 2026-12-05 T46.37 (5a04925): /design step 4a - in a TEDD project `## Experience vision` is the Goal.
-- 2026-12-05 T46.36 (90c7a89): `scan-secrets -Strict` - an unreadable file fails package-kit.
-- 2026-12-05 T67.3 (1621904): the owner's verification run, closed by the owner at a console. AC3, AC5,
-  AC13 seen; AC4 partly (/design step 2c not exercised); AC6 verdict YES.
-- 2026-12-04 T50.2 (aa487e9), S68 (dc87f34, A), S46 (dbc5c80, B); 2026-12-03 S66 (462576e, A).
-- Full suite at the end of the 2026-12-05 run: 716 passed, 0 failed, 2 skipped (plus 3 env SKIP lines).
-- Earlier 0.64.1 work (S37, S63 T63.3-T63.5, S64): see CHANGELOG.md `## 0.64.1 - in progress` and
-  grades/S&lt;n&gt;_GRADE.md.</pre>
+<pre>- 2026-12-05 S67 closed (89d1b6a, grade A): docs and the owner's verification run for the feel
+  routing, the rest of the feel gate and `dad dashboard`; T67.1-T67.4 all done.
+- 2026-12-05 T67.4 (101b85e): release 0.64.2 - full suite run, CHANGELOG entry dated 2026-12-05.
+  0.64.1 was deployed as a pre-release and never tagged; its work is in the 0.64.2 entry.
+- 2026-12-05 retro (4402112): owner approved A; B and C not approved (see Notes).
+- 2026-12-05 S63 re-closed (08035e6, grade B, iteration 2): T63.8 host probe + third `[feel]`
+  finding, T63.9 `Feel-host:` under `Feel-reviewed:`. Held at B by the feel-exempt.txt split line.
+- 2026-12-05 S46 re-closed (db1b1d7, grade B, iteration 2): T46.36-T46.40 (scan-secrets -Strict,
+  /design 4a TEDD Goal, evidence &quot;not committed yet&quot;, Node test count, wording follow-ups). Held at B
+  because its EVIDENCE file still dates from 2026-12-04.
+- 2026-12-05 T67.3 (1621904): the owner's verification run, closed by the owner at a console.
+- Earlier: S68 (A), S66 (A), S64, S37 - see CHANGELOG.md and grades/S&lt;n&gt;_GRADE.md.</pre>
 <h3>In progress / next ready</h3>
-<pre>- Release 0.64.1 is open (VERSION 0.64.1); branch drdad-review-2026-11-24 is ahead of main.
-- Built and committed but UNTICKED on purpose: T63.8 (b73c12e, host probe + the host-window `[feel]`
-  finding) and T63.9 (f5703e9, close-unit writes `Feel-host:` under `Feel-reviewed:`). Their headings
-  name `[feel]`, so only the owner closes them.
-- Open story: S67 - only T67.4 is left (the 0.64.1 release). S63 is DONE with T63.8/T63.9 open.</pre>
+<pre>- All 68 stories and 268 tasks are done; no next task.
+- Next step (owner-approved 2026-12-05): merge drdad-review-2026-11-24 into main, tag v0.64.2, push.
+- After the tag: re-run install.cmd / deploy to D:\Tools from a clean worktree of the tag;
+  file the retro-A task; file the test-kit input-redirect fix as an S46 polish task.</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- 2026-12-05 OWNER: close T63.8 and T63.9 at a console (`dad close-unit -Id T63.8 -Title &quot;...&quot;
-  -FeelReviewed -FeelNote &quot;...&quot;`, the same for T63.9), or put an exemption line in
-  `grades/feel-exempt.txt`. No agent writes that file. [human]
-- 2026-12-05 OWNER: Q13 - the first real Windows Terminal reading of C9's `Feel-host:` window word.
-  Not measured yet; a sign-off of T63.9 from Windows Terminal gives it. [human]
-- 2026-12-05 OWNER: deploy to D:\Tools and re-run `D:\Tools\DrDad\install.cmd` - the installed copy
-  lacks the 0.64.1 scripts and the global\ command changes (design.md step 4a). [human]
-- 2026-12-05 OWNER: T67.4 - date the 0.64.1 entry, then merge, tag and push on the owner's go only.
-  The owner asked that CI confirm the five T46.19 cases ran and did not SKIP (they ran locally). [human]
-- 2026-12-05 OWNER: the batched story-level closes of S63 (after T63.8/T63.9) and S67 (after T67.4). [human]
-- 2026-12-05 OWNER: review the defaults in docs/TASKS.md `## Open questions`, first entry (OWNER BATCH
-  of 2026-12-05, items 1-13; for example the T63.9 `-FeelNote` LF-forgery gap, default accept). [human]
-- 2026-12-04 T50.2 follow-ups still open: R15 (DESIGN) does not state the moved-WIP-line behaviour -
-  needs a `/change`; the task block describes the reversed default; CHANGELOG/GUIDE/CHEATSHEET lack the
-  MOVED note; grades/S50_GRADE.md predates T50.2. [design] [taskmap] [dev] [grade]
-- 2026-12-05 the T67.3 Result block in docs/TASKS.md still says &quot;not closed&quot; - out of date since
-  1621904 (the owner closed it). [taskmap]
-- 2026-12-02 CI red on the 0.64.0 release commit (browser cases S59-S61 read STATIC on the runner;
-  S36 AC2 / S57 AC3 short-path) - not re-checked since. [dev]
-- 2026-12-02 package-kit ships git-ignored files; build release zips from a clean worktree of the tag. [dev]</pre>
+<pre>- 2026-12-05 Nothing blocks the tag.
+- 2026-12-05 (owner) grades/feel-exempt.txt lines 10-11 split T63.6's entry across two lines;
+  line 11 is ignored. This is the open finding that holds S63 at B. Owner joins the lines; no agent
+  may write the file.
+- 2026-12-05 (owner) S67 card suggestion 3: /design step 2c was never run live (AC4 only partly seen);
+  decide whether a live run goes into the next patch's verification.
+- 2026-12-05 (owner) S67 card suggestion 4: no full suite run after dating, only the filtered
+  S67 AC8 case (PASS) and the 29-case Story test at the S67 close.
+- 2026-12-05 (dev) the full suite can hang in the `dad doctor` case (test-kit.ps1 ~1050, `cmd /c`
+  with input open). Workaround: run the suite with input closed (`&lt; /dev/null` from bash).</pre>
 <h3>Notes for the next session</h3>
-<pre>- Test policy: per task the filtered cases (`test-kit.ps1 -SkipBuild -Only`); close-unit runs the
-  `Story test:` line at a story close (`-Full` for the whole suite); full suite at epic end and before
-  the 0.64.1 release.
-- The change feel-sign-off-host was applied 2026-12-04; its follow-up tasks T63.8/T63.9 are built.
-- grades/S69_GRADE.md holds T69.1's measured facts for parked S69 (docs/archive/parked/).
-- The scratch project D:\scratch\feel-check has open human gates of its own; nothing there was touched.
-- Run subagents one or two at a time; three in parallel used a five-hour window.</pre>
+<pre>- Retro 2026-12-05: owner approved A - close-unit refreshes a DONE story's EVIDENCE when a late
+  task or re-close lands; task to be filed after the v0.64.2 tag. Not approved: B (doctor-case
+  time limit), C (Feel-host forgery gap).
+- Full suite for 0.64.2: the first run hung 85 min in the `dad doctor` case (test-kit.ps1 ~1050,
+  `cmd /c` with input open). The re-run with input closed passed: 719 passed, 1 failed (the
+  expected S67 AC8 before dating), 2 skipped (python Store stub, S60 AC8 chrome half).
+- grades/S69_GRADE.md belongs to no story (measurement record, no grade); the retro left it as is.
+- Re-run install.cmd and deploy to D:\Tools from a clean worktree of the v0.64.2 tag, never
+  from the repo tree.</pre>
 </section>
 </main>
 </body>
