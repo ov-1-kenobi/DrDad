@@ -507,13 +507,17 @@ if ($Findings) {
   if ($designRaw) {
     $epicSec = [regex]::Match($designRaw, '(?ms)^##\s*Epics\b.*?(?=^##\s|\z)')
     $goalSec = [regex]::Match($designRaw, '(?ms)^##\s*Goal\b.*?(?=^##\s|\z)')
-    if (-not $goalSec.Success) { $goalSec = [regex]::Match($designRaw, '(?ms)^##\s*Experience vision\b.*?(?=^##\s|\z)') }   # TEDD: '## Goal' wins when both exist
+    $goalName = '## Goal'      # the name the findings below print: the section actually read (T46.40)
+    if (-not $goalSec.Success) {
+      $goalSec = [regex]::Match($designRaw, '(?ms)^##\s*Experience vision\b.*?(?=^##\s|\z)')   # TEDD: '## Goal' wins when both exist
+      if ($goalSec.Success) { $goalName = '## Experience vision' }
+    }
     $adopted = ($designRaw -match '(?m)^##\s*Deferred\b') -or ($epicSec.Success -and $epicSec.Value -match '(?m)^\s*-\s*Serves:')
     if ($epicSec.Success -and $adopted) {
       # The Goal's own HTML comments (the template's guidance) are not the Goal: a quote must match the prose.
       $goalNorm = ""
       if ($goalSec.Success) { $goalNorm = ([regex]::Replace(([regex]::Replace($goalSec.Value, '(?s)<!--.*?-->', ' ')), '\s+', ' ')).ToLowerInvariant() }
-      else { $f.Add("[design] $designName has epics with 'Serves:' lines but NO '## Goal' section - there is nothing for an epic to serve. Add the Goal via /design.") }
+      else { $f.Add("[design] $designName has epics with 'Serves:' lines but NO '$goalName' section - there is nothing for an epic to serve. Add the Goal via /design.") }
       $blocks = [regex]::Matches($epicSec.Value, '(?ms)^###\s*(E\d+[A-Za-z0-9-]*)\s*:\s*([^\r\n]*)\r?\n(.*?)(?=^###\s|\z)')
       foreach ($b in $blocks) {
         $eid = $b.Groups[1].Value
@@ -521,14 +525,14 @@ if ($Findings) {
         $sv = [regex]::Match($b.Groups[3].Value, '(?m)^\s*-\s*Serves:\s*(.*)$')
         $val = if ($sv.Success) { $sv.Groups[1].Value.Trim() } else { "" }
         if (-not $val -or $val -match '^"?<') {
-          $f.Add("[design] epic $eid has no 'Serves:' line - which clause of '## Goal' does it serve? Via /design: quote the clause (- Serves: `"...`"), or have the human amend the Goal with a dated line, or move the epic to '## Deferred'.")
+          $f.Add("[design] epic $eid has no 'Serves:' line - which clause of '$goalName' does it serve? Via /design: quote the clause (- Serves: `"...`"), or have the human amend the Goal with a dated line, or move the epic to '## Deferred'.")
           continue
         }
         $q = [regex]::Match($val, '"([^"]{12,})"')      # a clause, not a word: four letters matched almost any Goal
         if (-not $q.Success) {
           $f.Add("[design] epic $eid 'Serves:' does not QUOTE the Goal - write the clause's exact words in double quotes so it can be checked.")
         } elseif ($goalNorm -and -not $goalNorm.Contains(([regex]::Replace($q.Groups[1].Value, '\s+', ' ')).ToLowerInvariant().Trim())) {
-          $f.Add("[design] epic $eid says it serves `"$($q.Groups[1].Value)`" but those words are NOT in '## Goal' - the Goal was not amended for it. Via /design: the human adds a dated amendment to the Goal, or the epic moves to '## Deferred'.")
+          $f.Add("[design] epic $eid says it serves `"$($q.Groups[1].Value)`" but those words are NOT in '$goalName' - the Goal was not amended for it. Via /design: the human adds a dated amendment to the Goal, or the epic moves to '## Deferred'.")
         }
       }
     }

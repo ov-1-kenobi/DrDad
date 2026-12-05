@@ -1140,3 +1140,5 @@
 {"v":1,"ts":"2026-12-05T15:48:44.322Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T63.9 not closed: -FeelReviewed IS FOR A [feel] TASK - \u0027T63.9\u0027 is not tagged [feel].","session":""}
 {"v":1,"ts":"2026-12-05T15:53:02.222Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 898, stories 68, tasks 267)","session":""}
 {"v":1,"ts":"2026-12-05T15:53:03.955Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.9","session":""}
+{"v":1,"ts":"2026-12-05T16:07:23.417Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 901, stories 68, tasks 268)","session":""}
+{"v":1,"ts":"2026-12-05T16:07:25.370Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T46.40","session":""}

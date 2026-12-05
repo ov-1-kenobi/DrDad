@@ -105,7 +105,7 @@ On a Local install you can unplug the internet after step 2 - everything from he
 | `apikey.cmd` | Fallback key helper (NOT wired by default - `ANTHROPIC_AUTH_TOKEN` alone skips login; wiring both triggers an auth warning). |
 | `install.ps1` | **The one-shot installer.** Detects its own location, builds everything, installs commands/agents/settings with paths auto-fixed, tunes Ollama. Re-runnable. |
 | `install.cmd` | Double-click launcher for `install.ps1` (runs it with execution policy bypassed). |
-| `uninstall.ps1` | Reverse the install: removes the kit's commands/agents, restores `settings.json` from `.bak`. `-Full` also removes the `-cc` model variants + `OLLAMA_*` tuning env vars. |
+| `uninstall.ps1` | Reverse the install: removes the kit's commands/agents, restores `settings.json` from `.bak`. `-Full` also removes the `-cc` model variants + `OLLAMA_*` tuning env vars; with `-ClaudeDir <dir>` (a sandbox run) `-Full` skips both (printed `SKIP (sandbox)`) unless `-OllamaCommand ollama -EnvTarget User` is also passed. |
 | `uninstall.cmd` | Double-click launcher for `uninstall.ps1` (pass `-Full` for the deep clean). |
 | `new-project.ps1` / `.cmd` | **Deterministic, stack-agnostic scaffolder** - `new-project.cmd <general|experience> [projectDir]` lays down a generic CLAUDE.md + wired `.mcp.json` + `docs/` (no model, no platform choice). `/scaffold` runs this. |
 | `CHEATSHEET.md` | One-page reference: models, modes, tools, switching, the pipeline. |

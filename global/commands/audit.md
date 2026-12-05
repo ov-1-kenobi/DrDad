@@ -76,8 +76,9 @@ yourself, one finding at a time, and report what changed. Only `[human]` finding
   them. Pass along any blockers I have mentioned so they get recorded. Then YOU write what it returned
   into the sections below the `## Snapshot` block (replace those sections; leave the Snapshot block as
   `doc-stats` wrote it), then run `dad doc-stats -UpdateStatus -NarrativeApplied` (the ONLY run that stamps the narrative
-  as refreshed today - never before the prose is written) and reindex. (A full audit ends the same way: the librarian returns the narrative
-  after its findings, and you apply it.)
+  as refreshed today - never before the prose is written) and reindex.
+  A full audit ends the same way: the librarian returns the narrative after its findings; you write it into
+  `docs/STATUS.md` below the Snapshot, then run `dad doc-stats -UpdateStatus -NarrativeApplied`, then reindex.
 - **`recover <file>`:** spawn the librarian-agent in **RECOVER <file>** mode; relay the last good commit +
   what a restore would lose + the exact command; run it only on my OK, then rebuild to confirm.
 

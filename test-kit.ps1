@@ -9932,6 +9932,51 @@ Test-Case "T46.39 (g): the cp437 decoding of the default-reporter info sign (U+0
   Assert ($n -eq 7) "cp437-decoded info sign U+0393 U+00E4 U+2563 + space + 'tests 7' -> $n, expected 7"
 }
 
+Test-Case "T46.40 (a): the doc-stats [design] Goal findings name the section they read - '## Experience vision' for a TEDD, '## Goal' otherwise" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    function FindN([string]$head, [string]$epics) {
+      [System.IO.File]::WriteAllText("$p\docs\TEDD.md", ($head + $epics), (New-Object System.Text.UTF8Encoding($false)))
+      return (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String)
+    }
+    $epics = "## Epics`n### E1: Couch`n- Scope: x`n### E2: Menu`n- Scope: y`n### E3: Mod kit`n- Serves: `"self-maintaining apps for everyone`"`n`n## Deferred (outside the Goal - recorded, not built)`n- VR mode - not in the brief (2026-11-01)`n"
+    $hv = "# TEDD`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Experience vision`nA fast arcade shooter about a lighthouse keeper, played with one hand.`n`n"
+    $o = FindN $hv $epics
+    Assert ($o -match "\[design\] epic E2 has no 'Serves:' line - which clause of '## Experience vision' does it serve\?") "the missing-Serves finding does not name '## Experience vision':`n$o"
+    Assert ($o -match 'epic E3 says it serves "self-maintaining apps for everyone" but those words are NOT in ''## Experience vision''') "the not-in-the-Goal finding does not name '## Experience vision':`n$o"
+    Assert ($o -notmatch "'## Goal'") "a TEDD design with no '## Goal' still got a finding that names '## Goal':`n$o"
+    # the same design with a '## Goal' (and no vision) prints the '## Goal' texts
+    $hg = "# TEDD`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Goal`nA fast arcade shooter about a lighthouse keeper, played with one hand.`n`n"
+    $o = FindN $hg $epics
+    Assert ($o -match "\[design\] epic E2 has no 'Serves:' line - which clause of '## Goal' does it serve\?") "a design with a '## Goal' lost the '## Goal' missing-Serves text:`n$o"
+    Assert ($o -match 'epic E3 says it serves "self-maintaining apps for everyone" but those words are NOT in ''## Goal''') "a design with a '## Goal' lost the '## Goal' not-in text:`n$o"
+    Assert ($o -notmatch "Experience vision") "a design with a '## Goal' got a finding that names '## Experience vision':`n$o"
+    # neither section: the finding keeps naming '## Goal'
+    $hn = "# TEDD`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Overview`nSomething.`n`n"
+    $o = FindN $hn $epics
+    Assert ($o -match "has epics with 'Serves:' lines but NO '## Goal' section") "a design with neither section lost the NO '## Goal' text:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.40 (b): README.md and docs/GUIDE.md say that uninstall -Full under -ClaudeDir skips the model removal and the OLLAMA_* unsets unless -OllamaCommand / -EnvTarget is passed" {
+  foreach ($rel in @("README.md", "docs\GUIDE.md")) {
+    $t = [System.IO.File]::ReadAllText((Join-Path $kit $rel))
+    Assert ($t -match '(?s)`-Full`.{0,300}`-ClaudeDir <dir>`.{0,300}`-OllamaCommand ollama -EnvTarget User`') "$rel has no text tying uninstall -Full, -ClaudeDir, -OllamaCommand and -EnvTarget together"
+    Assert ($t -match 'SKIP \(sandbox\)') "$rel does not say what the skip prints (SKIP (sandbox))"
+  }
+}
+
+Test-Case "T46.40 (c): audit.md's full-audit paragraph says the orchestrator runs doc-stats -UpdateStatus -NarrativeApplied and reindexes, not only the status bullet" {
+  $t = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\audit.md"))
+  $m = [regex]::Match($t, '(?s)A full audit ends the same way.*?(?=\r?\n- \*\*`recover)')
+  Assert $m.Success "audit.md has no 'A full audit ends the same way' paragraph"
+  Assert ($m.Value -match '-NarrativeApplied') "the full-audit paragraph does not name -NarrativeApplied:`n$($m.Value)"
+  Assert ($m.Value -match 'reindex') "the full-audit paragraph does not say to reindex:`n$($m.Value)"
+  Assert ($m.Value -match 'below the Snapshot') "the full-audit paragraph does not say where the narrative is written:`n$($m.Value)"
+}
+
 Test-Case "upgrade-project migrates docs\COMMANDS.md -> RECIPES.md preserving entries" {
   $sb = New-Sandbox
   try {
