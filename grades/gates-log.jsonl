@@ -1130,3 +1130,10 @@
 {"v":1,"ts":"2026-12-05T07:27:58.058Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T67.1","session":""}
 {"v":1,"ts":"2026-12-05T07:40:41.778Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 894, stories 68, tasks 267)","session":""}
 {"v":1,"ts":"2026-12-05T07:40:42.957Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T67.2","session":""}
+{"v":1,"ts":"2026-12-05T07:45:20.801Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"a56dd890-b1fc-4502-9d8d-b6e2b7f0e3f6"}
+{"v":1,"ts":"2026-12-05T08:04:53.692Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"a56dd890-b1fc-4502-9d8d-b6e2b7f0e3f6"}
+{"v":1,"ts":"2026-12-05T08:13:01.228Z","gate":"loop-guard","decision":"block","tool":"Bash","reason":"BLOCKED: you have now run this SAME command 4 times in a row, with nothing in between: for i in $(seq 1 16); do if grep -q \u0027^EXIT=\u0027 _tmp/t639_after.txt 2\u003e/dev/null; then break; fi; sleep 10; done; tail -n 2 _tmp/t639_after.txt | cut -c1-100 Repeating it will produce the same result again. The result","session":"a56dd890-b1fc-4502-9d8d-b6e2b7f0e3f6"}
+{"v":1,"ts":"2026-12-05T08:21:53.737Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"a56dd890-b1fc-4502-9d8d-b6e2b7f0e3f6"}
+{"v":1,"ts":"2026-12-05T09:18:24.464Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"a56dd890-b1fc-4502-9d8d-b6e2b7f0e3f6"}
+{"v":1,"ts":"2026-12-05T15:48:23.879Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 898, stories 68, tasks 267)","session":""}
+{"v":1,"ts":"2026-12-05T15:48:26.149Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T63.8","session":""}
