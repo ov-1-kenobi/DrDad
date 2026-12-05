@@ -2,7 +2,9 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
-## 0.64.1 - in progress
+## 0.64.2 - in progress
+
+0.64.1 was deployed to D:\Tools on 2026-12-04 as a pre-release and never tagged or dated; its work is carried in this entry, and 0.64.2 is the version that is tagged.
 
 ### Changed - wording follow-ups (T46.40)
 The `doc-stats` `[design]` Goal findings name `## Experience vision` when that is the section they read in a TEDD design (a `## Goal` design prints the same text as before); README and GUIDE say that `uninstall -Full` under `-ClaudeDir` skips the model removal and the `OLLAMA_*` unsets unless `-OllamaCommand` / `-EnvTarget` is passed; `audit.md` spells out how a full audit stamps the narrative (`dad doc-stats -UpdateStatus -NarrativeApplied`, then reindex).

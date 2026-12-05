@@ -1,6 +1,6 @@
 # DrDad - Design Research Document, Agentic Development
 
-**Version 0.64.1** - a guard layer for agentic coding: a spec before code, a verifier that checks real
+**Version 0.64.2** - a guard layer for agentic coding: a spec before code, a verifier that checks real
 correctness, and context that persists across sessions, enforced by deterministic gates.
 
 DrDad is a working implementation of the loop-engineering idea (see "Where this sits" below). It wraps the
@@ -274,7 +274,7 @@ heading lost the `[feel]` that `HEAD` carries is refused (exit 1, also with `-Sk
 `dad doc-stats -HumanGates` lists an open `[feel]` task as a human gate and counts it against the WIP limit
 (an exempt one is listed apart, with its reason), and `dad doc-stats -Findings` reports a `[feel]` line for
 a closed task with no recorded review, for the exemptions, and for a tag removed in an earlier commit.
-Since 0.64.1 taskmap-agent writes `[feel]` on an open task whose acceptance is experiential, in any project
+Since 0.64.2 taskmap-agent writes `[feel]` on an open task whose acceptance is experiential, in any project
 kind, and `/build` takes such a unit through ui-agent, ux-agent on the frames of `dad motion-check`, qa-agent
 and playtest-agent (also in any project kind), then stops: it hands you the protocol, the contact sheet's
 path and the sign-off line, and never runs `close-unit` for that unit. An exit 3 or 4 of `dad motion-check`

@@ -344,7 +344,7 @@ Two tags in a task's title, written by `/taskmap`, are read by the gates:
   NEW story; tasks of stories already started still close. With no such line, or with `off` in place of
   the number, nothing is enforced. New projects start at 3.
 - `[feel]` - a third tag the gates read, since 0.64.0: a task accepted by how it looks and moves.
-  `close-unit` refuses to close it until the owner has looked. Since 0.64.1 `/taskmap` writes it on an
+  `close-unit` refuses to close it until the owner has looked. Since 0.64.2 `/taskmap` writes it on an
   experiential task, and you may type it yourself. It is described in the next section, with the things
   it belongs with.
 
@@ -423,13 +423,13 @@ screenshots, and no human ever judged the motion (the record, with its numbers, 
     `Feel-host:` line (written beside `Feel-reviewed:` at close) records a hidden or non-interactive window,
     named once per task for the owner to confirm. An exempt task is not reported
     as unreviewed.
-  - **How a `[feel]` unit is tagged** (since 0.64.1). taskmap-agent, which `/taskmap` runs, tags a task
+  - **How a `[feel]` unit is tagged** (since 0.64.2). taskmap-agent, which `/taskmap` runs, tags a task
     `[feel]` when its acceptance is experiential - motion, animation, "looks like", depth, mood - in any
     project kind, general or experience, and a story whose Goal is experiential gets at least one. The tag
     stands after `T<id> - `, beside `[e2e]` or `[human]`. A re-run over an existing task map tags OPEN
     tasks only and never a ticked one, and the report names every tag it added by task id. The agent
     never removes a tag and never writes `grades/feel-exempt.txt`, which are the owner's.
-  - **How `/build` builds a `[feel]` unit** (since 0.64.1). ui-agent builds it, as it builds a `[ui]` task.
+  - **How `/build` builds a `[feel]` unit** (since 0.64.2). ui-agent builds it, as it builds a `[ui]` task.
     `/build` then runs `dad motion-check` on the running surface and gives ux-agent the contact sheet and
     `summary.json` beside the screenshot, so the review reads the motion over time and its P1 and P2 go
     back to ui-agent. The acceptance of qa-agent runs `dad motion-check` as the end-to-end check of the
