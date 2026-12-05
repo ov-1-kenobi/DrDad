@@ -17,7 +17,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 640 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 700 checks and must print
   `0 failed`; `test-kit.ps1 -Only <regex>` runs just the cases whose name matches), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;
@@ -265,7 +265,12 @@ unlocking the design. A contract pins behaviour and invariants, not feel: that i
 MOVING or STATIC; it leaves a contact sheet and a `summary.json` to look at. It tells you whether the page
 moves, not whether the motion is the right kind. A task whose heading carries `[feel]` closes only on the
 owner's sign-off, typed at a console - `dad close-unit ... -FeelReviewed -FeelNote "<what I saw>"`, refused
-with exit 3 from an agent's shell - or on an exemption with a reason in `grades/feel-exempt.txt`. The
+with exit 3 from an agent's shell - or on an exemption with a reason in `grades/feel-exempt.txt`. Taking
+the tag out of a heading does not open the gate: only the owner removes the tag, and a task close whose
+heading lost the `[feel]` that `HEAD` carries is refused (exit 1, also with `-SkipVerify`).
+`dad doc-stats -HumanGates` lists an open `[feel]` task as a human gate and counts it against the WIP limit
+(an exempt one is listed apart, with its reason), and `dad doc-stats -Findings` reports a `[feel]` line for
+a closed task with no recorded review, for the exemptions, and for a tag removed in an earlier commit. The
 details and the limits are in the GUIDE, "Motion and feel".
 
 Full manual: **[docs/GUIDE.md](docs/GUIDE.md)**. Every subcommand: run `dad` with no arguments.

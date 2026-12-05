@@ -1316,7 +1316,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T66.4 - documents and the CHANGELOG paragraph for S66 in `## 0.64.0 - in progress`; every stated count of `dad` subcommands still holds   (Story S66)
 - archived: docs/archive/TASKS-S66.md (commit c48b481)
 
-### [ ] T67.1 - README, GUIDE and CHEATSHEET name the rest of the feel gate as its 0.64.x patch ships it: the removed-tag refusal, `dad doc-stats -HumanGates` for open feel tasks, the findings for closed tasks and removed tags   (Story S67)
+### [x] T67.1 - README, GUIDE and CHEATSHEET name the rest of the feel gate as its 0.64.x patch ships it: the removed-tag refusal, `dad doc-stats -HumanGates` for open feel tasks, the findings for closed tasks and removed tags   (Story S67)
 - **Goal:** once T63.3-T63.5 have shipped, someone who reads the GUIDE finds the rest of the feel gate, and no document states a count the kit no longer has. Story S67 AC1 (the gate half), AC2.
 - **Touches:** `docs/GUIDE.md`, `README.md` (where it lists what a release added), `CHEATSHEET.md` (only where it lists `doc-stats` flags or the gate), `test-kit.ps1`. Nothing in `global\` and no script.
 - **Do:**

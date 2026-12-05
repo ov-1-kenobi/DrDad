@@ -23262,6 +23262,45 @@ Test-Case "S65 AC2: 'dad' with no arguments prints one line for dad motion-check
   Assert ($cheat.Contains('dad motion-check <url>')) "CHEATSHEET.md does not write the command as the usage does, 'dad motion-check <url>'"
 }
 
+# ---------------------------------------------------------------- S67: the rest of the feel gate in the documents (T67.1)
+# What README + GUIDE together name for the gate half of S67 AC1: the checklist of open [feel] tasks, the
+# removed-tag refusal and the finding for closed tasks. Literal, case-sensitive, whitespace collapsed first (the
+# shape of T46.18). Takes the two texts; returns ONE string per name that neither holds, none when all are there.
+function Get-FeelGateDocMissing {
+  param([string]$Readme, [string]$Guide)
+  $flat = (($Readme + "`n`n" + $Guide) -replace '\s+', ' ')
+  $names = @('dad doc-stats -HumanGates', 'only the owner removes', 'no recorded review')
+  $faults = @()
+  foreach ($n in $names) {
+    if (-not $flat.Contains($n)) { $faults += "neither README.md nor docs/GUIDE.md names: $n" }
+  }
+  $faults
+}
+
+Test-Case "S67 AC1 (gate): README + GUIDE together name dad doc-stats -HumanGates, 'only the owner removes' (the removed-tag refusal) and 'no recorded review' (the finding for closed tasks)" {
+  $readme = Get-Content (Join-Path $kit "README.md") -Raw -Encoding UTF8
+  $guide = Get-Content (Join-Path $kit "docs\GUIDE.md") -Raw -Encoding UTF8
+  $m = @(Get-FeelGateDocMissing $readme $guide)
+  Assert ($m.Count -eq 0) ("the documents of the feel gate: " + ($m -join ' | '))
+
+  # Seeds: a text holding all three passes; one without a name reports exactly that name; a near-miss is not a name.
+  $nl = "`n"
+  $seedReadme = "dad doc-stats -HumanGates lists an open [feel] task.${nl}A closed task with no recorded review is a finding."
+  $seedGuide = "The tag stays: only the owner removes it."
+  $m = @(Get-FeelGateDocMissing $seedReadme $seedGuide)
+  Assert ($m.Count -eq 0) ("seed: texts holding every name must pass, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelGateDocMissing $seedReadme.Replace('dad doc-stats -HumanGates', 'the checklist') $seedGuide)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: dad doc-stats -HumanGates')) ("seed: texts without 'dad doc-stats -HumanGates' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelGateDocMissing $seedReadme $seedGuide.Replace('only the owner removes', 'the owner removes'))
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: only the owner removes')) ("seed: texts without 'only the owner removes' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelGateDocMissing $seedReadme.Replace('no recorded review', 'no review recorded') $seedGuide)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: no recorded review')) ("seed: texts without 'no recorded review' must report exactly that, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelGateDocMissing $seedReadme.Replace('dad doc-stats -HumanGates', 'dad doc-stats -humangates') $seedGuide)
+  Assert (($m.Count -eq 1) -and ($m[0] -ceq 'neither README.md nor docs/GUIDE.md names: dad doc-stats -HumanGates')) ("seed: the flag in lower case is not the name, got: [" + ($m -join ' | ') + "]")
+  $m = @(Get-FeelGateDocMissing $seedReadme.Replace('dad doc-stats -HumanGates', "dad doc-stats${nl}   -HumanGates") $seedGuide)
+  Assert ($m.Count -eq 0) ("seed: a name wrapped across a line break must still count, got: [" + ($m -join ' | ') + "]")
+}
+
 # S65 AC8 (T65.3): what must hold of the 0.64.0 entry of CHANGELOG.md once the cut is released. One string per
 # fault, so the case can name each. The entry is found WHEREVER its heading stands (Get-ChangelogEntry) and
 # VERSION is compared as [version]: the case still holds after 0.64.1 opens its own heading above it. A

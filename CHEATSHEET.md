@@ -96,6 +96,8 @@ Tags in a task's heading in `docs/TASKS.md` that the gates read:
 |------------------------------------------------|---------------------------------------------------------|
 | `-FeelReviewed -FeelNote "<what I saw>"`       | the OWNER's sign-off of a `[feel]` task - console only: the owner types `dad close-unit -Id <task> -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"` in a terminal. Exit 3, nothing written, when input is not a console (an agent's shell, a pipe); exit 1 on a task without the tag, on a story id, or without a note. The close writes `Feel-reviewed: <the note>` into the commit. A `[feel]` task closes on nothing else, unless `grades/feel-exempt.txt` exempts it: one task id per line, its reason REQUIRED after `#` (a line without a reason exempts nothing); that close prints a WARN and records no review |
 
+Taking `[feel]` out of a heading does not open the gate: a task close whose heading lost the tag that `HEAD` carries is refused (`[close-unit] [feel] TAG REMOVED`, exit 1, also with `-SkipVerify` and `-FeelReviewed`). `doc-stats -Findings` reports a `[feel]` line for a closed `[feel]` task with no recorded review, for the exemptions, and for a tag removed in an earlier commit.
+
 Limits of the feel gate: the tag counts ANYWHERE in the heading, so a heading that only mentions `[feel]` is
 gated too (an exemption with a reason is the way out). The console check stops piped input and standing
 answers; it is a check on redirected input, not proof that a person typed the line. Keep double quotes out
@@ -132,7 +134,7 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `source-tier.cmd <ids> primary\|secondary`      | YOU set a source's tier; asks at the console and stamps `human <date>` (`-List` shows what waits) |
 | `source-stats.cmd -LockCheck`                  | may the design be LOCKED? fails while a cited source is unknown, unstamped or missing from the ledger |
 | `archive-tasks.cmd -AllDone [-DryRun]`         | move the bodies of closed stories' tasks to docs\archive (headings and counts stay) |
-| `doc-stats.cmd -HumanGates`                    | every open task only a human can do, as one checklist (and the WIP limit: `- Human-gate WIP limit: N` in CLAUDE.md - an upgrade adds it at 10 when the project has none; write `off` instead of a number to decline) |
+| `doc-stats.cmd -HumanGates`                    | every open task only a human can do - a `[human]` task or a non-exempt `[feel]` one (an exempt `[feel]` task is listed apart, with its reason) - as one checklist (and the WIP limit: `- Human-gate WIP limit: N` in CLAUDE.md - an upgrade adds it at 10 when the project has none; write `off` instead of a number to decline) |
 | `grade-trends.cmd [-RecordRetro -Note "..."]`  | grade trends + suggestions recurring on 3+ cards; `-RecordRetro` is the last step of /retro |
 | `dad-doctor.cmd -PrunePermissions`             | list broad and one-off allow rules, ask, back up, remove (refuses when not at a console) |
 | `dad change-impact <name>`                     | validate `docs/changes/<name>/proposal.md`; writes its `Base:` lines and Impact block |

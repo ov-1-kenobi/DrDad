@@ -335,7 +335,10 @@ Two tags in a task's title, written by `/taskmap`, are read by the gates:
 - `[human]` - marks a task only a human can do (a live smoke test, a hardware check, a decision), so the
   open human gates can be counted and listed.
 - `dad doc-stats -HumanGates` prints every open human task as one checklist, marks the ones that are the
-  only thing their story is waiting for, and shows the limit below.
+  only thing their story is waiting for, and shows the limit below. An open `[feel]` task (below) is on that
+  checklist too, and a story whose open tasks are all human or `[feel]` ones counts as waiting for the
+  limit. A `[feel]` task the owner exempted in `grades/feel-exempt.txt` is NOT a gate: it is listed apart,
+  under "exempt from the feel gate", with its reason.
 - `Human-gate WIP limit` - the line `- Human-gate WIP limit: N` in the project's CLAUDE.md. While more than
   N stories are built and waiting only on human tasks, `close-unit` refuses to close the first task of a
   NEW story; tasks of stories already started still close. With no such line, or with `off` in place of
@@ -402,10 +405,25 @@ screenshots, and no human ever judged the motion (the record, with its numbers, 
     out. The console check stops piped input, an agent's shell and standing answers; it is a check on
     redirected input, not proof that a person typed the line. Keep double quotes out of the note: the
     commit paragraph drops them today, and a quoted phrase with a space in it can make the commit fail.
+  - **The removed tag.** Taking `[feel]` out of a heading does not open the gate, because only the owner removes the tag. A task close whose heading
+    in the working `docs/TASKS.md` has lost the `[feel]` that the heading of the same task at `HEAD` carries
+    is refused first, with the line `[close-unit] [feel] TAG REMOVED`: exit 1, nothing ticked or committed,
+    whatever the flags - `-SkipVerify` and `-FeelReviewed` included - and whether or not input is a console.
+    An agent puts the tag back and tells the owner; if you are the owner and meant it, commit the edit
+    yourself first (the committed heading then no longer carries the tag). A task that `HEAD` does not hold
+    has nothing to compare and is not refused.
+  - **What `dad doc-stats` says about the gate.** `-HumanGates` lists an open `[feel]` task and counts it
+    against the WIP limit, as above. `dad doc-stats -Findings` adds three `[feel]` lines besides the
+    contract one (each a WARN, none changes an exit code): a closed `[feel]` task with no recorded review -
+    no commit whose subject begins `<id>: ` holds a `Feel-reviewed:` line - naming the ids and the sign-off
+    line to type; the exemptions of `grades/feel-exempt.txt`, on a line of their own, with their reasons and
+    the reminder that the file is the owner's; and a tag removed in an earlier commit - a heading that
+    carried `[feel]` in an earlier commit of the task map and does not now. An exempt task is not reported
+    as unreviewed.
   - **Not in this release** (each comes with a later 0.64.x patch): nothing writes the tag for you - it is
-    typed into the task heading, `/taskmap` does not add it; `/build` has no route of its own for a `[feel]`
-    task - its close is refused as above, and the refusal tells an agent to stop and hand the sign-off line
-    to the owner; and the `-HumanGates` checklist above lists `[human]` tasks, not `[feel]` ones.
+    typed into the task heading, `/taskmap` does not add it; and `/build` has no route of its own for a
+    `[feel]` task - its close is refused as above, and the refusal tells an agent to stop and hand the
+    sign-off line to the owner.
 
 ### Gate evidence: did the gates fire, and what did the run cost?
 Three read-mostly tools answer "were we actually protected?" with computed evidence, not narration:
