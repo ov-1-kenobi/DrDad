@@ -326,6 +326,10 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       merged or kept in place. A project with nothing to discard gets no WARN and no file; a failure to
       write the copy is a WARN, never fatal.
       Amended 2026-12-03 (human), change upgrade-discard-notice.
+      A file the upgrade creates fresh follows the project's `.gitattributes` `eol` (S27), read in a small
+      subset: the patterns `*`, the exact file name and `*.<ext>`; `eol=lf` and `eol=crlf` only; the last
+      line that applies wins; directory patterns, negation and macros are ignored; no such line means LF.
+      Recorded 2026-12-05 (human), as built (T27.1).
 - [x] R21: **Model manifest + doctor** (closing the install / model-management gaps versus other local dev
       frameworks). `models.json` is the SINGLE SOURCE OF TRUTH - alias, `-cc` variant name, base tag, role,
       approx VRAM, autoPull, default, plus `numCtx` and the embed/vision/smallFast support models.
@@ -625,8 +629,13 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       three or more cards; close-unit WARNs with them at every roll-up and refuses the next roll-up when
       five stories have closed since the last recorded retro and something recurs; `grade-trends
       -RecordRetro` releases it. (S42; CHANGELOG 0.61.0 issues 5, 6. Extends R27.)
+      Every `file:line` a card cites must resolve (S18): the path relative to the project root, else a
+      unique file of that name under the project (`.git`, `_tmp`, `bin`, `obj` and `node_modules`
+      excluded); the largest number of an `a-b` range is at most the file's line count. Recorded
+      2026-12-05 (human), as built (T18.1).
 - [x] R46: **Scope and work in progress are bounded by rules the human owns.** (a) `- Human-gate WIP
-      limit: N` in a project's CLAUDE.md: over it, close-unit refuses the first task of a new story and
+      limit: N` in a project's CLAUDE.md: over it (more stories waiting on a human gate than N; at
+      exactly N a new story still starts - recorded 2026-12-05 (human), as built), close-unit refuses the first task of a new story and
       `doc-stats -HumanGates` prints the open gates; no line, or a line without a number such as `off`,
       means no limit. New projects start at 3; an upgrade adds 10 when the line is absent (R15). (b) A new
       epic quotes the Goal clause it serves (`- Serves: "..."`); an epic outside the Goal needs a dated
@@ -1305,6 +1314,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
   | `dad-guard-stop` | ONE `allow` "armed" line on the session's FIRST Stop, then every `block` |
   | `ratchet` | EVERY invocation - `allow` on a clean pass, `block` on a shrink refusal |
   | `close-unit-refusal` | EVERY invocation - `allow` on a clean close, `block` per refusal site |
+  | `status-guard` | ONE `block` per refusal; nothing on an allowed edit (recorded 2026-12-05 (human), as built) |
+  | `proto-check` | EVERY run - `allow` on green or yellow, `block` on red (recorded 2026-12-05 (human), as built) |
 - **The heartbeat is nearly free:** `dad-loopguard.ps1:44` ALREADY keeps per-session streak state under
   `$env:TEMP\dad-loopguard`, so "no state file for this session yet" IS the first-call signal. No new
   state, no new file, one extra branch.
@@ -2349,6 +2360,9 @@ story that needs one must first get it measured and amended into C5 via `/design
 - **One page load:** one browser process tree, one tab, ONE `Page.navigate`. Nothing reloads or navigates
   again before the run ends: reduced motion is switched on by emulation in the SAME load
   (`Emulation.setEmulatedMedia`, feature `prefers-reduced-motion` = `reduce`), not by a second load. The
+  normal frames are captured under an emulated `prefers-reduced-motion` = `no-preference`, set once before
+  `Page.navigate`, so the OS animation setting does not decide the score (a Windows runner with animations
+  off reported `reduce` to headless Edge; recorded 2026-12-05 (human), as built in T46.43). The
   viewport is 1280 x 720 CSS pixels at device scale factor 1 (spike).
 - **Schedule:** wait for the load to end; wait `-SettleMs` (1000 by default; an on-load transition scored
   7-9% in the first pair and 0 after it, so without the settle it reads as motion); capture frame 1; then
@@ -2413,7 +2427,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   |---|---|
   | 0 | MOVING; or STATIC while STYLE.md does not declare motion (the output says which, and carries the note when motion is not declared) |
   | 1 | STATIC, and STYLE.md declares motion |
-  | 2 | bad arguments: no `<url>`, a local file that does not exist, `-Frames` below 3, a `-Selector` that matches nothing or whose box is empty or off screen (spike), a `Motion check minimum` line that cannot be parsed, or two of them |
+  | 2 | bad arguments: no `<url>`, a local file that does not exist, `-Frames` below 3, a `-Selector` that matches nothing or whose box is empty or off screen (spike), a `Motion check minimum` line that cannot be parsed, a mistyped parameter name (`-Frame 5`), a value that is not a number (`-Frames abc`), or two of them. The script declares plain string parameters and no `[CmdletBinding()]` on purpose, so a PowerShell binding error (exit 1, which reads as STATIC) never ends it (recorded 2026-12-05 (human), as built) |
   | 3 | no browser was found, or the one found could not be started |
   | 4 | any other failure: the navigation, the protocol connection, a capture, the file system |
 
@@ -2586,7 +2600,8 @@ story that needs one must first get it measured and amended into C5 via `/design
 - **A human gate:** an open `[feel]` task is one only a human can clear, from the moment it is tagged.
   `doc-stats` treats it exactly as it treats an open `[human]` task today: `dad doc-stats -HumanGates`
   lists it, and a story that is not DONE and whose every open task is `[human]` or `[feel]` is waiting
-  on a human gate and counts toward the `Human-gate WIP limit` of R46, at which `close-unit` refuses the
+  on a human gate and counts toward the `Human-gate WIP limit` of R46, above which (more waiting stories
+  than the limit, R46a) `close-unit` refuses the
   first task of a new story. An open `[feel]` task that is EXEMPT is not a human gate: it is not listed
   as one and does not count toward the limit; `-HumanGates` lists it apart, as exempt, with its reason.
 - **`grades/feel-exempt.txt`:** the owner's file; the gate does not depend on its existence (a project
@@ -2787,7 +2802,11 @@ story that needs one must first get it measured and amended into C5 via `/design
   `doc-stats -Findings`, printed whenever `grades/feel-exempt.txt` exempts at least one task, also when
   no closed task lacks a review. `close-unit` compares a heading with the last commit; `doc-stats`
   ADDITIONALLY reports, as a `[feel]` line, a task whose heading carried `[feel]` in any earlier commit
-  of the task map and does not carry it now, so a removal that was committed first is still seen. The
+  of the task map and does not carry it now, so a removal that was committed first is still seen.
+  Recorded 2026-12-05 (human), as built: the exemptions line lists every line of the file that holds an id
+  and a reason, whether or not that id is a `[feel]` task of the task map. DECIDED 2026-12-05 (human), NOT
+  BUILT YET (next release): a line the owner writes in `grades/feel-exempt.txt` acknowledges ONE removal
+  of a `[feel]` tag and silences that removal's `[feel]` line; the file stays the owner's alone. The
   two bans - removing a `[feel]` tag, adding an exemption - are written into the prompts of the agents
   that write the task map or close units (dev-agent, qa-agent, ui-agent, hygiene-agent, taskmap-agent)
   and into `/build`. A contract "pinned by the owner" is listed as an informational line, not a WARN.
