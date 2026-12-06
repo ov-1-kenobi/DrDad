@@ -52,6 +52,11 @@ $targets = @()   # list of @{ Id; Name; Why }
 foreach ($p in (Get-Process -ErrorAction SilentlyContinue)) {
   $path = $null
   try { $path = $p.Path } catch { $path = $null }
+  # T46.43: Process.Path keeps the spelling the process was LAUNCHED with, so an app started from C:\Users\RUNNER~1\...
+  # reports the short form while $proj is long. Only a path with a '~' can be a short form: widen that one to its long form.
+  if ($path -and $path.IndexOf('~') -ge 0 -and -not $path.StartsWith($projPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    try { $path = (Get-Item -LiteralPath $path -Force -ErrorAction Stop).FullName } catch { }
+  }
   if ($path -and $path.StartsWith($projPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
     $targets += @{ Id = $p.Id; Name = $p.ProcessName; Why = "runs from $($path.Substring($proj.Length).TrimStart('\'))" }
   }

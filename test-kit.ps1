@@ -2626,7 +2626,9 @@ Test-Case "S36 AC2: with one skip branch un-nested in a TEMP copy of install.ps1
       Assert ($caught) "mutation ($($mu.n)): Assert-StubLogClean did NOT throw on a copy whose '$($mu.names)' skip branch is un-nested - the stub-log check cannot fail"
       Assert ($caught.Contains("forbidden call '$($mu.names)")) "mutation ($($mu.n)): Assert-StubLogClean threw, but not for '$($mu.names)': $caught"
       Assert (-not $o.Contains($mu.skip)) "mutation ($($mu.n)): the mutated copy still printed '$($mu.skip)': $o"
-      Assert ($o.Contains("DAD_HOME=$copy recorded")) "mutation ($($mu.n)): the run did not use the TEMP copy as its root (no 'DAD_HOME=$copy recorded' line): $o"
+      # T46.43: install.ps1 records its root in the LONG form (Get-Item FullName); $copy descends from $env:TEMP, SHORT on the runner
+      $copyLong = (Get-Item -LiteralPath $copy).FullName
+      Assert ($o.Contains("DAD_HOME=$copyLong recorded")) "mutation ($($mu.n)): the run did not use the TEMP copy as its root (no 'DAD_HOME=$copyLong recorded' line): $o"
     }
   } finally { Remove-Sandbox $sb }
   $after = Get-RealMachineSnapshot
@@ -13601,14 +13603,46 @@ Test-Case "T46.19: free-locks -WhatIf finds an app running from the project when
   $proc = $null
   try {
     "# Project: t" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
-    Copy-Item -LiteralPath $ping "$p\bin\lockme.exe"
-    $proc = Start-Process -FilePath "$p\bin\lockme.exe" -ArgumentList "-n","60","127.0.0.1" -WindowStyle Hidden -PassThru
+    # T46.43: Process.Path keeps the spelling the process was launched with, and $p descends from $env:TEMP, which is
+    # SHORT on the runner (C:\Users\RUNNER~1\...). The "long path" half of this case must really be long: launch from FullName.
+    $pLong = (Get-Item -LiteralPath $p).FullName
+    Copy-Item -LiteralPath $ping "$pLong\bin\lockme.exe"
+    $proc = Start-Process -FilePath "$pLong\bin\lockme.exe" -ArgumentList "-n","60","127.0.0.1" -WindowStyle Hidden -PassThru
     Start-Sleep -Milliseconds 500
     $fl = Join-Path $kit "free-locks.ps1"
-    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $fl -ProjectDir $p -WhatIf 2>&1 | Out-String
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $fl -ProjectDir $pLong -WhatIf 2>&1 | Out-String
     Assert ($o -match "WOULD kill PID $($proc.Id)\b") "fixture: the long path did not find the app (PID $($proc.Id)):`n$o"
     $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $fl -ProjectDir $short -WhatIf 2>&1 | Out-String
     Assert ($o -match "WOULD kill PID $($proc.Id)\b") "the short path '$short' did not find the app (PID $($proc.Id)) - Process.Path is long, StartsWith saw the short prefix:`n$o"
+  } finally {
+    if ($proc) { try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { } }
+    Start-Sleep -Milliseconds 200
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "T46.43: free-locks -WhatIf finds an app that was LAUNCHED from the project in 8.3 short form (Process.Path keeps that spelling)" {
+  $sb = New-Sandbox
+  $p = Join-Path $sb "long fixture folder\proj"
+  New-Item -ItemType Directory -Force "$p\docs","$p\bin" | Out-Null
+  $short = Get-ShortPath $p
+  if (-not $short) { Remove-Sandbox $sb; Skip-Case "8.3 short names are disabled on the volume that holds TEMP" }
+  $ping = Join-Path $env:SystemRoot "System32\PING.EXE"
+  if (-not (Test-Path -LiteralPath $ping)) { Remove-Sandbox $sb; Skip-Case "ping.exe is not available" }
+  $proc = $null
+  try {
+    "# Project: t" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    $pLong = (Get-Item -LiteralPath $p).FullName
+    Copy-Item -LiteralPath $ping "$pLong\bin\lockme.exe"
+    $proc = Start-Process -FilePath "$short\bin\lockme.exe" -ArgumentList "-n","60","127.0.0.1" -WindowStyle Hidden -PassThru
+    Start-Sleep -Milliseconds 500
+    $seen = (Get-Process -Id $proc.Id).Path
+    Assert ($seen.IndexOf(([char]126)) -ge 0) "fixture: Process.Path is [$seen], not a short spelling - the launch form was not kept"
+    $fl = Join-Path $kit "free-locks.ps1"
+    foreach ($dir in @($pLong, $short)) {
+      $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $fl -ProjectDir $dir -WhatIf 2>&1 | Out-String
+      Assert ($o -match "WOULD kill PID $($proc.Id)\b") "-ProjectDir [$dir]: an app launched from the short form ($seen) was not found:`n$o"
+    }
   } finally {
     if ($proc) { try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { } }
     Start-Sleep -Milliseconds 200
@@ -14755,7 +14789,9 @@ Test-Case "T68.1 S68 AC2 (the copy): one _tmp\upgrade-discarded file holds the h
     $h = [array]::IndexOf($ls, "## Working agreement")
     Assert ($h -ge 0) "the copy does not hold the line '## Working agreement'"
     Assert ([array]::IndexOf($ls, $script:T68Extra, $h) -gt $h) "the extra line does not follow the header in the copy (verbatim)"
-    Assert ($r.Out.Contains($f[0].FullName)) "the output does not name the copy's path $($f[0].FullName):`n$($r.Out)"
+    # T46.43: the script prints the path under the spelling -ProjectDir was given in (short on the runner); either spelling names the copy
+    $asGiven = Join-Path $p ("_tmp\" + $f[0].Name)
+    Assert ($r.Out.Contains($f[0].FullName) -or $r.Out.Contains($asGiven)) "the output does not name the copy's path $($f[0].FullName) (or $asGiven):`n$($r.Out)"
   } finally { Remove-Sandbox $sb }
 }
 
@@ -17903,6 +17939,8 @@ Test-Case "S57 AC3 [e2e]: doc-stats -Findings names an APPLIED change with an un
   try {
     $env:RAG_EMBED_MODEL = "test-hash-embedding"
     $p = New-AppliedChangeFixture $sb
+    # T46.43: $ap below is built from FullName (long) and sliced by $p.Length; $p must be the same spelling (SHORT TEMP on the runner)
+    $p = (Get-Item -LiteralPath $p).FullName
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $tp = Join-Path $p "docs\TASKS.md"
     $ap = Get-ChangeArchivedProposal $p
@@ -20357,6 +20395,10 @@ function New-MotionFixture([string]$sb) {
     '<body><div id="empty" style="width:0;height:0"></div><div id="off"></div></body></html>'
   [System.IO.File]::WriteAllText("$sb\pages\clip.html", $clip, $enc)
   [System.IO.File]::WriteAllText("$sb\pages\empty.html", $empty, $enc)
+  # T46.43: nopref.html moves ONLY when the browser reports prefers-reduced-motion: no-preference - the page a machine with
+  # "show animations" off (the Windows runner) renders still unless motion-check emulates no-preference for the normal frames
+  $nopref = $head + $box + '}@media (prefers-reduced-motion: no-preference){.box{animation:drift 7s linear infinite alternate}}' + $kf + '</style></head><body><div class="box"></div></body></html>'
+  [System.IO.File]::WriteAllText("$sb\pages\nopref.html", $nopref, $enc)
   return [pscustomobject]@{ Proj = "$sb\proj"; NoProj = "$sb\noproj"; Pages = "$sb\pages" }
 }
 # Rewrites the fixture's docs\STYLE.md with the given lines under ## Motion ($null: no ## Motion section at all;
@@ -20423,6 +20465,28 @@ function Get-MotionRun([string]$key) {
   }
   $script:MotionRuns[$key] = $r
   return $r
+}
+
+Test-Case "T46.43 (a): the normal frames are captured under emulated prefers-reduced-motion no-preference - motion-check.ps1 emulates it BEFORE it navigates and emulates reduce only after the normal frames" {
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "motion-check.ps1"))
+  $np = [regex]::Match($src, "setEmulatedMedia.{0,120}no-preference")
+  $nav = $src.IndexOf("Invoke-Navigate `$target")
+  $rd = [regex]::Match($src, "setEmulatedMedia.{0,120}value = 'reduce'")
+  Assert $np.Success "motion-check.ps1 has no Emulation.setEmulatedMedia with prefers-reduced-motion = no-preference"
+  Assert ($nav -ge 0 -and $rd.Success) "fixture: the navigate call or the reduce emulation was not found in motion-check.ps1"
+  Assert ($np.Index -lt $nav) "the no-preference emulation (offset $($np.Index)) is not BEFORE the page load (offset $nav) - the first normal frame would inherit the OS setting"
+  Assert ($nav -lt $rd.Index) "the reduce emulation (offset $($rd.Index)) is not after the page load (offset $nav)"
+}
+
+Test-Case "T46.43 (b): a page that moves only under prefers-reduced-motion no-preference is MOVING whatever the OS animation setting says, and its two reduced frames stand still" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  if (-not $script:MotionSb) { $script:MotionSb = New-Sandbox; $script:MotionFx = New-MotionFixture $script:MotionSb }
+  $fx = $script:MotionFx
+  $r = Invoke-MotionCheck @("$($fx.Pages)\nopref.html", '-ProjectDir', $fx.Proj)
+  Assert ($r.Code -eq 0) "exit $($r.Code), want 0. Output: $($r.Out)"
+  Assert ($r.Out -match 'RESULT: MOVING') "no 'RESULT: MOVING' - the normal frames did not see no-preference. Output: $($r.Out)"
+  $ra = Get-MotionReducedScore $r.Out
+  Assert ($null -ne $ra -and $ra.Seen -eq 'yes' -and $ra.Score -lt 0.05) "the reduced frames of nopref.html should stop with the emulation seen. Output: $($r.Out)"
 }
 
 Test-Case "S59 AC1: dad motion-check on a static page in a project whose STYLE.md declares motion exits 1 with RESULT: STATIC, three scores of 0 and the 0.05% default minimum" {
@@ -22903,7 +22967,7 @@ Test-Case "S63 AC8: -HumanGates lists an open [feel] task as C9 words it, an exe
   $sb = New-Sandbox
   try {
     $p = New-FeelGateFixture $sb
-    $pf = (Resolve-Path -LiteralPath $p).Path
+    $pf = (Get-Item -LiteralPath $p).FullName   # T46.43: doc-stats prints the LONG form; $p is SHORT under the runner's TEMP
     foreach ($via in @($false, $true)) {
       $l = if ($via) { Get-FeelHumanGates $p -ViaDad } else { Get-FeelHumanGates $p }
       $i = [array]::IndexOf($l, "== human gates: $pf ==")
@@ -22978,7 +23042,7 @@ Test-Case "S63 AC12 (-HumanGates unchanged): without a [feel] task the -HumanGat
     [System.IO.File]::WriteAllText("$p\docs\TASKS.md", $tm, (New-Object System.Text.UTF8Encoding($false)))
     $st = "# Stories`n`n### Story S12: s   <!-- Status: TODO -->`n### Story S13: s   <!-- Status: TODO -->`n"
     [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $st, (New-Object System.Text.UTF8Encoding($false)))
-    $pf = (Resolve-Path -LiteralPath $p).Path
+    $pf = (Get-Item -LiteralPath $p).FullName   # T46.43: doc-stats prints the LONG form; $p is SHORT under the runner's TEMP
     $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -HumanGates 2>&1 | Out-String)
     $want = @("== human gates: $pf ==", ("  [ ] * " + ($h -replace '^###\s*\[[ x]\]\s*', '').Trim()), "",
               "  1 open human task(s). * = the ONLY thing its story is waiting for (1 stor(y/ies): S13).",

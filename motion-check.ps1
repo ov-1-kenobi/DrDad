@@ -498,6 +498,10 @@ try {
   catch { throw ("the protocol connection to " + $wsUrl + " failed: " + $_.Exception.GetBaseException().Message) }
 
   $null = Invoke-Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1280; height = 720; deviceScaleFactor = 1; mobile = $false }
+  # T46.43: the NORMAL frames are captured under an emulated prefers-reduced-motion = no-preference, before the page loads, so the
+  # operating system's "show animations" switch does not decide the score (a Windows Server runner has it off: headless Edge then
+  # reports 'reduce', a page that honours it stands still and every pair scores 0). The two reduced frames below emulate 'reduce'.
+  $null = Invoke-Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'no-preference' }) }
   $swNav = [System.Diagnostics.Stopwatch]::StartNew()
   Invoke-Navigate $target
   $state = ""
