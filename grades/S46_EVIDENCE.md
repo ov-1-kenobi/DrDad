@@ -338,3 +338,18 @@ Late close (close-unit, 2026-12-05): T46.42; no Test command in CLAUDE.md - test
      grades/gates-log.jsonl                   |   3 +
      test-kit.ps1                             | 107 ++++++++++++++++++++++++
 T46.42: not committed yet (this close)
+
+## Late close T46.43 (close-unit, 2026-12-05)
+
+Late close (close-unit, 2026-12-05): T46.43; tests exit 0, 149 ran
+
+aa4e835 T46.42: suite: shell-neutral cmd calls read NUL; release cases find their own entry; late-close guard
+     CHANGELOG.md           |   5 +-
+     _site/dash.html        |  10 +--
+     close-unit.ps1         |  11 ++-
+     docs/STATUS.md         |   6 +-
+     docs/TASKS.md          |  23 +++++-
+     grades/S46_EVIDENCE.md |  19 +++++
+     grades/gates-log.jsonl |   5 ++
+     test-kit.ps1           | 203 +++++++++++++++++++++++++++++--------------------
+T46.43: not committed yet (this close)

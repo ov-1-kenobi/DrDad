@@ -36,10 +36,10 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">68/68</span> done <span class="bar done"><span style="width:100%"></span></span> 68/68</li>
-<li>Tasks: <span id="tasks">270/271</span> done <span class="bar done"><span style="width:99%"></span></span> 270/271</li>
+<li>Tasks: <span id="tasks">271/271</span> done <span class="bar done"><span style="width:100%"></span></span> 271/271</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T46.43 (Story S46)</p></section>
+<p id="next-unit">none</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <p class="muted">none</p>
 </section>
@@ -121,7 +121,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T46.42</strong> test-kit harness: the shell-neutral case's `cmd /c` calls read input from the null device so the full suite cannot hang on an open stdin; `S67 AC8` finds the 0.64.2 entry wherever it stands <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T46.43</strong> kit-ci green on the windows runner: motion-check cases score motion with animations off, the path cases hold under 8.3 short forms, `S63 AC12` compares like with like <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T46.42</strong> test-kit harness: the shell-neutral case's `cmd /c` calls read input from the null device so the full suite cannot hang on an open stdin; `S67 AC8` finds the 0.64.2 entry wherever it stands <span class="muted">aa4e835 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.41</strong> close-unit evidence: a late task or a re-close of a DONE story appends a dated block to `grades/&lt;story&gt;_EVIDENCE.md` with the new task commits and that close's test result <span class="muted">6dd146d 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>S67</strong> 0.64.x - the docs and the owner's verification for the feel routing, the remaining feel-gate work and the dashboard   (R53, R55, R56, R59) <span class="muted">89d1b6a 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T67.4</strong> the release of a 0.64.x patch: the full suite once, the end report with its before -&gt; after numbers, the dated `## 0.64.&lt;n&gt;` entry; merge, tag and push only on the owner's go <span class="muted">101b85e 2026-12-05</span></li>
@@ -130,13 +131,11 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T46.40</strong> TEDD wording follow-ups: the `doc-stats` design findings name the section they really read as the Goal; README/GUIDE say what `uninstall -Full -ClaudeDir` skips; `audit.md` says how a full audit stamps the narrative <span class="muted">19efda6 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T63.9</strong> [e2e] the feel sign-off writes `Feel-host:` under `Feel-reviewed:` in ONE paragraph, probed by `Invoke-CloseUnitSteps` at sign-off time; the console check (exit 3) is unchanged; a sign-off from a hidden console is closed and then reported <span class="muted">5aa7044 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T63.8</strong> the host probe in `feel-lib.ps1` (`Get-FeelHostLine`: window visible / hidden / none / unknown, parent name) and the third `[feel]` finding of `doc-stats -Findings`: a sign-off recorded from a hidden or non-interactive host, named once per task for the owner to confirm <span class="muted">f819467 2026-12-05</span></li>
-<li><span class="badge done">DONE</span> <strong>T63.9</strong> [e2e] the feel sign-off writes `Feel-host:` under `Feel-reviewed:` in ONE paragraph, probed by `Invoke-CloseUnitSteps` at sign-off time; the console check (exit 3) is unchanged; a sign-off from a hidden console is closed and then reported <span class="muted">f5703e9 2026-12-05</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[design] DESIGN.md has grown to 253 KB (32 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[taskmap] story S46 is DONE but 1 of its task(s) are still [ ]: T46.43</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>
