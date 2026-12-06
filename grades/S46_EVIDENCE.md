@@ -319,3 +319,22 @@ Late close (close-unit, 2026-12-05): T46.41; no Test command in CLAUDE.md - test
      grades/gates-log.jsonl   |  2 ++
      test-kit.ps1             | 45 +++++++++++++++++++++++++++++++++++++++++++++
 T46.41: not committed yet (this close)
+
+## Late close T46.42 (close-unit, 2026-12-05)
+
+Late close (close-unit, 2026-12-05): T46.42; no Test command in CLAUDE.md - tests NOT run
+
+6dd146d T46.41: close-unit appends a late-close block to a DONE story's EVIDENCE
+     CHANGELOG.md                             |   7 ++
+     README.md                                |   2 +-
+     VERSION                                  |   2 +-
+     _site/dash.html                          |  91 +++++++++------------
+     close-unit.ps1                           | 102 ++++++++++++++++++++---
+     docs/STATUS.md                           |   6 +-
+     docs/TASKS.md                            |  20 ++++-
+     docs/changes/ux-gate-harness/proposal.md | 135 +++++++++++++++++++++++++++++++
+     global/agents/grade-agent.md             |   1 +
+     grades/S46_EVIDENCE.md                   |  64 +++++++++++++++
+     grades/gates-log.jsonl                   |   3 +
+     test-kit.ps1                             | 107 ++++++++++++++++++++++++
+T46.42: not committed yet (this close)

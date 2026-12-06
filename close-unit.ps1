@@ -324,9 +324,13 @@ function Add-LateEvidenceBlock([string]$storyId, [string]$testLine, [string]$evP
       $body += @(Get-CommitEvidenceLines $h)
     }
   }
+  # T46.42: a STORY-level re-close with no task commit the file does not name yet has nothing to say: no block, no commit.
+  # A late TASK close always appends (the task is new, even when its commit is not made yet).
+  if ($body.Count -eq 0 -and $storyId -ceq $Id) { return $false }
   if ($body.Count -eq 0) { $body = @("(no new task commits)") }
   $blk = @("## Late close $Id (close-unit, $today)", "", "Late close (close-unit, $today): ${Id}; $testLine", "") + $body
   [System.IO.File]::WriteAllText($evPath, ($existing.TrimEnd() + "`n`n" + ($blk -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+  return $true
 }
 
 # --- the close EVIDENCE for a story that just rolled up (issue 5 option A) ----------------------
@@ -1266,9 +1270,10 @@ elseif ($lateStory) {
       if ($SkipVerify) { $tl = "tests NOT verified (-SkipVerify)" }
       elseif ($tcmd -and $null -ne $count) { $tl = "tests exit 0, $count ran" }
       $origEvidence = [System.IO.File]::ReadAllText($evLate)
-      $evidenceWritten = $evLate
-      Add-LateEvidenceBlock $lateStory $tl $evLate
-      Add-BookNote "close evidence refreshed for the grader: grades\$($lateStory)_EVIDENCE.md (late close $Id)" "late close evidence for $lateStory"
+      if (Add-LateEvidenceBlock $lateStory $tl $evLate) {
+        $evidenceWritten = $evLate
+        Add-BookNote "close evidence refreshed for the grader: grades\$($lateStory)_EVIDENCE.md (late close $Id)" "late close evidence for $lateStory"
+      }
     }
   } catch { $warns.Add("could not append the late-close block for $($lateStory): $($_.Exception.Message)") }
 }

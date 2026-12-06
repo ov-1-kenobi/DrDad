@@ -1045,20 +1045,22 @@ Test-Case "ONE shell-neutral entry point: dad <subcommand>, from any shell" {
 
   # It must resolve subcommands, alias the dad- prefix, and pass exit codes through UNCHANGED. Exit codes
   # are the whole contract: /build decides whether a unit closed by reading them.
-  & cmd /c "`"$dad`" doc-stats -ProjectDir `"$kit`" >nul 2>&1"
+  # Every call reads its input from the null device (<NUL inside the cmd string): on 2026-12-05 `dad doctor` waited
+  # 85 min, under 1 s CPU, when the suite ran from a background shell whose stdin was an open pipe.
+  & cmd /c "`"$dad`" doc-stats -ProjectDir `"$kit`" <NUL >nul 2>&1"
   Assert ($LASTEXITCODE -eq 0) "dad doc-stats failed (exit $LASTEXITCODE)"
-  & cmd /c "`"$dad`" doctor >nul 2>&1"
+  & cmd /c "`"$dad`" doctor <NUL >nul 2>&1"
   Assert ($LASTEXITCODE -ne 127) "the dad- prefix alias does not resolve ('dad doctor' -> dad-doctor.cmd)"
-  & cmd /c "`"$dad`" no-such-subcommand >nul 2>&1"
+  & cmd /c "`"$dad`" no-such-subcommand <NUL >nul 2>&1"
   Assert ($LASTEXITCODE -ne 0) "an unknown subcommand exited 0"
-  & cmd /c "`"$dad`" >nul 2>&1"
+  & cmd /c "`"$dad`" <NUL >nul 2>&1"
   Assert ($LASTEXITCODE -ne 0) "bare 'dad' exited 0 - usage is not success"
   # a failing subcommand's code must reach the caller, not be swallowed by the dispatcher
-  & cmd /c "`"$dad`" doc-stats -ProjectDir `"$kit\_no_such_dir_zz`" >nul 2>&1"
+  & cmd /c "`"$dad`" doc-stats -ProjectDir `"$kit\_no_such_dir_zz`" <NUL >nul 2>&1"
   Assert ($LASTEXITCODE -eq 2) "the subcommand's exit code was not passed through (got $LASTEXITCODE, want 2)"
 
   # Every subcommand the usage text advertises must actually exist, or the help lies.
-  $usage = (& cmd /c "`"$dad`" 2>&1" | Out-String)
+  $usage = (& cmd /c "`"$dad`" <NUL 2>&1" | Out-String)
   foreach ($m in [regex]::Matches($usage, '(?m)^\s{4,}dad ([a-z][a-z0-9-]+)')) {
     $sub = $m.Groups[1].Value
     $ok = (Test-Path (Join-Path $kit "$sub.cmd")) -or (Test-Path (Join-Path $kit "dad-$sub.cmd"))
@@ -2205,7 +2207,7 @@ Test-Case "S29 AC1/AC2: dad-doctor reads Cloud and Local back from settings.json
       $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$env:SystemRoot\System32;$PSHOME"
       foreach ($c in @(@{ n = "cloud"; j = $cloudJson }, @{ n = "local"; j = $localJson })) {
         [System.IO.File]::WriteAllText("$h\.claude\settings.json", $c.j, $enc)
-        $outs[$c.n] = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $doctor 2>&1 | Out-String)
+        $outs[$c.n] = ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $doctor 2>&1 | Out-String)
       }
     } finally { Pop-Location; $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP }
     Assert ($outs["cloud"] -match 'mode: CLOUD') "Cloud fixture (no base-URL): dad-doctor did not print 'mode: CLOUD'"
@@ -2941,7 +2943,7 @@ Test-Case "S51 AC3: coder resolves to Qwen3.8 27B in Local and Opus 5.5 in Cloud
         $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$binDir;$env:SystemRoot\System32;$PSHOME"
         $resolved = "$((Get-Command ollama -ErrorAction SilentlyContinue).Source)"
         Assert ($resolved -and $resolved.StartsWith($binDir, [StringComparison]::OrdinalIgnoreCase)) "refusing to launch: 'ollama' resolves to '$resolved', not the sandbox fake"
-        $out = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $scriptPath @scriptArgs 2>&1 | Out-String)
+        $out = ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $scriptPath @scriptArgs 2>&1 | Out-String)
         $script:S51Exit = $LASTEXITCODE
       } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:PATH = $sP }
       $out
@@ -3308,7 +3310,7 @@ Test-Case "the stop-guard path check does not flag a healthy install" {
       $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$env:SystemRoot\System32;$PSHOME"
       foreach ($c in @(@{ n = "current"; t = $raw }, @{ n = "previous"; t = $raw.Replace((& $esc $kitDevPath), (& $esc $kitDevPathPre)) })) {
         [System.IO.File]::WriteAllText("$h\.claude\settings.json", $c.t, $enc)
-        $outs[$c.n] = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
+        $outs[$c.n] = ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
       }
     } finally { Pop-Location; $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP }
     foreach ($n in @("current", "previous")) {
@@ -3324,7 +3326,7 @@ Test-Case "the stop-guard path check does not flag a healthy install" {
 }
 
 Test-Case "dad-doctor runs and reports (exit code reflects failures only)" {
-  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") | Out-Null
+  '' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") | Out-Null
   Assert (($LASTEXITCODE -eq 0) -or ($LASTEXITCODE -eq 1)) "unexpected exit $LASTEXITCODE"
 }
 
@@ -4513,7 +4515,24 @@ Test-Case "S58 AC14 (documents): README + GUIDE, and CHEATSHEET alone, hold agen
   Assert (($m.Count -eq 1) -and ($m[0] -eq 'Local has no pins')) ("seed: 'Local' and 'pins' in different sentences must not count, got: [" + ($m -join ' | ') + "]")
 }
 
-Test-Case "T68.2 S68 AC6 (documents): README + GUIDE say kit sections are rewritten on every upgrade and name upgrade-discarded; the CHANGELOG's first entry holds (S68)" {
+# The entry of ONE release in a CHANGELOG text, found WHEREVER its '## <version>' heading stands (a later patch
+# opens its own heading above it): the heading line, and the text from it to the next '## ' heading or to the
+# end of the text. $null when no heading names that version. '0.64.0' is not found in '## 0.64.01' or
+# '## 0.64.0.1'. Used by S59 AC10, S65 AC8, S66 AC10b, S67 AC8 and T68.2 S68 AC6. Defined early: S68 AC6 runs before the middle of the file.
+function Get-ChangelogEntry {
+  param([string]$Changelog, [string]$Version)
+  $hs = @([regex]::Matches($Changelog, '(?m)^## .*$'))
+  for ($k = 0; $k -lt $hs.Count; $k++) {
+    if ($hs[$k].Value -cmatch ('^## ' + [regex]::Escape($Version) + '(?![0-9.])')) {
+      $end = $Changelog.Length
+      if ($k + 1 -lt $hs.Count) { $end = $hs[$k + 1].Index }
+      return [pscustomobject]@{ Heading = $hs[$k].Value.TrimEnd(); Body = $Changelog.Substring($hs[$k].Index, $end - $hs[$k].Index) }
+    }
+  }
+  return $null
+}
+
+Test-Case "T68.2 S68 AC6 (documents): README + GUIDE say kit sections are rewritten on every upgrade and name upgrade-discarded; the CHANGELOG's 0.64.2 entry, wherever it stands, holds (S68)" {
   # Literal, case-sensitive, whitespace collapsed first (the shape of T46.18). The function takes the texts
   # and returns one string per missing name.
   $names = @('rewritten on every upgrade', 'upgrade-discarded')
@@ -4524,9 +4543,10 @@ Test-Case "T68.2 S68 AC6 (documents): README + GUIDE say kit sections are rewrit
   }
   $firstEntry = {
     param([string]$Text)
-    $parts = [regex]::Split($Text, '(?m)^## ')
-    if ($parts.Count -lt 2) { return '' }
-    $parts[1]
+    # S68 shipped in 0.64.2: found wherever that heading stands (T46.42), not as the first entry
+    $e = Get-ChangelogEntry $Text '0.64.2'
+    if ($null -eq $e) { return '' }
+    $e.Body
   }
   $missingEntry = {
     param([string]$Text)
@@ -4538,7 +4558,7 @@ Test-Case "T68.2 S68 AC6 (documents): README + GUIDE say kit sections are rewrit
   Assert ($m.Count -eq 0) ("README.md and docs/GUIDE.md together lack: " + ($m -join ' | '))
   $cl = Get-Content (Join-Path $kit "CHANGELOG.md") -Raw -Encoding UTF8
   $m = @(& $missingEntry $cl)
-  Assert ($m.Count -eq 0) ("the first ## entry of CHANGELOG.md lacks: " + ($m -join ' | '))
+  Assert ($m.Count -eq 0) ("the 0.64.2 entry of CHANGELOG.md lacks: " + ($m -join ' | '))
 
   # Seeds
   $seed = ($names -join "`n")
@@ -4550,8 +4570,10 @@ Test-Case "T68.2 S68 AC6 (documents): README + GUIDE say kit sections are rewrit
   Assert (($m.Count -eq 1) -and ($m[0] -eq 'upgrade-discarded')) ("seed: a text without 'upgrade-discarded' must report exactly that, got: [" + ($m -join ' | ') + "]")
   $m = @(& $missingEntry ($cl.Replace('(S68)', '(S99)')))
   Assert (($m.Count -eq 1) -and ($m[0] -eq '(S68)')) ("seed: a CHANGELOG without (S68) must report it, got: [" + ($m -join ' | ') + "]")
-  $m = @(& $missingEntry "# Changelog`n`n## 1.0.0 - x`n`nnothing`n`n## 0.9.0 - y`n`n(S68)`n")
+  $m = @(& $missingEntry "# Changelog`n`n## 0.64.3 - in progress`n`nnothing`n`n## 0.64.2 - 2026-12-05`n`nnothing`n`n## 0.9.0 - y`n`n(S68)`n")
   Assert (($m.Count -eq 1) -and ($m[0] -eq '(S68)')) ("seed: (S68) in a LATER entry must not count, got: [" + ($m -join ' | ') + "]")
+  $m = @(& $missingEntry "# Changelog`n`n## 0.64.3 - in progress`n`nnothing`n`n## 0.64.2 - 2026-12-05`n`n(S68)`n")
+  Assert ($m.Count -eq 0) ("seed: (S68) in the 0.64.2 entry must count with a 0.64.3 heading above it, got: [" + ($m -join ' | ') + "]")
 }
 
 Test-Case "T46.18: README or GUIDE names every command and gate that releases 0.60.0 and 0.61.0 added" {
@@ -4618,7 +4640,7 @@ Test-Case "dad-doctor's Copilot harness section renders without erroring" {
   $haveCopilot = [bool](Get-Command copilot -ErrorAction SilentlyContinue)
   if (-not ((Test-Path $hookFile) -or $haveCopilot)) { Skip-Case "GitHub Copilot CLI harness not on this machine (no hooks\dad.json and no copilot on PATH)" }   # harness not on this box - nothing to assert
 
-  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
+  $out = ('' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String)
   Assert ($out -match 'copilot cli harness') "dad-doctor did not render the R37 section on a machine that has the harness"
   Assert ($out -notmatch 'Exception|CommandNotFoundException|cannot be found on this object') "dad-doctor's R37 section threw:`n$out"
   # It must report on the hooks either way, and must never claim a version match without a version.
@@ -6250,7 +6272,7 @@ Test-Case "dad-doctor reports the gate log: size, lines, newest-entry age; or pl
     $l1 = '{"ts":"2026-09-01T10:00:00.000Z","gate":"loop-guard","decision":"allow","reason":"armed"}'
     $l2 = '{"ts":"2026-09-02T10:00:00.000Z","gate":"loop-guard","decision":"block","reason":"x"}'
     Set-Content -LiteralPath (Join-Path $with "grades\gates-log.jsonl") -Value @($l1, $l2) -Encoding ASCII
-    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $with 2>&1 | Out-String)
+    $out = ('' | & powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $with 2>&1 | Out-String)
     Assert (($LASTEXITCODE -eq 0) -or ($LASTEXITCODE -eq 1)) "dad-doctor (with-log run) exited $LASTEXITCODE - expected 0 or 1"
     $m = [regex]::Match($out, '\[\w+\s*\]\s+gate log\s+(.*)')
     Assert $m.Success "dad-doctor printed no 'gate log' line for a project with a log:`n$out"
@@ -6259,7 +6281,7 @@ Test-Case "dad-doctor reports the gate log: size, lines, newest-entry age; or pl
     Assert ($m.Groups[1].Value -match 'newest entry .* old') "gate log line lacks the newest-entry age: $($m.Value)"
     Assert ($out -notmatch 'Exception|cannot be found on this object') "dad-doctor threw on a fixture with a gate log:`n$out"
 
-    $out2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $none 2>&1 | Out-String)
+    $out2 = ('' | & powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $none 2>&1 | Out-String)
     $code2 = $LASTEXITCODE
     $m2 = [regex]::Match($out2, '\[\w+\s*\]\s+gate log\s+(.*)')
     Assert $m2.Success "dad-doctor printed no 'gate log' line for a project with no log:`n$out2"
@@ -6283,7 +6305,7 @@ Test-Case "dad-doctor gate log: with-log run exits 0/1 (no crash); over 5 MB WAR
     # a whitespace-only line is not counted (Trim) but pads the file past 5 MB cheaply
     $pad = [string]::new(' ', 5600000)
     [System.IO.File]::WriteAllText((Join-Path $sb "grades\gates-log.jsonl"), ($l1 + "`n" + $pad + "`n" + $l2 + "`n"))
-    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $sb 2>&1 | Out-String)
+    $out = ('' | & powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $sb 2>&1 | Out-String)
     $code = $LASTEXITCODE
     Assert (($code -eq 0) -or ($code -eq 1)) "dad-doctor (with-log run) exited $code - expected 0 or 1"
     $m = [regex]::Match($out, '\[\w+\s*\]\s+gate log\s+(.*)')
@@ -6304,7 +6326,7 @@ Test-Case "dad-doctor gate log: unparseable newest ts reports 'newest entry age 
     $l1 = '{"ts":"2026-09-01T10:00:00.000Z","gate":"loop-guard","decision":"allow","reason":"armed"}'
     $bad = '{"ts":"not-a-timestamp","gate":"loop-guard","decision":"block","reason":"x"}'
     Set-Content -LiteralPath (Join-Path $sb "grades\gates-log.jsonl") -Value @($l1, $bad) -Encoding ASCII
-    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $sb 2>&1 | Out-String)
+    $out = ('' | & powershell -NoProfile -ExecutionPolicy Bypass -File $doctor -ProjectDir $sb 2>&1 | Out-String)
     $code = $LASTEXITCODE
     Assert (($code -eq 0) -or ($code -eq 1)) "dad-doctor exited $code - expected 0 or 1"
     $m = [regex]::Match($out, '\[\w+\s*\]\s+gate log\s+(.*)')
@@ -9255,20 +9277,20 @@ Test-Case "dad-doctor flags a stale kit path and checks the current project by d
     [System.IO.File]::WriteAllText("$p\.mcp.json", $mcp, (New-Object System.Text.UTF8Encoding($false)))
 
     # explicit -ProjectDir: the stale exe path is named as missing, and the fix is upgrade-project
-    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") -ProjectDir $p 2>&1 | Out-String
+    $out = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") -ProjectDir $p 2>&1 | Out-String
     Assert ($out -match '(?i)does NOT exist|stale after a move') "doctor did not flag the stale .mcp.json kit path as missing"
     Assert ($out -match 'upgrade-project') "doctor did not name upgrade-project as the fix for the stale path"
 
     # no -ProjectDir, run from INSIDE the project: it auto-detects and still flags the break
     Push-Location $p
-    $auto = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String
+    $auto = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String
     Pop-Location
     Assert ($auto -match '(?i)auto-detected the current directory') "doctor did not auto-detect the project it was standing in"
     Assert ($auto -match '(?i)does NOT exist|stale after a move') "the auto-detected run did not flag the stale .mcp.json"
 
     # but the doctor must NOT treat the KIT's own folder as a project to onboard (it self-hosts a .mcp.json)
     Push-Location $kit
-    $kitRun = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String
+    $kitRun = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String
     Pop-Location
     Assert ($kitRun -notmatch '(?i)auto-detected the current directory') "doctor wrongly auto-detected the kit folder as a project"
   } finally { Remove-Sandbox $sb }
@@ -13647,13 +13669,13 @@ Test-Case "0.60.0 #16 (warning part): close-unit and dad-doctor WARN when the sh
     Assert ($x.Code -eq 0) "an elevated shell must WARN, not block:`n$($x.Out)"
     Assert ($x.Out -match 'WARN this shell is ELEVATED') "close-unit did not warn about an elevated shell:`n$($x.Out)"
     Push-Location $p
-    try { $d = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String) } finally { Pop-Location }
+    try { $d = ('' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String) } finally { Pop-Location }
     Assert ($d -match '(?m)WARN.*shell\s+ELEVATED') "dad-doctor did not warn about an elevated shell"
     $env:DAD_ASSUME_ELEVATED = '0'
     $x = Invoke-Pf $p @("-Id","T2.1","-Title","u")
     Assert ($x.Code -eq 0 -and $x.Out -notmatch '(?i)elevated') "close-unit mentioned elevation in a normal shell:`n$($x.Out)"
     Push-Location $p
-    try { $d = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String) } finally { Pop-Location }
+    try { $d = ('' | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-doctor.ps1") 2>&1 | Out-String) } finally { Pop-Location }
     Assert ($d -match '(?m)OK.*shell\s+not elevated') "dad-doctor did not report a normal shell as OK"
   } finally { $env:DAD_ASSUME_ELEVATED = $keep; Remove-Sandbox $sb }
 }
@@ -15197,6 +15219,23 @@ Test-Case "T46.41 (e): a refused late close puts the evidence file back byte-ide
     Assert ($x.Code -eq 1 -and $x.Out -match 'does not quote the close evidence') "setup: the card without the Evidence line was not refused:`n$($x.Out)"
     $post = [System.IO.File]::ReadAllBytes($ev)
     Assert (([System.BitConverter]::ToString($pre)) -ceq ([System.BitConverter]::ToString($post))) "the evidence file changed after a refused late close:`n$([System.IO.File]::ReadAllText($ev))"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T46.41 (f): a repeated story-level close with no new task commits leaves the evidence file byte-identical and makes no commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Get-T4641Rolled $sb
+    $ev = "$p\grades\S1_EVIDENCE.md"
+    # the first re-close lists the roll-up task commit the original text could not name yet (a real new commit)
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish"); Assert ($x.Code -eq 0) "the first story-level re-close failed:`n$($x.Out)"
+    $pre = [System.IO.File]::ReadAllBytes($ev)
+    $n0 = Get-PfCommitCount $p
+    $x = Invoke-Pf $p @("-Id","S1","-Title","S1 polish")
+    Assert ($x.Code -eq 0) "the repeated story-level close failed:`n$($x.Out)"
+    $post = [System.IO.File]::ReadAllBytes($ev)
+    Assert (([System.BitConverter]::ToString($pre)) -ceq ([System.BitConverter]::ToString($post))) "a repeated story-level close with nothing new changed the evidence file:`n$([System.IO.File]::ReadAllText($ev))"
+    Assert ((Get-PfCommitCount $p) -eq $n0) "a repeated story-level close with nothing new made a commit:`n$($x.Out)"
   } finally { Remove-Sandbox $sb }
 }
 
@@ -17244,7 +17283,7 @@ function Invoke-S58Doctor([string]$SandboxHome, [string]$KitRoot = $kit) {
   Push-Location $SandboxHome
   try {
     $env:USERPROFILE = $SandboxHome; $env:HOME = $SandboxHome; $env:PATH = Get-SandboxChildPath
-    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $KitRoot "dad-doctor.ps1") 2>&1 | Out-String)
+    $o = ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $KitRoot "dad-doctor.ps1") 2>&1 | Out-String)
   } finally { Pop-Location; $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP }
   return @($o -split "`r?`n")
 }
@@ -20559,23 +20598,6 @@ Test-Case "S59: a run that ends with exit 3 leaves no output directory" {
   } finally { Remove-Sandbox $sb3 }
 }
 
-# The entry of ONE release in a CHANGELOG text, found WHEREVER its '## <version>' heading stands (a later patch
-# opens its own heading above it): the heading line, and the text from it to the next '## ' heading or to the
-# end of the text. $null when no heading names that version. '0.64.0' is not found in '## 0.64.01' or
-# '## 0.64.0.1'. Used by S59 AC10 and S65 AC8.
-function Get-ChangelogEntry {
-  param([string]$Changelog, [string]$Version)
-  $hs = @([regex]::Matches($Changelog, '(?m)^## .*$'))
-  for ($k = 0; $k -lt $hs.Count; $k++) {
-    if ($hs[$k].Value -cmatch ('^## ' + [regex]::Escape($Version) + '(?![0-9.])')) {
-      $end = $Changelog.Length
-      if ($k + 1 -lt $hs.Count) { $end = $hs[$k + 1].Index }
-      return [pscustomobject]@{ Heading = $hs[$k].Value.TrimEnd(); Body = $Changelog.Substring($hs[$k].Index, $end - $hs[$k].Index) }
-    }
-  }
-  return $null
-}
-
 Test-Case "S59 AC10: CHANGELOG.md holds a heading for 0.64.0 whose entry holds the incident record's eight literals, and VERSION is 0.64.0 or later (re-pointed 2026-12-02: the date and the paragraphs are S65 AC8's, the banner is 'version banner matches')" {
   # T59.1 wrote this case for the day the release opened: VERSION and the banner exactly 0.64.0 and the FIRST
   # heading '## 0.64.0 - in progress'. T65.3 dated the heading, and a 0.64.x patch moves VERSION, the banner
@@ -23788,9 +23810,11 @@ Test-Case "S65 AC8: CHANGELOG's 0.64.0 heading, wherever it stands, has a date a
   Assert ($f.Count -eq 0) ("the release entry of 0.64.0: " + ($f -join ' | '))
 }
 
-# S67 AC8 (T67.4): what must hold of the FIRST release entry of CHANGELOG.md once a 0.64.x patch is dated. One
-# string per fault. The first '## ' heading after the title is the patch; its entry runs to the next '## '.
-# A placeholder (FULL-SUITE-PENDING, OWNER-WORDS-PENDING) anywhere in the file is a fault: the numbers are not in.
+# S67 AC8 (T67.4, re-pointed by T46.42 as S65 AC8 was for 0.64.0): what must hold of the 0.64.2 entry of CHANGELOG.md
+# once that patch is dated. The entry is found WHEREVER its heading stands (Get-ChangelogEntry): the case still holds
+# after 0.64.3 opens its own heading above it. VERSION is compared as [version] (0.64.2 or later), not for equality
+# with a heading. One string per fault. A placeholder (FULL-SUITE-PENDING, OWNER-WORDS-PENDING, S67-NUMBERS-PENDING)
+# anywhere in the file is a fault: the numbers are not in.
 function Get-PatchReleaseFaults {
   param([string]$Changelog, [string]$Version)
   $faults = @()
@@ -23798,50 +23822,62 @@ function Get-PatchReleaseFaults {
   foreach ($p in 'OWNER-WORDS-PENDING', 'FULL-SUITE-PENDING', 'S67-NUMBERS-PENDING') {
     if ($text.Contains($p)) { $faults += "CHANGELOG.md still holds the placeholder '$p'" }
   }
-  $hm = [regex]::Match($text, '(?m)^## .*$')
-  if (-not $hm.Success) { return @($faults + 'CHANGELOG.md has no ## heading') }
-  $heading = $hm.Value.TrimEnd()
-  $hv = $null
-  $vm = [regex]::Match($heading, '^## 0\.64\.([1-9][0-9]*) - \d{4}-\d{2}-\d{2}$')
-  if (-not $vm.Success) {
-    $faults += "the first heading is '$heading', want '## 0.64.<n> - <YYYY-MM-DD>'"
-  } else { $hv = '0.64.' + $vm.Groups[1].Value }
-  $rest = $text.Substring($hm.Index + $hm.Length)
-  $nx = [regex]::Match($rest, '(?m)^## ')
-  $body = if ($nx.Success) { $rest.Substring(0, $nx.Index) } else { $rest }
-  if ($body -match '(?i)in progress') { $faults += "the first entry still holds 'in progress'" }
-  if (-not $body.Contains('(S67)')) { $faults += "the first entry does not name '(S67)'" }
-  if (-not $body.Contains('Feel-reviewed')) { $faults += "the first entry does not hold 'Feel-reviewed'" }
-  if ($null -ne $hv -and ([string]$Version).Trim() -cne $hv) { $faults += "VERSION '$(([string]$Version).Trim())' is not the version of the heading, '$hv'" }
+  $v = $null
+  if (-not [version]::TryParse(([string]$Version).Trim(), [ref]$v)) {
+    $faults += "VERSION '$(([string]$Version).Trim())' is not a version"
+  } elseif ($v -lt [version]'0.64.2') {
+    $faults += "VERSION is $v, older than 0.64.2"
+  }
+  $e = Get-ChangelogEntry $text '0.64.2'
+  if ($null -eq $e) {
+    $faults += "CHANGELOG.md has no '## 0.64.2' heading"
+    return $faults
+  }
+  if ($e.Heading -cnotmatch '^## 0\.64\.2 - \d{4}-\d{2}-\d{2}$') { $faults += "the 0.64.2 heading is '$($e.Heading)', want '## 0.64.2 - <YYYY-MM-DD>'" }
+  if ($e.Body -match '(?i)in progress') { $faults += "the 0.64.2 entry still holds 'in progress'" }
+  if (-not $e.Body.Contains('(S67)')) { $faults += "the 0.64.2 entry does not name '(S67)'" }
+  if (-not $e.Body.Contains('Feel-reviewed')) { $faults += "the 0.64.2 entry does not hold 'Feel-reviewed'" }
   $faults
 }
 
-Test-Case "S67 AC8: the first '## ' heading of CHANGELOG.md is '## 0.64.<n> - <YYYY-MM-DD>', its entry holds no 'in progress', names (S67) and holds Feel-reviewed, no placeholder is left in the file, and VERSION equals the heading's version" {
+Test-Case "S67 AC8: CHANGELOG's 0.64.2 heading, wherever it stands, has a date and no 'in progress'; its entry names (S67) and holds Feel-reviewed, no placeholder is left in the file; VERSION is 0.64.2 or later" {
   $nl = "`n"
-  $good = "# Changelog${nl}${nl}## 0.64.2 - 2026-12-06${nl}${nl}### Added - the documents (S67)${nl}Feel-reviewed: calm${nl}${nl}## 0.64.0 - 2026-12-02${nl}${nl}was in progress once${nl}"
+  $good = "# Changelog${nl}${nl}## 0.64.3 - in progress${nl}${nl}In progress.${nl}${nl}### Fixed - a patch (S46)${nl}text${nl}${nl}" +
+          "## 0.64.2 - 2026-12-06${nl}${nl}### Added - the documents (S67)${nl}Feel-reviewed: calm${nl}${nl}" +
+          "## 0.64.0 - 2026-12-02${nl}${nl}was in progress once${nl}"
   $one = {
     param([string]$Text, [string]$Version, [string]$Want, [string]$What)
     $got = @(Get-PatchReleaseFaults $Text $Version)
     Assert (($got.Count -eq 1) -and ($got[0] -ceq $Want)) ("seed: $What must report exactly [$Want], got: [" + ($got -join ' | ') + "]")
   }
   $f = @(Get-PatchReleaseFaults $good '0.64.2')
-  Assert ($f.Count -eq 0) ("seed: a dated entry with (S67) and Feel-reviewed must pass (an older entry below may say 'in progress'), got: [" + ($f -join ' | ') + "]")
-  $f = @(Get-PatchReleaseFaults $good.Replace("`n", "`r`n") "0.64.2`r`n")
-  Assert ($f.Count -eq 0) ("seed: CRLF text and VERSION with a newline must pass, got: [" + ($f -join ' | ') + "]")
-  & $one $good.Replace('## 0.64.2 - 2026-12-06', '## 0.64.2 - in progress') '0.64.2' "the first heading is '## 0.64.2 - in progress', want '## 0.64.<n> - <YYYY-MM-DD>'" "a heading left at 'in progress'"
-  & $one $good.Replace('## 0.64.2 - 2026-12-06', '## 0.64.0 - 2026-12-06') '0.64.0' "the first heading is '## 0.64.0 - 2026-12-06', want '## 0.64.<n> - <YYYY-MM-DD>'" "a first heading of 0.64.0"
-  & $one $good.Replace('Feel-reviewed: calm', 'Feel-reviewed: calm; In Progress.') '0.64.2' "the first entry still holds 'in progress'" "an 'In Progress.' line under a dated heading"
-  & $one $good.Replace('(S67)', '(S66)') '0.64.2' "the first entry does not name '(S67)'" "an entry without (S67)"
-  & $one $good.Replace('Feel-reviewed: calm', 'calm') '0.64.2' "the first entry does not hold 'Feel-reviewed'" "an entry without Feel-reviewed"
-  & $one $good '0.64.1' "VERSION '0.64.1' is not the version of the heading, '0.64.2'" "a VERSION that differs from the heading"
+  Assert ($f.Count -eq 0) ("seed: a dated 0.64.2 entry with (S67) and Feel-reviewed must pass - with '## 0.64.3 - in progress' above it and an older 'in progress' entry below it - got: [" + ($f -join ' | ') + "]")
+  foreach ($later in @('0.64.2', '0.64.3', '0.65.0', "0.64.2`r`n")) {
+    $f = @(Get-PatchReleaseFaults $good $later)
+    Assert ($f.Count -eq 0) ("seed: VERSION '$($later.Trim())' must pass, got: [" + ($f -join ' | ') + "]")
+  }
+  $f = @(Get-PatchReleaseFaults $good.Replace("`n", "`r`n") '0.64.2')
+  Assert ($f.Count -eq 0) ("seed: the same text with CRLF must pass, got: [" + ($f -join ' | ') + "]")
+  $f = @(Get-PatchReleaseFaults $good.Substring(0, $good.IndexOf('## 0.64.0')) '0.64.2')
+  Assert ($f.Count -eq 0) ("seed: the 0.64.2 entry as the LAST one of the file must pass, got: [" + ($f -join ' | ') + "]")
+  $f = @(Get-PatchReleaseFaults $good.Replace('## 0.64.2 - 2026-12-06', '## 0.64.2 - in progress') '0.64.2')
+  Assert (($f.Count -eq 2) -and ($f -contains "the 0.64.2 heading is '## 0.64.2 - in progress', want '## 0.64.2 - <YYYY-MM-DD>'") -and ($f -contains "the 0.64.2 entry still holds 'in progress'")) ("seed: the heading left at 'in progress' must report the heading and the words, got: [" + ($f -join ' | ') + "]")
+  & $one $good.Replace('## 0.64.2 - 2026-12-06', '## 0.64.2 - 2026-12-6') '0.64.2' "the 0.64.2 heading is '## 0.64.2 - 2026-12-6', want '## 0.64.2 - <YYYY-MM-DD>'" "a date that is not YYYY-MM-DD"
+  & $one $good.Replace('Feel-reviewed: calm', 'Feel-reviewed: calm; In Progress.') '0.64.2' "the 0.64.2 entry still holds 'in progress'" "an 'In Progress.' line under a dated heading"
+  & $one $good.Replace('(S67)', '(S66)') '0.64.2' "the 0.64.2 entry does not name '(S67)'" "an entry without (S67)"
+  & $one $good.Replace('Feel-reviewed: calm', 'calm') '0.64.2' "the 0.64.2 entry does not hold 'Feel-reviewed'" "an entry without Feel-reviewed"
+  & $one $good.Replace('## 0.64.2 - 2026-12-06', '## 0.64.21 - 2026-12-06') '0.64.2' "CHANGELOG.md has no '## 0.64.2' heading" "a file with no heading for 0.64.2"
   foreach ($p in 'OWNER-WORDS-PENDING', 'FULL-SUITE-PENDING', 'S67-NUMBERS-PENDING') {
     & $one $good.Replace('calm', "calm $p") '0.64.2' "CHANGELOG.md still holds the placeholder '$p'" "'$p' in the entry"
     & $one ($good + "${nl}$p${nl}") '0.64.2' "CHANGELOG.md still holds the placeholder '$p'" "'$p' in an older entry"
   }
+  & $one $good '0.64.1' "VERSION is 0.64.1, older than 0.64.2" "an older VERSION"
+  & $one $good 'next' "VERSION 'next' is not a version" "a VERSION that is no version"
+  # THE REAL FILE
   $cl = [System.IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md"))
   $version = [System.IO.File]::ReadAllText((Join-Path $kit "VERSION"))
   $f = @(Get-PatchReleaseFaults $cl $version)
-  Assert ($f.Count -eq 0) ("the release entry of the patch: " + ($f -join ' | '))
+  Assert ($f.Count -eq 0) ("the release entry of 0.64.2: " + ($f -join ' | '))
 }
 
 # ---------------------------------------------------------------- T64.1: taskmap-agent and /taskmap tag experiential tasks [feel] (R55) - S64 AC1, AC8
@@ -24686,7 +24722,7 @@ Test-Case "S66 AC10 (inventory): dad lists 'dad dashboard', dad dashboard -Proje
   Assert ($tracked -contains "_site/dash.html") "the kit repo does not track _site/dash.html (git ls-files: '$($tracked -join ' ')')"
 }
 
-Test-Case "S66 AC10b (documents): CHEATSHEET.md and docs/GUIDE.md name 'dad dashboard', and the first 0.64 entry of CHANGELOG.md holds (S66)" {
+Test-Case "S66 AC10b (documents): CHEATSHEET.md and docs/GUIDE.md name 'dad dashboard', and the 0.64.2 entry of CHANGELOG.md, wherever it stands, holds (S66)" {
   # Literal, case-sensitive, whitespace collapsed first (the shape of T46.18). Behind functions that take the
   # texts and return one string per missing name, so the seeds below can feed them a text without it.
   $names = @('dad dashboard')
@@ -24697,9 +24733,10 @@ Test-Case "S66 AC10b (documents): CHEATSHEET.md and docs/GUIDE.md name 'dad dash
   }
   $entryMissing = {
     param([string]$Text)
-    $m = [regex]::Match($Text, '(?ms)^## 0\.64\.\d+[^\r\n]*\r?\n(.*?)(?=^## |\z)')
-    if (-not $m.Success) { return @('a ## 0.64.x entry') }
-    if (-not $m.Groups[1].Value.Contains('(S66)')) { return @('(S66)') }
+    # S66 shipped in 0.64.2: found wherever that heading stands (T46.42), not as the first 0.64.x entry
+    $e = Get-ChangelogEntry $Text '0.64.2'
+    if ($null -eq $e) { return @('a ## 0.64.2 entry') }
+    if (-not $e.Body.Contains('(S66)')) { return @('(S66)') }
     @()
   }
   foreach ($f in @("CHEATSHEET.md", "docs\GUIDE.md")) {
@@ -24709,17 +24746,17 @@ Test-Case "S66 AC10b (documents): CHEATSHEET.md and docs/GUIDE.md name 'dad dash
   }
   $cl = Get-Content (Join-Path $kit "CHANGELOG.md") -Raw -Encoding UTF8
   $cm = @(& $entryMissing $cl)
-  Assert ($cm.Count -eq 0) ("the first 0.64 entry of CHANGELOG.md lacks: " + ($cm -join ' | '))
+  Assert ($cm.Count -eq 0) ("the 0.64.2 entry of CHANGELOG.md lacks: " + ($cm -join ' | '))
 
   # Seeds: a text without the name reports exactly that; a changelog without (S66) reports it.
   $m1 = @(& $missingIn "dad doc-stats`ndad motion-check")
   Assert ($m1.Count -eq 1 -and $m1[0] -eq 'dad dashboard') ("seed: a text without 'dad dashboard' must report exactly it, got: [" + ($m1 -join ' | ') + "]")
   $m2 = @(& $missingIn "a row: dad`n   dashboard [-ProjectDir <dir>]")
   Assert ($m2.Count -eq 0) ("seed: a name wrapped across a line break must count, got: [" + ($m2 -join ' | ') + "]")
-  $c1 = @(& $entryMissing "# Changelog`n`n## 0.64.1 - in progress`n`n### Added - x (S65)`n`n## 0.64.0 - 2026-12-02`n`n### Added - y (S66)`n")
-  Assert ($c1.Count -eq 1 -and $c1[0] -eq '(S66)') ("seed: a first entry without (S66) must report it even when a later entry has it, got: [" + ($c1 -join ' | ') + "]")
-  $c2 = @(& $entryMissing "# Changelog`n`n## 0.64.1 - in progress`n`n### Added - x (S66)`n`n## 0.64.0 - 2026-12-02`n")
-  Assert ($c2.Count -eq 0) ("seed: a first entry holding (S66) must pass, got: [" + ($c2 -join ' | ') + "]")
+  $c1 = @(& $entryMissing "# Changelog`n`n## 0.64.3 - in progress`n`n## 0.64.2 - 2026-12-05`n`n### Added - x (S65)`n`n## 0.64.0 - 2026-12-02`n`n### Added - y (S66)`n")
+  Assert ($c1.Count -eq 1 -and $c1[0] -eq '(S66)') ("seed: a 0.64.2 entry without (S66) must report it even when a later entry has it, got: [" + ($c1 -join ' | ') + "]")
+  $c2 = @(& $entryMissing "# Changelog`n`n## 0.64.3 - in progress`n`n## 0.64.2 - 2026-12-05`n`n### Added - x (S66)`n`n## 0.64.0 - 2026-12-02`n")
+  Assert ($c2.Count -eq 0) ("seed: a 0.64.2 entry holding (S66) must pass with a 0.64.3 heading above it, got: [" + ($c2 -join ' | ') + "]")
 }
 
 Test-Case "S66 AC7b (older re-run): re-running the close of an OLDER, already closed unit renders the same page bytes and makes no duplicate commit" {
