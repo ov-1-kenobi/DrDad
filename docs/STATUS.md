@@ -7,6 +7,8 @@
 - Narrative sections below last refreshed (/audit status): 2026-12-06; units closed since: 0
 
 ## Done (recent, newest first)
+- 2026-12-06 e0631de, 27d21a6 (ADMINISTRATIVE) docs tidy committed and main fast-forwarded and pushed;
+  web-search-rework proposal filed (R61, PROPOSED).
 - 2026-12-06 (owner) grades/feel-exempt.txt lines 10-11 joined; the T63.6 exemption is now one
   line. S63 can grade above B at its next grading.
 - 2026-12-06 (owner) S46 story text in docs/STORIES.md brought up to T46.44.
@@ -35,6 +37,7 @@
 - Pending change: docs/changes/ux-gate-harness/proposal.md (PROPOSED; R60 + C11 `dad ux-run`).
   change-impact exited 0. The owner reads it and runs `dad change-apply ux-gate-harness` at a
   console; then `/change follow-up ux-gate-harness`.
+- Pending change: docs/changes/web-search-rework/proposal.md (PROPOSED; R61 only). Four decisions are open\n  (provider, capture folder, committed or ignored, direct-link cache): run /design for them before\n  applying. Bundles the deferred T46.7 items.
 
 ## Issues & blockers (dated; clear them when resolved)
 - 2026-12-05 (owner) /design step 2c has never run live (S67 card suggestion 3). It is recorded
