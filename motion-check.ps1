@@ -279,12 +279,18 @@ function Invoke-LeftoverSweep {
       $skip[$id] = $true
       if ($parent.ContainsKey($id)) { $id = $parent[$id] } else { break }
     }
-    $mine = @($all | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') -and -not $skip.ContainsKey([int]$_.ProcessId) })
-    foreach ($p in $mine) {
-      try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop; $swept++ } catch { }
-    }
-    foreach ($p in $mine) {
-      for ($k = 0; $k -lt 20 -and (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue); $k++) { Start-Sleep -Milliseconds 100 }
+    # 0.64.3: up to five passes, each on a fresh process list. One snapshot missed the children a browser tree was
+    # still starting when the list was taken (kit-ci run 47662408279: 7 processes of the left-over profile survived).
+    for ($pass = 0; $pass -lt 5; $pass++) {
+      if ($pass -gt 0) { Start-Sleep -Milliseconds 300; $all = @(Get-CimInstance Win32_Process -ErrorAction Stop) }
+      $mine = @($all | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') -and -not $skip.ContainsKey([int]$_.ProcessId) })
+      if ($mine.Count -eq 0) { break }
+      foreach ($p in $mine) {
+        try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop; $swept++ } catch { }
+      }
+      foreach ($p in $mine) {
+        for ($k = 0; $k -lt 20 -and (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue); $k++) { Start-Sleep -Milliseconds 100 }
+      }
     }
     $tmp = [System.IO.Path]::GetTempPath()
     foreach ($d in @(Get-ChildItem -LiteralPath $tmp -Directory -Filter 'dad-motion-*' -ErrorAction SilentlyContinue)) {
