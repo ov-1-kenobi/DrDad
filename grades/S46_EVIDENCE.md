@@ -353,3 +353,15 @@ aa4e835 T46.42: suite: shell-neutral cmd calls read NUL; release cases find thei
      grades/gates-log.jsonl |   5 ++
      test-kit.ps1           | 203 +++++++++++++++++++++++++++++--------------------
 T46.43: not committed yet (this close)
+
+## Late close S46 (close-unit, 2026-12-05)
+
+Late close (close-unit, 2026-12-05): S46; tests exit 0, 149 ran
+
+fa4a711 T46.43: CI green: motion-check no-preference, free-locks short paths, long-form path cases
+     CHANGELOG.md           |  3 +++
+     _site/dash.html        |  9 ++++-----
+     docs/STATUS.md         |  6 +++---
+     docs/TASKS.md          |  2 +-
+     grades/S46_EVIDENCE.md | 15 +++++++++++++++
+     grades/gates-log.jsonl |  5 +++++

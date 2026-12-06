@@ -1266,9 +1266,16 @@ elseif ($lateStory) {
   try {
     $evLate = Join-Path $proj "grades\$($lateStory)_EVIDENCE.md"
     if (Test-Path -LiteralPath $evLate) {
+      # S46 polish: a late task that is not the story's last open one runs only the Fast test (no
+      # $tcmd/$count), so the line names what DID run instead of claiming there is no Test command.
       $tl = "no Test command in CLAUDE.md - tests NOT run"
       if ($SkipVerify) { $tl = "tests NOT verified (-SkipVerify)" }
       elseif ($tcmd -and $null -ne $count) { $tl = "tests exit 0, $count ran" }
+      elseif (-not $predictedStory -and $fcmd -and $null -ne $fcount) {
+        if ($fcount -lt 0) { $tl = "fast tests exit 0 (no test count; task close - the story test runs at the story's last open task)" }
+        else { $tl = "fast tests exit 0, $fcount ran (task close - the story test runs at the story's last open task)" }
+      }
+      elseif (-not $predictedStory) { $tl = "build only (no Fast test line; task close - the story test runs at the story's last open task)" }
       $origEvidence = [System.IO.File]::ReadAllText($evLate)
       if (Add-LateEvidenceBlock $lateStory $tl $evLate) {
         $evidenceWritten = $evLate

@@ -15166,8 +15166,8 @@ function Write-T4641Card([string]$p, [string]$x) {
   New-Item -ItemType Directory -Force "$p\grades" | Out-Null
   [System.IO.File]::WriteAllText("$p\grades\S1_GRADE.md", $body, (New-Object System.Text.UTF8Encoding($false)))
 }
-function Get-T4641Rolled([string]$sb) {
-  $p = New-PfFixture $sb
+function Get-T4641Rolled([string]$sb, [switch]$FastTest) {
+  $p = New-PfFixture $sb -FastTest:$FastTest
   $x = Invoke-Pf $p @("-Id","T1.1","-Title","u"); Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
   $x = Invoke-Pf $p @("-Id","T1.2","-Title","u"); Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "roll-up:`n$($x.Out)"
   return $p
@@ -15189,7 +15189,20 @@ Test-Case "T46.41 (a): a late task close of a DONE story appends a dated Late cl
     Assert ($post.TrimEnd().EndsWith("T1.4: not committed yet (this close)")) "the block does not end with the closing task line:`n$post"
   } finally { Remove-Sandbox $sb }
 }
-Test-Case "T46.41 (b): the next late close lists the earlier late task's commit once and does not re-list the roll-up commits" {
+Test-Case "T46.41 (g): a late close that is not the story's last open task records the Fast test it ran, not 'no Test command'" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Get-T4641Rolled $sb -FastTest
+    Add-PfLateTask $p "T1.4"
+    Add-PfLateTask $p "T1.5"
+    $x = Invoke-Pf $p @("-Id","T1.4","-Title","u"); Assert ($x.Code -eq 0) "T1.4:`n$($x.Out)"
+    $post = [System.IO.File]::ReadAllText("$p\grades\S1_EVIDENCE.md")
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    Assert ($post -notmatch 'T1\.4; no Test command') "the block claims there is no Test command:`n$post"
+    Assert ($post -match "(?m)^Late close \(close-unit, $today\): T1\.4; fast tests exit 0, 1 ran \(task close") "no Fast test result on the Late close line:`n$post"
+  } finally { Remove-Sandbox $sb }
+}Test-Case "T46.41 (b): the next late close lists the earlier late task's commit once and does not re-list the roll-up commits" {
   if (-not $haveGit) { Skip-Case "git is not installed" }
   $sb = New-Sandbox
   try {
