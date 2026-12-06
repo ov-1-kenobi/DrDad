@@ -1175,3 +1175,6 @@
 {"v":1,"ts":"2026-12-06T03:50:06.212Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 911, stories 68, tasks 271)","session":""}
 {"v":1,"ts":"2026-12-06T03:50:08.851Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S46","session":""}
 {"v":1,"ts":"2026-12-06T03:50:23.689Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"be71533a-ab86-4bce-bc52-76c6990cbf84"}
+{"v":1,"ts":"2026-12-06T17:37:28.247Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"f5da1fa9-0281-46e3-86a1-1a8349bc0b77"}
+{"v":1,"ts":"2026-12-06T17:41:16.362Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"f5da1fa9-0281-46e3-86a1-1a8349bc0b77"}
+{"v":1,"ts":"2026-12-06T17:49:09.907Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 1 code file(s) and nothing has verified them - _site\\dash.html Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass -File \u0027D:\\Tools\\DrDad\\close-unit.ps1\u0027 -Id \u003ctask","session":"f5da1fa9-0281-46e3-86a1-1a8349bc0b77"}

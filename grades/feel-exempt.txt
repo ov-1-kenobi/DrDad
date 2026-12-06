@@ -7,5 +7,4 @@ T64.1   # kit task that builds or documents the feel gate - its heading names th
 T64.2   # kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review
 T64.3   # kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review
 T65.1   # kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review
-T63.6   # kit task that builds or documents the feel gate - its
-  heading names the tag as its subject, there is no look or motion to review
+T63.6   # kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review

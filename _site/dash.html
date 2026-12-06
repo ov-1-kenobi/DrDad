@@ -36,10 +36,10 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">68/68</span> done <span class="bar done"><span style="width:100%"></span></span> 68/68</li>
-<li>Tasks: <span id="tasks">271/271</span> done <span class="bar done"><span style="width:100%"></span></span> 271/271</li>
+<li>Tasks: <span id="tasks">271/272</span> done <span class="bar done"><span style="width:99%"></span></span> 271/272</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">none</p></section>
+<p id="next-unit">T46.44 (Story S46)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <p class="muted">none</p>
 </section>
@@ -121,7 +121,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T46.43</strong> kit-ci green on the windows runner: motion-check cases score motion with animations off, the path cases hold under 8.3 short forms, `S63 AC12` compares like with like <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T46.43</strong> kit-ci green on the windows runner: motion-check cases score motion with animations off, the path cases hold under 8.3 short forms, `S63 AC12` compares like with like <span class="muted">fa4a711 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.42</strong> test-kit harness: the shell-neutral case's `cmd /c` calls read input from the null device so the full suite cannot hang on an open stdin; `S67 AC8` finds the 0.64.2 entry wherever it stands <span class="muted">aa4e835 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.41</strong> close-unit evidence: a late task or a re-close of a DONE story appends a dated block to `grades/&lt;story&gt;_EVIDENCE.md` with the new task commits and that close's test result <span class="muted">6dd146d 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>S67</strong> 0.64.x - the docs and the owner's verification for the feel routing, the remaining feel-gate work and the dashboard   (R53, R55, R56, R59) <span class="muted">89d1b6a 2026-12-05</span></li>
@@ -130,56 +131,56 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">db1b1d7 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.40</strong> TEDD wording follow-ups: the `doc-stats` design findings name the section they really read as the Goal; README/GUIDE say what `uninstall -Full -ClaudeDir` skips; `audit.md` says how a full audit stamps the narrative <span class="muted">19efda6 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T63.9</strong> [e2e] the feel sign-off writes `Feel-host:` under `Feel-reviewed:` in ONE paragraph, probed by `Invoke-CloseUnitSteps` at sign-off time; the console check (exit 3) is unchanged; a sign-off from a hidden console is closed and then reported <span class="muted">5aa7044 2026-12-05</span></li>
-<li><span class="badge done">DONE</span> <strong>T63.8</strong> the host probe in `feel-lib.ps1` (`Get-FeelHostLine`: window visible / hidden / none / unknown, parent name) and the third `[feel]` finding of `doc-stats -Findings`: a sign-off recorded from a hidden or non-interactive host, named once per task for the owner to confirm <span class="muted">f819467 2026-12-05</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
-<li>[design] DESIGN.md has grown to 253 KB (32 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
+<li>[design] DESIGN.md has grown to 255 KB (32 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
+<li>[taskmap] story S46 is DONE but 1 of its task(s) are still [ ]: T46.44</li>
+<li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-05 S67 closed (89d1b6a, grade A): docs and the owner's verification run for the feel
-  routing, the rest of the feel gate and `dad dashboard`; T67.1-T67.4 all done.
-- 2026-12-05 T67.4 (101b85e): release 0.64.2 - full suite run, CHANGELOG entry dated 2026-12-05.
-  0.64.1 was deployed as a pre-release and never tagged; its work is in the 0.64.2 entry.
-- 2026-12-05 retro (4402112): owner approved A; B and C not approved (see Notes).
-- 2026-12-05 S63 re-closed (08035e6, grade B, iteration 2): T63.8 host probe + third `[feel]`
-  finding, T63.9 `Feel-host:` under `Feel-reviewed:`. Held at B by the feel-exempt.txt split line.
-- 2026-12-05 S46 re-closed (db1b1d7, grade B, iteration 2): T46.36-T46.40 (scan-secrets -Strict,
-  /design 4a TEDD Goal, evidence &quot;not committed yet&quot;, Node test count, wording follow-ups). Held at B
-  because its EVIDENCE file still dates from 2026-12-04.
-- 2026-12-05 T67.3 (1621904): the owner's verification run, closed by the owner at a console.
-- Earlier: S68 (A), S66 (A), S64, S37 - see CHANGELOG.md and grades/S&lt;n&gt;_GRADE.md.</pre>
+<pre>- 2026-12-06 (owner) grades/feel-exempt.txt lines 10-11 joined; the T63.6 exemption is now one
+  line. S63 can grade above B at its next grading.
+- 2026-12-06 (owner) S46 story text in docs/STORIES.md brought up to T46.44.
+- 2026-12-06 T46.43 case (b) proven against a seeded defect with animations off and the fix
+  removed: it failed with RESULT: STATIC and passed with the fix in place.
+- 2026-12-06 Release 0.64.3 tagged v0.64.3 on main (33c3bb5) and pushed; kit-ci run
+  47670707810 green: 728 passed, 0 failed, 3 skipped. Deployed to D:\Tools\DrDad-v0.64.3 (and
+  DrDad-v0.64.3.zip) from a clean worktree of the tag; 396 files, as the tag tracks.
+- 2026-12-06 33c3bb5 motion-check left-over sweep re-lists processes each pass (fixes kit-ci
+  47662408279, S60 AC9). Race not reproducible locally; the CI run is the proof.
+- 2026-12-06 ccc2e0c site page and docs/GUIDE.md brought up to 0.64.3.
+- 2026-12-05 82f78ab DESIGN records the owner's decisions of 2026-12-05; re-locked, no fold.
+- 2026-12-05 e5be1c3 S46 polish: a late close that is not the story's last open task records the
+  Fast test result (case T46.41 (g)). S46 grade B, iteration 3.
+- 2026-12-05 T46.43 (fa4a711): kit-ci green on the Windows runner.
+- Earlier: T46.42, T46.41, release 0.64.2, S67 (A), S63 (B), S68 (A), S66 (A) - see
+  CHANGELOG.md and grades/S&lt;n&gt;_GRADE.md.</pre>
 <h3>In progress / next ready</h3>
-<pre>- All 68 stories and 268 tasks are done; no next task.
-- Next step (owner-approved 2026-12-05): merge drdad-review-2026-11-24 into main, tag v0.64.2, push.
-- After the tag: re-run install.cmd / deploy to D:\Tools from a clean worktree of the tag;
-  file the retro-A task; file the test-kit input-redirect fix as an S46 polish task.</pre>
+<pre>- Next: T46.44 (Story S46, DONE with this one late task open) - an owner-written acknowledgment
+  line in grades/feel-exempt.txt silences the removed-feel-tag finding for ONE task id
+  (DESIGN C9, decided 2026-12-05). Chained after T46.43. Planned for the next release.
+- Owner: review T46.44's default syntax `ACK-REMOVED &lt;id&gt;   # reason` before the build (C9 does
+  not pin it).
+- Owner: run D:\Tools\DrDad\install.cmd to install 0.64.3.
+- Pending change: docs/changes/ux-gate-harness/proposal.md (PROPOSED; R60 + C11 `dad ux-run`).
+  change-impact exited 0. The owner reads it and runs `dad change-apply ux-gate-harness` at a
+  console; then `/change follow-up ux-gate-harness`.</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- 2026-12-05 Nothing blocks the tag.
-- 2026-12-05 (owner) grades/feel-exempt.txt lines 10-11 split T63.6's entry across two lines;
-  line 11 is ignored. This is the open finding that holds S63 at B. Owner joins the lines; no agent
-  may write the file.
-- 2026-12-05 (owner) S67 card suggestion 3: /design step 2c was never run live (AC4 only partly seen);
-  decide whether a live run goes into the next patch's verification.
-- 2026-12-05 (owner) S67 card suggestion 4: no full suite run after dating, only the filtered
-  S67 AC8 case (PASS) and the 29-case Story test at the S67 close.
-- 2026-12-05 (dev) the full suite can hang in the `dad doctor` case (test-kit.ps1 ~1050, `cmd /c`
-  with input open). Workaround: run the suite with input closed (`&lt; /dev/null` from bash).</pre>
+<pre>- 2026-12-05 (owner) /design step 2c has never run live (S67 card suggestion 3). It is recorded
+  in TASKS Open questions as an item for the next verification; run it live then.</pre>
 <h3>Notes for the next session</h3>
-<pre>- Retro 2026-12-05: owner approved A - close-unit refreshes a DONE story's EVIDENCE when a late
-  task or re-close lands; task to be filed after the v0.64.2 tag. Not approved: B (doctor-case
-  time limit), C (Feel-host forgery gap).
-- Full suite for 0.64.2: the first run hung 85 min in the `dad doctor` case (test-kit.ps1 ~1050,
-  `cmd /c` with input open). The re-run with input closed passed: 719 passed, 1 failed (the
-  expected S67 AC8 before dating), 2 skipped (python Store stub, S60 AC8 chrome half).
-- grades/S69_GRADE.md belongs to no story (measurement record, no grade); the retro left it as is.
-- Re-run install.cmd and deploy to D:\Tools from a clean worktree of the v0.64.2 tag, never
-  from the repo tree.</pre>
+<pre>- Retro 2026-12-05: A approved and built as T46.41. Not approved: B (time limit on the doctor
+  case), C (Feel-host forgery gap).
+- If a full suite ever hangs in the `dad doctor` case, run it with input closed (`&lt; /dev/null`
+  from bash). T46.42's harness redirect should prevent the hang, but the child that read stdin was
+  never pinned.
+- grades/S69_GRADE.md belongs to no story (a measurement record, not a grade); leave it as is.
+- Deploy to D:\Tools only from a clean worktree of the tag, never from the repo tree.</pre>
 </section>
 </main>
 </body>
