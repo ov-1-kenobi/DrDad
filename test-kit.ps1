@@ -21098,7 +21098,9 @@ Test-Case "S60 AC7 (-Out, -ProjectDir): -Out receives every file and _tmp\motion
       $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj
       Assert-MotionRow 'static.html from another current directory' $r 1 'STATIC' 'STYLE.md declares motion: yes'
       $d = Get-MotionOutDir $r.Out
-      Assert ($d -and $d.StartsWith("$($fx.Proj)\_tmp\motion-check\", [System.StringComparison]::OrdinalIgnoreCase)) "the output directory '$d' is not under $($fx.Proj)\_tmp\motion-check\"
+      # T46.43: motion-check names its output directory in the LONG form (Get-Item FullName); $fx.Proj descends from $env:TEMP, SHORT on the runner
+      $projLong = (Get-Item -LiteralPath $fx.Proj).FullName
+      Assert ($d -and $d.StartsWith("$projLong\_tmp\motion-check\", [System.StringComparison]::OrdinalIgnoreCase)) "the output directory '$d' is not under $projLong\_tmp\motion-check\"
       Assert (-not (Test-Path -LiteralPath "$elsewhere\_tmp")) "a _tmp directory appeared under the current directory $elsewhere"
       $r = Invoke-MotionFast "$($fx.Pages)\static.html" $fx.Proj @('-Out', 'rel-out')
       Assert-MotionRow 'static.html, a relative -Out' $r 1 'STATIC' ''
