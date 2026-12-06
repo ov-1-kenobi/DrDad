@@ -2,9 +2,9 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
-## 0.64.3 - in progress
+## 0.64.3 - 2026-12-06
 
-In progress.
+A patch on 0.64.2: close-unit refreshes a DONE story's close evidence at a late close (the retro of 2026-12-05, item A), the full suite no longer hangs on inherited input, kit-ci is green on the Windows runner for the first time since 0.64.0 (two real script bugs: motion-check under OS animations off, free-locks with 8.3 paths), and DESIGN records the owner's design decisions of 2026-12-05 (commit 82f78ab; no fold of DESIGN.md). Release check (the owner's cut of 2026-12-05): a green kit-ci run plus a filtered local run; the last full local suite was T46.43's (729 passed, 0 failed, 2 skipped).
 
 ### Changed - a late close appends to the story's close evidence (T46.41)
 `close-unit` now appends a dated `## Late close <id> (close-unit, <date>)` block to an EXISTING `grades/<story>_EVIDENCE.md` when a task of an already-DONE story closes late, or the story gets a story-level re-close. The block holds that close's test result (`tests exit 0, <n> ran`) and the task commits the file does not name yet (sha-de-duplicated, with their `git show --stat` lines), plus `<id>: not committed yet (this close)` for the closing task. The original text and the first `Evidence (close-unit` line never change, so the grade card's quote and the grade cap are untouched; a story with no evidence file gets none; a refused close or a failed commit puts the file back byte-identical. The commit-line builder is now one helper shared by both writers. `grade-agent` is told to read the `## Late close` blocks on a re-grade. Measured: 5 new cases (`T46.41 (a)`-`(e)`), each shown failing against a seeded defect. (T46.42 follow-up: a STORY-level re-close with no task commit the evidence file does not name yet appends no block and makes no commit; case `T46.41 (f)`.)

@@ -1174,3 +1174,4 @@
 {"v":1,"ts":"2026-12-06T03:34:42.883Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"be71533a-ab86-4bce-bc52-76c6990cbf84"}
 {"v":1,"ts":"2026-12-06T03:50:06.212Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 911, stories 68, tasks 271)","session":""}
 {"v":1,"ts":"2026-12-06T03:50:08.851Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S46","session":""}
+{"v":1,"ts":"2026-12-06T03:50:23.689Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"be71533a-ab86-4bce-bc52-76c6990cbf84"}
