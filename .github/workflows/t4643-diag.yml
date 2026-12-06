@@ -1,0 +1,31 @@
+name: t4643-diag
+
+# TEMPORARY (T46.43): reports what the runner's browser says about prefers-reduced-motion. Removed again before the task ends.
+on:
+  push:
+    branches: [ drdad-review-2026-11-24 ]
+
+jobs:
+  diag:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose
+        shell: powershell
+        run: |
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class Spi { [DllImport("user32.dll", SetLastError=true)] public static extern bool SystemParametersInfo(uint a, uint b, ref int c, uint d); }'
+          $v = -1; $ok = [Spi]::SystemParametersInfo(0x1042, 0, [ref]$v, 0)
+          Write-Host ("DIAG SPI_GETCLIENTAREAANIMATION ok=" + $ok + " value=" + $v)
+          $d = Join-Path $env:RUNNER_TEMP "t4643"; New-Item -ItemType Directory -Force $d | Out-Null
+          $html = '<!doctype html><html><body><pre id=o>?</pre><script>var o=document.getElementById("o");o.textContent="reduce="+matchMedia("(prefers-reduced-motion: reduce)").matches+" no-preference="+matchMedia("(prefers-reduced-motion: no-preference)").matches;</script></body></html>'
+          [System.IO.File]::WriteAllText("$d\m.html", $html)
+          $edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+          Write-Host ("DIAG edge exists: " + (Test-Path $edge))
+          $out = & $edge --headless=new --disable-gpu --dump-dom "file:///$($d -replace '\\','/')/m.html" 2>$null
+          Write-Host ("DIAG dump-dom: " + ($out -join ' '))
+          $kf = '@keyframes drift{from{transform:translateX(0)}to{transform:translateX(1000px)}}'
+          $always = '<!doctype html><html><head><style>html,body{margin:0;background:#fff}.box{position:absolute;left:40px;top:200px;width:160px;height:120px;background:#c0392b;animation:drift 7s linear infinite alternate}' + $kf + '</style></head><body><div class="box"></div></body></html>'
+          [System.IO.File]::WriteAllText("$d\always.html", $always)
+          $o = & powershell -NoProfile -ExecutionPolicy Bypass -File .\motion-check.ps1 "$d\always.html" -ProjectDir $d | Out-String
+          Write-Host "DIAG motion-check on a page that animates even under reduce:"
+          Write-Host $o
