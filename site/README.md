@@ -6,7 +6,7 @@ One static page, `index.html`, for a newcomer to open once and for a user to kee
 2. `#why` - each gate and the failure it was earned from; a gate log of real refusal lines.
 3. `#how` (`#how-map`) - the close-up: one unit at a time through the `close-unit` gate.
 4. `#flow` - the big picture: a playable, layered map of the whole process (below).
-5. `#new` - what 0.64.0 adds: motion and feel are judged by a person.
+5. `#new` - what 0.64 adds: motion and feel are judged by a person (0.64.0), then the 0.64.2 and 0.64.3 changes.
 6. `#sheet` - the cheat sheet: which command when.
 
 ### The flow map (`#flow`)
@@ -35,7 +35,7 @@ This folder is not a kit feature. It is not installed by `install.cmd`, no requi
 Two consequences:
 
 - The page is written by hand from `README.md`, `CHEATSHEET.md`, `docs/GUIDE.md`, `CLAUDE.md` and
-  `CHANGELOG.md` as they stood at 0.64.0. Those files are the truth. When they change, this page does not
+  `CHANGELOG.md` as they stood at 0.64.0, brought up to 0.64.3 on 2026-12-06. Those files are the truth. When they change, this page does not
   follow by itself - update it by hand, or delete it.
 - No suite case holds its content. The suite's general sweeps read this README like any other kit markdown
   (ASCII-only text, line endings, script names that must exist) and read `index.html` only for the

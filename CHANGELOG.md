@@ -18,6 +18,9 @@ Run 47579673955 on main (also 47033134004 on 0.64.0) failed 18 cases the same co
 ### Fixed - a late close that is not the story's last open task records the Fast test it ran (S46 polish)
 The S46 grade card (iteration 3, B) found that T46.41's Late close line reused the story test's result, which only a close that rolls the story up has, so a late task closed while another task of the story was still open wrote `no Test command in CLAUDE.md - tests NOT run` (`grades/S46_EVIDENCE.md` shows it for T46.41 and T46.42). `close-unit.ps1` now writes the Fast test result there (`fast tests exit 0, <n> ran (task close - ...)`), or `build only` when the project has no Fast test line. New case `T46.41 (g)` fails against the old code and passes with the fix; the 15 late-close, fast-test and story-test cases: 15 passed, 0 failed.
 
+### Changed - the site page and GUIDE caught up with 0.64.2 and 0.64.3
+`site/index.html` (outside the design; hand-written) still said 0.64.0 and listed the `/build` routing of `[feel]` and `dad dashboard` as planned. It now says 0.64.3, has a "Since 0.64.0" block (the `[feel]` routing, the gate in the state commands and `Feel-host:`, `dad dashboard`, the late-close evidence and the motion-check fix), names the ux-gate-harness proposal as not applied, and lists `dad dashboard` in its cheat sheet; `site/README.md` says so. `docs/GUIDE.md`'s `close-unit.ps1` row describes the late-close block. Checked by a headless Edge render of the section and the 57 ASCII, line-ending and doc cases (0 failed).
+
 ## 0.64.2 - 2026-12-05
 
 0.64.1 was deployed to D:\Tools on 2026-12-04 as a pre-release and never tagged or dated; its work is carried in this entry, and 0.64.2 is the version that is tagged.

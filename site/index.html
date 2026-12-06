@@ -7,7 +7,7 @@
   Look and motion were chosen by the owner on 2026-12-02: a terminal page in a vector-display style,
   dynamic SVG animation, everything static and complete under prefers-reduced-motion and with JS off.
 
-  Content comes from README.md, CHEATSHEET.md, docs/GUIDE.md, CLAUDE.md and CHANGELOG.md (0.64.0);
+  Content comes from README.md, CHEATSHEET.md, docs/GUIDE.md, CLAUDE.md and CHANGELOG.md (0.64.3; first written at 0.64.0);
   refusal lines are the first lines close-unit.ps1 prints. Nothing here is a source of truth - those files are.
 
   Verified 2026-12-02 (the commands and the numbers are in site/README.md):
@@ -25,8 +25,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="DrDad 0.64.0: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
-<title>DrDad 0.64.0 - what, why, how, cheat sheet</title>
+<meta name="description" content="DrDad 0.64.3: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
+<title>DrDad 0.64.3 - what, why, how, cheat sheet</title>
 <script>document.documentElement.className += ' js';</script>
 <style>
 /* ---------- tokens ---------- */
@@ -423,7 +423,7 @@ footer p{max-width:96ch}
       <a href="#why"><span class="n">02</span>Why</a>
       <a href="#how"><span class="n">03</span>How</a>
       <a href="#flow"><span class="n">04</span>Flow</a>
-      <a href="#new"><span class="n">05</span>New in 0.64.0</a>
+      <a href="#new"><span class="n">05</span>New in 0.64</a>
       <a href="#sheet"><span class="n">06</span>Cheat sheet</a>
     </nav>
     <button class="btn" id="motion-toggle" type="button" aria-pressed="false" hidden>Motion: on</button>
@@ -441,7 +441,7 @@ footer p{max-width:96ch}
         <h1 id="h-what">A design-first, gated loop for building with Claude Code.</h1>
         <p class="lead">DrDad wraps the real Claude Code agent loop in scripts the model cannot skip. The design document is the contract. A unit is done when a script has built it, tested it and committed it - not when a model says so.</p>
         <p class="idea"><span class="lab">The single idea</span>The gates are real, tested, and each one was earned from a measured failure.</p>
-        <p class="up amber" style="font-size:13px">Version 0.64.0 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
+        <p class="up amber" style="font-size:13px">Version 0.64.3 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
         <p class="cta">
           <a class="btn pri" href="#sheet">Cheat sheet</a>
           <a class="btn" href="#how">How it runs</a>
@@ -564,7 +564,7 @@ footer p{max-width:96ch}
           <h3 class="cyan">The feel gate <span class="tag green">0.64.0</span></h3>
         </header>
         <p class="fail"><span class="lab">Measured failure</span>Two DrDad runs built a near-static slideshow where a person expected drift and depth. <b><span class="tick">538</span></b> unit tests pinned it. No human ever judged the feel.</p>
-        <p class="does"><span class="lab">The gate</span>A task tagged <code>[feel]</code> closes only when the owner has looked. See <a href="#new">New in 0.64.0</a>.</p>
+        <p class="does"><span class="lab">The gate</span>A task tagged <code>[feel]</code> closes only when the owner has looked. See <a href="#new">New in 0.64</a>.</p>
       </li>
     </ul>
 
@@ -1040,7 +1040,7 @@ footer p{max-width:96ch}
 <!-- ====================== 05 NEW ====================== -->
 <section id="new" class="reveal" aria-labelledby="h-new">
   <div class="wrap">
-    <h2 id="h-new"><span class="n">05</span>New in 0.64.0 <span class="sub">motion and feel are judged by a person</span></h2>
+    <h2 id="h-new"><span class="n">05</span>New in 0.64 <span class="sub">motion and feel are judged by a person</span></h2>
     <p class="lead">The incident, measured on 2026-11-24: a three-way bake-off built the same photo CMS. The brief asked for photos "slightly blurred in the distance" on a background that rotates the stock. Plain Claude built continuous drift with speed tied to depth. Both DrDad runs built a near-static slideshow in fixed slots, and the person judged only the plain run's motion correct.</p>
     <p class="note">Why the kit produced it: the feel had been pinned as a contract, so everything downstream built to the formula; testability pushed the scene toward the static; the review looked at single screenshots, and a still frame cannot show motion; and no human ever judged the feel. 0.64.0 ships four answers.</p>
 
@@ -1117,7 +1117,29 @@ footer p{max-width:96ch}
         <p>It closes on the owner's sign-off, typed in a terminal: <code>-FeelReviewed</code> <code>-FeelNote "&lt;what I saw&gt;"</code>. Or the owner exempts the task with a reason in <code>grades/feel-exempt.txt</code>; a line with no reason exempts nothing.</p>
       </li>
     </ul>
-    <p class="next"><span class="tag">next - not in 0.64.0</span> Planned for 0.64.1 or later: the <code>/build</code> routing of a <code>[feel]</code> unit, taskmap tagging of <code>[feel]</code> tasks, the human-gates listing for <code>[feel]</code>, and <code>dad dashboard</code>.</p>
+    <h3>Since 0.64.0 - 0.64.2 (2026-12-05) and 0.64.3 (2026-12-06)</h3>
+    <ul class="new">
+      <li class="panel">
+        <h3><span class="tag green">0.64.2</span> /build routes a [feel] unit</h3>
+        <p>taskmap tags a task <code>[feel]</code> when it asks for motion, animation or a look nobody can test, and <code>/build</code> adds the tag itself when ux-agent reports the motion UNVERIFIED. ui-agent builds the unit; <code>dad motion-check</code> runs first, and ux-agent reviews the contact sheet, not a single screenshot.</p>
+        <p>playtest-agent writes the look-and-feel protocol from <code>STYLE.md</code> <code>## Motion</code>. The orchestrator relays it with the complete sign-off line and stops: it never closes a <code>[feel]</code> unit itself.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">0.64.2</span> The feel gate in the state commands</h3>
+        <p><code>dad doc-stats -HumanGates</code> lists an open <code>[feel]</code> task as a human gate and counts it against the WIP limit; an exempt one is listed apart, with its reason. <code>-Findings</code> gains the gate's own <code>[feel]</code> lines: a closed task with no recorded review, every exemption, a removed tag.</p>
+        <p>The sign-off now records where it was typed: a <code>Feel-host:</code> line under <code>Feel-reviewed:</code> in the commit.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">0.64.2</span> dad dashboard</h3>
+        <p>Every close regenerates and commits <code>_site\dash.html</code>: a computed status page - the counts, the stories in progress or waiting on the owner, the recent closes and the open findings. It is derived from the documents and git, never edited by hand.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">0.64.3</span> Evidence and CI</h3>
+        <p>A late close of a story that is already DONE appends a dated <code>## Late close</code> block to the story's <code>grades\&lt;story&gt;_EVIDENCE.md</code>, so a re-grade reads what changed. <code>dad motion-check</code> captures its normal frames under an emulated <code>prefers-reduced-motion: no-preference</code>, so a machine with Windows animations off no longer reads a moving page as STATIC.</p>
+        <p>kit-ci is green on the Windows runner again.</p>
+      </li>
+    </ul>
+    <p class="next"><span class="tag">proposed - not applied</span> A scripted first-time-user scenario for the human gates, <code>dad ux-run</code>, which runs selected steps in a visible browser and keeps the evidence (<code>docs/changes/ux-gate-harness</code>). It changes nothing until the owner applies it.</p>
   </div>
 </section>
 
@@ -1187,7 +1209,8 @@ footer p{max-width:96ch}
       <dl class="cs">
         <div class="row"><dt><code>dad <span class="nb">doc-stats</span></code></dt><dd>The real counts. Never estimate these.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">doc-stats</span> <span class="nb">-Findings</span></code></dt><dd>Computed state findings. They include a <code>[change]</code> line for a change proposal or follow-up that needs attention, and <code>[feel]</code> for a contract that pins an animation parameter.</dd></div>
-        <div class="row"><dt><code>dad <span class="nb">doc-stats</span> <span class="nb">-HumanGates</span></code></dt><dd>Every open task only a human can do, as one checklist, with the human-gate WIP limit.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">doc-stats</span> <span class="nb">-HumanGates</span></code></dt><dd>Every open task only a human can do - <code>[human]</code>, or a <code>[feel]</code> task that is not exempt - as one checklist, with the human-gate WIP limit.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">dashboard</span> <span class="nb">[-ProjectDir</span> &lt;dir&gt;]</code></dt><dd><span class="v">0.64.2</span> Writes <code>_site\dash.html</code>, a computed status page. Every close regenerates and commits it.</dd></div>
         <div class="row"><dt><code>/audit status</code></dt><dd>Refresh <code>docs/STATUS.md</code>, the derived dashboard: done, next ready, blockers. Read it first when resuming work; never hand-edit it.</dd></div>
         <div class="row"><dt><code>/audit</code></dt><dd>Cross-document audit of design, stories, tasks and grade cards, with findings routed to their owner agents. After a <code>/build</code> scope, or a messy session.</dd></div>
         <div class="row"><dt><code><span class="nb">dad-doctor.cmd</span> <span class="nb">-ProjectDir</span> &lt;path&gt;</code></dt><dd>Readiness check including one project's wiring. Tells you when a project has fallen behind the kit.</dd></div>
