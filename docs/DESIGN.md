@@ -89,7 +89,9 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       routed by the orchestrator; git RECOVER triage), `research-agent` (evidence corpus with provenance,
       ONLINE, R23), `ui-agent` (implements a visible surface, gated on behaviour/accessibility not looks,
       R25), `survey-agent` (read-only brownfield reverse-engineer, R26), `security-agent` (pins current
-      framework/security guidance into the design doc, ONLINE, R31), `codebase-analyst` (grounded
+      framework/security guidance into the design doc, ONLINE, R31), `deploy-agent` (pins current
+      CI/CD, release and deployment guidance for the chosen stack into the design doc's `## Release decisions`,
+      ONLINE, via `/design` step 2d, R64), `codebase-analyst` (grounded
       architecture/security/implementation assessment of an EXISTING codebase -> `docs/ASSESSMENT.md`,
       every finding cited `file:line`; via `/assess`), `corpus-agent` (builds/refreshes one persistent
       knowledge corpus from its `CORPUS.md` directive, cited sources only; via `/corpus`), `playtest-agent`
@@ -103,6 +105,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       report card (`grades/<id>_GRADE.md`) and emits tagged suggestions; `hygiene-agent` applies the
       `[mechanical]` ones (standards/lint + project-file & dependency integrity). `/build` order: per TASK
       dev -> qa -> `close-unit.ps1`; per STORY grade -> hygiene (see R18).
+      Amended 2026-12-07 (human), change roster-and-epic-checks.
 - [x] R7: **Layered docs + stack-agnostic scaffold + EARLY architecture.** `/scaffold <general|experience>`
       (`new-project.ps1`) lays down CLAUDE.md + .mcp.json + `docs/` AND creates the design doc - `DESIGN.md`
       (general) or `TEDD.md` (experience) - as `Status: DRAFT` (NO stack chosen). The design is split by
@@ -879,8 +882,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       mode.** `models.json` is the one source: it gains a table agent -> ALIAS (C10), where the alias
       is one of its own `models` entries and never a model id, and no agent file in the repository
       carries a model id - the files under `global\agents\` stay unpinned. The table, on the kit's
-      existing lineup, names 18 agents: `quality` for `architect-agent`, `taskmap-agent`, `grade-agent`,
-      `security-agent` and `codebase-analyst`; `oss` for `scribe-agent`, `requirements-agent`,
+      existing lineup, names 19 agents: `quality` for `architect-agent`, `taskmap-agent`, `grade-agent`,
+      `security-agent`, `deploy-agent` and `codebase-analyst`; `oss` for `scribe-agent`, `requirements-agent`,
       `librarian-agent`, `research-agent` and `corpus-agent`; `dev` for `dev-agent`, `qa-agent`,
       `ui-agent`, `ux-agent`, `playtest-agent`, `hygiene-agent` and `survey-agent`; `fast` for
       `doc-researcher`. `install.ps1` writes the `model:` line into the INSTALLED copies of the agent
@@ -899,7 +902,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       of the conversation that starts them (no agent file carries `model:`), so routine units cannot
       run on a cheaper model without downgrading the whole conversation.
       (Decided by the owner 2026-11-26.)
-      Amended 2026-12-03 (human), change tick-built-requirements.
+      Amended 2026-12-07 (human), change roster-and-epic-checks.
 - [ ] R59: **Every close regenerates a human-readable status page, and git keeps its history.**
       `dad dashboard [-ProjectDir <dir>]` (`dashboard.ps1` + `dashboard.cmd`, PowerShell only - no Node,
       no Python, no second server) writes ONE self-contained file `_site/dash.html`: inline CSS and at
@@ -931,8 +934,9 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       is bumped and the changelog entry is opened (the first story of a release, as in this kit's own
       CHANGELOG rule). The `architect-agent` DRAFTS it from the epic layout in rule (2) - E1 is the first
       release the scheme must name, later epics are the release train - and the owner chooses; the
-      agent never fixes a scheme on its own. `/scaffold` creates the version file at the scheme's
-      starting value and an empty changelog, so a version exists from the first commit.
+      agent never fixes a scheme on its own. `/scaffold` creates the version file at `0.1.0` and an
+      empty changelog, so a version exists from the first commit; the scheme is not chosen at scaffold
+      time, and `/design` replaces the value if the chosen scheme starts elsewhere.
       (2) EPICS. When a project uses stories (`docs/STORIES.md`), the `architect-agent` LEADS the epic
       layout - it proposes the epics and their order, the owner confirms each (the existing Goal check
       and pricing ask still apply), and `/stories` then expands them. Epics are numbered from zero.
@@ -948,8 +952,12 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       DECIDED 2026-12-06 (owner): (a) there is NO default scheme - the architect proposes semver or
       calver from the project kind and the owner chooses for every project, recorded in DESIGN's
       versioning section; (d) the rule is enforced by `/stories` (it refuses to expand a feature epic
-      while E0 or E1 is missing and names which) AND by `doc-stats` (a WARN for a missing E0 or E1, and
-      for a feature story under E0 or a foundation story under E1 onward); `close-unit` is not changed.
+      while E0 or E1 is missing and names which) AND by `doc-stats` (a WARN for a missing E0 or E1, for a
+      story tagged to an epic that `## Epics` does not hold, for a story tagged E1 or later that is DONE
+      while an E0 story is not, and for a LOCKED design whose `## Versioning` section is missing or
+      unfilled); `close-unit` is not changed. Whether a story under E0 is foundation work and one under
+      E1 onward is feature work is not a field `doc-stats` can read: the architect and
+      `librarian-agent` review it, and no check claims to.
       (b) there is NO fixed E0 list: the architect proposes E0 for each project from its design and the
       owner approves each E0 story; the architect works from a checklist (repository and ignore rules,
       build and test commands, secrets by name, configuration, logging and error baseline, version file
@@ -973,7 +981,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       (4a) on every epic as today; the `## Versioning` section is drafted at the end of step 4, once
       E1 and the later epics exist; contracts (5) follow.
       All of R63's decisions are now taken; nothing is left OPEN for R63.
-      Added 2026-12-06 (human), change early-versioning-and-epics.
+      Amended 2026-12-07 (human), change roster-and-epic-checks.
 - [ ] R64: **A deployment agent pins current CI/CD guidance for the chosen stack, seeds E0, and says what to research.**
       A new agent (`deploy-agent`) is built on the
       pattern of `security-agent`: ONLINE (`web_search`, `ingest_url`, `search_datasheets`,
@@ -1021,7 +1029,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       All of R64's decisions are now taken; nothing is left OPEN for R64.
       Added 2026-12-06 (human), change early-versioning-and-epics.
 - [ ] R62: **A project can generate a self-contained what / why / how page from its own documents.**
-      A kit command (name to be decided in `/design`; working title `/site`) runs the page prompt
+      The kit's slash command `/site` (a global command) runs the page prompt
       (`site/PROMPT.md` moves to the kit's templates and is copied to the project, so it works offline
       and per project) against the project's own documents - README, guide, CHANGELOG, CLAUDE.md, and
       DESIGN / STORIES / TASKS where they exist - and writes `site/index.html` and `site/README.md` in
@@ -1033,12 +1041,18 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       stays the owner's choice per project and is never scored by a check. `dad motion-check` is its
       motion check (exit 0 = MOVING with motion on, `stops` under reduced motion); a person judges
       whether it looks right. Generated output is a DRAFT the owner reviews before it is committed.
-      OPEN, to be decided in `/design` before any build: (a) the command name and whether it is a
-      skill or a `dad` verb; (b) whether the prompt is a template file the command reads or text
-      embedded in the command; (c) whether the page is regenerated on release (`close-unit`) or only on
-      request; (d) whether a suite case pins the page's invariants (ASCII, no `http` requests, the
-      reduced-motion block) and how.
-      Added 2026-12-06 (human), change site-page.
+      DECIDED 2026-12-07 (owner): (a) the command is the slash command `/site`, a global command -
+      a model writes the page, so it is not a script; (b) the prompt is a TEMPLATE FILE,
+      `templates/_common/site/PROMPT.md`, copied to the project's `site/PROMPT.md` by `/scaffold` and
+      by `upgrade-project` (which never overwrites one the owner has edited), and the command reads
+      it; (c) the page is regenerated on request and OFFERED at release - `doc-stats` prints one
+      `[site]` line when the version the page says it was written against differs from the project's
+      version file - and nothing regenerates it automatically; `close-unit` is not changed; (d) the
+      page's mechanical invariants (ASCII, LF, one file, no request that leaves the page, the
+      reduced-motion block, a print stylesheet) are checked by a script any project can run,
+      `dad site-check`, and the kit's suite runs it on the kit's own page; it never scores the look
+      or the motion.
+      Amended 2026-12-07 (human), change roster-and-epic-checks.
 - [ ] R61: **Web grounding reaches the source directly and does not depend on scraping a search page.**
       `web_search` and `ingest_url` (the `local-tools` server's only online tools) are reworked so that a
       question whose answer lives at a known source is answered by fetching that source's link, not by a
@@ -2948,6 +2962,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   above.
 
 ### C10: R58 agent model pins - the table in models.json, what install writes, per mode
+- Amended 2026-12-07 (human), change roster-and-epic-checks.
 - **Status: DECIDED 2026-11-26 (human).** Implemented by S58 (closed 2026-11-28, 306af4e).
 - **Decision:** `models.json` holds ONE table, agent -> alias. `install.ps1`, after it has copied the
   agent files from `global\agents\` into the Claude Code profile (`%USERPROFILE%\.claude\agents\`),
@@ -2959,7 +2974,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   the `models` list, never a model id. The key name is camelCase with no prefix, as the file's other
   top-level keys are (`embedModel`, `smallFastModel`, `cloudSmallFast`), and a string
   `_agentModelsComment` beside it says who reads the table, as `_cloudComment` and `_retiredComment` do
-  for theirs. The complete table is the 18 agents of R58. An agent that is ABSENT from the table gets
+  for theirs. The complete table is the 19 agents of R58. An agent that is ABSENT from the table gets
   no pin: its installed copy has no `model:` line in any mode. A value that is not the `alias` of an
   entry of `models` is an install ERROR that names the agent and the alias.
 - **The line written:** exactly `model: <cloud id>` - the key, a colon, one space, then the `cloud`
