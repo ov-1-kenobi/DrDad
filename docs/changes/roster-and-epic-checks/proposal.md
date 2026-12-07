@@ -4,7 +4,7 @@ Design: docs/DESIGN.md
 Created: 2026-12-07
 
 ## Why
-The applied change `early-versioning-and-epics` added `deploy-agent` (R64) but left the agent roster in R6, R58 and C10 at 18, so the suite and `models.json` cannot go to 19 without contradicting the LOCKED text (S70, T70.4 is blocked on this). R63 (d) also names a `doc-stats` check that cannot be computed - a story's kind is not a field - and R63 (1) names a scaffold value that is unknown at scaffold time; the owner chose on 2026-12-07 to bring R63 into line with S69 (the computable checks, and `0.1.0` as the scaffold's starting value).
+The applied change `early-versioning-and-epics` added `deploy-agent` (R64) but left the agent roster in R6, R58 and C10 at 18, so the suite and `models.json` cannot go to 19 without contradicting the LOCKED text (S74, T74.4 is blocked on this). R63 (d) also names a `doc-stats` check that cannot be computed - a story's kind is not a field - and R63 (1) names a scaffold value that is unknown at scaffold time; the owner chose on 2026-12-07 to bring R63 into line with S73 (the computable checks, and `0.1.0` as the scaffold's starting value). R62 still lists four decisions as open that the owner took on 2026-12-07 (S75 records them); MODIFIED R62 writes them into the requirement.
 
 ## What changes
 
@@ -121,6 +121,34 @@ Base: 168fd13238e3
       All of R63's decisions are now taken; nothing is left OPEN for R63.
       Added 2026-12-06 (human), change early-versioning-and-epics.
 
+### MODIFIED R62
+Base: 7de42fae652f
+- [ ] R62: **A project can generate a self-contained what / why / how page from its own documents.**
+      The kit's slash command `/site` (a global command) runs the page prompt
+      (`site/PROMPT.md` moves to the kit's templates and is copied to the project, so it works offline
+      and per project) against the project's own documents - README, guide, CHANGELOG, CLAUDE.md, and
+      DESIGN / STORIES / TASKS where they exist - and writes `site/index.html` and `site/README.md` in
+      the PROJECT, never in `%USERPROFILE%\.claude\`. The page states only what those documents state.
+      Contract that must hold, whatever the look: one file, inline CSS / SVG / JS; no network request, no
+      installed asset, no second server; ASCII and LF; no horizontal scroll at 360 / 390 / 768 / 1280 px;
+      complete and still with `prefers-reduced-motion`, with the MOTION button off, with JavaScript off
+      and in print. The page follows the project's `docs/STYLE.md` (`## Motion` for motion); the look
+      stays the owner's choice per project and is never scored by a check. `dad motion-check` is its
+      motion check (exit 0 = MOVING with motion on, `stops` under reduced motion); a person judges
+      whether it looks right. Generated output is a DRAFT the owner reviews before it is committed.
+      DECIDED 2026-12-07 (owner): (a) the command is the slash command `/site`, a global command -
+      a model writes the page, so it is not a script; (b) the prompt is a TEMPLATE FILE,
+      `templates/_common/site/PROMPT.md`, copied to the project's `site/PROMPT.md` by `/scaffold` and
+      by `upgrade-project` (which never overwrites one the owner has edited), and the command reads
+      it; (c) the page is regenerated on request and OFFERED at release - `doc-stats` prints one
+      `[site]` line when the version the page says it was written against differs from the project's
+      version file - and nothing regenerates it automatically; `close-unit` is not changed; (d) the
+      page's mechanical invariants (ASCII, LF, one file, no request that leaves the page, the
+      reduced-motion block, a print stylesheet) are checked by a script any project can run,
+      `dad site-check`, and the kit's suite runs it on the kit's own page; it never scores the look
+      or the motion.
+      Added 2026-12-06 (human), change site-page.
+
 ### MODIFIED C10
 Base: a2b8869b4321
 ````
@@ -223,8 +251,8 @@ Base: a2b8869b4321
 
 ## Impact
 <!-- change-impact:begin - written by dad change-impact; do not edit -->
-Affected ids: R6 (modified), R58 (modified), R63 (modified), C10 (modified)
-Stories citing them: S58 (DONE) cites R58, S69 (open) cites R63
+Affected ids: R6 (modified), R58 (modified), R62 (modified), R63 (modified), C10 (modified)
+Stories citing them: S58 (DONE) cites R58, S73 (open) cites R63, S75 (open) cites R62
 Tasks citing them: none
 DONE work to review: S58
 No story covers: none
