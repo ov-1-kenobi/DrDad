@@ -365,3 +365,9 @@ fa4a711 T46.43: CI green: motion-check no-preference, free-locks short paths, lo
      docs/TASKS.md          |  2 +-
      grades/S46_EVIDENCE.md | 15 +++++++++++++++
      grades/gates-log.jsonl |  5 +++++
+
+## Late close T46.44 (close-unit, 2026-12-07)
+
+Late close (close-unit, 2026-12-07): T46.44; tests exit 0, 151 ran
+
+T46.44: not committed yet (this close)

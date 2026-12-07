@@ -35,13 +35,17 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="design"><h2>Design status</h2>
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
-<li>Stories: <span id="stories">68/68</span> done <span class="bar done"><span style="width:100%"></span></span> 68/68</li>
-<li>Tasks: <span id="tasks">271/272</span> done <span class="bar done"><span style="width:99%"></span></span> 271/272</li>
+<li>Stories: <span id="stories">68/71</span> done <span class="bar done"><span style="width:95%"></span></span> 68/71</li>
+<li>Tasks: <span id="tasks">272/294</span> done <span class="bar done"><span style="width:92%"></span></span> 272/294</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T46.44 (Story S46)</p></section>
+<p id="next-unit">T69.1 (Story S69)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
-<p class="muted">none</p>
+<ul>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S69</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S70</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:0%"></span></span> 0/6</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S71</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:0%"></span></span> 0/7</li>
+</ul>
 </section>
 <section id="grades"><h2>Grades</h2>
 <ul>
@@ -117,11 +121,32 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </ul>
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
-<p class="muted">none</p>
+<ul>
+<li><span class="badge blocked">BLOCKED</span> T69.2 needs T69.1</li>
+<li><span class="badge blocked">BLOCKED</span> T69.3 needs T69.2</li>
+<li><span class="badge blocked">BLOCKED</span> T69.4 needs T69.3</li>
+<li><span class="badge blocked">BLOCKED</span> T69.5 needs T69.4</li>
+<li><span class="badge blocked">BLOCKED</span> T69.6 needs T69.5</li>
+<li><span class="badge blocked">BLOCKED</span> T69.7 needs T69.6</li>
+<li><span class="badge blocked">BLOCKED</span> T69.8 needs T69.7</li>
+<li><span class="badge blocked">BLOCKED</span> T69.9 needs T69.8</li>
+<li><span class="badge blocked">BLOCKED</span> T70.2 needs T70.1</li>
+<li><span class="badge blocked">BLOCKED</span> T70.3 needs T70.2</li>
+<li><span class="badge blocked">BLOCKED</span> T70.4 needs T70.3</li>
+<li><span class="badge blocked">BLOCKED</span> T70.5 needs T70.4, T70.1, T70.2</li>
+<li><span class="badge blocked">BLOCKED</span> T70.6 needs T70.5</li>
+<li><span class="badge blocked">BLOCKED</span> T71.2 needs T71.1</li>
+<li><span class="badge blocked">BLOCKED</span> T71.3 needs T71.2</li>
+<li><span class="badge blocked">BLOCKED</span> T71.4 needs T71.3</li>
+<li><span class="badge blocked">BLOCKED</span> T71.5 needs T71.4</li>
+<li><span class="badge blocked">BLOCKED</span> T71.6 needs T71.5, T71.1, T71.2, T71.4</li>
+<li><span class="badge blocked">BLOCKED</span> T71.7 needs T71.6</li>
+</ul>
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T46.44</strong> doc-stats: an owner-written acknowledgment line in `grades/feel-exempt.txt` silences the finding for ONE removed feel tag <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">e5be1c3 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.43</strong> kit-ci green on the windows runner: motion-check cases score motion with animations off, the path cases hold under 8.3 short forms, `S63 AC12` compares like with like <span class="muted">fa4a711 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.42</strong> test-kit harness: the shell-neutral case's `cmd /c` calls read input from the null device so the full suite cannot hang on an open stdin; `S67 AC8` finds the 0.64.2 entry wherever it stands <span class="muted">aa4e835 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.41</strong> close-unit evidence: a late task or a re-close of a DONE story appends a dated block to `grades/&lt;story&gt;_EVIDENCE.md` with the new task commits and that close's test result <span class="muted">6dd146d 2026-12-05</span></li>
@@ -130,20 +155,22 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>S63</strong> A `[feel]` task closes only on the owner's console sign-off - `close-unit -FeelReviewed -FeelNote`, the refusals, the exemption file, `-HumanGates` and the `[feel]` finding   (R55) <span class="muted">08035e6 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">db1b1d7 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.40</strong> TEDD wording follow-ups: the `doc-stats` design findings name the section they really read as the Goal; README/GUIDE say what `uninstall -Full -ClaudeDir` skips; `audit.md` says how a full audit stamps the narrative <span class="muted">19efda6 2026-12-05</span></li>
-<li><span class="badge done">DONE</span> <strong>T63.9</strong> [e2e] the feel sign-off writes `Feel-host:` under `Feel-reviewed:` in ONE paragraph, probed by `Invoke-CloseUnitSteps` at sign-off time; the console check (exit 3) is unchanged; a sign-off from a hidden console is closed and then reported <span class="muted">5aa7044 2026-12-05</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
-<li>[design] DESIGN.md has grown to 255 KB (32 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[taskmap] story S46 is DONE but 1 of its task(s) are still [ ]: T46.44</li>
+<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 2 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-07 (human; auth-keyword hits: 147)</li>
+<li>[design] DESIGN.md has grown to 267 KB (32 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
+<li>[change] change 'web-search-rework' was applied and R61 (added) has no story - run: /change follow-up web-search-rework</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-06 (owner) grades/feel-exempt.txt lines 10-11 joined; the T63.6 exemption is now one
+<pre>- 2026-12-06 e0631de, 27d21a6 (ADMINISTRATIVE) docs tidy committed and main fast-forwarded and pushed;
+  web-search-rework proposal filed (R61, PROPOSED).
+- 2026-12-06 (owner) grades/feel-exempt.txt lines 10-11 joined; the T63.6 exemption is now one
   line. S63 can grade above B at its next grading.
 - 2026-12-06 (owner) S46 story text in docs/STORIES.md brought up to T46.44.
 - 2026-12-06 T46.43 case (b) proven against a seeded defect with animations off and the fix
@@ -169,7 +196,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 - Owner: run D:\Tools\DrDad\install.cmd to install 0.64.3.
 - Pending change: docs/changes/ux-gate-harness/proposal.md (PROPOSED; R60 + C11 `dad ux-run`).
   change-impact exited 0. The owner reads it and runs `dad change-apply ux-gate-harness` at a
-  console; then `/change follow-up ux-gate-harness`.</pre>
+  console; then `/change follow-up ux-gate-harness`.
+- Pending change: docs/changes/web-search-rework/proposal.md (PROPOSED; R61 only). Four decisions are open\n  (provider, capture folder, committed or ignored, direct-link cache): run /design for them before\n  applying. Bundles the deferred T46.7 items.</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
 <pre>- 2026-12-05 (owner) /design step 2c has never run live (S67 card suggestion 3). It is recorded
   in TASKS Open questions as an item for the next verification; run it live then.</pre>

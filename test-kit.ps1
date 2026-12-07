@@ -23177,6 +23177,73 @@ Test-Case "S63 AC11 (a removed tag): a [feel] tag deleted in an earlier commit i
   } finally { Remove-Sandbox $sb }
 }
 
+function New-FeelAckFixture([string]$sb) {
+  # T12.3 and T12.4 both carried [feel] in an earlier commit; both headings lose it in the next one (two REMOVED lines)
+  $p = New-FeelGateFixture $sb
+  $f = "$p\docs\TASKS.md"
+  [System.IO.File]::WriteAllText($f, ([System.IO.File]::ReadAllText($f) + "`n`n### [ ] T12.4 - [feel] the wall fades   (Story S12)`n- **Goal:** w`n"), (New-Object System.Text.UTF8Encoding($false)))
+  Save-FeelFixture $p "second feel task"
+  $new = [System.IO.File]::ReadAllText($f).Replace('[feel] the wall fades', 'the wall fades').Replace('[feel] the photo wall drifts', 'the photo wall drifts')
+  [System.IO.File]::WriteAllText($f, $new, (New-Object System.Text.UTF8Encoding($false)))
+  Save-FeelFixture $p "owner removed both tags"
+  return $p
+}
+
+Test-Case "T46.44 (a): an owner line 'ACK-REMOVED <id>   # reason' in grades\feel-exempt.txt clears THAT id's removed-tag [feel] line and no other; no reason, another id, a wildcard and an ack for an id that was never removed clear nothing and add no WARN" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelAckFixture $sb
+    $hit = @(Get-FeelFindingsOf $p 'REMOVED')
+    Assert ($hit.Count -eq 2 -and (@($hit | Where-Object { $_ -match 'T12\.3' }).Count -eq 1) -and (@($hit | Where-Object { $_ -match 'T12\.4' }).Count -eq 1)) "fixture: expected one REMOVED line each for T12.3 and T12.4, got: $($hit -join ' | ')"
+    Set-FeelFixtureExemptions $p @('ACK-REMOVED T12.3   # the owner dropped the tag on purpose, 2026-12-07')
+    $hit = @(Get-FeelFindingsOf $p 'REMOVED')
+    Assert ($hit.Count -eq 1 -and $hit[0] -match 'T12\.4' -and $hit[0] -notmatch 'T12\.3') "the ack for T12.3 must clear T12.3's line and leave T12.4's, got: $($hit -join ' | ')"
+    Assert ((@(Get-FeelFindingsOf $p 'EXEMPT')).Count -eq 0) "an ack printed an EXEMPT line"
+  } finally { Remove-Sandbox $sb }
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelAckFixture $sb
+    $notAcks = @(
+      @{ What = 'no reason (no #)';        Lines = @('ACK-REMOVED T12.3') },
+      @{ What = 'an empty reason';         Lines = @('ACK-REMOVED T12.3   #   ') },
+      @{ What = 'another id only';         Lines = @('ACK-REMOVED T12.30   # not this one', 'ACK-REMOVED T12   # nor this') },
+      @{ What = 'a wildcard id';           Lines = @('ACK-REMOVED T12.*   # all of them', 'ACK-REMOVED *   # everything') },
+      @{ What = 'two ids on one line';     Lines = @('ACK-REMOVED T12.3 T12.4   # both') }
+    )
+    foreach ($row in $notAcks) {
+      Set-FeelFixtureExemptions $p $row.Lines
+      $hit = @(Get-FeelFindingsOf $p 'REMOVED')
+      Assert ($hit.Count -eq 2) "ack file with $($row.What): expected both REMOVED lines to stay, got $($hit.Count): $($hit -join ' | ')"
+    }
+    # an ack for an id that was not removed: no new line, nothing else changes (ignored, never a WARN)
+    $before = @((Invoke-FeelFindings $p).Feel).Count
+    Set-FeelFixtureExemptions $p @('ACK-REMOVED T99.9   # never was a feel task')
+    $r = Invoke-FeelFindings $p
+    Assert ($r.Feel.Count -eq $before -and (@($r.Feel | Where-Object { $_ -match 'T99\.9' }).Count -eq 0)) "an ack for an id never removed changed the [feel] lines: $($r.Feel -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T46.44 (b): an ack line is not an exemption - Get-FeelExemptions skips it, the EXEMPT line does not list it, and close-unit for the same id is refused as before; a real exemption beside it still works" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  . (Join-Path $kit "feel-lib.ps1")
+  $sb = New-Sandbox
+  try {
+    $p = New-FeelGateFixture $sb
+    Set-FeelFixtureExemptions $p @('ACK-REMOVED T12.3   # an ack, not an exemption', 'T1.1   # a real exemption')
+    $ex = Get-FeelExemptions $p
+    Assert ($ex.Count -eq 1 -and $ex.Contains('T1.1') -and -not $ex.Contains('T12.3')) "Get-FeelExemptions read the ack as an exemption: keys [$(@($ex.Keys) -join ', ')]"
+    $ack = Get-FeelRemovedAcks $p
+    Assert ($ack.Count -eq 1 -and $ack.Contains('T12.3')) "Get-FeelRemovedAcks: keys [$(@($ack.Keys) -join ', ')]"
+    $hit = @(Get-FeelFindingsOf $p 'EXEMPT')
+    Assert ($hit.Count -eq 1 -and $hit[0] -match 'T1\.1' -and $hit[0] -notmatch 'T12\.3' -and $hit[0] -notmatch 'ACK') "the exemptions line lists the ack or misses the real exemption: $($hit -join ' | ')"
+    $s0 = Get-FeelState $p
+    $x = Invoke-FeelClose $p @("-Id", "T12.3", "-Title", "photo wall drift") -ViaDad
+    Assert-FeelRefused $x "close-unit with an ACK-REMOVED line for T12.3"
+    Assert-FeelUnchanged $s0 $p "close-unit with an ACK-REMOVED line for T12.3"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "S63 AC12 (unchanged): a project without a [feel] task, without the file and without a contracts section gets no [feel] line" {
   $sb = New-Sandbox
   try {

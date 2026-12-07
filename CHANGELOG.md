@@ -2,6 +2,11 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.65.0 - in progress
+
+### Added - the owner can acknowledge a removed `[feel]` tag (T46.44)
+`dad doc-stats -Findings` no longer prints the `[feel] the [feel] tag was REMOVED from <id>` line for a task id when `grades/feel-exempt.txt` holds an owner-written line `ACK-REMOVED <id>   # reason` with a non-empty reason (the syntax is the task's default, for the owner's review; C9 does not pin it). One ack silences ONE id, no wildcard; the other removed tags keep their lines; a line with no reason, an id that was not removed, a wildcard or two ids on one line clears nothing and adds no WARN. The ack is NOT an exemption: `Get-FeelExemptions` (feel-lib.ps1, shared by close-unit and doc-stats) skips it, so the exemptions `[feel]` line does not list it and `close-unit` for that id is refused as before. The new reader `Get-FeelRemovedAcks` lives beside it in `feel-lib.ps1`; no kit script writes the file. Cases `T46.44 (a)` and `T46.44 (b)`.
+
 ## 0.64.3 - 2026-12-06
 
 A patch on 0.64.2: close-unit refreshes a DONE story's close evidence at a late close (the retro of 2026-12-05, item A), the full suite no longer hangs on inherited input, kit-ci is green on the Windows runner for the first time since 0.64.0 (two real script bugs: motion-check under OS animations off, free-locks with 8.3 paths), and DESIGN records the owner's design decisions of 2026-12-05 (commit 82f78ab; no fold of DESIGN.md). Release check (the owner's cut of 2026-12-05): a green kit-ci run plus a filtered local run; the last full local suite was T46.43's (729 passed, 0 failed, 2 skipped).

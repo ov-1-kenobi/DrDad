@@ -1032,7 +1032,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T46.43 - kit-ci green on the windows runner: motion-check cases score motion with animations off, the path cases hold under 8.3 short forms, `S63 AC12` compares like with like   (Story S46)
 - archived: docs/archive/TASKS-S46.md (commit fa4a711)
 
-### [ ] T46.44 - doc-stats: an owner-written acknowledgment line in `grades/feel-exempt.txt` silences the finding for ONE removed feel tag   (Story S46)
+### [x] T46.44 - doc-stats: an owner-written acknowledgment line in `grades/feel-exempt.txt` silences the finding for ONE removed feel tag   (Story S46)
 - **Goal:** after the owner legitimately removes the feel tag from a task heading, the `[feel]` finding for that removal can be cleared by one line in `grades/feel-exempt.txt`, instead of staying a WARN for good.
 - **Touches:** `doc-stats.ps1` (the removed-tag finding and the exemption parser), `test-kit.ps1` (cases), CHANGELOG (the next release's paragraph), README / `docs/GUIDE.md` (one sentence in the feel-gate section).
 - **Do:**

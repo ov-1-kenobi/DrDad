@@ -23,11 +23,33 @@ function Get-FeelExemptions([string]$ProjectDir) {
   foreach ($line in [System.IO.File]::ReadAllLines($file)) {
     $text = ([string]$line).Trim()
     if (-not $text -or $text.StartsWith('#')) { continue }
+    if ($text -match '(?i)^ACK-REMOVED(\s|$)') { continue }   # T46.44: an acknowledgment of a removed tag is NEVER an exemption
     $cut = $text.IndexOf('#')
     if ($cut -lt 0) { continue }                       # no reason at all: exempts nothing
     $id = $text.Substring(0, $cut).Trim()
     $reason = $text.Substring($cut + 1).Trim()
     if (-not $id -or -not $reason) { continue }        # '#' with nothing but spaces after it: exempts nothing
+    if (-not $map.Contains($id)) { $map[$id] = $reason }
+  }
+  return $map
+}
+
+# T46.44: the owner's acknowledgments of a removed [feel] tag, from the same file: a line 'ACK-REMOVED <id>   # reason'
+# (keyword without case; ONE id, no spaces in it, no wildcard; the reason after the first '#' is REQUIRED). Returns an
+# ordered map id -> reason; a line with no reason, with no id or with more than one word as the id is not in it. An
+# ack never exempts a close (Get-FeelExemptions skips it). No file: an empty map. Never writes.
+function Get-FeelRemovedAcks([string]$ProjectDir) {
+  $map = [ordered]@{}
+  $file = Join-Path $ProjectDir "grades\feel-exempt.txt"
+  if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $map }
+  foreach ($line in [System.IO.File]::ReadAllLines($file)) {
+    $text = ([string]$line).Trim()
+    if ($text -notmatch '(?i)^ACK-REMOVED(\s|$)') { continue }
+    $cut = $text.IndexOf('#')
+    if ($cut -lt 0) { continue }
+    $id = $text.Substring(0, $cut).Substring('ACK-REMOVED'.Length).Trim()
+    $reason = $text.Substring($cut + 1).Trim()
+    if (-not $id -or -not $reason -or $id -match '\s' -or $id -match '[*?]') { continue }
     if (-not $map.Contains($id)) { $map[$id] = $reason }
   }
   return $map

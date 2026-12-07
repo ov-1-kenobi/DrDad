@@ -1056,8 +1056,10 @@ if ($Findings) {
       }
       $feelEver = Get-FeelEverTaggedIds $proj $tasksFile
       if ($null -ne $feelEver) {
+        $feelAcks = Get-FeelRemovedAcks $proj   # T46.44: the owner's 'ACK-REMOVED <id>   # reason' lines
         foreach ($feelEid in $feelEver) {
           if ($feelNow.ContainsKey($feelEid) -and -not (Test-FeelTag $feelNow[$feelEid])) {
+            if ($feelAcks.Contains($feelEid)) { continue }   # acknowledged by the owner: this removal's line is not printed
             $f.Add("[feel] the [feel] tag was REMOVED from ${feelEid}: an earlier commit of the task map carries it and the heading does not now - only the owner removes a [feel] tag. Put it back, or it stands as the owner's own removal (WARN).")
           }
         }

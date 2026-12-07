@@ -422,7 +422,10 @@ screenshots, and no human ever judged the motion (the record, with its numbers, 
     carried `[feel]` in an earlier commit of the task map and does not now; and a sign-off whose
     `Feel-host:` line (written beside `Feel-reviewed:` at close) records a hidden or non-interactive window,
     named once per task for the owner to confirm. An exempt task is not reported
-    as unreviewed.
+    as unreviewed. Since 0.65.0 the owner clears the removed-tag line for ONE task id by writing
+    `ACK-REMOVED T12.3   # reason` in `grades/feel-exempt.txt` (the reason is required; no wildcard; an ack
+    for an id that was not removed is ignored). The ack is not an exemption: it is not on the exemptions
+    line and `close-unit` for that id behaves as before. No kit script writes the file.
   - **How a `[feel]` unit is tagged** (since 0.64.2). taskmap-agent, which `/taskmap` runs, tags a task
     `[feel]` when its acceptance is experiential - motion, animation, "looks like", depth, mood - in any
     project kind, general or experience, and a story whose Goal is experiential gets at least one. The tag
