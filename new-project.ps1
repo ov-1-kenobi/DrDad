@@ -60,6 +60,18 @@ if (Test-Path $verFile) {
   [System.IO.File]::WriteAllText((Join-Path $proj ".dad-kit-version"), "$kitVer`r`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# Version and changelog stubs (T73.1, R63 rule 1): a scaffolded project has a version file and a changelog from
+# its first commit. The scheme is NOT known yet, so 0.1.0 is only a starting value that /design replaces; no epic
+# is created here. This is the PROJECT's version - .dad-kit-version above is the KIT's. Never overwrite one the
+# folder already has (the README / ci.yml precedent below).
+$projVerFile = Join-Path $proj "VERSION"
+if (-not (Test-Path -LiteralPath $projVerFile)) {
+  [System.IO.File]::WriteAllText($projVerFile, "0.1.0`r`n", (New-Object System.Text.UTF8Encoding($false)))
+}
+$projChangelog = Join-Path $proj "CHANGELOG.md"
+if (-not (Test-Path -LiteralPath $projChangelog)) {
+  [System.IO.File]::WriteAllText($projChangelog, "# Changelog`r`n`r`n## Unreleased`r`n", (New-Object System.Text.UTF8Encoding($false)))
+}
 # Proven-commands log (indexed; agents look up working shell syntax here and append new successes).
 Copy-Item (Join-Path $templates "_common\docs\RECIPES.md") (Join-Path $proj "docs\RECIPES.md") -Force
 # Status dashboard (indexed; done/next/blockers at a glance - close-unit writes its Snapshot through

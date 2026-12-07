@@ -9624,6 +9624,63 @@ Test-Case "T46.11: scaffold writes a README.md and a ci.yml that runs CLAUDE.md'
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T73.1 S73 AC1 (scaffold): new-project writes VERSION 0.1.0 and a CHANGELOG.md with ## Unreleased, and no epic" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "vc1"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p | Out-Null
+    $vf = Join-Path $p "VERSION"; $cf = Join-Path $p "CHANGELOG.md"
+    Assert (Test-Path $vf) "no VERSION in the scaffold"
+    Assert (Test-Path $cf) "no CHANGELOG.md in the scaffold"
+    Assert ((Get-Content $vf -Raw).Trim() -eq "0.1.0") "VERSION is not 0.1.0: $((Get-Content $vf -Raw).Trim())"
+    Assert ((Get-Content $cf -Raw) -match '(?m)^## Unreleased\s*$') "CHANGELOG.md has no '## Unreleased' heading"
+    $vb = [System.IO.File]::ReadAllBytes($vf)
+    Assert (-not ($vb.Length -ge 3 -and $vb[0] -eq 0xEF -and $vb[1] -eq 0xBB -and $vb[2] -eq 0xBF)) "VERSION has a BOM"
+    $kv = (Get-Content (Join-Path $p ".dad-kit-version") -Raw).Trim()
+    Assert ($kv -eq (Get-Content (Join-Path $kit "VERSION") -Raw).Trim()) ".dad-kit-version no longer holds the kit's version"
+    $d = Get-Content (Join-Path $p "docs\DESIGN.md") -Raw
+    $m = [regex]::Match($d, '(?ms)^## Epics\b(.*?)(?=^## |\z)')
+    Assert $m.Success "DESIGN.md has no ## Epics section"
+    $heads = @([regex]::Matches($m.Groups[1].Value, '(?m)^### E.*$') | ForEach-Object { $_.Value })
+    Assert ($heads.Count -eq 1) "Epics holds $($heads.Count) '### E' headings, expected exactly the placeholder"
+    Assert ($heads[0] -match '^### E\d+:\s*<') "the one epic is not the placeholder: $($heads[0])"
+    Assert ($m.Groups[1].Value -notmatch '(?m)^### E0') "an E0 epic was created at scaffold time"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.1 S73 (scaffold keeps an existing VERSION and CHANGELOG.md)" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "vc2"; New-Item -ItemType Directory -Force $p | Out-Null
+    $vf = Join-Path $p "VERSION"; $cf = Join-Path $p "CHANGELOG.md"
+    [System.IO.File]::WriteAllText($vf, "2.3.4`n", (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($cf, "MY OWN CHANGELOG MARKER`n", (New-Object System.Text.UTF8Encoding($false)))
+    $vb = [System.IO.File]::ReadAllBytes($vf); $cb = [System.IO.File]::ReadAllBytes($cf)
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+    Assert (Test-Path (Join-Path $p "docs\DESIGN.md")) "the scaffold did not run"
+    Assert ((Compare-Object $vb ([System.IO.File]::ReadAllBytes($vf))) -eq $null) "an existing VERSION was changed"
+    Assert ((Compare-Object $cb ([System.IO.File]::ReadAllBytes($cf))) -eq $null) "an existing CHANGELOG.md was changed"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T73.1 S73 (scaffold with only a VERSION present still writes CHANGELOG.md; both are in the initial commit)" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "vc3"; New-Item -ItemType Directory -Force $p | Out-Null
+    $vf = Join-Path $p "VERSION"
+    [System.IO.File]::WriteAllText($vf, "2.3.4`n", (New-Object System.Text.UTF8Encoding($false)))
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+    Assert ((Get-Content $vf -Raw) -eq "2.3.4`n") "the existing VERSION was changed"
+    $cf = Join-Path $p "CHANGELOG.md"
+    Assert (Test-Path $cf) "CHANGELOG.md was not written next to an existing VERSION"
+    Assert ((Get-Content $cf -Raw) -match '(?m)^## Unreleased\s*$') "CHANGELOG.md has no '## Unreleased' heading"
+    if (Test-Path (Join-Path $p ".git")) {
+      $tracked = @(git -C $p ls-tree -r --name-only HEAD)
+      Assert ($tracked -contains "VERSION") "VERSION is not in the initial commit"
+      Assert ($tracked -contains "CHANGELOG.md") "CHANGELOG.md is not in the initial commit"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
