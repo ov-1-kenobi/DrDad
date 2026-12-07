@@ -1,5 +1,5 @@
 # Change: ux-gate-harness
-Status: PROPOSED
+Status: APPLIED 2026-12-07 (human)
 Design: docs/DESIGN.md
 Created: 2026-12-05
 
