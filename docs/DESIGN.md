@@ -1020,6 +1020,25 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       (g) its citations are gated at `dad source-stats -StaleDays 180`, as security's are.
       All of R64's decisions are now taken; nothing is left OPEN for R64.
       Added 2026-12-06 (human), change early-versioning-and-epics.
+- [ ] R62: **A project can generate a self-contained what / why / how page from its own documents.**
+      A kit command (name to be decided in `/design`; working title `/site`) runs the page prompt
+      (`site/PROMPT.md` moves to the kit's templates and is copied to the project, so it works offline
+      and per project) against the project's own documents - README, guide, CHANGELOG, CLAUDE.md, and
+      DESIGN / STORIES / TASKS where they exist - and writes `site/index.html` and `site/README.md` in
+      the PROJECT, never in `%USERPROFILE%\.claude\`. The page states only what those documents state.
+      Contract that must hold, whatever the look: one file, inline CSS / SVG / JS; no network request, no
+      installed asset, no second server; ASCII and LF; no horizontal scroll at 360 / 390 / 768 / 1280 px;
+      complete and still with `prefers-reduced-motion`, with the MOTION button off, with JavaScript off
+      and in print. The page follows the project's `docs/STYLE.md` (`## Motion` for motion); the look
+      stays the owner's choice per project and is never scored by a check. `dad motion-check` is its
+      motion check (exit 0 = MOVING with motion on, `stops` under reduced motion); a person judges
+      whether it looks right. Generated output is a DRAFT the owner reviews before it is committed.
+      OPEN, to be decided in `/design` before any build: (a) the command name and whether it is a
+      skill or a `dad` verb; (b) whether the prompt is a template file the command reads or text
+      embedded in the command; (c) whether the page is regenerated on release (`close-unit`) or only on
+      request; (d) whether a suite case pins the page's invariants (ASCII, no `http` requests, the
+      reduced-motion block) and how.
+      Added 2026-12-06 (human), change site-page.
 
 ## Contracts (pin BEFORE locking - architect-agent writes these)
 ### C1: R36 planning-cost ratchet - thresholds, pricing message shape, worked examples
