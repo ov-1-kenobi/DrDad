@@ -9681,6 +9681,42 @@ Test-Case "T73.1 S73 (scaffold with only a VERSION present still writes CHANGELO
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T73.2 S73 AC2 (template): DESIGN.md and TEDD.md hold ## Versioning with Scheme, Version file, A bump means, Bumped when, and the Epics comment names E0 Foundation and E1 MVP" {
+  foreach ($f in "DESIGN.md", "TEDD.md") {
+    $t = Get-Content (Join-Path $kit "templates\_common\docs\$f") -Raw
+    $m = [regex]::Match($t, '(?ms)^## Versioning\b(.*?)(?=^## |\z)')
+    Assert $m.Success "$f has no ## Versioning section"
+    foreach ($label in "Scheme", "Version file", "A bump means", "Bumped when") {
+      Assert ($m.Groups[1].Value -match "(?m)^- $label`: <[^>]+>\s*$") "$f Versioning has no '- ${label}: <...>' line"
+    }
+    Assert ([regex]::Matches($m.Groups[1].Value, '(?m)^- ').Count -eq 4) "$f Versioning does not hold exactly four '- ' lines"
+    $iv = $t.IndexOf("## Versioning"); $ic = $t.IndexOf("## Contracts"); $id = $t.IndexOf("## Deferred")
+    Assert ($id -ge 0 -and $id -lt $iv -and $iv -lt $ic) "$f Versioning is not between ## Deferred and ## Contracts"
+    $e = [regex]::Match($t, '(?ms)^## Epics\b(.*?)(?=^## |\z)')
+    Assert $e.Success "$f has no ## Epics section"
+    Assert ($e.Groups[1].Value -match '<!--[^>]*E0[^>]*Foundation[^>]*E1[^>]*MVP') "$f Epics has no comment naming E0 Foundation and E1 MVP"
+    Assert ($e.Groups[1].Value -notmatch '(?m)^###\s*E0') "$f Epics has a ### E0 heading at the start of a line"
+    Assert ($e.Groups[1].Value -match '(?m)^### E1: <epic title>\s*$') "$f Epics lost the '### E1: <epic title>' placeholder"
+  }
+}
+
+Test-Case "T73.2 S73 (scaffolded design has ## Versioning)" {
+  $sb = New-Sandbox
+  try {
+    foreach ($kind in @(@("general", "DESIGN.md"), @("experience", "TEDD.md"))) {
+      $p = Join-Path $sb "ver-$($kind[0])"
+      & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") $kind[0] $p | Out-Null
+      $f = Join-Path $p "docs\$($kind[1])"
+      Assert (Test-Path $f) "$($kind[0]): no $($kind[1]) scaffolded"
+      $m = [regex]::Match((Get-Content $f -Raw), '(?ms)^## Versioning\b(.*?)(?=^## |\z)')
+      Assert $m.Success "$($kind[0]): scaffolded $($kind[1]) has no ## Versioning"
+      foreach ($label in "Scheme", "Version file", "A bump means", "Bumped when") {
+        Assert ($m.Groups[1].Value -match "(?m)^- $label`: <[^>]+>\s*$") "$($kind[0]): no unfilled '- ${label}:' line in the scaffolded $($kind[1])"
+      }
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

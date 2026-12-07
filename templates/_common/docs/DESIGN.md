@@ -40,6 +40,8 @@ Security review: REQUIRED
 ## Epics  (lightweight - coarse feature groups; optional for small projects)
 <!-- Each epic is a chunk of work. Stories in STORIES.md trace to an epic by tag, e.g. "(Epic E1)".
      A small project can use a single epic or skip them. /stories expands epics into stories. -->
+<!-- E0 is Foundation (boilerplate and system concerns, built first). E1 is the MVP (the smallest set of
+     features that does the project's one job end to end). E2 onward come after E1. -->
 ### E1: <epic title>
 - Scope: <one or two lines - what this epic covers>
 - Serves: "<the exact words of the Goal clause this epic serves, in double quotes>"
@@ -49,6 +51,14 @@ Security review: REQUIRED
      cheaper than a design that grows one reasonable-sounding epic at a time. To build one, amend the Goal
      first (a dated human line under "## Goal") and move it up into "## Epics". -->
 - <idea or epic> - <why it is outside the Goal> (YYYY-MM-DD)
+
+## Versioning (the strategy - required before lock)
+<!-- The architect-agent drafts this in /design step 4c; it is required before lock. Replace each
+     value in angle brackets with the real one. -->
+- Scheme: <semantic versioning or calendar versioning>
+- Version file: <the single file that holds the current version>
+- A bump means: <what a major, a minor and a patch are>
+- Bumped when: <when the version is bumped and the changelog entry opened>
 
 ## Contracts (pin BEFORE locking - the architect-agent writes these)
 <!-- The load-bearing decisions: data formats, core-function semantics, invariants. The test: "could two

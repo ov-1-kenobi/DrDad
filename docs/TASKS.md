@@ -1350,7 +1350,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** none. Edits `test-kit.ps1`, so it never runs in parallel with another open task that edits it.
 - **Context:** R63 rule (1) and decision (c): "`/scaffold` creates just the version file and changelog stubs (rule 1) and no epic, since E0 depends on the stack, the security review and the release review, none of which exist at scaffold time"; decision (a): there is NO default scheme. The `0.1.0` value is S73's assumption (Open questions "S73 VERSION placeholder"). PowerShell 5.1; ASCII only; sandboxes under `%TEMP%` only.
 
-### [ ] T73.2 - the DESIGN and TEDD templates carry a `## Versioning` section with its four lines, and `## Epics` says E0 is Foundation and E1 is the MVP   (Story S73)
+### [x] T73.2 - the DESIGN and TEDD templates carry a `## Versioning` section with its four lines, and `## Epics` says E0 is Foundation and E1 is the MVP   (Story S73)
 - **Goal:** every design the kit scaffolds has the place the versioning strategy is recorded (S73 Behavior "Design template", AC2 first half).
 - **Touches:** `templates/_common/docs/DESIGN.md`, `templates/_common/docs/TEDD.md`, `test-kit.ps1` (new cases directly after the last `T73.1` case).
 - **Do:**
