@@ -257,3 +257,6 @@ Tasks citing them: none
 DONE work to review: S58
 No story covers: none
 <!-- change-impact:end -->
+
+## Follow-up
+- 2026-12-07 S58: no rework - "record it" (owner, in answer to: T74.4 of S74 already owns the 18 -> 19 move - the deploy-agent file, its models.json row, the uninstall entry and the S58 count cases - so a rework task on S58 would duplicate it).
