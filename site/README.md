@@ -7,7 +7,8 @@ One static page, `index.html`, for a newcomer to open once and for a user to kee
 3. `#how` (`#how-map`) - the close-up: one unit at a time through the `close-unit` gate.
 4. `#flow` - the big picture: a playable, layered map of the whole process (below).
 5. `#new` - what 0.64 adds: motion and feel are judged by a person (0.64.0), then the 0.64.2 and 0.64.3 changes.
-6. `#sheet` - the cheat sheet: which command when.
+6. `#road` - the roadmap: what is being worked on, the proposals waiting, the direction (as of 2026-12-06).
+7. `#sheet` - the cheat sheet: which command when.
 
 ### The flow map (`#flow`)
 

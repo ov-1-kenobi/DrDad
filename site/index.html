@@ -424,7 +424,8 @@ footer p{max-width:96ch}
       <a href="#how"><span class="n">03</span>How</a>
       <a href="#flow"><span class="n">04</span>Flow</a>
       <a href="#new"><span class="n">05</span>New in 0.64</a>
-      <a href="#sheet"><span class="n">06</span>Cheat sheet</a>
+      <a href="#road"><span class="n">06</span>Roadmap</a>
+      <a href="#sheet"><span class="n">07</span>Cheat sheet</a>
     </nav>
     <button class="btn" id="motion-toggle" type="button" aria-pressed="false" hidden>Motion: on</button>
   </div>
@@ -1144,9 +1145,53 @@ footer p{max-width:96ch}
 </section>
 
 <!-- ====================== 06 CHEAT SHEET ====================== -->
+<section id="road" class="reveal" aria-labelledby="h-road">
+  <div class="wrap">
+    <h2 id="h-road"><span class="n">06</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
+    <p class="lead">Current release: <strong>0.64.3</strong>, dated 2026-12-06. All 68 stories are done; the kit's own CI run on that tag was green: 728 passed, 0 failed, 3 skipped. Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
+
+    <h3>Being worked on</h3>
+    <ul class="new">
+      <li class="panel">
+        <h3><span class="tag green">next</span> Acknowledge a removed [feel] tag (T46.44)</h3>
+        <p>When the owner takes <code>[feel]</code> out of a task heading on purpose, the gate keeps reporting the removal for good. The next release lets the owner write one acknowledgment line in <code>grades/feel-exempt.txt</code> that silences that one removal. Decided on 2026-12-05; the line's exact format is still the owner's to confirm.</p>
+      </li>
+      <li class="panel c">
+        <h3><span class="tag">check</span> /design step 2c, run live</h3>
+        <p>The step that proposes motion directions and waits for the owner's pick has been tested as text but never run with a person answering. It is queued for the next verification run.</p>
+      </li>
+    </ul>
+
+    <h3>Proposed <span class="muted">(written, not applied)</span></h3>
+    <ul class="new">
+      <li class="panel">
+        <h3><span class="tag">proposal</span> ux-gate-harness (R60, C11)</h3>
+        <p>A scripted first-use scenario for a visible surface: <code>dad ux-run</code> runs it in a visible Edge or Chrome and leaves evidence, a step log, screenshots, motion frames and the person's own answers, under <code>grades/ux/</code>. It never scores the feel; the gate still closes only at the owner's console. Fully specified; waiting for the owner to read it and apply it.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag">proposal</span> web-search-rework (R61)</h3>
+        <p>Web grounding that fetches known sources directly instead of searching on every request, and does not rest on scraping a search page. Four choices are open and go to <code>/design</code> first: whether to use a search service such as Exa, where captured pages live, whether they are committed, and whether to cache direct answers. Any credential would be held by name only, and the kit would still work offline.</p>
+      </li>
+    </ul>
+
+    <h3>Direction</h3>
+    <ul class="new">
+      <li class="panel c">
+        <h3>Human judgement that leaves a record</h3>
+        <p>The work since 0.64.0 follows one line: where only a person can judge (how a thing looks and moves), the kit makes the look actually happen, records who looked at what, and never lets a script or an agent sign for them.</p>
+      </li>
+      <li class="panel c">
+        <h3>Still local, still one author</h3>
+        <p>The kit stays a Windows-first, local-first toolset with one compiled server. It is pre-1.0 and has one author, so the scope stays small and each change goes through the same gates as the work it governs.</p>
+      </li>
+    </ul>
+    <p class="note">Parked: folding DESIGN.md's amendments back into its text (it has grown to 255 KB). The owner decided on 2026-12-05 not to fold it yet. Source: the proposals under <code>docs/changes/</code>, <code>docs/STATUS.md</code> and <code>docs/TASKS.md</code>.</p>
+  </div>
+</section>
+
 <section id="sheet" aria-labelledby="h-sheet">
   <div class="wrap">
-    <h2 id="h-sheet"><span class="n">06</span>Cheat sheet <span class="sub">which command when</span></h2>
+    <h2 id="h-sheet"><span class="n">07</span>Cheat sheet <span class="sub">which command when</span></h2>
     <p class="note">Commands that start with <code>/</code> are typed inside Claude Code. Commands that start with <code>dad</code> or end in <code>.cmd</code> are typed in a shell; <code>dad</code> with no arguments lists every subcommand. Angle brackets mark a value you supply; square brackets mark an optional part.</p>
     <ul class="cs-nav" aria-label="Cheat sheet groups">
       <li><a class="btn" href="#cs-start">Starting</a></li>
