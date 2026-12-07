@@ -1,5 +1,5 @@
 # Change: web-search-rework
-Status: PROPOSED
+Status: APPLIED 2026-12-06 (human)
 Design: docs/DESIGN.md
 Created: 2026-12-06
 
