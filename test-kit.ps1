@@ -10339,6 +10339,48 @@ Test-Case "T74.3 S74 AC6 (no gate): build.md holds no 'Release review' and its S
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T74.4 S74 AC1 (agent): deploy-agent.md has name: deploy-agent, a description, the five MCP tools, no model: line, and its body states the three outputs, security-agent's ownership of secrets / credentials / permissions / pinning, secrets by NAME only, the stop-when-it-cannot-search rule, and no application code" {
+  $p = Join-Path $kit "global\agents\deploy-agent.md"
+  Assert (Test-Path $p) "no global\agents\deploy-agent.md"
+  $raw = [System.IO.File]::ReadAllText($p)
+  $fm = [regex]::Match($raw, '(?s)\A---\r?\n(.*?)\r?\n---\r?\n')
+  Assert $fm.Success "deploy-agent.md has no ---/--- frontmatter block at the top"
+  $f = $fm.Groups[1].Value
+  $body = $raw.Substring($fm.Length)
+  Assert ($f -match '(?m)^name:\s*deploy-agent\s*$') "frontmatter lacks 'name: deploy-agent'"
+  Assert ($f -match '(?m)^description:\s*\S') "frontmatter has no description"
+  $tl = [regex]::Match($f, '(?m)^tools:\s*(.+?)\s*$')
+  Assert $tl.Success "frontmatter has no tools: line"
+  $tools = @($tl.Groups[1].Value -split ',' | ForEach-Object { $_.Trim() })
+  foreach ($t in 'mcp__local-tools__web_search', 'mcp__local-tools__ingest_url', 'mcp__local-tools__search_datasheets', 'mcp__local-tools__list_datasheets', 'mcp__local-tools__index_datasheets', 'Read', 'Write', 'Edit', 'Grep', 'Bash') {
+    Assert ($tools -contains $t) "tools: lacks $t (has $($tools -join ', '))"
+  }
+  Assert ($raw -notmatch '(?m)^model:') "deploy-agent.md has a model: line (R58: the installer writes it)"
+  Assert ($raw -notmatch 'claude-[a-z]+-\d') "deploy-agent.md holds a model id (R58)"
+  $n = (($body -replace '\s+', ' '))
+  $must = [ordered]@{
+    'the Release decisions output'      = '## Release decisions'
+    'the dated citation in SOURCES.md'  = '[Snnn]'
+    'the boilerplate list'              = 'BOILERPLATE LIST'
+    'the boilerplate goes to the architect-agent E0 proposal' = "architect-agent"
+    'the research list'                 = 'RESEARCH LIST'
+    'the research list is not fetched until the owner approves' = 'Nothing on it is fetched until the owner approves it'
+    'the research list runs through /research or /corpus' = '/research'
+    'security-agent owns secrets, credentials, permissions' = 'owns** every decision about a secret, a credential, a permission'
+    'security-agent owns the pinning of a third-party action or image' = 'the pinning of a third-party action or image'
+    'deploy-agent cites the Security decisions entry' = 'CITE the `## Security decisions` entry'
+    'with no Security decisions entry it asks the owner and does not decide' = 'record a question for the owner and do NOT decide it yourself'
+    'secrets by NAME only'              = 'by NAME only'
+    'it never chooses the deployment target' = 'never choose the target'
+    'the stop-when-it-cannot-search rule' = 'could not search - the local-tools MCP server is not answering" and STOP'
+    'no guidance from memory'           = 'Never return guidance written from memory'
+    'no application code'               = 'write no application code and no story'
+  }
+  foreach ($k in $must.Keys) {
+    Assert ($n.Contains(($must[$k] -replace '\s+', ' '))) "deploy-agent.md no longer states: $k (looked for: $($must[$k]))"
+  }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
@@ -17634,7 +17676,7 @@ function Get-S58TableProblems($Table, [string[]]$AgentNames) {
   return $problems
 }
 
-Test-Case "S58 AC2: models.json agentModels is R58's 18-pair table of aliases, no BOM" {
+Test-Case "S58 AC2: models.json agentModels is R58's 19-pair table of aliases, no BOM" {
   $path = Join-Path $kit "models.json"
   $bytes = [System.IO.File]::ReadAllBytes($path)
   Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "models.json starts with a UTF-8 BOM"
@@ -17642,20 +17684,20 @@ Test-Case "S58 AC2: models.json agentModels is R58's 18-pair table of aliases, n
   Assert ($null -ne $mf.agentModels -and $mf.agentModels -isnot [string]) "agentModels is missing or not an object"
   Assert (($mf.PSObject.Properties.Name -contains '_agentModelsComment') -and ($mf._agentModelsComment -is [string]) -and $mf._agentModelsComment.Trim()) "_agentModelsComment is missing, not a string or empty"
   $want = [ordered]@{
-    'architect-agent' = 'quality'; 'taskmap-agent' = 'quality'; 'grade-agent' = 'quality'; 'security-agent' = 'quality'; 'codebase-analyst' = 'quality'
+    'architect-agent' = 'quality'; 'taskmap-agent' = 'quality'; 'grade-agent' = 'quality'; 'security-agent' = 'quality'; 'codebase-analyst' = 'quality'; 'deploy-agent' = 'quality'
     'scribe-agent' = 'oss'; 'requirements-agent' = 'oss'; 'librarian-agent' = 'oss'; 'research-agent' = 'oss'; 'corpus-agent' = 'oss'
     'dev-agent' = 'dev'; 'qa-agent' = 'dev'; 'ui-agent' = 'dev'; 'ux-agent' = 'dev'; 'playtest-agent' = 'dev'; 'hygiene-agent' = 'dev'; 'survey-agent' = 'dev'
     'doc-researcher' = 'fast'
   }
   $got = $mf.agentModels
   $gotKeys = @($got.PSObject.Properties.Name)
-  Assert ($gotKeys.Count -eq 18) "agentModels has $($gotKeys.Count) keys, R58 pins 18"
+  Assert ($gotKeys.Count -eq 19) "agentModels has $($gotKeys.Count) keys, R58 pins 19"
   foreach ($k in $want.Keys) {
     Assert ($gotKeys -contains $k) "agentModels lacks '$k'"
     Assert ($got.$k -eq $want[$k]) "agentModels.$k is '$($got.$k)', R58 pins '$($want[$k])'"
   }
   foreach ($k in $gotKeys) { Assert ($want.Contains($k)) "agentModels has '$k', which R58 does not list" }
-  Assert (@($want.Values | Where-Object { $_ -eq 'quality' }).Count -eq 5) "expected five on quality"
+  Assert (@($want.Values | Where-Object { $_ -eq 'quality' }).Count -eq 6) "expected six on quality"
   Assert (@($want.Values | Where-Object { $_ -eq 'oss' }).Count -eq 5) "expected five on oss"
   Assert (@($want.Values | Where-Object { $_ -eq 'dev' }).Count -eq 7) "expected seven on dev"
   foreach ($k in $gotKeys) {
@@ -17745,7 +17787,7 @@ function Assert-S58Install([string]$Mode, [string]$Label) {
     Assert ($script:LastInstallExit -eq 0) "$Label : -$Mode install exited $($script:LastInstallExit): $o"
     $mf = Get-S58Manifest
     $repo = @(Get-ChildItem (Join-Path $kit "global\agents") -Filter *.md -File | Sort-Object Name)
-    Assert ($repo.Count -eq 18) "$Label : expected 18 repository agent files, found $($repo.Count)"
+    Assert ($repo.Count -eq 19) "$Label : expected 19 repository agent files, found $($repo.Count)"
     $inst = @(Get-S58Installed $h)
     foreach ($r in $repo) { Assert (@($inst | Where-Object { $_.File -eq $r.Name }).Count -eq 1) "$Label : $($r.Name) was not installed" }
     $ids = [ordered]@{}
@@ -17774,13 +17816,13 @@ function Assert-S58Install([string]$Mode, [string]$Label) {
         $ids[$r.BaseName] = $id
       }
     }
-    $want = if ($Mode -eq 'Local') { "agent model pins: 0 pinned (mode Local)" } else { "agent model pins: 18 pinned (mode $Mode)" }
+    $want = if ($Mode -eq 'Local') { "agent model pins: 0 pinned (mode Local)" } else { "agent model pins: 19 pinned (mode $Mode)" }
     Assert ($o.Contains($want)) "$Label : output lacks '$want'"
     return $ids
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S58 AC5 [e2e]: a sandboxed -Cloud install writes ONE model: <cloud id> line, last in the frontmatter, into all 18 agent copies" {
+Test-Case "S58 AC5 [e2e]: a sandboxed -Cloud install writes ONE model: <cloud id> line, last in the frontmatter, into all 19 agent copies" {
   $ids = Assert-S58Install 'Cloud' 'S58 AC5'
   $mf = Get-S58Manifest
   foreach ($p in @(@('dev-agent','dev'), @('architect-agent','quality'), @('scribe-agent','oss'), @('doc-researcher','fast'))) {
@@ -17798,7 +17840,7 @@ Test-Case "S58 AC6: a sandboxed -Hybrid install pins every agent exactly as -Clo
   foreach ($k in $ids.Keys) { Assert ($ids[$k] -ceq $cloudIds[$k]) "S58 AC6: $k Hybrid '$($ids[$k])' differs from Cloud '$($cloudIds[$k])'" }
 }
 
-Test-Case "S58 AC7: a sandboxed -Local install leaves no model: line and the unpinned text in all 18 agent copies" {
+Test-Case "S58 AC7: a sandboxed -Local install leaves no model: line and the unpinned text in all 19 agent copies" {
   $null = Assert-S58Install 'Local' 'S58 AC7'
 }
 
@@ -17841,7 +17883,7 @@ function Assert-S58SameHashes($A, $B, [string]$Label) {
 function Assert-S58Pins([string]$SandboxHome, [bool]$Pinned, [string]$Label) {
   $mf = Get-S58Manifest
   $inst = @(Get-S58Installed $SandboxHome)
-  Assert ($inst.Count -eq 18) "$Label : $($inst.Count) installed agent copies, want 18"
+  Assert ($inst.Count -eq 19) "$Label : $($inst.Count) installed agent copies, want 19"
   foreach ($i in $inst) {
     $n = [regex]::Matches($i.Text, '(?m)^model:').Count
     if (-not $Pinned) { Assert ($n -eq 0) "$Label : $($i.File) holds $n model: line(s), want none"; continue }
@@ -17854,7 +17896,7 @@ function Assert-S58Pins([string]$SandboxHome, [bool]$Pinned, [string]$Label) {
 
 Test-Case "S58 AC8 + AC9 + AC10: on one sandbox profile a mode change rewrites or removes the pins, a repeat install changes no byte, global\agents is untouched" {
   $repoBefore = Get-S58RepoHashes
-  Assert ($repoBefore.Count -eq 18) "S58 AC10: $($repoBefore.Count) repository agent files, want 18"
+  Assert ($repoBefore.Count -eq 19) "S58 AC10: $($repoBefore.Count) repository agent files, want 19"
   $sb = New-Sandbox
   try {
     $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
@@ -18005,14 +18047,14 @@ Test-Case "S58 AC11 (c): an alias with no cloud id (key removed, then empty) nam
     foreach ($a in $five) { Assert (@($rs[$i].Out -split "`r?`n" | Where-Object { $_.Contains('ERROR') -and $_.Contains("'$a'") }).Count -eq 1) "$lbl : not exactly one ERROR line for $a" }
   }
 }
-Test-Case "S58 AC11 (d): a key without an agent file is a WARN, the install goes on, no ghost copy, the 18 real ones are pinned" {
+Test-Case "S58 AC11 (d): a key without an agent file is a WARN, the install goes on, no ghost copy, the 19 real ones are pinned" {
   $r = @(Invoke-S58TableRun '-Cloud' '-Cloud' @({ param($mf) $mf.agentModels | Add-Member -NotePropertyName 'ghost-agent' -NotePropertyValue 'dev' }))[0]
   Assert ($r.Exit -eq 0) "S58 AC11 (d): exit $($r.Exit): $($r.Out)"
   Assert (@($r.Out -split "`r?`n" | Where-Object { $_ -match '(?i)warn' -and $_.Contains('ghost-agent') }).Count -ge 1) "S58 AC11 (d): no warn line naming ghost-agent: $($r.Out)"
   Assert (-not (Test-Path (Join-Path $r.Home ".claude\agents\ghost-agent.md"))) "S58 AC11 (d): ghost-agent.md was installed"
   Assert (-not $r.PinProblem) "S58 AC11 (d): $($r.PinProblem)"
 }
-Test-Case "S58 AC11 (e): an agent taken out of the table has no pin in -Cloud, -Hybrid or -Local; the other 17 follow the mode" {
+Test-Case "S58 AC11 (e): an agent taken out of the table has no pin in -Cloud, -Hybrid or -Local; the other 18 follow the mode" {
   $sb = New-Sandbox
   try {
     $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
@@ -18022,7 +18064,7 @@ Test-Case "S58 AC11 (e): an agent taken out of the table has no pin in -Cloud, -
       $o = Invoke-SandboxInstall $h $m @("-$mode") -KitRoot $copy
       Assert ($script:LastInstallExit -eq 0) "S58 AC11 (e) -$mode exit $($script:LastInstallExit): $o"
       $inst = @(Get-S58Installed $h)
-      Assert ($inst.Count -eq 18) "S58 AC11 (e) -$mode : $($inst.Count) copies, want 18"
+      Assert ($inst.Count -eq 19) "S58 AC11 (e) -$mode : $($inst.Count) copies, want 19"
       $pinned = 0
       foreach ($i in $inst) {
         $n = [regex]::Matches($i.Text, '(?m)^model:').Count
@@ -18030,7 +18072,7 @@ Test-Case "S58 AC11 (e): an agent taken out of the table has no pin in -Cloud, -
         elseif ($mode -eq 'Local') { Assert ($n -eq 0) "S58 AC11 (e) -$mode : $($i.Name) holds $n model: line(s)" }
         else { Assert ($n -eq 1) "S58 AC11 (e) -$mode : $($i.Name) holds $n model: lines, want 1"; $pinned++ }
       }
-      if ($mode -ne 'Local') { Assert ($pinned -eq 17) "S58 AC11 (e) -$mode : $pinned pinned, want 17" }
+      if ($mode -ne 'Local') { Assert ($pinned -eq 18) "S58 AC11 (e) -$mode : $pinned pinned, want 18" }
     }
   } finally { Remove-Sandbox $sb }
 }
@@ -18075,10 +18117,10 @@ function Invoke-S58DoctorCases([scriptblock]$Body) {
     & $Body $hc $hl
   } finally { Remove-Sandbox $sb }
 }
-Test-Case "S58 AC13 (Cloud): dad doctor prints one pins line with 18 and Cloud, and no mismatch" {
+Test-Case "S58 AC13 (Cloud): dad doctor prints one pins line with 19 and Cloud, and no mismatch" {
   Invoke-S58DoctorCases { param($hc, $hl)
     $l = Invoke-S58Doctor $hc
-    Assert-S58DoctorLines $l 'S58 AC13 Cloud' @('18', 'Cloud') @()
+    Assert-S58DoctorLines $l 'S58 AC13 Cloud' @('19', 'Cloud') @()
   }
 }
 Test-Case "S58 AC13 (Local): dad doctor prints one pins line with 0 agent(s) and Local, and no mismatch" {
@@ -18100,7 +18142,7 @@ Test-Case "S58 AC13 (mismatch): a changed, a deleted and a Local-added pin each 
     $devOrig = [System.IO.File]::ReadAllText($dev, $enc)
     [System.IO.File]::WriteAllText($dev, (Set-AgentModelLine $devOrig ''), $enc)
     $l = Invoke-S58Doctor $hc
-    Assert-S58DoctorLines $l 'S58 AC13 deleted pin' @('17') @('dev-agent')
+    Assert-S58DoctorLines $l 'S58 AC13 deleted pin' @('18') @('dev-agent')
     $ux = Join-Path $hl ".claude\agents\ux-agent.md"
     $uxOrig = [System.IO.File]::ReadAllText($ux, $enc)
     [System.IO.File]::WriteAllText($ux, (Set-AgentModelLine $uxOrig 'x'), $enc)
@@ -18119,7 +18161,7 @@ Test-Case "S58 AC14 (use-model): use-model neither reads the table nor touches a
     $o = Invoke-SandboxInstall $h $m @('-Cloud')
     Assert ($script:LastInstallExit -eq 0) "S58 use-model: -Cloud install exited $($script:LastInstallExit)"
     $before = @(Get-S58Installed $h | ForEach-Object { "$($_.File)=$($_.Sha256)" })
-    Assert ($before.Count -eq 18) "S58 use-model: expected 18 installed agents, found $($before.Count)"
+    Assert ($before.Count -eq 19) "S58 use-model: expected 19 installed agents, found $($before.Count)"
     $orig = $env:USERPROFILE
     try { $env:USERPROFILE = $h; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "use-model.ps1") quality | Out-Null }
     finally { $env:USERPROFILE = $orig }
@@ -25213,7 +25255,7 @@ Test-Case "S64 AC9 [e2e]: the heading /build writes ([feel] after the id) makes 
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "S64 AC10 (roll-up): the global agents and commands S61-S64 edited are ASCII with one line-ending style, global\agents holds 18 files, equal to the keys of agentModels" {
+Test-Case "S64 AC10 (roll-up): the global agents and commands S61-S64 edited are ASCII with one line-ending style, global\agents holds 19 files, equal to the keys of agentModels" {
   $files = @('agents\architect-agent.md', 'agents\dev-agent.md', 'agents\grade-agent.md', 'agents\hygiene-agent.md', 'agents\playtest-agent.md',
              'agents\qa-agent.md', 'agents\taskmap-agent.md', 'agents\ui-agent.md', 'agents\ux-agent.md',
              'commands\build.md', 'commands\design.md', 'commands\proto.md', 'commands\taskmap.md')
@@ -25226,7 +25268,7 @@ Test-Case "S64 AC10 (roll-up): the global agents and commands S61-S64 edited are
     Assert (-not ($crlf -gt 0 -and $lf -gt 0)) "global\$rel mixes line endings: $crlf CRLF and $lf bare LF"
   }
   $n = @(Get-ChildItem (Join-Path $kit "global\agents") -File).Count
-  Assert ($n -eq 18) "global\agents holds $n files, expected 18"
+  Assert ($n -eq 19) "global\agents holds $n files, expected 19"
   $mj = Join-Path $kit "models.json"
   if (Test-Path $mj) {
     $m = [System.IO.File]::ReadAllText($mj) | ConvertFrom-Json

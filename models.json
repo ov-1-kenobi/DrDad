@@ -27,6 +27,7 @@
     "taskmap-agent": "quality",
     "grade-agent": "quality",
     "security-agent": "quality",
+    "deploy-agent": "quality",
     "codebase-analyst": "quality",
     "scribe-agent": "oss",
     "requirements-agent": "oss",

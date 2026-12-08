@@ -20,7 +20,7 @@ comes back.
 
 ### 2. Custom agents (reusable, scoped) - define once
 Markdown files with YAML frontmatter + a system prompt, in `%USERPROFILE%\.claude\agents\`
-(global) or `.claude/agents/` (per-project). **This kit installs 18 globally** via
+(global) or `.claude/agents/` (per-project). **This kit installs 19 globally** via
 `install.ps1` (source in `global/agents/`):
 
 - `architect-agent` - hunts underspecified contracts in the design and pins each one, with a worked
@@ -29,6 +29,8 @@ Markdown files with YAML frontmatter + a system prompt, in `%USERPROFILE%\.claud
   security assessment, top issues) in docs/ASSESSMENT.md. Via /assess.
 - `corpus-agent` - builds and refreshes one knowledge corpus from its CORPUS.md directive. Via /corpus.
 - `dev-agent` - implements one self-contained story in the project's language/stack.
+- `deploy-agent` - for the chosen stack and the owner's deployment target, finds the current CI/CD, release,
+  versioning and environment guidance and pins it as cited decisions in the design doc. Online. Via /design.
 - `doc-researcher` - looks up exact facts in the project's indexed docs. Use before implementing.
 - `grade-agent` - grades a completed story against its intent and the project's standards and writes the
   report card; does not edit code.

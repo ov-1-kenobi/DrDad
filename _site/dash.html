@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">69/72</span> done <span class="bar done"><span style="width:95%"></span></span> 69/72</li>
-<li>Tasks: <span id="tasks">284/303</span> done <span class="bar done"><span style="width:93%"></span></span> 284/303</li>
+<li>Tasks: <span id="tasks">285/303</span> done <span class="bar done"><span style="width:94%"></span></span> 285/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T74.4 (Story S74)</p></section>
+<p id="next-unit">T74.5 (Story S74)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:50%"></span></span> 3/6</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:66%"></span></span> 4/6</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:0%"></span></span> 0/7</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 </ul>
@@ -123,7 +123,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T74.5 needs T74.4</li>
 <li><span class="badge blocked">BLOCKED</span> T74.6 needs T74.5</li>
 <li><span class="badge blocked">BLOCKED</span> T75.2 needs T75.1</li>
 <li><span class="badge blocked">BLOCKED</span> T75.3 needs T75.2</li>
@@ -143,7 +142,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T74.3</strong> the no-gate pin: `global/commands/build.md` names no `Release review:` refusal, and a LOCKED design with security settled and `Release review: REQUIRED` gets a release WARN that says it does not block <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T74.4</strong> `deploy-agent` joins the roster: `global/agents/deploy-agent.md`, its `agentModels` row (`quality`), `uninstall.ps1`, and the suite's 18 -&gt; 19 count cases, in ONE task <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T74.3</strong> the no-gate pin: `global/commands/build.md` names no `Release review:` refusal, and a LOCKED design with security settled and `Release review: REQUIRED` gets a release WARN that says it does not block <span class="muted">9040273 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.2</strong> `doc-stats -Findings` WARNs on `Release review: DONE` with no cited source in `## Release decisions` and on `REQUIRED`, and prints nothing otherwise <span class="muted">d5d6465 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.1</strong> the DESIGN and TEDD templates carry the header line `Release review: REQUIRED` under `Security review:` and an empty `## Release decisions` section <span class="muted">53797a3 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="muted">2a5c3ff 2026-12-07</span></li>
@@ -152,7 +152,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T73.7</strong> `/design` step 4 spawns `architect-agent` through the Task tool for the epic layout and E0, and a step 4c has it draft `## Versioning` for the owner to choose <span class="muted">333bbf0 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.6</strong> `architect-agent.md` gains a second job: the epic layout with E0 from a checklist (an omitted item named with its reason), E1 as the MVP, the forward-only rule, and the `## Versioning` draft <span class="muted">6c75784 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.5</strong> [e2e] `dad doc-stats -Findings` on a scaffolded project WARNs on a DONE E1-or-later story while an E0 story is open and on a story tagged to an epic not in `## Epics`, and is quiet on a project that follows the rule <span class="muted">7084562 2026-12-07</span></li>
-<li><span class="badge done">DONE</span> <strong>T73.4</strong> `doc-stats -Findings` WARNs when `## Epics` lacks `E0` or `E1` on a project with stories, accepts `- E1-equivalent: E&lt;n&gt;`, and stays quiet without `## Epics` <span class="muted">2dfde7f 2026-12-07</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

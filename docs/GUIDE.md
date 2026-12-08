@@ -203,7 +203,7 @@ this before you install it on a machine you use for other work:
 | What it changes | Scope | Reversible by |
 |---|---|---|
 | `%USERPROFILE%\.claude\settings.json` - replaced by the kit's settings (hooks, permissions, model ids) in every mode; **a Local install also redirects Claude Code to Ollama** | **GLOBAL - every project on the machine** | `uninstall.cmd` (restores `settings.json.bak`) |
-| `%USERPROFILE%\.claude\commands\*.md`, `agents\*.md` | GLOBAL - the 18 commands / 18 agents appear everywhere | `uninstall.cmd` |
+| `%USERPROFILE%\.claude\commands\*.md`, `agents\*.md` | GLOBAL - the 18 commands / 19 agents appear everywhere | `uninstall.cmd` |
 | `OLLAMA_FLASH_ATTENTION` / `KV_CACHE_TYPE` / `KEEP_ALIVE` User env vars | machine | `uninstall.cmd -Full` |
 | Ollama `-cc` model variants | machine | `uninstall.cmd -Full` |
 | Per project: `CLAUDE.md`, `.mcp.json`, `docs/`, `.gitignore`, `.git/hooks/pre-commit` | that project | delete / `git` |
@@ -547,7 +547,7 @@ answer from the local backend. Whether either holds on a real Local install is n
 so `use-model` + a new session is the supported route.)
 
 ### Per-agent models (advanced)
-The kit's own 18 agents are pinned for you in Cloud and Hybrid: each runs on the model the `agentModels`
+The kit's own 19 agents are pinned for you in Cloud and Hybrid: each runs on the model the `agentModels`
 table of `models.json` gives it (an alias per agent), and the installer writes that as a `model:` line into
 the installed agent files. Local has no pins - every agent runs on the conversation's model. `dad doctor`
 reports the pins, `use-model` does not change them, and after editing the table you re-run `install.cmd`.
