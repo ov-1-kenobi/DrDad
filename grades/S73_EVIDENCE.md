@@ -67,3 +67,20 @@ cannot be graded above B whatever the code looks like now. "none" means no cap.
      grades/gates-log.jsonl     |  5 +++++
      test-kit.ps1               | 32 ++++++++++++++++++++++++++++++++
 T73.9: not committed yet (this close)
+
+## Late close S73 (close-unit, 2026-12-07)
+
+Late close (close-unit, 2026-12-07): S73; tests exit 0, 46 ran
+
+ba2634b T73.9: README GUIDE and CHEATSHEET state the E0 E1 and Versioning rules with the S73 changelog paragraph
+     CHANGELOG.md           |  3 +++
+     CHEATSHEET.md          |  1 +
+     README.md              | 10 ++++++++
+     _site/dash.html        | 12 ++++-----
+     docs/GUIDE.md          |  1 +
+     docs/STATUS.md         |  7 ++---
+     docs/STORIES.md        |  2 +-
+     docs/TASKS.md          |  2 +-
+     grades/S73_EVIDENCE.md | 69 ++++++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl |  2 ++
+     test-kit.ps1           | 30 ++++++++++++++++++++++
