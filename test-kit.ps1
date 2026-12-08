@@ -10260,6 +10260,53 @@ Test-Case "T74.1 S74 AC4 (scaffolded): a generic-kind and an experience-kind san
   } finally { Remove-Sandbox $sb }
 }
 
+# T74.2 helper: the Release review finding lines doc-stats prints for one design text
+function Get-ReleaseFindings([string]$Dir, [string]$Design) {
+  New-Item -ItemType Directory -Force (Join-Path $Dir "docs") | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $Dir "docs\DESIGN.md"), $Design, (New-Object System.Text.UTF8Encoding($false)))
+  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $Dir -Findings 2>&1 | Out-String)
+  return @($out -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match 'Release review' })
+}
+
+Test-Case "T74.2 S74 AC5 (doc-stats WARNs): Release review DONE with a ## Release decisions section citing nothing WARNs; DONE with no section WARNs; REQUIRED WARNs" {
+  $sb = New-Sandbox
+  try {
+    $h = "# Design`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (local tool, no auth)`n"
+    $goal = "`n## Goal`nA local tool.`n"
+    # a. DONE, section present but uncited; an [S001] sits under Security decisions only
+    $l = @(Get-ReleaseFindings (Join-Path $sb "a") ($h + "Release review: DONE 2026-12-07`n" + $goal + "`n## Security decisions`n- [S001] 2026-12-07 nothing sensitive`n`n## Release decisions`n- chose a zip, no citation`n"))
+    Assert ($l.Count -eq 1) "DONE with an uncited section: expected 1 release line, got $($l.Count): $($l -join ' | ')"
+    Assert ($l[0] -match '^\[design\]' -and $l[0] -match 'cites no sources') "wrong line: $($l[0])"
+    # b. DONE, no section
+    $l2 = @(Get-ReleaseFindings (Join-Path $sb "b") ($h + "Release review: DONE 2026-12-07`n" + $goal))
+    Assert ($l2.Count -eq 1) "DONE with no section: expected 1 release line, got $($l2.Count): $($l2 -join ' | ')"
+    # c. REQUIRED
+    $l3 = @(Get-ReleaseFindings (Join-Path $sb "c") ($h + "Release review: REQUIRED`n" + $goal))
+    Assert ($l3.Count -eq 1) "REQUIRED: expected 1 release line, got $($l3.Count): $($l3 -join ' | ')"
+    Assert ($l3[0] -match 'does NOT block /build') "REQUIRED line does not say it does not block: $($l3[0])"
+    foreach ($x in @($l + $l2 + $l3)) { Assert ($x -notmatch '(?i)refuse') "a release line says refuse: $x" }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T74.2 S74 AC5 (doc-stats quiet): NOT-REQUIRED (<why>), DONE with a decision citing [S001], and a design with no Release review: line print no Release review line" {
+  $sb = New-Sandbox
+  try {
+    $h = "# Design`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (local tool, no auth)`n"
+    $goal = "`n## Goal`nA local tool.`n"
+    $cases = [ordered]@{
+      'not-required' = ($h + "Release review: NOT-REQUIRED (local-only tool)`n" + $goal)
+      'done-cited'   = ($h + "Release review: DONE 2026-12-07`n" + $goal + "`n## Release decisions`n- [S001] 2026-12-07 ship a zip`n")
+      'absent'       = ($h + $goal)
+      'in-comment'   = ($h + "<!--`nRelease review: REQUIRED`n-->`n" + $goal)
+      'body-only'    = ($h + $goal + "`n## Notes`nRelease review: REQUIRED`n")
+    }
+    foreach ($k in $cases.Keys) {
+      $l = @(Get-ReleaseFindings (Join-Path $sb $k) $cases[$k])
+      Assert ($l.Count -eq 0) "$k printed $($l.Count) release line(s): $($l -join ' | ')"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

@@ -1377,7 +1377,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** none in code. Edits `test-kit.ps1`, so it never runs beside another open task that edits it (T73.x included).
 - **Context:** R64 (b): "the header is `Release review: REQUIRED | NOT-REQUIRED (<why>) | DONE <date>` and the section is `## Release decisions` ... A new project starts REQUIRED, as security does". R64 (c): `/build` does NOT refuse while it says REQUIRED. Not in scope (S74): the `upgrade-project` path for an existing project's design. ASCII only; keep each file's line endings.
 
-### [ ] T74.2 - `doc-stats -Findings` WARNs on `Release review: DONE` with no cited source in `## Release decisions` and on `REQUIRED`, and prints nothing otherwise   (Story S74)
+### [x] T74.2 - `doc-stats -Findings` WARNs on `Release review: DONE` with no cited source in `## Release decisions` and on `REQUIRED`, and prints nothing otherwise   (Story S74)
 - **Goal:** a release review that was never done, or marked done with nothing cited, is reported - as a WARN only (S74 Behavior "doc-stats WARNs, and no gate", AC5).
 - **Touches:** `doc-stats.ps1` (a new block directly after the Security review block that ends near line 498, reusing `$designHeader` and `$designRaw`), `test-kit.ps1` (new cases after the last `T74.1` case).
 - **Do:**

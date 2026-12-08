@@ -518,6 +518,23 @@ if ($Findings) {
     if ($sr.Groups[1].Value.Trim() -match '^REQUIRED') {
       $f.Add("[design] Security review: REQUIRED and not done - /design spawns security-agent. /build will refuse to start.")
     }
+    # S74 / R64: the release review header is a WARN only, never a gate. HEADER block only (before the first
+    # '## '), with HTML comments removed so a commented-out example line is not read as the real one.
+    # No 'Release review:' line at all (an older project, this kit's own DESIGN) -> nothing.
+    $headNoComment = [regex]::Replace($designHeader, '(?s)<!--.*?-->', '')
+    $rr = [regex]::Match($headNoComment, '(?im)^\s*Release review:\s*(.+?)\s*$')
+    if ($rr.Success) {
+      $rrVal = $rr.Groups[1].Value.Trim()
+      if ($rrVal -match '^DONE') {
+        $relSection = [regex]::Match($designRaw, '(?ms)^##\s*Release decisions\b.*?(?=^##\s|\z)')
+        $relCited = if ($relSection.Success) { ([regex]::Matches($relSection.Value, '\[S\d+\]')).Count } else { 0 }
+        if ($relCited -eq 0) {
+          $f.Add("[design] Release review DONE but '## Release decisions' cites no sources - deploy-agent pins one dated [Snnn] per decision, so zero citations means it never ran or wrote nothing")
+        }
+      } elseif ($rrVal -match '^REQUIRED') {
+        $f.Add("[design] Release review: REQUIRED and not done - /design step 2d spawns deploy-agent. This is a warning and does NOT block /build.")
+      }
+    }
   }
 
   # --- [design] does every epic serve the Goal? (0.61.0, issue 8 option B) ---------------------------
