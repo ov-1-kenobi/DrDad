@@ -128,7 +128,8 @@ vision model transcribes it to text - and use that as design input.)
    `/stories` expands into stories.
 4a. **Check EVERY new epic against `## Goal` - before writing it.** Read the Goal section and find the clause
    the epic serves. In a TEDD project, `## Experience vision` is the Goal. Show me the epic and that clause,
-   QUOTED exactly, and WAIT for my confirmation. Then write the epic with `- Serves: "<the quoted clause>"`.
+   QUOTED exactly, and WAIT for my confirmation. Then the architect-agent (step 4) writes the epic with
+   `- Serves: "<the quoted clause>"` - pass it the confirmed epic and the quoted clause.
    If no clause of the Goal covers it, say so plainly and give me the two choices - do NOT stretch a clause
    to fit, and do not add the epic on your own:
      1. I AMEND the Goal: you add a dated line under `## Goal`
