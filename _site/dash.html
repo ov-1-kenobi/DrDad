@@ -35,14 +35,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="design"><h2>Design status</h2>
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
-<li>Stories: <span id="stories">69/72</span> done <span class="bar done"><span style="width:95%"></span></span> 69/72</li>
-<li>Tasks: <span id="tasks">286/303</span> done <span class="bar done"><span style="width:94%"></span></span> 286/303</li>
+<li>Stories: <span id="stories">70/72</span> done <span class="bar done"><span style="width:97%"></span></span> 70/72</li>
+<li>Tasks: <span id="tasks">287/303</span> done <span class="bar done"><span style="width:94%"></span></span> 287/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T74.6 (Story S74)</p></section>
+<p id="next-unit">T75.1 (Story S75)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:83%"></span></span> 5/6</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:0%"></span></span> 0/7</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 </ul>
@@ -141,7 +140,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T74.5</strong> [e2e] `/design` step 2d suggests the release review by project kind, waits for the owner, asks the deployment target, spawns `deploy-agent` through the Task tool, and an installed kit carries it end to end <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T74.6</strong> README, GUIDE and CHEATSHEET name `deploy-agent`, step 2d and the `Release review:` header and say it warns and never blocks; the CHANGELOG paragraph for S74 <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T74.5</strong> [e2e] `/design` step 2d suggests the release review by project kind, waits for the owner, asks the deployment target, spawns `deploy-agent` through the Task tool, and an installed kit carries it end to end <span class="muted">2a5cd59 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.4</strong> `deploy-agent` joins the roster: `global/agents/deploy-agent.md`, its `agentModels` row (`quality`), `uninstall.ps1`, and the suite's 18 -&gt; 19 count cases, in ONE task <span class="muted">32fdc8c 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.3</strong> the no-gate pin: `global/commands/build.md` names no `Release review:` refusal, and a LOCKED design with security settled and `Release review: REQUIRED` gets a release WARN that says it does not block <span class="muted">9040273 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.2</strong> `doc-stats -Findings` WARNs on `Release review: DONE` with no cited source in `## Release decisions` and on `REQUIRED`, and prints nothing otherwise <span class="muted">d5d6465 2026-12-07</span></li>
@@ -150,14 +150,15 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T73.9</strong> README, GUIDE and CHEATSHEET state the E0 / E1 rule, the `## Versioning` section and the forward-only rule; the CHANGELOG paragraph for S73 <span class="muted">ba2634b 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.8</strong> `/stories` refuses to expand a feature epic while `## Epics` lacks `E0` or `E1`, writes nothing, and names which one and `/design` <span class="muted">0539a7f 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.7</strong> `/design` step 4 spawns `architect-agent` through the Task tool for the epic layout and E0, and a step 4c has it draft `## Versioning` for the owner to choose <span class="muted">333bbf0 2026-12-07</span></li>
-<li><span class="badge done">DONE</span> <strong>T73.6</strong> `architect-agent.md` gains a second job: the epic layout with E0 from a checklist (an omitted item named with its reason), E1 as the MVP, the forward-only rule, and the `## Versioning` draft <span class="muted">6c75784 2026-12-07</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 6 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-07 (human; auth-keyword hits: 151)</li>
 <li>[design] DESIGN.md has grown to 278 KB (36 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
+<li>[grade] S74 (no card)</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
+<li>[dev] S74 is done but no commit mentions it - missed checkpoint</li>
 <li>[change] change 'web-search-rework' was applied and R61 (added) has no story - run: /change follow-up web-search-rework</li>
 </ul>
 </section>

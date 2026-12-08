@@ -1439,7 +1439,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T74.4 (the agent must exist before a command names it); T74.1 and T74.2 (the header and the WARN the [e2e] case reads).
 - **Context:** R63 (g) order: stack (2), security (2b), visual (2c), release review (2d), requirements (3). R64 (e): "`/design` step 2d SUGGESTS per project kind and the owner confirms ... never applied without the owner's answer" (Open questions "S74 kind templates"). CLAUDE.md: anything named `*-agent` is launched with the Task tool, never the Skill tool. ASCII only.
 
-### [ ] T74.6 - README, GUIDE and CHEATSHEET name `deploy-agent`, step 2d and the `Release review:` header and say it warns and never blocks; the CHANGELOG paragraph for S74   (Story S74)
+### [x] T74.6 - README, GUIDE and CHEATSHEET name `deploy-agent`, step 2d and the `Release review:` header and say it warns and never blocks; the CHANGELOG paragraph for S74   (Story S74)
 - **Goal:** the owner can read the release review where the kit's other reviews are (S74 AC7) and the release entry records S74 (CLAUDE.md, the CHANGELOG rule).
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (the S74 paragraph in the `## <version> - in progress` entry), `test-kit.ps1` (new case after the last `T74.5` case).
 - **Do:**

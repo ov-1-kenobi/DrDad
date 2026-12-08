@@ -10466,6 +10466,31 @@ Test-Case "T74.5 S74 [e2e]: a sandboxed -Cloud install puts commands\design.md w
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T74.6 S74 AC7 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name deploy-agent, step 2d and Release review:, and say it never blocks; the in-progress CHANGELOG entry holds (S74)" {
+  $miss = New-Object System.Collections.ArrayList
+  $docs = [ordered]@{ 'README.md' = 'README.md'; 'docs/GUIDE.md' = 'docs\GUIDE.md'; 'CHEATSHEET.md' = 'CHEATSHEET.md' }
+  $need = [ordered]@{
+    'deploy-agent'          = 'deploy-agent'
+    'step 2d'               = '\bstep 2d\b'
+    'Release review:'       = '(?-i)Release review:'
+    '## Release decisions'  = '(?-i)## Release decisions'
+    'never blocks /build'   = 'never blocks `?/build'
+    'security-agent'        = 'security-agent'
+  }
+  foreach ($d in $docs.Keys) {
+    $t = [regex]::Replace((Get-Content (Join-Path $kit $docs[$d]) -Raw), '\s+', ' ')
+    foreach ($k in $need.Keys) { if (-not [regex]::IsMatch($t, $need[$k], 'IgnoreCase')) { [void]$miss.Add("$d lacks $k") } }
+  }
+  Assert ($miss.Count -eq 0) ("S74 AC7: " + ($miss -join ' | '))
+  # the first '## <version>' entry that names S74 is the one that was 'in progress' when S74 landed, so the
+  # release replacing 'in progress' with a date does not break this case
+  $log = Get-Content (Join-Path $kit "CHANGELOG.md") -Raw
+  $entries = [regex]::Split($log, '(?m)^(?=## \d+\.\d+\.\d+)')
+  $hit = @($entries | Where-Object { $_ -match '^## \d' -and $_ -match '\(S74\)|\bS74\b' })
+  Assert ($hit.Count -ge 1) "no CHANGELOG release entry names S74"
+  Assert ($hit[0] -match '^## 0\.65\.0') "the first CHANGELOG entry naming S74 is not 0.65.0: $(($hit[0] -split "`n")[0])"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

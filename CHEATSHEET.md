@@ -60,6 +60,7 @@ profile fragment `templates/<stack>/PROFILE.md` (dotnet | web | avalonia | pytho
 (/proto is the lightweight alt to /design+/stories: co-design the DRAFT design doc, one dated decision at a time.)
 ```
 Epics: **E0** (Foundation) and **E1** (MVP) come before any other epic - `architect-agent` lays them out in `/design` step 4; step 4c drafts `## Versioning` (scheme, version file, bump meaning, when) and you choose. `/scaffold` writes `VERSION` `0.1.0` + `CHANGELOG.md`. `/stories` refuses a feature epic while E0 or E1 is missing; `doc-stats` WARNs, never blocks. Numbered epics: forward only, never renumbered (`- E1-equivalent: E<n>`).
+Release review: `/design` step 2d suggests the `Release review: REQUIRED | NOT-REQUIRED (<why>) | DONE <date>` header by project kind and you decide; on REQUIRED you name the deploy target and `deploy-agent` (online) pins current dated CI/CD guidance into `## Release decisions`, returns a boilerplate list (for E0) and a research list you approve, stops if it cannot search, and leaves secrets and pinning to `security-agent`. `doc-stats` WARNs on it; it never blocks `/build`.
 
 `/build` cost discipline: **per TASK only dev + qa run**, then `close-unit.ps1` does the bookkeeping
 deterministically. **grade + hygiene run per STORY** (grade card = `grades/<story id>_GRADE.md`), which cut

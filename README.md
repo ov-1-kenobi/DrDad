@@ -261,6 +261,16 @@ feature epic while E0 or E1 is missing. `dad doc-stats -Findings` WARNs on a LOC
 while E0 is open; it never blocks. A project that already has numbered epics adopts the rule forward only:
 its epics are never renumbered, and a `- E1-equivalent: E<n>` line in `## Epics` names the one that is its MVP.
 
+A release review sits beside the security review in `/design` (step 2d, after the security review and the
+visual contract). The design carries a `Release review: REQUIRED | NOT-REQUIRED (<why>) | DONE <date>` header;
+`/design` suggests a value from the project kind and you decide. On REQUIRED you name the deployment target and
+`/design` spawns `deploy-agent` (online): it pins current CI/CD, release, versioning and artifact guidance for
+your stack and target into `## Release decisions`, each line citing a dated source, and returns a boilerplate
+list (which `/design` step 4 passes to `architect-agent` for E0) and a research list that waits for your
+approval. It never chooses the target, stops when it cannot search, and leaves secrets and action or image
+pinning to `security-agent`. `dad doc-stats -Findings` WARNs on REQUIRED and on DONE with no cited decision;
+it never blocks `/build`.
+
 Once the design is LOCKED, a change to a requirement or a contract does not unlock it: `/change <summary>`
 writes a proposal under `docs/changes/` (active proposals; an applied one moves to `docs/changes/archive/`)
 and the design stays LOCKED. `dad change-impact <name>` validates the proposal and writes its `Base:` lines
