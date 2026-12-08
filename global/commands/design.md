@@ -104,6 +104,36 @@ vision model transcribes it to text - and use that as design input.)
    easing, timing or coordinate goes into a requirement or a contract. STYLE.md stays editable while the
    design is LOCKED, so I can retune the motion any time without an unlock.
 
+2d. **RELEASE REVIEW - ask me, after the security review and the visual contract, before requirements.** The
+   design doc carries a `Release review: REQUIRED | NOT-REQUIRED (<why>) | DONE <YYYY-MM-DD>` header. Suggest
+   which it should be FROM THE PROJECT KIND, then WAIT for my answer (a suggestion is never applied without it):
+   - **NOT-REQUIRED (<reason>)** for a local-only script or tool, a library published nowhere, a throwaway
+     proof of concept. The reason goes in the header so a later reader knows it was a decision.
+   - **REQUIRED** for a web app or service, a published package, anything with an artifact someone else
+     installs.
+   If I answer NOT-REQUIRED, set the header to `NOT-REQUIRED (<reason>)` and spawn nothing.
+   If REQUIRED, ASK ME for the deployment target (a platform, a host, a registry) - the agent never chooses it
+   - then spawn **deploy-agent** via the **Task tool** (subagent_type: "deploy-agent" - ONLINE). It pins
+   CURRENT (under ~6 months old) CI/CD, release, versioning and artifact guidance for THIS stack and target
+   into `## Release decisions`, each line citing a dated source in `SOURCES.md`, and returns three things:
+   the decisions, a BOILERPLATE LIST (the files the target needs, each with a one-line purpose) and a
+   RESEARCH LIST (questions and documents the corpus lacks). Relay all three to me. Nothing on the research
+   list is fetched until I approve it. Keep the boilerplate list: step 4 spawns the **architect-agent** for
+   the E0 Foundation proposal, and you pass the list to it then. I approve; then set the header to
+   `DONE <today>`. **You do not flip that header on your own.**
+   **If the agent reports it could not search** (every tool it has is an MCP tool, so an unconnected
+   `local-tools` server leaves it with nothing), say so plainly and STOP. Do not relay a release review it
+   produced from memory. Give me the three real options, as in step 2b: fix the server (`/mcp` to check,
+   `dad-doctor.cmd` to diagnose), decide `NOT-REQUIRED (<reason>)` deliberately, or proceed with the
+   platform's own docs if they are already in the corpus (`docs-find.ps1 "<question>"`) - and label those
+   decisions as corpus-only, not current-as-of-today.
+   The header WARNs in `dad doc-stats` and NEVER blocks `/build` (unlike the security review). Then gate the
+   citations:
+   ```
+   dad source-stats -StaleDays 180
+   ```
+   180 days, not the default year: pipeline guidance ages fast.
+
 3. **Capture requirements** under `## Requirements` (numbered, testable - WHAT, not HOW; the stack is now
    known, so name real types where it sharpens a requirement). For open questions, propose 2-3 options with
    tradeoffs, recommend one, WAIT for my choice. Reindex after edits.
@@ -120,7 +150,7 @@ vision model transcribes it to text - and use that as design input.)
    from its checklist (repository and ignore rules, build and test commands, secrets by name and
    `.env.example`, configuration, logging and error baseline, the version file and changelog, and where the
    project has them CI, deployment, a UI shell, a data store), with every checklist item it leaves out named
-   with its reason; then **E1 MVP**, then E2 onward. A subagent cannot talk to me, so relay its proposal to me
+   with its reason; then **E1 MVP**, then E2 onward. Pass it step 2d's boilerplate list when there is one. A subagent cannot talk to me, so relay its proposal to me
    and WAIT for my confirmation of EACH epic; the agent then writes only the confirmed epics into
    `## Epics`. 4a and 4b below apply to EVERY epic, E0 included. A design that already has numbered epics
    adopts the rule forward only: epics are never renumbered, an E0 is added, and a line

@@ -1423,7 +1423,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T74.3 (edits `test-kit.ps1`); the owner's `/change` for R6 / R58 / C10 (a human gate, not a task id).
 - **Context:** R64 (a) the name, (a2) "its model alias in `models.json` is `quality`, like `security-agent`", (d) the ownership split, (f) "at apply time the R6 agent list and the R58 table each gain `deploy-agent` (a MODIFIED of each; the R58 count of agents goes from 18 to 19)". S74 Dev notes: "Model ids never go into `global/agents/` (R58)". Not in scope (S74): choosing a CI platform or a deployment target; writing pipeline files. ASCII only.
 
-### [ ] T74.5 - [e2e] `/design` step 2d suggests the release review by project kind, waits for the owner, asks the deployment target, spawns `deploy-agent` through the Task tool, and an installed kit carries it end to end   (Story S74)
+### [x] T74.5 - [e2e] `/design` step 2d suggests the release review by project kind, waits for the owner, asks the deployment target, spawns `deploy-agent` through the Task tool, and an installed kit carries it end to end   (Story S74)
 - **Goal:** the story made reachable: `/design` runs the release review between the visual contract and the requirements, and a sandboxed install plus a scaffolded project show the whole path (S74 Behavior "/design step 2d", "No search, no review"; AC3, with AC2 and AC4 through the real path).
 - **Touches:** `global/commands/design.md` (a new step `2d.` between `2c.` near line 86 and `3.` near line 107), `test-kit.ps1` (new cases after the last `T74.4` case).
 - **Do:**

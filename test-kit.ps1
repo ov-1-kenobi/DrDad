@@ -10381,6 +10381,91 @@ Test-Case "T74.4 S74 AC1 (agent): deploy-agent.md has name: deploy-agent, a desc
   }
 }
 
+# T74.5 helper: the text of design.md from the line starting 2d. up to (not including) the line starting 3.
+function Get-DesignStep2d([string]$Path) {
+  $lines = @(Get-Content $Path)
+  $a = -1; $b = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($a -lt 0 -and $lines[$i] -match '^2d\.') { $a = $i }
+    elseif ($a -ge 0 -and $lines[$i] -match '^3\.') { $b = $i; break }
+  }
+  if ($a -lt 0 -or $b -le $a) { return '' }
+  return [regex]::Replace(($lines[$a..($b - 1)] -join "`n"), '\s+', ' ')
+}
+
+Test-Case "T74.5 S74 AC3 (design step 2d): the text from ^2d\. to ^3\. suggests by project kind, WAITs for the owner, asks the deployment target, names deploy-agent with subagent_type and the Task tool, flips to DONE only on the owner's approval, and names dad source-stats -StaleDays 180" {
+  $s = Get-DesignStep2d (Join-Path $kit "global\commands\design.md")
+  Assert ($s.Length -gt 0) "design.md has no step 2d between 2c. and 3."
+  $need = [ordered]@{
+    'the Release review header with its three values' = 'Release review: REQUIRED | NOT-REQUIRED (<why>) | DONE <YYYY-MM-DD>'
+    'a suggestion from the project kind'              = 'FROM THE PROJECT KIND'
+    'the owner is waited for'                         = 'then WAIT for my answer'
+    'a suggestion is never applied without the answer' = 'a suggestion is never applied without it'
+    'NOT-REQUIRED for a local-only tool'              = 'local-only script or tool'
+    'REQUIRED for a web app or service'               = 'web app or service'
+    'a NOT-REQUIRED answer sets the header with the reason and spawns nothing' = 'set the header to `NOT-REQUIRED (<reason>)` and spawn nothing'
+    'the owner is asked for the deployment target'    = 'ASK ME for the deployment target'
+    'the agent never chooses the target'              = 'the agent never chooses it'
+    'deploy-agent via the Task tool'                  = 'spawn **deploy-agent** via the **Task tool**'
+    'subagent_type deploy-agent'                      = 'subagent_type: "deploy-agent"'
+    'the boilerplate list'                            = 'BOILERPLATE LIST'
+    'the research list'                               = 'RESEARCH LIST'
+    'the research list waits for approval'            = 'Nothing on the research list is fetched until I approve it'
+    'the boilerplate list goes to architect-agent in step 4' = 'step 4 spawns the **architect-agent**'
+    'DONE <today> only after the owner approves'      = 'I approve; then set the header to `DONE <today>`'
+    'the header is never flipped alone'               = 'You do not flip that header on your own'
+    'it stops when the agent could not search'        = 'could not search'
+    'no review from memory'                           = 'Do not relay a release review it produced from memory'
+    'the three routes: fix the server'                = 'fix the server'
+    'the three routes: NOT-REQUIRED deliberately'     = 'decide `NOT-REQUIRED (<reason>)` deliberately'
+    'the three routes: corpus-only, labelled'         = 'corpus-only'
+    'it warns in doc-stats and never blocks /build'   = 'WARNs in `dad doc-stats` and NEVER blocks `/build`'
+    'the 180-day citation gate'                       = 'dad source-stats -StaleDays 180'
+  }
+  $miss = @($need.Keys | Where-Object { -not $s.Contains($need[$_]) })
+  Assert ($miss.Count -eq 0) ("design.md step 2d lacks: " + ($miss -join ' | '))
+  Assert ($s -notmatch 'until S73') "step 2d still carries the stale 'until S73' wording"
+}
+
+Test-Case "T74.5 S74 [e2e]: a sandboxed -Cloud install puts commands\design.md with step 2d and agents\deploy-agent.md pinned to the quality alias's cloud id into the profile; a sandbox scaffolded by new-project.ps1 has Release review: REQUIRED, and dad.cmd doc-stats -ProjectDir <p> -Findings prints the release WARN; set to NOT-REQUIRED (local-only tool) it prints none" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $o = Invoke-SandboxInstall $h $m @("-Cloud")
+    Assert ($script:LastInstallExit -eq 0) "T74.5: -Cloud install exited $($script:LastInstallExit): $o"
+    $dc = Join-Path $h ".claude\commands\design.md"
+    Assert (Test-Path $dc) "the sandbox profile has no commands\design.md"
+    Assert ((Get-DesignStep2d $dc).Contains('subagent_type: "deploy-agent"')) "the installed commands\design.md holds no step 2d naming deploy-agent"
+    $da = Join-Path $h ".claude\agents\deploy-agent.md"
+    Assert (Test-Path $da) "the sandbox profile has no agents\deploy-agent.md"
+    $mf = (Get-Content (Join-Path $kit "models.json") -Raw | ConvertFrom-Json)
+    $alias = [string]$mf.agentModels.'deploy-agent'
+    Assert ($alias -ceq 'quality') "deploy-agent is mapped to '$alias' in the manifest, want the quality alias"
+    $id = [string](@($mf.models | Where-Object { $_.alias -eq $alias })[0].cloud)
+    Assert ($id) "no cloud id for the quality alias in the manifest"
+    $txt = [System.IO.File]::ReadAllText($da)
+    Assert ([regex]::Matches($txt, '(?m)^model:').Count -eq 1) "installed deploy-agent.md does not hold exactly one model: line"
+    Assert ($txt -match ('(?m)^model: ' + [regex]::Escape($id) + '\r?$')) "installed deploy-agent.md is not pinned to 'model: $id'"
+    # a scaffolded project, then the REPO's dispatcher (not the installed copy)
+    $p = Join-Path $sb "proj"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p | Out-Null
+    $df = Join-Path $p "docs\DESIGN.md"
+    $orig = [System.IO.File]::ReadAllText($df)
+    Assert ($orig -match '(?m)^Release review: REQUIRED\s*$') "the scaffolded design has no 'Release review: REQUIRED' line"
+    $dadCmd = Join-Path $kit "dad.cmd"
+    $run = { (& cmd /c "`"$dadCmd`" doc-stats -ProjectDir `"$p`" -Findings 2>&1" | Out-String) }
+    $out = & $run
+    $rel = @($out -split "`r?`n" | Where-Object { $_ -match 'Release review' })
+    Assert ($rel.Count -eq 1) "REQUIRED: expected 1 Release review line from dad doc-stats, got $($rel.Count):`n$out"
+    Assert ($rel[0] -match 'does NOT block /build') "the release WARN does not say it does not block /build: $($rel[0])"
+    $t = [regex]::Replace($orig, '(?m)^Release review: REQUIRED[^\r\n]*', 'Release review: NOT-REQUIRED (local-only tool)', 1)
+    [System.IO.File]::WriteAllText($df, $t, (New-Object System.Text.UTF8Encoding($false)))
+    $out2 = & $run
+    Assert ($out2 -notmatch 'Release review') "NOT-REQUIRED (local-only tool) still printed a Release review line:`n$out2"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
