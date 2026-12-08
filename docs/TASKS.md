@@ -1457,7 +1457,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T73.7 (both edit `test-kit.ps1`).
 - **Context:** R63 (d): "`/stories` refuses to expand a feature epic while E0 or E1 is missing from DESIGN, and says which one". CLAUDE.md: stories are written one at a time, atomically - the refusal leaves STORIES.md untouched. ASCII only.
 
-### [ ] T73.9 - README, GUIDE and CHEATSHEET state the E0 / E1 rule, the `## Versioning` section and the forward-only rule; the CHANGELOG paragraph for S73   (Story S73)
+### [x] T73.9 - README, GUIDE and CHEATSHEET state the E0 / E1 rule, the `## Versioning` section and the forward-only rule; the CHANGELOG paragraph for S73   (Story S73)
 - **Goal:** the owner can read the rule where the kit's other rules are (S73 AC7) and the release entry records S73 (CLAUDE.md, the CHANGELOG rule).
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (the S73 paragraph in the `## <version> - in progress` entry), `test-kit.ps1` (new case after the last `T73.8` case).
 - **Do:**

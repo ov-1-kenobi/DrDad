@@ -251,6 +251,16 @@ has to build against the contract. A `/proto` pass that changed code ends with `
 test, commit on green; a red check commits nothing), and for a command-line tool it starts by asking about
 its conventions (`--help`, exit codes, stdout/stderr, argument style).
 
+A project the kit scaffolds starts its epics with E0 (Foundation: repository, build and test commands, secrets
+by name, configuration, logging, version file and changelog) and E1 (MVP) before any other epic;
+`architect-agent` lays them out in `/design` step 4. Step 4c drafts a `## Versioning` section in the design
+(scheme, version file, what a bump means, when it bumps) and you choose it. `/scaffold` writes `VERSION`
+`0.1.0` and a `CHANGELOG.md` with `## Unreleased`, and creates no epic. `/stories` refuses to expand a
+feature epic while E0 or E1 is missing. `dad doc-stats -Findings` WARNs on a LOCKED design with no
+`## Versioning`, on a missing E0 or E1, on a story tagged to an unknown epic and on a later epic's story DONE
+while E0 is open; it never blocks. A project that already has numbered epics adopts the rule forward only:
+its epics are never renumbered, and a `- E1-equivalent: E<n>` line in `## Epics` names the one that is its MVP.
+
 Once the design is LOCKED, a change to a requirement or a contract does not unlock it: `/change <summary>`
 writes a proposal under `docs/changes/` (active proposals; an applied one moves to `docs/changes/archive/`)
 and the design stays LOCKED. `dad change-impact <name>` validates the proposal and writes its `Base:` lines

@@ -10189,6 +10189,36 @@ Test-Case "T73.8 S73 AC6 (stories refusal): stories.md states it expands a featu
   Assert ($iW -gt $iH) "the refusal (line $($iH + 1)) does not stand before the first story-writing instruction (line $($iW + 1))"
 }
 
+Test-Case "T73.9 S73 AC7 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name E0, E1, ## Versioning and forward only; the in-progress CHANGELOG entry holds (S73)" {
+  $miss = New-Object System.Collections.ArrayList
+  $docs = [ordered]@{ 'README.md' = 'README.md'; 'docs/GUIDE.md' = 'docs\GUIDE.md'; 'CHEATSHEET.md' = 'CHEATSHEET.md' }
+  $need = [ordered]@{
+    'E0'                   = '\bE0\b'
+    'E1'                   = '\bE1\b'
+    '## Versioning'        = '(?-i)## Versioning'
+    'forward only'         = 'forward only'
+    'never renumbered'     = 'never renumbered'
+    'E1-equivalent'        = 'E1-equivalent: E<n>'
+    'architect-agent'      = 'architect-agent'
+    'step 4c'              = '(?-i)\b4c\b'
+    'VERSION 0.1.0'        = '0\.1\.0'
+    '/stories refuses'     = '/stories.{0,6} refuses'
+    'doc-stats never blocks' = 'never blocks'
+  }
+  foreach ($d in $docs.Keys) {
+    $t = [regex]::Replace((Get-Content (Join-Path $kit $docs[$d]) -Raw), '\s+', ' ')
+    foreach ($k in $need.Keys) { if (-not [regex]::IsMatch($t, $need[$k], 'IgnoreCase')) { [void]$miss.Add("$d lacks $k") } }
+  }
+  Assert ($miss.Count -eq 0) ("S73 AC7: " + ($miss -join ' | '))
+  # the entry whose body holds S73 is the one that was 'in progress' when S73 landed; take the first '## <version>'
+  # entry that names it, so the release replacing 'in progress' with a date does not break this case
+  $log = Get-Content (Join-Path $kit "CHANGELOG.md") -Raw
+  $entries = [regex]::Split($log, '(?m)^(?=## \d+\.\d+\.\d+)')
+  $hit = @($entries | Where-Object { $_ -match '^## \d' -and $_ -match '\(S73\)|\bS73\b' })
+  Assert ($hit.Count -ge 1) "no CHANGELOG release entry names S73"
+  Assert ($hit[0] -match '^## 0\.65\.0') "the first CHANGELOG entry naming S73 is not 0.65.0: $(($hit[0] -split "`n")[0])"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
