@@ -50,3 +50,20 @@ d5d6465 T74.2: doc-stats WARNs on Release review DONE without a cited source and
      grades/gates-log.jsonl    |  2 ++
      test-kit.ps1              | 85 +++++++++++++++++++++++++++++++++++++++++++++++
 T74.6: not committed yet (this close)
+
+## Late close S74 (close-unit, 2026-12-07)
+
+Late close (close-unit, 2026-12-07): S74; tests exit 0, 35 ran
+
+467fb2f T74.6: README GUIDE and CHEATSHEET state the release review with the S74 changelog paragraph
+     CHANGELOG.md           |  3 +++
+     CHEATSHEET.md          |  1 +
+     README.md              | 10 ++++++++++
+     _site/dash.html        | 13 +++++++------
+     docs/GUIDE.md          |  1 +
+     docs/STATUS.md         |  7 ++++---
+     docs/STORIES.md        |  2 +-
+     docs/TASKS.md          |  2 +-
+     grades/S74_EVIDENCE.md | 52 ++++++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl |  2 ++
+     test-kit.ps1           | 25 ++++++++++++++++++++++++

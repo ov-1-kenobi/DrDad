@@ -62,7 +62,7 @@ Skip anything the project does not do. Padding the list is how a section becomes
 
 1. **Release decisions.** Each decision pinned as ONE line under `## Release decisions` in the design doc,
    with a dated `[Snnn]` citation in `docs/SOURCES.md`. **ONE entry per decision - REPLACE, never append.**
-   The section is the current state, not a log: on a later pass, edit the entry in place and move the old
+   The section is the current state, not a log: on a later pass, edit the entry in place and replace the old
    wording with the new (git history keeps the old text; the SOURCES.md rows keep the old citations).
    Capture every source with
    `ingest_url` and add its row to `docs/SOURCES.md`: `| id | tier | fetched | title | url | published |`.

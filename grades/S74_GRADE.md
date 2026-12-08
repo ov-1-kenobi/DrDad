@@ -1,0 +1,36 @@
+# Story S74 - deploy-agent and the release review : report card
+
+**Current grade: A**  (as of 2026-12-07, iteration 1)
+
+## Grade history
+| Iter | Date (YYYY-MM-DD) | Grade | Delta (one line: what changed since last) |
+|------|-------------------|-------|--------------------------------------------|
+| 1    | 2026-12-07        | A     | initial implementation (T74.1 - T74.6); no cap, 35 cases green at the roll-up |
+
+## Assessment (this iteration)
+Evidence (close-unit, 2026-12-07): tests exit 0, 35 ran; closes blocked for failing tests: 0; build-failure blocks: 0; open findings naming S74: 0; grade cap: none
+
+Commits (from grades/S74_EVIDENCE.md `## Task commits`): 53797a3 (T74.1 templates), d5d6465 (T74.2 doc-stats),
+9040273 (T74.3 no-gate pin), 32fdc8c (T74.4 roster), 2a5cd59 (T74.5 design step 2d), T74.6 (docs, committed at this close).
+
+- Correctness: does what the Goal says. An online agent pins cited release guidance once, in `/design`, and the header WARNs and never gates. The contract was amended first: docs/DESIGN.md:885 (R58 names 19 agents incl. `deploy-agent`) and docs/DESIGN.md:3009 (C10 "the 19 agents of R58").
+- Acceptance, per AC (code + test):
+  - AC1 covered. global/agents/deploy-agent.md:1-5 frontmatter (name, description, the five MCP tools plus Read/Write/Edit/Grep/Bash, no `model:` line); three outputs at global/agents/deploy-agent.md:61-78; ownership against security-agent at global/agents/deploy-agent.md:53-59; secrets by NAME at :59; stop-when-it-cannot-search at :80-86; no application code at :96. Pinned by "T74.4 S74 AC1 (agent)" at test-kit.ps1:10342-10382, which also asserts no model id (R58).
+  - AC2 covered. models.json:30 `"deploy-agent": "quality"`; uninstall.ps1:60 lists it; install and dad-doctor are table-driven (dad-doctor.ps1:425-450 counts pins from `agentModels`, no hard-coded 18), so neither needed an edit. The count cases moved to 19: test-kit.ps1:17804 (agentModels keys), test-kit.ps1:17900, test-kit.ps1:17996, test-kit.ps1:18167-18188 (S58 AC11 (e): 19 copies, 18 pinned when survey-agent is removed, which is correct), test-kit.ps1:25381. The Cloud pin to the quality alias's cloud id is checked end to end in "T74.5 S74 [e2e]" at test-kit.ps1:10430-10467.
+  - AC3 covered. global/commands/design.md:107-135 is step 2d, between 2c (:86) and 3 (:137). It suggests by project kind (:108-113), WAITs (:109), asks for the target (:115), spawns via the Task tool with `subagent_type: "deploy-agent"` (:116), flips to DONE only on approval (:122-123), gives the three no-search routes (:124-129) and runs `dad source-stats -StaleDays 180` (:133). Pinned by "T74.5 S74 AC3 (design step 2d)" at test-kit.ps1:10396-10428 (24 phrases, and the stale "until S73" wording is checked absent).
+  - AC4 covered. templates/_common/docs/DESIGN.md:19 sits after the Security review header (:9) and before `## Goal` (:26); `## Release decisions` is at templates/_common/docs/DESIGN.md:42. TEDD: templates/_common/docs/TEDD.md:10 and :27. Pinned by test-kit.ps1:10235-10243 (template) and test-kit.ps1:10245-10261 (generic and experience scaffolds).
+  - AC5 covered. doc-stats.ps1:521-537 reads the HEADER block only, with comments stripped (:524). It WARNs on DONE with zero `[S\d+]` in the section (:529-533) and on REQUIRED (:534-535), and prints nothing otherwise. The block sits outside the Security review branch (that branch ends at :520), so a release header is read even without a security header. Pinned by test-kit.ps1:10271-10289 (WARNs) and test-kit.ps1:10291-10308 (quiet). The quiet case also covers a commented-out header and a body-only line, beyond what the AC asks.
+  - AC6 covered. global/commands/build.md is untouched in every task commit (per the evidence stat). "T74.3 S74 AC6 (no gate)" at test-kit.ps1:10310-10340 asserts that build.md never says "Release review" and that Gate 2b names only the Security review, with a check that the test is not vacuous (:10319). It then runs doc-stats on a LOCKED, security-satisfied sandbox and expects exactly one non-refusing release line.
+  - AC7 covered. README.md:267, docs/GUIDE.md:323, CHEATSHEET.md:63 and SUBAGENTS.md:32 name the agent. "T74.6 S74 AC7 (documents)" at test-kit.ps1:10469-10492 checks the agent name, step 2d, the header, `## Release decisions`, "never blocks /build" and security-agent in each of the three docs, plus the 0.65.0 CHANGELOG entry naming S74.
+- Design: matches R64 and the Behavior. There is no `/build` gate and no upgrade-project path (both out of scope), and no pipeline files are written. R58 holds: there are no model ids in global/agents/. No scope creep found.
+- Quality: doc-stats follows the same pattern as the security block (doc-stats.ps1:507-516), so it reads consistently. The tests use behavior (sandbox runs through the repo's dad.cmd) rather than text-only checks where it matters. Two small inconsistencies are listed under Suggestions.
+- Hygiene: the inventory agrees in all three places (global/agents 19 files, models.json:30, uninstall.ps1:60). This card did not check ASCII or LF by hand; the Story test's Fast-test pattern covers both, and the evidence records exit 0.
+- Verification mode:
+  - AC2 (install into a profile): live-sandboxed. `Invoke-SandboxInstall $h $m @("-Cloud")` at test-kit.ps1:10435 redirects the profile and machine dirs into `New-Sandbox`, so the real `%USERPROFILE%\.claude` is untouched. The S58 cases at test-kit.ps1:18167-18188 do the same for Cloud, Hybrid and Local. The evidence does not show whether the owner re-ran `install.cmd` on the real machine.
+  - AC4/AC5/AC6: sandbox projects only (`New-Sandbox`), no real machine state.
+
+## Suggestions (prioritized; tag each so the team knows who acts)
+1. [dev] doc-stats.ps1:526-536 accepts a bare `Release review: NOT-REQUIRED` (no reason) and any unknown value (e.g. `TBD`) silently. The Security header WARNs on a missing or too-short reason (doc-stats.ps1:454-459), and the story's value set is `NOT-REQUIRED (<why>)` ("the reason goes in the header so a later reader knows it was a decision", global/commands/design.md:111). Add a WARN for NOT-REQUIRED without a reason, and for any value other than REQUIRED / NOT-REQUIRED (...) / DONE. Add a case beside test-kit.ps1:10291 and show it failing against the current code first.
+2. [mechanical] global/agents/deploy-agent.md:65-66 is garbled: "edit the entry in place and move the old wording with the new (git history keeps the old text...)". It most likely means "replace the old wording with the new". Note that the security path moves old wording to docs/archive/SECURITY-history.md (templates/_common/docs/DESIGN.md:37-38), so decide which rule applies and state it once.
+3. [dev] The DONE-uncited WARN at doc-stats.ps1:532 does not say it does not block /build, though the REQUIRED line at :535 does. A reader seeing the DONE line next to the Security review lines (which do gate) could take it for a gate. Append the same "does NOT block /build" clause and extend test-kit.ps1:10279 to assert it.
+4. [human] Re-run `install.cmd` (from D:\Tools, per the deploy rule) so the real profile gets agents\deploy-agent.md and the new commands\design.md. The suite proved this only in a sandbox.
