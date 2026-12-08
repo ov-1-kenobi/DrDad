@@ -1415,7 +1415,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T73.4 (both edit `doc-stats.ps1` and `test-kit.ps1`).
 - **Context:** S73: "a story tagged to an epic that is not in `## Epics`; a story tagged `E1` or later that is DONE while a story tagged `E0` is not (E0 is built first)". Not in scope (S73): a mechanical check that a story under E0 is foundation work and one under E1 onward is feature work - do not build one (Open questions "S73 against R63 (d)"). None of these blocks `/build`; `close-unit` unchanged. PowerShell 5.1; ASCII only.
 
-### [ ] T73.6 - `architect-agent.md` gains a second job: the epic layout with E0 from a checklist (an omitted item named with its reason), E1 as the MVP, the forward-only rule, and the `## Versioning` draft   (Story S73)
+### [x] T73.6 - `architect-agent.md` gains a second job: the epic layout with E0 from a checklist (an omitted item named with its reason), E1 as the MVP, the forward-only rule, and the `## Versioning` draft   (Story S73)
 - **Goal:** the agent `/design` step 4 spawns knows how to lay out E0 / E1 and draft the versioning lines (S73 Behavior "/design step 4", "Versioning is drafted by the architect", "Existing projects"; AC6 architect part).
 - **Touches:** `global/agents/architect-agent.md`, `test-kit.ps1` (new cases after the last `T73.5` case).
 - **Do:**

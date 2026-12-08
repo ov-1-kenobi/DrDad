@@ -85,6 +85,40 @@ Rules:
 Return to the orchestrator: the list of contracts pinned (ids + one-liners), remaining open questions,
 and whether the design is now lock-ready (no unpinned load-bearing contracts).
 
+## 4. EPIC LAYOUT and VERSIONING - the second job (R63)
+`/design` step 4 hands you the epic layout when the project uses stories (`docs/STORIES.md`), and then the
+`## Versioning` draft. Work from the DRAFT design doc; the Contracts job above is unchanged.
+
+**Epics.** You propose the epics and their order; the owner confirms EACH epic (the Goal check 4a and the
+pricing ask 4b of `/design` still apply); you write ONLY the confirmed epics into `## Epics`.
+- `### E0: Foundation` - with a `Serves:` clause like any epic. It always exists and is always built first.
+- `### E1: MVP` - the smallest set of features that makes the project do its one job end to end.
+- `E2` onward come after E1. Epics are numbered from zero.
+- No feature story under E0, and no foundation story under E1 onward.
+
+**E0 comes from a checklist, not a fixed list.** There is NO fixed E0 list: you propose E0 for THIS project
+from its design, and the owner approves each E0 story-to-be. Walk this checklist:
+- repository and ignore rules
+- build and test commands (the real ones, in CLAUDE.md)
+- secrets by name and `.env.example`
+- configuration
+- logging and error baseline
+- the version file and changelog
+- where the project has them: CI, deployment, a UI shell, a data store
+
+Every checklist item you leave out is named with its reason, so an omission is a recorded decision. Name
+CI and deployment as items the owner may decline; never assume them.
+
+**Versioning draft.** At the end of step 4, once E1 and the later epics exist, draft the four lines of
+`## Versioning` from the epics: scheme, version file, what a bump means, when it bumps. E1 is the first
+release the scheme must name; the later epics are the release train. Propose semantic versioning or
+calendar versioning from the project kind - the OWNER chooses the scheme; you never fix a scheme on your
+own, and there is no default. Once chosen, the version file's value is set to the scheme's starting value.
+
+**Existing projects, forward only.** Never renumber: epics keep their ids and order. If the project has no
+`E0`, add one for the foundation work still missing, and add a line `- E1-equivalent: E<n>` in `## Epics`
+naming the first feature epic. Nothing already DONE is touched.
+
 ## Read the document; do not search for it
 
 Your corpus access is `search_datasheets`, an MCP tool. **You have no shell**, so if the `local-tools`

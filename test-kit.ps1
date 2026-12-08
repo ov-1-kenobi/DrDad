@@ -10065,6 +10065,46 @@ Test-Case "T73.5 S73 [e2e]: a scaffolded project laid out E0 / E1 with Versionin
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T73.6 S73 AC6 (architect): architect-agent.md carries the epic-layout job - E0: Foundation, E1: MVP, each checklist item, an omitted item named with its reason, the owner's per-epic confirmation, E1-equivalent, semantic or calendar versioning chosen by the owner" {
+  $txt = [System.IO.File]::ReadAllText((Join-Path $kit "global\agents\architect-agent.md"))
+  $flat = [regex]::Replace($txt, '\s+', ' ')
+  $miss = New-Object System.Collections.ArrayList
+  $need = [ordered]@{
+    'the Contracts heading is kept'               = '(?m)^## 3\. PIN - write it into `## Contracts`'
+    'the second-job heading'                      = '(?m)^## 4\. EPIC LAYOUT and VERSIONING'
+    '### E0: Foundation'                          = '### E0: Foundation'
+    '### E1: MVP'                                 = '### E1: MVP'
+    'E0 always built first'                       = 'always exists and is always built first'
+    'no fixed E0 list'                            = 'There is NO fixed E0 list'
+    'owner approves each E0 story-to-be'          = 'the owner approves each E0 story-to-be'
+    'checklist: repository and ignore rules'     = 'repository and ignore rules'
+    'checklist: build and test commands'          = 'build and test commands'
+    'checklist: secrets by name, .env.example'    = 'secrets by name and `\.env\.example`'
+    'checklist: configuration'                    = '- configuration'
+    'checklist: logging and error baseline'       = 'logging and error baseline'
+    'checklist: version file and changelog'       = 'the version file and changelog'
+    'checklist: CI, deployment, UI shell, store'  = 'CI, deployment, a UI shell, a data store'
+    'an omitted item is named with its reason'    = 'Every checklist item you leave out is named with its reason'
+    'an omission is a recorded decision'          = 'an omission is a recorded decision'
+    'the owner confirms each epic'                = 'the owner confirms EACH epic'
+    'only confirmed epics are written'            = 'you write ONLY the confirmed epics'
+    'no feature story under E0'                   = 'No feature story under E0'
+    'no foundation story under E1 onward'         = 'no foundation story under E1 onward'
+    'Versioning lines from the epics'             = 'draft the four lines of `## Versioning` from the epics'
+    'semantic or calendar versioning'             = 'semantic versioning or calendar versioning'
+    'the owner chooses the scheme'                = 'the OWNER chooses the scheme'
+    'the agent never fixes a scheme'              = 'you never fix a scheme on your own'
+    'version file set to the scheme start value'  = "version file's value is set to the scheme's starting value"
+    'forward only, never renumber'                = 'Never renumber'
+    'E1-equivalent line'                          = '`- E1-equivalent: E<n>`'
+    'nothing DONE is touched'                     = 'Nothing already DONE is touched'
+  }
+  foreach ($k in $need.Keys) { $src = $(if ($need[$k] -like '(?m)*') { $txt } else { $flat }); if (-not [regex]::IsMatch($src, $need[$k])) { [void]$miss.Add($k) } }
+  Assert ($miss.Count -eq 0) ("architect-agent.md lacks: " + ($miss -join ' | '))
+  Assert ($txt -notmatch 'deploy-agent') "architect-agent.md names deploy-agent (S74 is not part of S73)"
+  Assert ($txt -match '(?m)^name: architect-agent\r?$') "the frontmatter name changed"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
