@@ -1398,7 +1398,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T73.3 (both edit `doc-stats.ps1` and `test-kit.ps1`).
 - **Context:** R63 (f): an existing project is never renumbered; "a one-line note in DESIGN names which existing epic is the E1-equivalent; `doc-stats` accepts that note as satisfying the rule". S73: "the checks run only when `## Epics` exists". Whether the named epic must exist is not stated - add no check for it (Open questions "S73 E1-equivalent target"). WARN only. PowerShell 5.1; ASCII only.
 
-### [ ] T73.5 - [e2e] `dad doc-stats -Findings` on a scaffolded project WARNs on a DONE E1-or-later story while an E0 story is open and on a story tagged to an epic not in `## Epics`, and is quiet on a project that follows the rule   (Story S73)
+### [x] T73.5 - [e2e] `dad doc-stats -Findings` on a scaffolded project WARNs on a DONE E1-or-later story while an E0 story is open and on a story tagged to an epic not in `## Epics`, and is quiet on a project that follows the rule   (Story S73)
 - **Goal:** the last two doc-stats rules, and the story made reachable: the real entry points `/scaffold` (`new-project.ps1`) and `dad doc-stats -Findings` run end to end over a project laid out E0 / E1 with a `## Versioning` section (S73 AC4, with AC1-AC3 through the real path).
 - **Touches:** `doc-stats.ps1` (after the T73.4 block), `test-kit.ps1` (new cases after the last `T73.4` case).
 - **Do:**

@@ -564,10 +564,16 @@ if ($Findings) {
     # mentions E0 and E1 in prose and a '- E1-equivalent:' example, and a comment is not an epic or a note.
     # Independent of $adopted (the Serves flag). The E1-equivalent's target epic is not checked.
     if ($epicSec.Success -and (Test-Path $storiesFile)) {
-      $realStory = $false
+      $realStories = New-Object System.Collections.ArrayList     # T73.5: id / epic tag / DONE for each real story
       foreach ($sl in Get-Content $storiesFile -Encoding UTF8) {
-        if ($sl -match '^#{1,6}\s' -and $sl -match '\bS\d+[A-Za-z0-9._-]*\s*:?\s*(.*)$' -and -not $Matches[1].Trim().StartsWith('<')) { $realStory = $true; break }
+        if ($sl -match '^#{1,6}\s' -and $sl -match '\b(S\d+[A-Za-z0-9._-]*)\s*:?\s*(.*)$' -and -not $Matches[2].Trim().StartsWith('<')) {
+          $sid = $Matches[1]
+          $etag = if ($sl -match '\(Epic\s+(E\d+[A-Za-z0-9-]*)\)') { $Matches[1] } else { "" }
+          $isDone = ($sl -match '<!--\s*Status:\s*(\w[\w-]*)') -and $Matches[1] -eq 'DONE'
+          [void]$realStories.Add([pscustomobject]@{ Id = $sid; Epic = $etag; Done = $isDone })
+        }
       }
+      $realStory = ($realStories.Count -gt 0)
       if ($realStory) {
         $epicText = [regex]::Replace($epicSec.Value, '(?s)<!--.*?-->', ' ')
         $haveE = @{}
@@ -579,6 +585,26 @@ if ($Findings) {
         }
         if (-not ($haveE.ContainsKey('E1') -or $epicText -match '(?m)^\s*-\s*E1-equivalent:\s*E\d+')) {
           $f.Add("[epics] $designName '## Epics' has no E1 (the MVP epic) and no '- E1-equivalent: E<n>' line although the project has stories - add '### E1: <title>' (or name the existing MVP epic in an E1-equivalent line) via /design step 4.")
+        }
+        # --- [epics] unknown epic tag; E0 is built first (T73.5, S73 AC4) ---
+        # Reuses $haveE (real, comment-blanked '### E<id>:' blocks; a placeholder block does not count) and
+        # $realStories. A story with no '(Epic E<id>)' tag is ignored by both rules. DONE = the marker's first
+        # word is DONE. "E1 or later" is the epic NUMBER >= 1 (E10 and E3 are later; E0 and E0a are not).
+        $e0Open = New-Object System.Collections.ArrayList
+        $laterDone = $false
+        foreach ($rs in $realStories) {
+          if (-not $rs.Epic) { continue }
+          if (-not $haveE.ContainsKey($rs.Epic)) {
+            $f.Add("[epics] story $($rs.Id) is tagged '(Epic $($rs.Epic))' but $designName '## Epics' has no '### $($rs.Epic): <title>' block - add the epic via /design step 4 or retag the story.")
+          }
+          if ($rs.Epic -ceq 'E0') { if (-not $rs.Done) { [void]$e0Open.Add($rs.Id) } }
+          elseif ($rs.Done -and $rs.Epic -match '^E(\d+)') {
+            $en = 0
+            if (-not [int]::TryParse($Matches[1], [ref]$en) -or $en -ge 1) { $laterDone = $true }
+          }
+        }
+        if ($laterDone -and $e0Open.Count -gt 0) {
+          $f.Add("[epics] a story tagged E1 or later is DONE while E0 is not finished - E0 (the foundation) is built first; open E0 stor(y/ies): $($e0Open -join ', ').")
         }
       }
     }

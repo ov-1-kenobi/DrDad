@@ -9837,12 +9837,13 @@ Test-Case "T73.4 S73 AC3 (doc-stats): Epics with E1 but no E0 WARNs naming E0; w
     $probe = New-Epics73Probe $kit (Join-Path $sb "p")
     $head = "# Design`nStatus: DRAFT`n`n## Goal`nA tool.`n`n## Epics`n"
     $real = "# Stories`n`n### Story S1: a real slice   (Epic E1)   <!-- Status: TODO -->`n"
+    $realE0 = "# Stories`n`n### Story S1: a real slice   (Epic E0)   <!-- Status: TODO -->`n"
     $e0 = "### E0: Foundation`n- Scope: skeleton`n`n"
     $e1 = "### E1: MVP`n- Scope: the thing`n`n"
     $o = & $probe ($head + $e1 + "## Contracts`n") $real
     Assert ([regex]::Matches($o, "\[epics\]").Count -eq 1) "E1 without E0: expected exactly one [epics] line:`n$o"
     Assert ($o -match "\[epics\][^\r\n]*no E0[^\r\n]*step 4") "E1 without E0 did not name E0 and /design step 4:`n$o"
-    $o = & $probe ($head + $e0 + "## Contracts`n") $real
+    $o = & $probe ($head + $e0 + "## Contracts`n") $realE0
     Assert ([regex]::Matches($o, "\[epics\]").Count -eq 1) "E0 without E1: expected exactly one [epics] line:`n$o"
     Assert ($o -match "\[epics\][^\r\n]*no E1[^\r\n]*step 4") "E0 without E1 did not name E1 and /design step 4:`n$o"
     $o = & $probe ($head + $e0 + $e1 + "## Contracts`n") $real
@@ -9901,9 +9902,14 @@ Test-Case "T73.4 S73 (placeholder only): a fresh-scaffold shape (placeholder E1,
     $o = & $probe "# Design`nStatus: DRAFT`n`n## Epics`n$guide### E1: <epic title>`n- Scope: x`n`n## Contracts`n" $ph
     Assert ($o -notmatch "\[epics\]") "placeholder epic with placeholder story was flagged:`n$o"
     # a REAL story next to the placeholder epic and the guidance comment: both E0 and E1 are missing
-    $real = "# Stories`n`n### Story S1: a real slice   (Epic E1)   <!-- Status: TODO -->`n"
+    $real = "# Stories`n`n### Story S1: a real slice   (R1)   <!-- Status: TODO -->`n"
     $o = & $probe "# Design`nStatus: DRAFT`n`n## Epics`n$guide### E1: <epic title>`n- Scope: x`n`n## Contracts`n" $real
     Assert ([regex]::Matches($o, "\[epics\]").Count -eq 2) "placeholder epic plus a real story: expected E0 and E1 findings:`n$o"
+    # the template's own tag (Epic E1) beside the placeholder epic: E0 + E1 presence plus the T73.5 unknown-epic line
+    $realE1 = "# Stories`n`n### Story S1: a real slice   (Epic E1)   <!-- Status: TODO -->`n"
+    $o = & $probe "# Design`nStatus: DRAFT`n`n## Epics`n$guide### E1: <epic title>`n- Scope: x`n`n## Contracts`n" $realE1
+    Assert ([regex]::Matches($o, "\[epics\]").Count -eq 3) "placeholder epic plus a real (Epic E1) story: expected E0, E1 and unknown-epic findings:`n$o"
+    Assert ($o -match "\[epics\] story S1 is tagged '\(Epic E1\)'") "the unknown-epic line for S1/E1 is missing:`n$o"
     # the real scaffold, DRAFT: quiet
     foreach ($kind in @("general", "experience")) {
       $d = Join-Path $sb "sc-$kind"
@@ -9930,6 +9936,135 @@ Test-Case "T73.4 S73 (edges): E0a and E10 do not satisfy E0 and E1; an E1-equiva
     Assert ($o -notmatch "foundation epic: [^\r\n]*(skeleton|CI\))") "the E0 wording names skeleton or CI as always required:`n$o"
   } finally { Remove-Sandbox $sb }
 }
+Test-Case "T73.5 S73 AC4 (order): a DONE (Epic E1) story beside a TODO (Epic E0) story WARNs that E0 is not finished; every E0 story DONE, or no E0 stories, prints none" {
+  $sb = New-Sandbox
+  try {
+    $probe = New-Epics73Probe $kit (Join-Path $sb "p")
+    $h = "# Design`nStatus: DRAFT`n`n## Epics`n"
+    $eps = "### E0: Foundation`n- x`n`n### E1: MVP`n- x`n`n### E3: Core`n- x`n`n### E10: Big`n- x`n`n"
+    $d = $h + $eps + "## Contracts`n"
+    $st = { param($id, $tag, $status) "### Story ${id}: slice $id   ($tag)   <!-- Status: $status -->`n" }
+    $hd = "# Stories`n`n"
+    # the order rule: one finding, naming E0 and the open E0 story only
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E1" "DONE closed:close-unit") + (& $st "S2" "Epic E0" "TODO"))
+    Assert ([regex]::Matches($o, "\[epics\]").Count -eq 1) "DONE E1 beside TODO E0: expected exactly one [epics] line:`n$o"
+    Assert ($o -match "\[epics\][^\r\n]*E0 is not finished[^\r\n]*built first[^\r\n]*: S2\.") "the order WARN did not say E0 is built first and name S2:`n$o"
+    Assert ($o -notmatch "stor\(y/ies\): [^\r\n]*S1") "the DONE E1 story S1 was named as the open one:`n$o"
+    # IN-PROGRESS and a missing marker are not DONE; two open E0 stories are both named
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E1" "DONE") + (& $st "S2" "Epic E0" "IN-PROGRESS") + "### Story S3: no marker   (Epic E0)`n")
+    Assert ($o -match "\[epics\][^\r\n]*: S2, S3\.") "IN-PROGRESS and no-marker E0 stories were not both named:`n$o"
+    # every E0 story DONE: quiet; no E0 stories at all: quiet
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E1" "DONE") + (& $st "S2" "Epic E0" "DONE closed:close-unit"))
+    Assert ($o -notmatch "\[epics\]") "every E0 story DONE but flagged:`n$o"
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E1" "DONE"))
+    Assert ($o -notmatch "\[epics\]") "no E0 stories but flagged:`n$o"
+    # a TODO E1 story beside a TODO E0 story is fine (nothing later is DONE)
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E1" "TODO") + (& $st "S2" "Epic E0" "TODO"))
+    Assert ($o -notmatch "\[epics\]") "a TODO E1 beside a TODO E0 was flagged:`n$o"
+    # E1 or later is a NUMBER compare: E3 (the E1-equivalent) and E10 count as later; E0a is not E0
+    $o = & $probe ($h + $eps + "- E1-equivalent: E3`n`n## Contracts`n") ($hd + (& $st "S1" "Epic E3" "DONE") + (& $st "S2" "Epic E0" "TODO"))
+    Assert ($o -match "\[epics\][^\r\n]*E0 is not finished[^\r\n]*: S2\.") "a DONE E3 beside a TODO E0 was not flagged:`n$o"
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E10" "DONE") + (& $st "S2" "Epic E0" "TODO"))
+    Assert ($o -match "\[epics\][^\r\n]*E0 is not finished[^\r\n]*: S2\.") "a DONE E10 beside a TODO E0 was not flagged:`n$o"
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E10" "DONE") + (& $st "S2" "Epic E0" "DONE"))
+    Assert ($o -notmatch "\[epics\]") "a DONE E10 with every E0 DONE was flagged:`n$o"
+    $o = & $probe ($h + $eps + "### E0a: Odd`n- x`n`n## Contracts`n") ($hd + (& $st "S1" "Epic E1" "DONE") + (& $st "S2" "Epic E0" "DONE") + (& $st "S3" "Epic E0a" "TODO"))
+    Assert ($o -notmatch "\[epics\]") "an open E0a story was taken for an open E0 story:`n$o"
+    # no tag: ignored by both rules (the kit's own stories are tagged by requirement id)
+    $o = & $probe $d ($hd + (& $st "S1" "R63" "DONE") + (& $st "S2" "Epic E0" "TODO") + "### Story S3: bare`n")
+    Assert ($o -notmatch "\[epics\]") "an untagged DONE story or a bare story was flagged:`n$o"
+    # a placeholder story is skipped
+    $o = & $probe $d ($hd + (& $st "S1" "Epic E1" "TODO") + "### Story S2: <placeholder>   (Epic E0)   <!-- Status: TODO | DONE -->`n")
+    Assert ($o -notmatch "\[epics\]") "a placeholder story was counted:`n$o"
+    # CRLF
+    $o = & $probe ($d -replace "`n", "`r`n") (($hd + (& $st "S1" "Epic E1" "DONE") + (& $st "S2" "Epic E0" "TODO")) -replace "`n", "`r`n")
+    Assert ($o -match "\[epics\][^\r\n]*E0 is not finished[^\r\n]*: S2\.") "CRLF: the order WARN was not printed:`n$o"
+    $o = & $probe ($d -replace "`n", "`r`n") (($hd + (& $st "S1" "Epic E1" "DONE") + (& $st "S2" "Epic E0" "DONE")) -replace "`n", "`r`n")
+    Assert ($o -notmatch "\[epics\]") "CRLF: every E0 DONE but flagged:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.5 S73 AC4 (unknown epic): a story tagged (Epic E7) with no E7 in ## Epics WARNs naming S-id and E7" {
+  $sb = New-Sandbox
+  try {
+    $probe = New-Epics73Probe $kit (Join-Path $sb "p")
+    $h = "# Design`nStatus: DRAFT`n`n## Epics`n"
+    $e01 = "### E0: Foundation`n- x`n`n### E1: MVP`n- x`n`n"
+    $hd = "# Stories`n`n"
+    $o = & $probe ($h + $e01 + "## Contracts`n") ($hd + "### Story S4: lost   (Epic E7)   <!-- Status: TODO -->`n### Story S5: fine   (Epic E1)   <!-- Status: TODO -->`n")
+    Assert ([regex]::Matches($o, "\[epics\]").Count -eq 1) "expected exactly one [epics] line:`n$o"
+    Assert ($o -match "\[epics\] story S4 is tagged '\(Epic E7\)'") "the finding did not name S4 and E7:`n$o"
+    # a placeholder epic block and a block inside an HTML comment do not make a tag valid
+    $o = & $probe ($h + $e01 + "### E5: <epic title>`n- x`n`n<!-- guide`n### E6: Commented`n-->`n## Contracts`n") ($hd + "### Story S1: a   (Epic E5)   <!-- Status: TODO -->`n### Story S2: b   (Epic E6)   <!-- Status: TODO -->`n")
+    Assert ($o -match "story S1 is tagged '\(Epic E5\)'") "a story tagged to a PLACEHOLDER epic was not flagged:`n$o"
+    Assert ($o -match "story S2 is tagged '\(Epic E6\)'") "a story tagged to an epic in an HTML comment was not flagged:`n$o"
+    # E1 is not satisfied by E10 (no prefix match); an E1-equivalent line changes nothing: E3 still needs its own block
+    $o = & $probe ($h + "### E0: Foundation`n- x`n`n### E10: Big`n- x`n`n- E1-equivalent: E3`n`n## Contracts`n") ($hd + "### Story S1: a   (Epic E1)   <!-- Status: TODO -->`n### Story S2: b   (Epic E3)   <!-- Status: TODO -->`n")
+    Assert ($o -match "story S1 is tagged '\(Epic E1\)'") "E1 was satisfied by the E10 block:`n$o"
+    Assert ($o -match "story S2 is tagged '\(Epic E3\)'") "an E1-equivalent line made an E3 tag valid without an E3 block:`n$o"
+    # no tag, a placeholder story: nothing; known epics: nothing
+    $o = & $probe ($h + $e01 + "## Contracts`n") ($hd + "### Story S1: untagged   (R63)   <!-- Status: TODO -->`n### Story S2: <x>   (Epic E9)   <!-- Status: TODO -->`n### Story S3: ok   (Epic E0)   <!-- Status: TODO -->`n")
+    Assert ($o -notmatch "\[epics\]") "an untagged story, a placeholder story or a known epic was flagged:`n$o"
+    # no ## Epics section: nothing (T73.4 pins the same for the presence rules)
+    $o = & $probe "# Design`nStatus: DRAFT`n`n## Contracts`n" ($hd + "### Story S1: a   (Epic E7)   <!-- Status: TODO -->`n")
+    Assert ($o -notmatch "\[epics\]") "a design with no ## Epics was flagged for an unknown epic:`n$o"
+    # CRLF
+    $o = & $probe (($h + $e01 + "## Contracts`n") -replace "`n", "`r`n") (($hd + "### Story S4: lost   (Epic E7)   <!-- Status: TODO -->`n") -replace "`n", "`r`n")
+    Assert ($o -match "\[epics\] story S4 is tagged '\(Epic E7\)'") "CRLF: the unknown-epic WARN was not printed:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.5 S73 [e2e]: a scaffolded project laid out E0 / E1 with Versioning is quiet under dad doc-stats -Findings; each broken rule prints its own line" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p | Out-Null
+    $df = Join-Path $p "docs\DESIGN.md"
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $orig = [System.IO.File]::ReadAllText($df)
+    # quote the scaffolded Goal's own words (stripped of the template's angle brackets) in each Serves line
+    $gm = [regex]::Match($orig, '(?m)^##\s*Goal[^\r\n]*\r?\n([^\r\n]+)')
+    Assert $gm.Success "the scaffolded design has no ## Goal line to quote"
+    $clause = $gm.Groups[1].Value.Trim().TrimStart('<').TrimEnd('>').Trim()
+    Assert ($clause.Length -ge 12) "the Goal line is too short to quote: '$clause'"
+    $epics = "### E0: Foundation`n- Scope: repository, build, tests`n- Serves: `"$clause`"`n`n### E1: MVP`n- Scope: the one job end to end`n- Serves: `"$clause`"`n`n"
+    $t = [regex]::Replace($orig, '(?m)^(\s*Status:\s*)DRAFT', '${1}LOCKED', 1)
+    $t = [regex]::Replace($t, '(?ms)^### E1: <epic title>.*?(?=^## )', ($epics -replace '\$', '$$$$'), 1)
+    foreach ($kv in @(@("Scheme", "semver"), @("Version file", "VERSION"), @("A bump means", "a release"), @("Bumped when", "a story closes"))) {
+      $t = [regex]::Replace($t, "(?m)^(-\s*$($kv[0]):).*$", ('${1} ' + $kv[1]), 1)
+    }
+    [System.IO.File]::WriteAllText($df, $t, $utf8)
+    $sf = Join-Path $p "docs\STORIES.md"
+    $stories = { param($e0) "# Stories`n`n### Story S1: foundation   (Epic E0)   <!-- Status: $e0 -->`n### Story S2: feature   (Epic E1)   <!-- Status: DONE closed:close-unit -->`n" }
+    [System.IO.File]::WriteAllText($sf, (& $stories "DONE closed:close-unit"), $utf8)
+    # the dispatcher of THIS repo ($kit\dad.cmd sets KIT to its own folder), not the installed copy
+    $dadCmd = Join-Path $kit "dad.cmd"
+    $run = { (& cmd /c "`"$dadCmd`" doc-stats -ProjectDir `"$p`" -Findings 2>&1" | Out-String) }
+    $o = & $run
+    Assert ($o -notmatch "\[epics\]") "a rule-following project was flagged [epics]:`n$o"
+    Assert ($o -notmatch "Versioning") "a filled Versioning section was flagged:`n$o"
+    Assert ($o -notmatch "\[design\] epic") "an epic Serves line quoting the Goal was flagged:`n$o"
+    # E0 story open: the order WARN
+    [System.IO.File]::WriteAllText($sf, (& $stories "TODO"), $utf8)
+    $o = & $run
+    Assert ($o -match "\[epics\][^\r\n]*E0 is not finished[^\r\n]*: S1\.") "an open E0 story beside a DONE E1 story was not flagged:`n$o"
+    Assert ([regex]::Matches($o, "\[epics\]").Count -eq 1) "expected one [epics] line for the order rule:`n$o"
+    # E0 block removed: the no-E0 WARN (and the E0 story's tag is now unknown)
+    [System.IO.File]::WriteAllText($sf, (& $stories "DONE"), $utf8)
+    $noE0 = [regex]::Replace($t, '(?ms)^### E0: Foundation.*?(?=^### E1:)', '', 1)
+    [System.IO.File]::WriteAllText($df, $noE0, $utf8)
+    $o = & $run
+    Assert ($o -match "\[epics\][^\r\n]*no E0") "the E0 block removed: no 'no E0' WARN:`n$o"
+    Assert ($o -match "\[epics\] story S1 is tagged '\(Epic E0\)'") "the E0 block removed: the E0 story's tag was not flagged:`n$o"
+    # a Versioning line emptied: its WARN
+    $noVer = [regex]::Replace($t, '(?m)^(-\s*Bumped when:).*$', '${1}', 1)
+    [System.IO.File]::WriteAllText($df, $noVer, $utf8)
+    $o = & $run
+    Assert ($o -match "\[design\][^\r\n]*'- Bumped when:' is EMPTY") "an emptied Versioning line was not flagged:`n$o"
+    Assert ($o -notmatch "\[epics\]") "the Versioning change also produced an [epics] line:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
