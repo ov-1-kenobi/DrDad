@@ -1380,7 +1380,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T73.2 (the four labels; both edit `test-kit.ps1`).
 - **Context:** S73: "a design with no `## Versioning` section or with an unfilled line (a value still in angle brackets), when its Status is LOCKED or it is being locked". Findings go to `$f.Add(...)` like the neighbouring checks. Tag split `[design]` here, `[epics]` in T73.4/T73.5 (S73 says "a `[epics]` or `[design]` line each"; the split is the default taken - Open questions "S73 finding tags"). PowerShell 5.1; ASCII only.
 
-### [ ] T73.4 - `doc-stats -Findings` WARNs when `## Epics` lacks `E0` or `E1` on a project with stories, accepts `- E1-equivalent: E<n>`, and stays quiet without `## Epics`   (Story S73)
+### [x] T73.4 - `doc-stats -Findings` WARNs when `## Epics` lacks `E0` or `E1` on a project with stories, accepts `- E1-equivalent: E<n>`, and stays quiet without `## Epics`   (Story S73)
 - **Goal:** a project with stories is told when its foundation or MVP epic is missing (S73 Behavior "doc-stats WARNs" first item and "Existing projects, forward only"; AC3, AC5).
 - **Touches:** `doc-stats.ps1` (beside the Serves block near lines 501-539), `test-kit.ps1` (new cases after the last `T73.3` case).
 - **Do:**

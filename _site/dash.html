@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">68/72</span> done <span class="bar done"><span style="width:94%"></span></span> 68/72</li>
-<li>Tasks: <span id="tasks">275/303</span> done <span class="bar done"><span style="width:90%"></span></span> 275/303</li>
+<li>Tasks: <span id="tasks">276/303</span> done <span class="bar done"><span style="width:91%"></span></span> 276/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T73.4 (Story S73)</p></section>
+<p id="next-unit">T73.5 (Story S73)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="bar in-progress"><span style="width:33%"></span></span> 3/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="bar in-progress"><span style="width:44%"></span></span> 4/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:0%"></span></span> 0/6</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:0%"></span></span> 0/7</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
@@ -123,7 +123,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T73.5 needs T73.4</li>
 <li><span class="badge blocked">BLOCKED</span> T73.6 needs T73.5</li>
 <li><span class="badge blocked">BLOCKED</span> T73.7 needs T73.6</li>
 <li><span class="badge blocked">BLOCKED</span> T73.8 needs T73.7</li>
@@ -151,7 +150,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T73.3</strong> `doc-stats -Findings` WARNs on a LOCKED design with no `## Versioning` section or an unfilled Versioning line, naming the line <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T73.4</strong> `doc-stats -Findings` WARNs when `## Epics` lacks `E0` or `E1` on a project with stories, accepts `- E1-equivalent: E&lt;n&gt;`, and stays quiet without `## Epics` <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T73.3</strong> `doc-stats -Findings` WARNs on a LOCKED design with no `## Versioning` section or an unfilled Versioning line, naming the line <span class="muted">20ca80e 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.2</strong> the DESIGN and TEDD templates carry a `## Versioning` section with its four lines, and `## Epics` says E0 is Foundation and E1 is the MVP <span class="muted">774e41c 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.1</strong> `/scaffold` writes a `VERSION` stub holding `0.1.0` and a `CHANGELOG.md` with `## Unreleased`, and creates no epic <span class="muted">822e162 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.44</strong> doc-stats: an owner-written acknowledgment line in `grades/feel-exempt.txt` silences the finding for ONE removed feel tag <span class="muted">e27a793 2026-12-07</span></li>
@@ -160,7 +160,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T46.42</strong> test-kit harness: the shell-neutral case's `cmd /c` calls read input from the null device so the full suite cannot hang on an open stdin; `S67 AC8` finds the 0.64.2 entry wherever it stands <span class="muted">aa4e835 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.41</strong> close-unit evidence: a late task or a re-close of a DONE story appends a dated block to `grades/&lt;story&gt;_EVIDENCE.md` with the new task commits and that close's test result <span class="muted">6dd146d 2026-12-05</span></li>
 <li><span class="badge done">DONE</span> <strong>S67</strong> 0.64.x - the docs and the owner's verification for the feel routing, the remaining feel-gate work and the dashboard   (R53, R55, R56, R59) <span class="muted">89d1b6a 2026-12-05</span></li>
-<li><span class="badge done">DONE</span> <strong>T67.4</strong> the release of a 0.64.x patch: the full suite once, the end report with its before -&gt; after numbers, the dated `## 0.64.&lt;n&gt;` entry; merge, tag and push only on the owner's go <span class="muted">101b85e 2026-12-05</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

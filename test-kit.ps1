@@ -9818,6 +9818,118 @@ Test-Case "T73.3 S73 (doc-stats edges): CRLF design files read the same; a scaff
   } finally { Remove-Sandbox $sb }
 }
 
+function New-Epics73Probe([string]$kit, [string]$p) {
+  # shared by the four T73.4 cases: writes DESIGN.md + STORIES.md into $p\docs and returns the findings text
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  return {
+    param([string]$design, [string]$stories)
+    New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    Remove-Item "$p\docs\*.md" -Force -ErrorAction SilentlyContinue
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", $design, $utf8)
+    [System.IO.File]::WriteAllText("$p\docs\STORIES.md", $stories, $utf8)
+    return (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>&1 | Out-String)
+  }.GetNewClosure()
+}
+
+Test-Case "T73.4 S73 AC3 (doc-stats): Epics with E1 but no E0 WARNs naming E0; with E0 but no E1 WARNs naming E1; with both, none" {
+  $sb = New-Sandbox
+  try {
+    $probe = New-Epics73Probe $kit (Join-Path $sb "p")
+    $head = "# Design`nStatus: DRAFT`n`n## Goal`nA tool.`n`n## Epics`n"
+    $real = "# Stories`n`n### Story S1: a real slice   (Epic E1)   <!-- Status: TODO -->`n"
+    $e0 = "### E0: Foundation`n- Scope: skeleton`n`n"
+    $e1 = "### E1: MVP`n- Scope: the thing`n`n"
+    $o = & $probe ($head + $e1 + "## Contracts`n") $real
+    Assert ([regex]::Matches($o, "\[epics\]").Count -eq 1) "E1 without E0: expected exactly one [epics] line:`n$o"
+    Assert ($o -match "\[epics\][^\r\n]*no E0[^\r\n]*step 4") "E1 without E0 did not name E0 and /design step 4:`n$o"
+    $o = & $probe ($head + $e0 + "## Contracts`n") $real
+    Assert ([regex]::Matches($o, "\[epics\]").Count -eq 1) "E0 without E1: expected exactly one [epics] line:`n$o"
+    Assert ($o -match "\[epics\][^\r\n]*no E1[^\r\n]*step 4") "E0 without E1 did not name E1 and /design step 4:`n$o"
+    $o = & $probe ($head + $e0 + $e1 + "## Contracts`n") $real
+    Assert ($o -notmatch "\[epics\]") "E0 and E1 both present but flagged:`n$o"
+    # CRLF design and stories read the same
+    $crlf = { param($t) $t -replace "`n", "`r`n" }
+    $o = & $probe (& $crlf ($head + $e1 + "## Contracts`n")) (& $crlf $real)
+    Assert ($o -match "\[epics\][^\r\n]*no E0") "CRLF: E1 without E0 not flagged:`n$o"
+    Assert ($o -notmatch "\[epics\][^\r\n]*no E1") "CRLF: E1 present but flagged:`n$o"
+    $o = & $probe (& $crlf ($head + $e0 + $e1 + "## Contracts`n")) (& $crlf $real)
+    Assert ($o -notmatch "\[epics\]") "CRLF: both present but flagged:`n$o"
+    # no stories file content with a real story: quiet (the check needs a real story)
+    $o = & $probe ($head + $e1 + "## Contracts`n") "# Stories`n"
+    Assert ($o -notmatch "\[epics\]") "no stories at all but flagged:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.4 S73 AC3 (E1-equivalent): E0 and E3 with '- E1-equivalent: E3' and no E1 prints no E1 finding" {
+  $sb = New-Sandbox
+  try {
+    $probe = New-Epics73Probe $kit (Join-Path $sb "p")
+    $real = "# Stories`n`n### Story S1: a real slice   (Epic E3)   <!-- Status: TODO -->`n"
+    $e0 = "### E0: Foundation`n- Scope: skeleton`n`n"
+    $e3 = "### E3: Core`n- Scope: the thing`n"
+    $o = & $probe ("# Design`nStatus: DRAFT`n`n## Epics`n$e0$e3- E1-equivalent: E3`n`n## Contracts`n") $real
+    Assert ($o -notmatch "\[epics\]") "E1-equivalent line did not satisfy E1:`n$o"
+    $o = & $probe ("# Design`nStatus: DRAFT`n`n## Epics`n$e0$e3`n## Contracts`n") $real
+    Assert ($o -match "\[epics\][^\r\n]*no E1") "without the E1-equivalent line E1 was not flagged:`n$o"
+    # a line inside an HTML comment is not a note and not an epic (the template guidance mentions both)
+    $o = & $probe ("# Design`nStatus: DRAFT`n`n## Epics`n$e0$e3<!-- example:`n- E1-equivalent: E3`n### E1: Commented`n-->`n`n## Contracts`n") $real
+    Assert ($o -match "\[epics\][^\r\n]*no E1") "an E1-equivalent or E1 inside an HTML comment silenced the WARN:`n$o"
+    # CRLF
+    $o = & $probe (("# Design`nStatus: DRAFT`n`n## Epics`n$e0$e3- E1-equivalent: E3`n`n## Contracts`n") -replace "`n", "`r`n") ($real -replace "`n", "`r`n")
+    Assert ($o -notmatch "\[epics\]") "CRLF: E1-equivalent line did not satisfy E1:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.4 S73 AC5 (no Epics section): a design with no ## Epics and stories tagged (Epic E1) prints no [epics] line" {
+  $sb = New-Sandbox
+  try {
+    $probe = New-Epics73Probe $kit (Join-Path $sb "p")
+    $real = "# Stories`n`n### Story S1: a real slice   (Epic E1)   <!-- Status: TODO -->`n### Story S2: another   (Epic E2)   <!-- Status: TODO -->`n"
+    $o = & $probe "# Design`nStatus: DRAFT`n`n## Goal`nA tool.`n`n## Contracts`n" $real
+    Assert ($o -notmatch "\[epics\]") "a design with no ## Epics was flagged:`n$o"
+    $o = & $probe (("# Design`nStatus: DRAFT`n`n## Goal`nA tool.`n`n## Contracts`n") -replace "`n", "`r`n") $real
+    Assert ($o -notmatch "\[epics\]") "a CRLF design with no ## Epics was flagged:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.4 S73 (placeholder only): a fresh-scaffold shape (placeholder E1, placeholder story) prints no [epics] line" {
+  $sb = New-Sandbox
+  try {
+    $probe = New-Epics73Probe $kit (Join-Path $sb "p")
+    $ph = "# Stories`n`n### Story S1: <smallest end-to-end slice>   (Epic E1)   <!-- Status: TODO | DONE -->`n"
+    $guide = "<!-- E0 is Foundation. E1 is the MVP.`n- E1-equivalent: E3 -->`n"
+    $o = & $probe "# Design`nStatus: DRAFT`n`n## Epics`n$guide### E1: <epic title>`n- Scope: x`n`n## Contracts`n" $ph
+    Assert ($o -notmatch "\[epics\]") "placeholder epic with placeholder story was flagged:`n$o"
+    # a REAL story next to the placeholder epic and the guidance comment: both E0 and E1 are missing
+    $real = "# Stories`n`n### Story S1: a real slice   (Epic E1)   <!-- Status: TODO -->`n"
+    $o = & $probe "# Design`nStatus: DRAFT`n`n## Epics`n$guide### E1: <epic title>`n- Scope: x`n`n## Contracts`n" $real
+    Assert ([regex]::Matches($o, "\[epics\]").Count -eq 2) "placeholder epic plus a real story: expected E0 and E1 findings:`n$o"
+    # the real scaffold, DRAFT: quiet
+    foreach ($kind in @("general", "experience")) {
+      $d = Join-Path $sb "sc-$kind"
+      & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") $kind $d | Out-Null
+      $o = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $d -Findings 2>&1 | Out-String
+      Assert ($o -notmatch "\[epics\]") "$kind`: a fresh scaffold was flagged:`n$o"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.4 S73 (edges): E0a and E10 do not satisfy E0 and E1; an E1-equivalent outside Epics does not count; a comment holding E0 does not eat the real E1 after it" {
+  $sb = New-Sandbox
+  try {
+    $probe = New-Epics73Probe $kit (Join-Path $sb "p")
+    $real = "# Stories`n`n### Story S1: a real slice   (Epic E1)   <!-- Status: TODO -->`n"
+    $h = "# Design`nStatus: DRAFT`n`n## Epics`n"
+    $o = & $probe ($h + "### E0a: Found`n- x`n`n### E10: Big`n- x`n`n## Contracts`n") $real
+    Assert ($o -match "\[epics\][^\r\n]*no E0" -and $o -match "\[epics\][^\r\n]*no E1") "E0a / E10 wrongly satisfied E0 / E1:`n$o"
+    $o = & $probe ($h + "### E0: Foundation`n- x`n`n## Other`n- E1-equivalent: E3`n`n## Contracts`n") $real
+    Assert ($o -match "\[epics\][^\r\n]*no E1") "an E1-equivalent line outside the Epics section silenced E1:`n$o"
+    $o = & $probe ($h + "<!-- guide`n### E0: Commented`n-->`n### E1: MVP`n- x`n`n## Contracts`n") $real
+    Assert ($o -match "\[epics\][^\r\n]*no E0") "an E0 inside a comment satisfied E0:`n$o"
+    Assert ($o -notmatch "\[epics\][^\r\n]*no E1") "the real E1 after a multi-line comment was eaten:`n$o"
+    Assert ($o -notmatch "foundation epic: [^\r\n]*(skeleton|CI\))") "the E0 wording names skeleton or CI as always required:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

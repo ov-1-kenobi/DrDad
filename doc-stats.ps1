@@ -558,6 +558,30 @@ if ($Findings) {
         }
       }
     }
+    # --- [epics] E0 (foundation) and E1 (MVP) exist (T73.4, S73 AC3/AC5) ---
+    # Only for a design that HAS '## Epics' and a project that has at least one REAL story (a title not
+    # starting with '<', the scaffold's placeholder). HTML comments are blanked first: the template's guidance
+    # mentions E0 and E1 in prose and a '- E1-equivalent:' example, and a comment is not an epic or a note.
+    # Independent of $adopted (the Serves flag). The E1-equivalent's target epic is not checked.
+    if ($epicSec.Success -and (Test-Path $storiesFile)) {
+      $realStory = $false
+      foreach ($sl in Get-Content $storiesFile -Encoding UTF8) {
+        if ($sl -match '^#{1,6}\s' -and $sl -match '\bS\d+[A-Za-z0-9._-]*\s*:?\s*(.*)$' -and -not $Matches[1].Trim().StartsWith('<')) { $realStory = $true; break }
+      }
+      if ($realStory) {
+        $epicText = [regex]::Replace($epicSec.Value, '(?s)<!--.*?-->', ' ')
+        $haveE = @{}
+        foreach ($b in [regex]::Matches($epicText, '(?ms)^###\s*(E\d+[A-Za-z0-9-]*)\s*:\s*([^\r\n]*)\r?\n(.*?)(?=^###\s|\z)')) {
+          if (-not $b.Groups[2].Value.Trim().StartsWith('<')) { $haveE[$b.Groups[1].Value] = $true }
+        }
+        if (-not $haveE.ContainsKey('E0')) {
+          $f.Add("[epics] $designName '## Epics' has no E0 (the foundation epic: the boilerplate and system work a feature needs first - repository, build and test commands and the test harness, secrets by name, configuration, logging and error baseline, version file and changelog; CI where the project has it) although the project has stories - add '### E0: <title>' via /design step 4.")
+        }
+        if (-not ($haveE.ContainsKey('E1') -or $epicText -match '(?m)^\s*-\s*E1-equivalent:\s*E\d+')) {
+          $f.Add("[epics] $designName '## Epics' has no E1 (the MVP epic) and no '- E1-equivalent: E<n>' line although the project has stories - add '### E1: <title>' (or name the existing MVP epic in an E1-equivalent line) via /design step 4.")
+        }
+      }
+    }
   }
   # --- [design]/[taskmap] documents that only grow (0.61.0, issue 11 option A) ------------------------
   # TASKS.md is compacted by a script (archive-tasks, at each story close). The design doc is the contract,
