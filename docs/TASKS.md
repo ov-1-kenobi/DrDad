@@ -1394,7 +1394,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T74.1 (the header shape; both edit `test-kit.ps1`).
 - **Context:** S74: "`Release review: DONE` with no cited source in `## Release decisions` WARNs; `REQUIRED` and not done WARNs. Neither blocks ... A design with no `Release review:` line (an older project, and this kit's own) prints nothing." The security block above it is the pattern; copy its structure, not its wording ("/build will refuse to start" must not appear). Findings go to `$f.Add(...)`. PowerShell 5.1; ASCII only.
 
-### [ ] T74.3 - the no-gate pin: `global/commands/build.md` names no `Release review:` refusal, and a LOCKED design with security settled and `Release review: REQUIRED` gets a release WARN that says it does not block   (Story S74)
+### [x] T74.3 - the no-gate pin: `global/commands/build.md` names no `Release review:` refusal, and a LOCKED design with security settled and `Release review: REQUIRED` gets a release WARN that says it does not block   (Story S74)
 - **Goal:** a later edit cannot quietly turn the release header into a `/build` gate (S74 AC6).
 - **Touches:** `test-kit.ps1` only (new case after the last `T74.2` case). `global/commands/build.md` is NOT edited.
 - **Do:**

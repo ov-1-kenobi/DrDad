@@ -10307,6 +10307,38 @@ Test-Case "T74.2 S74 AC5 (doc-stats quiet): NOT-REQUIRED (<why>), DONE with a de
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T74.3 S74 AC6 (no gate): build.md holds no 'Release review' and its STOP lines name only the Security review; a sandbox LOCKED design with Security review DONE (cited) and Release review REQUIRED gets from doc-stats -Findings exactly one Release review line, which says it does not block /build and holds no 'refuse', and no Security review line" {
+  $bp = Join-Path $kit "global\commands\build.md"
+  Assert (Test-Path $bp) "no build.md at $bp"
+  $b = [System.IO.File]::ReadAllText($bp)
+  Assert ($b -notmatch '(?i)Release review') "build.md mentions 'Release review' - the header must not become a /build gate"
+  $g = [regex]::Match($b, '(?s)\*\*Gate 2b.*?(?=\*\*Gate 3)')
+  Assert $g.Success "no Gate 2b block (from '**Gate 2b' to '**Gate 3') in build.md"
+  Assert ($g.Value -match 'Security review') "Gate 2b no longer names the Security review"
+  $hdrs = @([regex]::Matches($g.Value, '(?i)\b([A-Za-z]+) review:') | ForEach-Object { $_.Groups[1].Value.ToLower() })
+  Assert ($hdrs.Count -ge 1) "Gate 2b holds no '<Word> review:' header mention at all - the check would be vacuous"
+  $other = @($hdrs | Where-Object { $_ -ne 'security' })
+  Assert ($other.Count -eq 0) "Gate 2b names a review header other than Security: $($other -join ', ')"
+  # part 2: the sandbox design
+  $sb = New-Sandbox
+  try {
+    $d = "# Design`nStatus: LOCKED`nSecurity review: DONE 2026-12-07`nRelease review: REQUIRED`n`n## Goal`nA local tool.`n`n## Contracts`n### C1: Format`nOne line per record.`n`n## Security decisions`n- [S001] 2026-12-07 nothing sensitive`n"
+    $p = Join-Path $sb "p"
+    New-Item -ItemType Directory -Force (Join-Path $p "docs") | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $p "docs\DESIGN.md"), $d, (New-Object System.Text.UTF8Encoding($false)))
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>&1 | Out-String)
+    $lines = @($out -split "`r?`n" | ForEach-Object { $_.Trim() })
+    $rel = @($lines | Where-Object { $_ -match 'Release review' })
+    Assert ($rel.Count -eq 1) "expected exactly 1 Release review line, got $($rel.Count): $($rel -join ' | ')`n$out"
+    Assert ($rel[0] -match 'does NOT block /build') "Release review line does not say it does not block /build: $($rel[0])"
+    Assert ($rel[0] -notmatch '(?i)refuse') "Release review line says refuse: $($rel[0])"
+    $sec = @($lines | Where-Object { $_ -match 'Security review' })
+    Assert ($sec.Count -eq 0) "unexpected Security review line(s): $($sec -join ' | ')"
+    $con = @($lines | Where-Object { $_ -match 'Contracts' })
+    Assert ($con.Count -eq 0) "unexpected Contracts line(s): $($con -join ' | ')"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
