@@ -1444,7 +1444,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T73.6 (the job it spawns; both edit `test-kit.ps1`).
 - **Context:** R63 (g): order is stack (2), security (2b), visual (2c), R64's release review 2d (S74 - not this task; do not add 2d), requirements (3), step 4 architect epics with 4a on every epic, `## Versioning` at the end of step 4, contracts (5). CLAUDE.md: anything named `*-agent` is launched with the Task tool, never the Skill tool. ASCII only.
 
-### [ ] T73.8 - `/stories` refuses to expand a feature epic while `## Epics` lacks `E0` or `E1`, writes nothing, and names which one and `/design`   (Story S73)
+### [x] T73.8 - `/stories` refuses to expand a feature epic while `## Epics` lacks `E0` or `E1`, writes nothing, and names which one and `/design`   (Story S73)
 - **Goal:** no feature story is written on a project without its foundation and MVP epics (S73 Behavior "/stories refuses"; AC6 stories part).
 - **Touches:** `global/commands/stories.md`, `test-kit.ps1` (new cases after the last `T73.7` case).
 - **Do:**

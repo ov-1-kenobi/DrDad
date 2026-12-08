@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">68/72</span> done <span class="bar done"><span style="width:94%"></span></span> 68/72</li>
-<li>Tasks: <span id="tasks">279/303</span> done <span class="bar done"><span style="width:92%"></span></span> 279/303</li>
+<li>Tasks: <span id="tasks">280/303</span> done <span class="bar done"><span style="width:92%"></span></span> 280/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T73.8 (Story S73)</p></section>
+<p id="next-unit">T73.9 (Story S73)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="bar in-progress"><span style="width:77%"></span></span> 7/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="bar in-progress"><span style="width:88%"></span></span> 8/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:0%"></span></span> 0/6</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:0%"></span></span> 0/7</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
@@ -123,7 +123,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T73.9 needs T73.8</li>
 <li><span class="badge blocked">BLOCKED</span> T74.2 needs T74.1</li>
 <li><span class="badge blocked">BLOCKED</span> T74.3 needs T74.2</li>
 <li><span class="badge blocked">BLOCKED</span> T74.4 needs T74.3</li>
@@ -147,7 +146,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T73.7</strong> `/design` step 4 spawns `architect-agent` through the Task tool for the epic layout and E0, and a step 4c has it draft `## Versioning` for the owner to choose <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T73.8</strong> `/stories` refuses to expand a feature epic while `## Epics` lacks `E0` or `E1`, writes nothing, and names which one and `/design` <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T73.7</strong> `/design` step 4 spawns `architect-agent` through the Task tool for the epic layout and E0, and a step 4c has it draft `## Versioning` for the owner to choose <span class="muted">333bbf0 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.6</strong> `architect-agent.md` gains a second job: the epic layout with E0 from a checklist (an omitted item named with its reason), E1 as the MVP, the forward-only rule, and the `## Versioning` draft <span class="muted">6c75784 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.5</strong> [e2e] `dad doc-stats -Findings` on a scaffolded project WARNs on a DONE E1-or-later story while an E0 story is open and on a story tagged to an epic not in `## Epics`, and is quiet on a project that follows the rule <span class="muted">7084562 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.4</strong> `doc-stats -Findings` WARNs when `## Epics` lacks `E0` or `E1` on a project with stories, accepts `- E1-equivalent: E&lt;n&gt;`, and stays quiet without `## Epics` <span class="muted">2dfde7f 2026-12-07</span></li>
@@ -156,7 +156,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T73.1</strong> `/scaffold` writes a `VERSION` stub holding `0.1.0` and a `CHANGELOG.md` with `## Unreleased`, and creates no epic <span class="muted">822e162 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T46.44</strong> doc-stats: an owner-written acknowledgment line in `grades/feel-exempt.txt` silences the finding for ONE removed feel tag <span class="muted">e27a793 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>S46</strong> Catch-all - outliers of the 0.60.0 / 0.61.0 work, and what is still to do   (R41, R42, R43, R44, R45, R46, R47, R48) <span class="muted">e5be1c3 2026-12-05</span></li>
-<li><span class="badge done">DONE</span> <strong>T46.43</strong> kit-ci green on the windows runner: motion-check cases score motion with animations off, the path cases hold under 8.3 short forms, `S63 AC12` compares like with like <span class="muted">fa4a711 2026-12-05</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

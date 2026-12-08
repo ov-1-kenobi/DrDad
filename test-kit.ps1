@@ -10157,6 +10157,38 @@ Test-Case "T73.7 S73 AC6 (design step 4): step 4 names architect-agent and the T
   Assert ($all -notmatch 'deploy-agent') "step 4 names deploy-agent (S74 is not part of S73)"
 }
 
+Test-Case "T73.8 S73 AC6 (stories refusal): stories.md states it expands a feature epic only when ## Epics has E0 and E1, otherwise writes nothing, names the missing one and /design" {
+  $lines = @(Get-Content (Join-Path $kit "global\commands\stories.md"))
+  $iH = -1; $iEnd = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($iH -lt 0 -and $lines[$i] -match '^## REFUSE FIRST') { $iH = $i }
+    elseif ($iH -ge 0 -and $lines[$i] -match '^(## |Pick the mode)') { $iEnd = $i; break }
+  }
+  Assert (($iH -ge 0) -and ($iEnd -gt $iH)) "stories.md has no '## REFUSE FIRST' section ending before the mode list"
+  $r = [regex]::Replace(($lines[$iH..($iEnd - 1)] -join "`n"), '\s+', ' ')
+  $need = [ordered]@{
+    'feature epic'                 = 'feature epic'
+    'any epic other than E0'       = 'other than `E0`'
+    '## Epics'                     = '`## Epics`'
+    'E0 block'                     = '### E0:'
+    'E1 block'                     = '### E1:'
+    'writes nothing'               = 'WRITE NOTHING'
+    'STORIES.md untouched'         = 'STORIES\.md is left untouched'
+    'names which is missing'       = 'which one is missing'
+    '/design'                      = '`/design`'
+    'E1-equivalent satisfies E1'   = '`- E1-equivalent: E<n>` line in `## Epics` satisfies E1'
+    'no ## Epics is not refused'   = 'no `## Epics` section at all.*is NOT refused'
+    'ADDED id only for feature'    = 'ADDED id is checked only when its epic is a feature epic'
+  }
+  $miss = New-Object System.Collections.ArrayList
+  foreach ($k in $need.Keys) { if (-not [regex]::IsMatch($r, $need[$k])) { [void]$miss.Add($k) } }
+  Assert ($miss.Count -eq 0) ("stories.md refusal paragraph lacks: " + ($miss -join ' | '))
+  # the refusal stands BEFORE the first instruction that writes a story
+  $iW = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match 'write the stories that epic implies|writes those stories') { $iW = $i; break } }
+  Assert ($iW -gt $iH) "the refusal (line $($iH + 1)) does not stand before the first story-writing instruction (line $($iW + 1))"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

@@ -77,6 +77,17 @@ Read `CLAUDE.md` for the doc paths. If `docs/STORIES.md` does not exist, the scr
 1023-call loop above was `Search **/STORIES.md` repeated forever, looking for a file whose path CLAUDE.md
 already states. If STORIES.md does not exist, create it from `templates/_common/docs/STORIES.md`.
 
+## REFUSE FIRST: a feature epic needs E0 and E1 in the design
+
+Before you expand a feature epic (any epic other than `E0`) - whether named in `expand <epic>`, reached by
+a story id, or the epic of an ADDED id handed over by `/change follow-up` - check `## Epics` of the design
+for a real `### E0:` block and a real `### E1:` block. If either is missing, REFUSE: WRITE NOTHING
+(STORIES.md is left untouched, no agent is spawned), say which one is missing (E0, E1, or both), and tell
+me to run `/design` (step 4) so the architect-agent lays out the epics first. A `- E1-equivalent: E<n>`
+line in `## Epics` satisfies E1. A design with no `## Epics` section at all (this kit's own shape) is NOT
+refused. Expanding `E0` itself is never refused by this check, and an ADDED id is checked only when its
+epic is a feature epic.
+
 Pick the mode from **$ARGUMENTS**:
 - **empty / `audit`** -> list the stories, their problems, and a suggested fix order. Relay it, then WAIT
   for me to pick what to fix (or "go" to fix in order).
