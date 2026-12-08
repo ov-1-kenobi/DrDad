@@ -10219,6 +10219,47 @@ Test-Case "T73.9 S73 AC7 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md
   Assert ($hit[0] -match '^## 0\.65\.0') "the first CHANGELOG entry naming S73 is not 0.65.0: $(($hit[0] -split "`n")[0])"
 }
 
+# T74.1 helper: what is wrong with one design file's Release review header and section ('' when nothing is)
+function Get-ReleaseReviewFault([string]$Text, [string]$Name) {
+  $first = [regex]::Match($Text, '(?m)^##\s')
+  $head = if ($first.Success) { $Text.Substring(0, $first.Index) } else { $Text }
+  $head = [regex]::Replace($head, '(?s)<!--.*?-->', '')   # a header line inside an HTML comment is commented out
+  $sec = [regex]::Match($head, '(?m)^Security review:.*$')
+  $rel = [regex]::Match($head, '(?m)^Release review: REQUIRED\s*$')
+  if (-not $rel.Success) { return "$Name has no 'Release review: REQUIRED' line before the first ## heading" }
+  if (-not $sec.Success -or $rel.Index -le $sec.Index) { return "$Name 'Release review:' is not after 'Security review:'" }
+  if ($Text -notmatch '(?m)^## Release decisions\s*$') { return "$Name has no '## Release decisions' section" }
+  return ''
+}
+
+Test-Case "T74.1 S74 AC4 (template): DESIGN.md and TEDD.md carry 'Release review: REQUIRED' after 'Security review:' and before the first ## heading, and a ## Release decisions section" {
+  $miss = @()
+  foreach ($n in 'DESIGN.md', 'TEDD.md') {
+    $t = [System.IO.File]::ReadAllText((Join-Path $kit "templates\_common\docs\$n"))
+    $m = Get-ReleaseReviewFault $t "template $n"
+    if ($m) { $miss += $m }
+  }
+  Assert ($miss.Count -eq 0) ("S74 AC4: " + ($miss -join ' | '))
+}
+
+Test-Case "T74.1 S74 AC4 (scaffolded): a generic-kind and an experience-kind sandbox scaffold each have the Release review: REQUIRED header and ## Release decisions" {
+  $sb = New-Sandbox
+  try {
+    $miss = @()
+    $np = Join-Path $sb "gen"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $np | Out-Null
+    $ep = Join-Path $sb "exp"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") experience $ep | Out-Null
+    foreach ($pair in @(@($np, 'DESIGN.md'), @($ep, 'TEDD.md'))) {
+      $f = Join-Path $pair[0] "docs\$($pair[1])"
+      Assert (Test-Path $f) "no $($pair[1]) in the scaffold $($pair[0])"
+      $m = Get-ReleaseReviewFault ([System.IO.File]::ReadAllText($f)) "scaffolded $($pair[1])"
+      if ($m) { $miss += $m }
+    }
+    Assert ($miss.Count -eq 0) ("S74 AC4: " + ($miss -join ' | '))
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

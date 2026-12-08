@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">69/72</span> done <span class="bar done"><span style="width:95%"></span></span> 69/72</li>
-<li>Tasks: <span id="tasks">281/303</span> done <span class="bar done"><span style="width:92%"></span></span> 281/303</li>
+<li>Tasks: <span id="tasks">282/303</span> done <span class="bar done"><span style="width:93%"></span></span> 282/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T74.1 (Story S74)</p></section>
+<p id="next-unit">T74.2 (Story S74)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:0%"></span></span> 0/6</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="bar in-progress"><span style="width:16%"></span></span> 1/6</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:0%"></span></span> 0/7</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 </ul>
@@ -123,10 +123,9 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T74.2 needs T74.1</li>
 <li><span class="badge blocked">BLOCKED</span> T74.3 needs T74.2</li>
 <li><span class="badge blocked">BLOCKED</span> T74.4 needs T74.3</li>
-<li><span class="badge blocked">BLOCKED</span> T74.5 needs T74.4, T74.1, T74.2</li>
+<li><span class="badge blocked">BLOCKED</span> T74.5 needs T74.4, T74.2</li>
 <li><span class="badge blocked">BLOCKED</span> T74.6 needs T74.5</li>
 <li><span class="badge blocked">BLOCKED</span> T75.2 needs T75.1</li>
 <li><span class="badge blocked">BLOCKED</span> T75.3 needs T75.2</li>
@@ -146,7 +145,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T74.1</strong> the DESIGN and TEDD templates carry the header line `Release review: REQUIRED` under `Security review:` and an empty `## Release decisions` section <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="muted">2a5c3ff 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.9</strong> README, GUIDE and CHEATSHEET state the E0 / E1 rule, the `## Versioning` section and the forward-only rule; the CHANGELOG paragraph for S73 <span class="muted">ba2634b 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.8</strong> `/stories` refuses to expand a feature epic while `## Epics` lacks `E0` or `E1`, writes nothing, and names which one and `/design` <span class="muted">0539a7f 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.7</strong> `/design` step 4 spawns `architect-agent` through the Task tool for the epic layout and E0, and a step 4c has it draft `## Versioning` for the owner to choose <span class="muted">333bbf0 2026-12-07</span></li>
@@ -155,7 +155,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T73.4</strong> `doc-stats -Findings` WARNs when `## Epics` lacks `E0` or `E1` on a project with stories, accepts `- E1-equivalent: E&lt;n&gt;`, and stays quiet without `## Epics` <span class="muted">2dfde7f 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.3</strong> `doc-stats -Findings` WARNs on a LOCKED design with no `## Versioning` section or an unfilled Versioning line, naming the line <span class="muted">20ca80e 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.2</strong> the DESIGN and TEDD templates carry a `## Versioning` section with its four lines, and `## Epics` says E0 is Foundation and E1 is the MVP <span class="muted">774e41c 2026-12-07</span></li>
-<li><span class="badge done">DONE</span> <strong>T73.1</strong> `/scaffold` writes a `VERSION` stub holding `0.1.0` and a `CHANGELOG.md` with `## Unreleased`, and creates no epic <span class="muted">822e162 2026-12-07</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -169,51 +168,59 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-07 774e41c T73.2 closed by close-unit: templates/_common/docs/DESIGN.md and TEDD.md
-  carry `## Versioning (the strategy - required before lock)` (Scheme, Version file, A bump
-  means, Bumped when) between Deferred and Contracts, and an Epics comment: E0 Foundation, E1
-  MVP, E2 onward after (cases T73.2 x2). S73: 2/9 tasks done.
-- 2026-12-07 822e162 T73.1 closed by close-unit: /scaffold (new-project.ps1) writes a VERSION
-  stub `0.1.0` and a CHANGELOG.md with `## Unreleased`, never overwriting an existing one, and
-  creates no epic (cases T73.1 x3).
-- 2026-12-07 44fea6d, 1709a00 (ADMINISTRATIVE) story S76 (R60, C11) - dad ux-run and /ftux -
-  written and mapped into T76.1-T76.9.
-- 2026-12-07 66ee20c, 2bc81d1 change roster-and-epic-checks APPLIED by the owner (MODIFIED R6,
-  R58, R62, R63, C10): R6 / R58 / C10 now name 19 agents incl. deploy-agent; R62 (a)-(d) carry the
-  owner's decisions. Follow-up: no rework for S58.
-- 2026-12-07 475d862 change ux-gate-harness APPLIED by the owner (ADDED R60, C11).
-- 2026-12-07 e27a793 T46.44 closed: `ACK-REMOVED &lt;id&gt;   # reason` in grades/feel-exempt.txt
-  clears the removed-[feel]-tag finding for one id. First unit of release 0.65.0 (VERSION, README
-  banner, `## 0.65.0 - in progress`).
-- 2026-12-06 Release 0.64.3 tagged v0.64.3 (33c3bb5); kit-ci 47670707810 green.
-- Earlier: T46.43, T46.42, T46.41, release 0.64.2 - see CHANGELOG.md and grades/.</pre>
+<pre>- 2026-12-07 2a5c3ff Story S73 (R63) closed by close-unit, grade A- (grades/S73_GRADE.md); task
+  bodies archived to docs/archive/TASKS-S73.md. Story test 46 passed, 0 failed (about 85 s).
+- 2026-12-07 ba2634b T73.9: README, GUIDE, CHEATSHEET state the E0 / E1 rule, `## Versioning`
+  and forward-only adoption; S73 paragraph in `## 0.65.0 - in progress`.
+- 2026-12-07 0539a7f T73.8: /stories REFUSE FIRST - no feature epic while `## Epics` lacks E0 or
+  E1 (an E1-equivalent line satisfies E1; no `## Epics` section is not refused).
+- 2026-12-07 333bbf0 T73.7 + 0befd5a (ADMINISTRATIVE): /design step 4 spawns architect-agent for
+  the epic layout and E0; step 4c drafts `## Versioning` for the owner to choose.
+- 2026-12-07 6c75784 T73.6: architect-agent job 4, EPIC LAYOUT and VERSIONING.
+- 2026-12-07 20ca80e, 2dfde7f, 7084562 T73.3-T73.5: doc-stats [design] Versioning WARN on a
+  LOCKED design; [epics] WARNs for missing E0 / E1, unknown epic tag, later epic DONE while E0 open.
+- 2026-12-07 822e162, 774e41c T73.1-T73.2: /scaffold writes VERSION 0.1.0 + CHANGELOG.md stub;
+  DESIGN / TEDD templates carry `## Versioning` and the E0 / E1 Epics comment.
+- Earlier: T46.44 (e27a793, opened 0.65.0), changes roster-and-epic-checks / ux-gate-harness
+  applied, S76 written, release 0.64.3 (33c3bb5) - see CHANGELOG.md and grades/.</pre>
 <h3>In progress / next ready</h3>
-<pre>- Release 0.65.0 in progress (opened by T46.44); S73 adds its paragraph, it does not bump VERSION.
-- Next: T73.3 (Story S73) - doc-stats WARNs on a LOCKED design with no or an unfilled
-  `## Versioning`; it will fire on this kit's own DESIGN (accepted by the owner, not exempted).
-- Scoped: S73 (2/9), S74, S75, S76 - open tasks T73.3-T73.9, T74.1-T74.6, T75.1-T75.7,
-  T76.1-T76.9 (Tasks 274/303, Stories 68/72 per doc-stats).
-- T74.4 (deploy-agent, 18 -&gt; 19 agents) is no longer blocked: the roster change is applied.
-- R61 (web grounding) has no story: its four decisions (provider, capture folder, committed or
-  ignored, direct-link cache) await /design, then `/change follow-up web-search-rework`.</pre>
+<pre>- Release 0.65.0 in progress (opened by T46.44); S73's paragraph is in. No story bumps VERSION.
+- Next: T74.1 (Story S74, deploy-agent and the release review). T74.1-T74.3 are buildable now;
+  T74.4 (19th agent) is unblocked since the roster change was applied.
+- Scoped: S74, S75, S76 - open tasks T74.1-T74.6, T75.1-T75.7, T76.1-T76.9 (Tasks 281/303,
+  Stories 69/72 per doc-stats).
+- R61 (web grounding) has no story: its decisions await /design, then
+  `/change follow-up web-search-rework`.</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- 2026-12-07 DESIGN C11 header still reads &quot;Status: PROPOSED 2026-12-05&quot; though applied (C8-C10
-  read &quot;DECIDED ... (human)&quot;); fix at the next /design unlock or a /change.
-- 2026-12-05 (owner) /design step 2c has never run live (S67 card suggestion 3); TASKS Open
-  questions &quot;NEXT VERIFICATION RUN&quot;.</pre>
+<pre>- 2026-12-07 /retro is due: 10 grader suggestions recur on 3+ cards; close-unit holds the story
+  close after 5 closes without one.
+- 2026-12-07 Owner must redeploy to D:\Tools (clean worktree of the tag) and re-run install.cmd
+  from the installed copy: `dad` runs the installed copy, so the S73 agent / command text and the
+  new doc-stats checks are not live yet.
+- 2026-12-07 Stale lines since S73 closed (librarian audit, awaiting the owner's OK): TASKS T74.5
+  step 1 and STORIES S74 Dependencies still say &quot;until S73 ...&quot; / &quot;this story can land first&quot;;
+  TASKS Open questions on the VERSION placeholder and the release number are answered and shipped.
+- 2026-12-07 DESIGN C11 header still reads &quot;Status: PROPOSED 2026-12-05&quot; though applied; fix at
+  the next /design unlock or a /change.
+- 2026-12-05 /design step 2c has never run live; TASKS Open questions &quot;NEXT VERIFICATION RUN&quot;.</pre>
 <h3>Notes for the next session</h3>
-<pre>- Owner, open [human] questions in docs/TASKS.md: &quot;S75 kit page version&quot; (the [site] line fires
-  on the kit while the page says 0.64.3 and VERSION is 0.65.0); &quot;S76 command count&quot; (T75.6 /
-  T76.8 order decides 18 -&gt; 19 -&gt; 20); &quot;S76 manual checks&quot; (run T76.5's headed interactive run
-  and T76.8's /ftux hand-over once and record them); &quot;NEXT VERIFICATION RUN&quot; (step 2c live).
-- Owner: the templates now call `## Versioning` &quot;required before lock&quot;, but /design step 6
-  (global/commands/design.md:153) does not list it; T73.7 leaves step 6 unchanged by default
-  (Open questions &quot;S73 being locked&quot;) - confirm or have T73.7 add it.
-- Owner: should upgrade-project.ps1 give an older project the VERSION / CHANGELOG stubs? Neither
-  R63 nor S73 asks for it (scaffold only); a /change if wanted.
-- Owner: review the ACK-REMOVED syntax T46.44 shipped as its default (C9 does not pin it).
+<pre>- Owner, from the S73 grade card: forward-only adoption WARNs &quot;E0 is not finished&quot; at once while
+  older DONE stories exist - accept, exempt epics below the E1-equivalent, or other.
+- [dev] follow-ups: architect-agent.md description names only the Contracts job; the Versioning
+  check passes a partly filled line (`- Scheme: SemVer &lt;x&gt;`), and &quot;being locked&quot; is covered only
+  once Status reads LOCKED (/design step 6 does not check Versioning; Open questions &quot;S73 being
+  locked&quot;).
+- QA notes on S73: a fresh project with the template's `(Epic E1)` story and only the placeholder
+  epic gets three [epics] lines (the third mostly redundant); a lower-case `(epic e0)` tag and a
+  second epic tag on a heading are ignored; stories.md REFUSE FIRST does not say a placeholder
+  `### E0:` block does not count.
+- Owner, S73 Open questions: confirm the shipped defaults (placeholder skip, never overwrite
+  VERSION / CHANGELOG, E1-equivalent in /stories, finding tags); the /change aligning R63 (d)
+  with S73 and the /change adding `## Versioning` to the kit's DESIGN are still to write.
+- Owner, standing: should upgrade-project.ps1 add VERSION / CHANGELOG stubs; review the
+  ACK-REMOVED syntax (T46.44 default); &quot;S75 kit page version&quot; ([site] fires while the page says
+  0.64.3); &quot;S76 command count&quot;; &quot;S76 manual checks&quot;.
 - doc-stats asks to re-confirm the security waiver and to slim DESIGN (278 KB) at the next unlock.
-- If a full suite hangs in the `dad doctor` case, run it with input closed (`&lt; /dev/null`).
 - Deploy to D:\Tools only from a clean worktree of the tag, never from the repo tree.</pre>
 </section>
 </main>

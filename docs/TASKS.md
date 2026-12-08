@@ -1360,7 +1360,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T73.9 - README, GUIDE and CHEATSHEET state the E0 / E1 rule, the `## Versioning` section and the forward-only rule; the CHANGELOG paragraph for S73   (Story S73)
 - archived: docs/archive/TASKS-S73.md (commit ba2634b)
 
-### [ ] T74.1 - the DESIGN and TEDD templates carry the header line `Release review: REQUIRED` under `Security review:` and an empty `## Release decisions` section   (Story S74)
+### [x] T74.1 - the DESIGN and TEDD templates carry the header line `Release review: REQUIRED` under `Security review:` and an empty `## Release decisions` section   (Story S74)
 - **Goal:** every design the kit scaffolds has the place the release review is recorded (S74 Behavior "The header and the section", AC4).
 - **Touches:** `templates/_common/docs/DESIGN.md`, `templates/_common/docs/TEDD.md`, `test-kit.ps1` (new cases after the last `T73.` case if S73's cases exist, else after the `T46.14` case near line 14392). If no release is in progress when this task closes: `VERSION`, the README banner and `CHANGELOG.md` of the kit (step 4).
 - **Do:**

@@ -7,6 +7,12 @@ Security review: REQUIRED
      An experience is often legitimately NOT-REQUIRED - "local-only, no network, no user data" - but that
      is a DECISION with a reason, not an omission. It becomes REQUIRED the moment there is a leaderboard,
      an account, an upload, telemetry, or anything served over a network. -->
+Release review: REQUIRED
+<!-- REQUIRED | NOT-REQUIRED (<why>) | DONE <YYYY-MM-DD>
+     /design (step 2d) asks you once the STACK is known. Default REQUIRED; an experience that is never
+     released or deployed can be NOT-REQUIRED with a stated reason. deploy-agent turns it into DONE by
+     pinning CURRENT, cited release and deployment guidance into "## Release decisions". doc-stats WARNs
+     on it; it NEVER blocks /build. -->
 <!-- For experiences: interactive / game / XR / infographic / simulation. DRAFT = /design is shaping the
      vision / requirements / architecture / epics. LOCKED = the design is the CONTRACT; /spec and /build
      implement it. Stories live in STORIES.md and tasks in TASKS.md - editable even while this is LOCKED.
@@ -17,6 +23,11 @@ Security review: REQUIRED
 <!-- The vision is the yardstick for SCOPE. Every epic below names the vision clause it serves ("Serves:").
      An epic that serves no clause is not added quietly: either the human AMENDS the vision here, as a dated
      line ("- Amended YYYY-MM-DD (human): <new clause> - <why>"), or the epic goes to "## Deferred". -->
+
+## Release decisions
+<!-- Written by deploy-agent via /design. One dated [Snnn] citation per decision; secrets by NAME only.
+     A secret, credential, permission or pinning decision is CITED from "## Security decisions", not
+     restated here. -->
 
 ## Requirements
 <!-- What the experience must deliver + constraints (platforms, input, performance feel). Stack-agnostic.

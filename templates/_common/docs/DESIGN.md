@@ -16,6 +16,13 @@ Security review: REQUIRED
      CURRENT (<6 months old) framework and security guidance into "## Security decisions", with cited
      sources in SOURCES.md. -->
 
+Release review: REQUIRED
+<!-- REQUIRED | NOT-REQUIRED (<why>) | DONE <YYYY-MM-DD>
+     /design (step 2d) asks you once the STACK is known. Default REQUIRED; a project that is never released
+     or deployed can be NOT-REQUIRED with a stated reason. deploy-agent turns it into DONE by pinning
+     CURRENT, cited release and deployment guidance into "## Release decisions". doc-stats WARNs on it;
+     it NEVER blocks /build. -->
+
 ## Goal
 <one paragraph: what this builds and why>
 <!-- The Goal is the yardstick for SCOPE. Every epic below names the Goal clause it serves ("Serves:").
@@ -31,6 +38,11 @@ Security review: REQUIRED
      docs/archive/SECURITY-history.md. This section is what is in force now, not a log of reviews. -->
 
 - <decision, the library/pattern chosen, and why - with [Snnn]>
+
+## Release decisions
+<!-- Written by deploy-agent via /design. One dated [Snnn] citation per decision; secrets by NAME only.
+     A secret, credential, permission or pinning decision is CITED from "## Security decisions", not
+     restated here. -->
 
 ## Requirements
 <!-- What the system must do + constraints. Numbered, testable where possible. Stack-agnostic (describe
