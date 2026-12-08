@@ -370,6 +370,28 @@ if ($Findings) {
         $f.Add("[design] $designName is LOCKED and its '## Contracts' section is EMPTY - /design step 5 (architect-agent) never landed anything. /build will start dev-agents against a design with no pinned semantics, which is exactly what LOCKED is supposed to prevent.")
       }
     }
+    # S73: a LOCKED design carries its versioning strategy (/design step 4c). A missing '## Versioning'
+    # section, or one of its four lines missing, empty or still an angle-bracket placeholder, is named.
+    # WARN only; DRAFT is silent (the strategy is being decided). Only the '- <Label>: <value>' lines are
+    # read, so the template's HTML comment is never mistaken for an unfilled value.
+    if ($designStatus -eq 'LOCKED') {
+      $verSec = [regex]::Match($designRaw, '(?ms)^##\s*Versioning\b.*?(?=^##\s|\z)')
+      if (-not $verSec.Success) {
+        $f.Add("[design] $designName is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.")
+      } else {
+        foreach ($verLabel in @('Scheme', 'Version file', 'A bump means', 'Bumped when')) {
+          $verLine = [regex]::Match($verSec.Value, '(?m)^-[ \t]*' + [regex]::Escape($verLabel) + '[ \t]*:[ \t]*(.*)$')
+          $verVal = if ($verLine.Success) { $verLine.Groups[1].Value.Trim() } else { '' }
+          if (-not $verLine.Success) {
+            $f.Add("[design] $designName is LOCKED and its '## Versioning' section has no '- ${verLabel}:' line - /design step 4c.")
+          } elseif ($verVal -eq '') {
+            $f.Add("[design] $designName is LOCKED and its Versioning line '- ${verLabel}:' is EMPTY - /design step 4c.")
+          } elseif ($verVal -match '^<.*>$') {
+            $f.Add("[design] $designName is LOCKED and its Versioning line '- ${verLabel}:' is still a placeholder ($verVal) - /design step 4c.")
+          }
+        }
+      }
+    }
     # REFERENCED but never PINNED (S22, R24): a contract id the docs cite that resolves to no heading. A
     # design promised "a new contract (C5)" from a spike; the spike closed and C5 was never written into
     # '## Contracts' - nothing caught it for days. "Does the heading exist" is a grep, so it is computed here.

@@ -9717,6 +9717,107 @@ Test-Case "T73.2 S73 (scaffolded design has ## Versioning)" {
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T73.3 S73 AC2 (doc-stats): a LOCKED design with no ## Versioning WARNs; one with an unfilled Bumped when WARNs naming it" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    function Find73([string]$name, [string]$text) {
+      Remove-Item "$p\docs\*.md" -Force -ErrorAction SilentlyContinue
+      [System.IO.File]::WriteAllText("$p\docs\$name", $text, (New-Object System.Text.UTF8Encoding($false)))
+      return (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String)
+    }
+    $head = "# Design`nStatus: LOCKED`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Goal`nA tool.`n`n"
+    $labels = @("Scheme", "Version file", "A bump means", "Bumped when")
+    $vals = @{ "Scheme" = "semver"; "Version file" = "VERSION"; "A bump means" = "a release"; "Bumped when" = "a story closes" }
+    function Sec73([string]$only, [string]$mode) {
+      $s = "## Versioning (the strategy - required before lock)`n<!-- fill these four lines: Scheme, Version file -->`n"
+      foreach ($l in $labels) {
+        if ($l -eq $only -and $mode -eq 'missing') { continue }
+        $v = $vals[$l]
+        if ($l -eq $only -and $mode -eq 'angle') { $v = "<$l value>" }
+        if ($l -eq $only -and $mode -eq 'empty') { $v = "" }
+        $s += "- ${l}: $v`n"
+      }
+      return $s + "`n## Contracts`n"
+    }
+    # fixture 1: no Versioning section at all
+    $o = Find73 "DESIGN.md" ($head + "## Contracts`n")
+    Assert ($o -match "\[design\] DESIGN\.md is LOCKED and has no '## Versioning' section.*step 4c") "a LOCKED design with no ## Versioning was not flagged:`n$o"
+    # fixture 2: Bumped when still an angle-bracket placeholder
+    $o = Find73 "DESIGN.md" ($head + (Sec73 "Bumped when" "angle"))
+    Assert ($o -match "\[design\][^\r\n]*Versioning line '- Bumped when:'[^\r\n]*placeholder") "an unfilled Bumped when was not flagged by name:`n$o"
+    # each of the four labels is pinned in each of the three ways (angle, empty, missing), and the other three stay quiet
+    foreach ($l in $labels) {
+      foreach ($mode in "angle", "empty", "missing") {
+        $o = Find73 "DESIGN.md" ($head + (Sec73 $l $mode))
+        Assert ($o -match "\[design\][^\r\n]*Versioning[^\r\n]*'- ${l}:'") "$l ($mode) was not flagged by name:`n$o"
+        foreach ($other in $labels) {
+          if ($other -ne $l) { Assert ($o -notmatch "Versioning[^\r\n]*'- ${other}:'") "$l ($mode) also flagged $other`:`n$o" }
+        }
+      }
+    }
+    # a TEDD.md is read the same way
+    $o = Find73 "TEDD.md" ($head + (Sec73 "Scheme" "angle"))
+    Assert ($o -match "\[design\] TEDD\.md is LOCKED[^\r\n]*'- Scheme:'") "a LOCKED TEDD.md with an unfilled Scheme was not flagged:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.3 S73 (doc-stats quiet): a LOCKED design with all four lines filled, and a DRAFT design with none, print no Versioning finding" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $body = "`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Goal`nA tool.`n`n"
+    $filled = "## Versioning (the strategy - required before lock)`n<!-- Scheme: <x> -->`n- Scheme: semver`n- Version file: VERSION`n- A bump means: a release`n- Bumped when: a story closes`n`n## Contracts`n"
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", "# Design`nStatus: LOCKED$body$filled", (New-Object System.Text.UTF8Encoding($false)))
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String
+    Assert ($o -notmatch "Versioning") "a LOCKED design with all four lines filled was flagged:`n$o"
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", "# Design`nStatus: DRAFT$body## Contracts`n", (New-Object System.Text.UTF8Encoding($false)))
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String
+    Assert ($o -notmatch "Versioning") "a DRAFT design with no Versioning was flagged:`n$o"
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", "# Design`nStatus: DRAFT$body## Versioning`n- Scheme: <x>`n`n## Contracts`n", (New-Object System.Text.UTF8Encoding($false)))
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String
+    Assert ($o -notmatch "Versioning") "a DRAFT design with an unfilled Versioning was flagged:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T73.3 S73 (doc-stats edges): CRLF design files read the same; a scaffolded design is quiet as DRAFT and names four lines once LOCKED" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $head = "# Design`nStatus: LOCKED`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Goal`nA tool.`n`n"
+    # a Windows project's design is CRLF: a filled value stays quiet, a <...> placeholder and an empty value are still caught
+    $filled = ($head + "## Versioning (the strategy - required before lock)`n<!-- comment`n  over two lines -->`n- Scheme: semver`n- Version file: VERSION  `n- A bump means: a release`n- Bumped when: a story closes`n`n## Contracts`n") -replace "`n", "`r`n"
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", $filled, $utf8)
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String
+    Assert ($o -notmatch "Versioning") "a CRLF LOCKED design with all four lines filled was flagged:`n$o"
+    $unfilled = ($head + "## Versioning`n- Scheme: <x>`n- Version file: VERSION`n- A bump means:`n- Bumped when: b`n`n## Contracts`n") -replace "`n", "`r`n"
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", $unfilled, $utf8)
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String
+    Assert ($o -match "'- Scheme:' is still a placeholder") "a CRLF '<x>' placeholder was not flagged:`n$o"
+    Assert ($o -match "'- A bump means:' is EMPTY") "a CRLF empty value was not flagged:`n$o"
+    Assert ($o -notmatch "'- Version file:'" -and $o -notmatch "'- Bumped when:'") "a CRLF filled line was flagged:`n$o"
+    # a freshly scaffolded design (four placeholders): quiet while DRAFT, one finding per label once only Status flips
+    foreach ($kind in @(@("general", "DESIGN.md"), @("experience", "TEDD.md"))) {
+      $d = Join-Path $sb "sc-$($kind[0])"
+      & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") $kind[0] $d | Out-Null
+      $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $d -Findings 2>&1 | Out-String
+      Assert ($o -notmatch "Versioning") "$($kind[0]): a scaffolded DRAFT design was flagged:`n$o"
+      $f = Join-Path $d "docs\$($kind[1])"
+      $t = [regex]::Replace([System.IO.File]::ReadAllText($f), '(?m)^(\s*Status:\s*)DRAFT', '${1}LOCKED', 1)
+      [System.IO.File]::WriteAllText($f, $t, $utf8)
+      $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $d -Findings 2>&1 | Out-String
+      foreach ($label in "Scheme", "Version file", "A bump means", "Bumped when") {
+        Assert ($o -match "\[design\][^\r\n]*'- ${label}:' is still a placeholder") "$($kind[0]): the flipped scaffold did not name '- ${label}:':`n$o"
+      }
+      Assert ([regex]::Matches($o, "Versioning line").Count -eq 4) "$($kind[0]): expected exactly four Versioning findings:`n$o"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

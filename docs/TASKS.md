@@ -1365,7 +1365,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T73.1 (both edit `test-kit.ps1`).
 - **Context:** R63 decision (e): "every project, with or without stories, records its versioning strategy in one `## Versioning` section of DESIGN, required before lock: four lines - scheme, version file, what a bump means, when it bumps." T73.3's doc-stats check reads these exact four labels and treats a value still in angle brackets as unfilled, so do not rename them. ASCII only.
 
-### [ ] T73.3 - `doc-stats -Findings` WARNs on a LOCKED design with no `## Versioning` section or an unfilled Versioning line, naming the line   (Story S73)
+### [x] T73.3 - `doc-stats -Findings` WARNs on a LOCKED design with no `## Versioning` section or an unfilled Versioning line, naming the line   (Story S73)
 - **Goal:** a design cannot sit LOCKED without its versioning strategy unnoticed (S73 Behavior "doc-stats WARNs", last item; AC2 second half).
 - **Touches:** `doc-stats.ps1` (a new block next to the `[design]` checks that read `$designStatus`, e.g. after the empty-Contracts finding near line 367-375), `test-kit.ps1` (new cases after the last `T73.2` case).
 - **Do:**
