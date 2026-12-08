@@ -114,8 +114,18 @@ vision model transcribes it to text - and use that as design input.)
    verbatim, to `docs/archive/DESIGN-history.md` (kept and committed, not indexed). Show me the proposed
    change as a diff and WAIT - the design is the contract, so nothing in it is compacted without my approval,
    and requirement, contract and epic ids never change.
-4. **Group into epics** under `## Epics` - lightweight, coarse feature groups (`E1`, `E2`, ...). Keep it light:
-   a small project may have one epic or none. These are what `/stories` expands into stories.
+4. **Group into epics** under `## Epics` - the epic layout is the **architect-agent**'s job (its section
+   `## 4. EPIC LAYOUT and VERSIONING`; follow it rather than restating it here). Spawn it via the **Task
+   tool** (subagent_type: "architect-agent" - an AGENT, not a skill) to propose the layout: **E0 Foundation**
+   from its checklist (repository and ignore rules, build and test commands, secrets by name and
+   `.env.example`, configuration, logging and error baseline, the version file and changelog, and where the
+   project has them CI, deployment, a UI shell, a data store), with every checklist item it leaves out named
+   with its reason; then **E1 MVP**, then E2 onward. A subagent cannot talk to me, so relay its proposal to me
+   and WAIT for my confirmation of EACH epic; the agent then writes only the confirmed epics into
+   `## Epics`. 4a and 4b below apply to EVERY epic, E0 included. A design that already has numbered epics
+   adopts the rule forward only: epics are never renumbered, an E0 is added, and a line
+   `- E1-equivalent: E<n>` names the first feature epic. A small project may have few epics; these are what
+   `/stories` expands into stories.
 4a. **Check EVERY new epic against `## Goal` - before writing it.** Read the Goal section and find the clause
    the epic serves. In a TEDD project, `## Experience vision` is the Goal. Show me the epic and that clause,
    QUOTED exactly, and WAIT for my confirmation. Then write the epic with `- Serves: "<the quoted clause>"`.
@@ -142,6 +152,12 @@ vision model transcribes it to text - and use that as design input.)
    build the {currentStoryCount} stories already scoped first?"
    ```
    WAIT for my explicit answer before continuing to the next requirement/epic or on to contracts.
+4c. **Versioning - at the end of step 4, once the epics exist.** Spawn the **architect-agent** via the **Task
+   tool** again to draft the four lines of `## Versioning` (scheme, version file, what a bump means, when it
+   bumps) from the epics, and to propose semantic versioning or calendar versioning for this kind of project.
+   Relay the draft to me and WAIT for MY choice of scheme - there is no default and the agent never fixes
+   one. Once I choose, the version file is set to the scheme's starting value. A project with no stories
+   drafts the same `## Versioning` section directly in `/design` with me, no epics needed.
 5. **Contracts - pin the load-bearing decisions (the step that keeps local dev models from improvising):**
    spawn the **architect-agent** via the **Task tool** (subagent_type: "architect-agent" - an AGENT, not a
    skill). It hunts UNDERSPECIFIED contracts (data formats, core-function semantics like "what exactly does

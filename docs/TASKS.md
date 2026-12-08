@@ -1430,7 +1430,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T73.5 (both edit `test-kit.ps1`).
 - **Context:** R63 (b): "there is NO fixed E0 list ... a checklist item left out is stated with its reason, so an omission is a recorded decision". R63 (a): no default scheme. S74 (`deploy-agent`) may later feed a boilerplate list into E0; S73 works without it and treats CI and deployment as checklist items the owner may decline - name no `deploy-agent` here. No model id in `global/agents/` (R58). ASCII only.
 
-### [ ] T73.7 - `/design` step 4 spawns `architect-agent` through the Task tool for the epic layout and E0, and a step 4c has it draft `## Versioning` for the owner to choose   (Story S73)
+### [x] T73.7 - `/design` step 4 spawns `architect-agent` through the Task tool for the epic layout and E0, and a step 4c has it draft `## Versioning` for the owner to choose   (Story S73)
 - **Goal:** the main session no longer writes the epics itself (S73 Behavior "/design step 4" and "Versioning is drafted by the architect"; AC6 design part).
 - **Touches:** `global/commands/design.md` (step 4 near line 117, after 4a / 4b near lines 119-144 add `4c.`), `test-kit.ps1` (new cases after the last `T73.6` case).
 - **Do:**

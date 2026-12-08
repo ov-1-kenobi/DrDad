@@ -10105,6 +10105,58 @@ Test-Case "T73.6 S73 AC6 (architect): architect-agent.md carries the epic-layout
   Assert ($txt -match '(?m)^name: architect-agent\r?$') "the frontmatter name changed"
 }
 
+Test-Case "T73.7 S73 AC6 (design step 4): step 4 names architect-agent and the Task tool, the E0 checklist, the owner's per-epic confirmation; a step 4c names ## Versioning and the owner's choice of scheme" {
+  $lines = @(Get-Content (Join-Path $kit "global\commands\design.md"))
+  $i4 = -1; $i4a = -1; $i4b = -1; $i4c = -1; $i5 = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($i4 -lt 0 -and $lines[$i] -match '^4\.') { $i4 = $i }
+    elseif ($i4 -ge 0 -and $i4a -lt 0 -and $lines[$i] -match '^4a\.') { $i4a = $i }
+    elseif ($i4a -ge 0 -and $i4b -lt 0 -and $lines[$i] -match '^4b\.') { $i4b = $i }
+    elseif ($i4b -ge 0 -and $i4c -lt 0 -and $lines[$i] -match '^4c\.') { $i4c = $i }
+    elseif ($i4c -ge 0 -and $lines[$i] -match '^5\.') { $i5 = $i; break }
+  }
+  Assert (($i4 -ge 0) -and ($i4a -gt $i4) -and ($i4b -gt $i4a) -and ($i4c -gt $i4b) -and ($i5 -gt $i4c)) "design.md lacks steps 4, 4a, 4b, 4c, 5 in that order"
+  $s4  = [regex]::Replace(($lines[$i4..($i4a - 1)] -join "`n"), '\s+', ' ')
+  $s4c = [regex]::Replace(($lines[$i4c..($i5 - 1)] -join "`n"), '\s+', ' ')
+  $miss = New-Object System.Collections.ArrayList
+  # step 4 proper (the text above 4a)
+  $need4 = [ordered]@{
+    'architect-agent'                      = 'architect-agent'
+    'the Task tool'                        = '\*\*Task\s+tool\*\*'
+    'subagent_type architect-agent'        = 'subagent_type: "architect-agent"'
+    'E0 Foundation'                        = 'E0 Foundation'
+    'E1 MVP'                               = 'E1 MVP'
+    'checklist: repository and ignore'     = 'repository and ignore rules'
+    'checklist: build and test commands'   = 'build and test commands'
+    'checklist: secrets, .env.example'     = 'secrets by name and `\.env\.example`'
+    'checklist: configuration'             = 'configuration'
+    'checklist: logging and error'         = 'logging and error baseline'
+    'checklist: version file, changelog'   = 'the version file and changelog'
+    'checklist: CI, deployment, UI, store' = 'CI, deployment, a UI shell, a data store'
+    'items left out named with a reason'   = 'every checklist item it leaves out named with its reason'
+    'the owner confirms each epic'         = 'WAIT for my confirmation of EACH epic'
+    '4a and 4b apply to every epic'        = '4a and 4b below apply to EVERY epic'
+    'forward only, never renumbered'       = 'forward only.*never renumbered'
+    'E1-equivalent line'                   = '`- E1-equivalent: E<n>`'
+  }
+  foreach ($k in $need4.Keys) { if (-not [regex]::IsMatch($s4, $need4[$k])) { [void]$miss.Add("step 4: $k") } }
+  # step 4c
+  $need4c = [ordered]@{
+    'architect-agent'                      = 'architect-agent'
+    'the Task tool'                        = '\*\*Task\s+tool\*\*'
+    '## Versioning'                        = '`## Versioning`'
+    'semantic or calendar versioning'      = 'semantic versioning or calendar versioning'
+    'the owner chooses, WAIT'              = 'WAIT for MY choice of scheme'
+    'no default, the agent never fixes'    = 'no default and the agent never fixes'
+    'version file set to starting value'   = "version file is set to the scheme's starting value"
+    'no-stories sentence'                  = 'no stories drafts the same `## Versioning` section directly in `/design`'
+  }
+  foreach ($k in $need4c.Keys) { if (-not [regex]::IsMatch($s4c, $need4c[$k])) { [void]$miss.Add("step 4c: $k") } }
+  Assert ($miss.Count -eq 0) ("design.md lacks: " + ($miss -join ' | '))
+  $all = $lines[$i4..($i5 - 1)] -join "`n"
+  Assert ($all -notmatch 'deploy-agent') "step 4 names deploy-agent (S74 is not part of S73)"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
