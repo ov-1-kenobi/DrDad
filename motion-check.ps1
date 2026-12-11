@@ -13,6 +13,8 @@
 # At the start of every run it stops the browser processes an earlier, killed run left behind and removes their profiles -
 # matched by the text 'dad-motion-' on the command line and by nothing else (C8 invariant iv). Do not run two at once:
 # each would sweep the other's browser.
+# Dot-sourceable (T76.1, S76): '. .\motion-check.ps1' defines the functions below and returns before the main body
+# (the guard above the main try) - ux-run.ps1 uses the same browser start, protocol client and frame scorer.
 
 param(
   [string]$Url = "",
@@ -24,25 +26,6 @@ param(
   [string]$ProjectDir = ".",
   [string]$Browser = "auto"
 )
-
-$script:exitCode = 4
-$script:cdpId = 0
-$script:ws = $null
-$script:clip = $null
-$proc = $null
-$profileDir = $null
-$profileLeaf = $null
-$outDir = $null
-$madeDirs = New-Object System.Collections.ArrayList
-$summaryWritten = $false
-$target = ""
-$exe = $null
-$browserVersion = ""
-$minimum = 0.05
-$minimumSource = "default"
-$declared = $false
-$notes = New-Object System.Collections.ArrayList
-$warnings = New-Object System.Collections.ArrayList
 
 function Say([string]$m) { Write-Host ("motion-check: " + $m) }
 
@@ -341,10 +324,201 @@ function Write-Summary([string]$dir, $data) {
   [System.IO.File]::WriteAllText((Join-Path $dir "summary.json"), $text, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# ---------------------------------------------------------------- the capture session (T76.1: moved out of the main body)
+# What the protocol client and the scorer need, once per run: the JSON serializer, the receive buffer, a fresh message id,
+# no socket and no clip yet, and the compiled DadMotionDiff - added only when the session does not have it yet, so a second
+# call (or a second dot-source) in one session does not throw. Returns nothing; a failure throws.
+function Initialize-MotionCapture {
+  $script:cdpId = 0
+  $script:ws = $null
+  $script:clip = $null
+  $script:json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+  $script:json.MaxJsonLength = [int]::MaxValue
+  $script:recvBuf = New-Object byte[] 65536
+  $script:recvSeg = New-Object System.ArraySegment[byte] -ArgumentList @(, $script:recvBuf)
+  if (-not ('DadMotionDiff' -as [type])) { Add-Type -TypeDefinition $diffSource -ReferencedAssemblies System.Drawing }
+}
+
+# Starts the browser on a NEW temp profile 'dad-motion-<guid>' (the name the sweep and Stop-MotionBrowser match) and waits for
+# its page target. -Headed: a visible window (no headless flag, no hidden window style); the default is headless and hidden.
+# Never throws and never exits: returns { Status; Message; Error; Proc; ProfileDir; ProfileLeaf; WsUrl; Port; Version }.
+#   Status 'ok'     - WsUrl, Port and Version are set.
+#   Status 'failed' - the browser could not be started or offered no page target: Message is the line to print (exit 3).
+#   Status 'error'  - anything else threw: Error is that error record (rethrow it: exit 4).
+# ProfileLeaf, ProfileDir and Proc are filled as soon as they exist, on EVERY status: hand them to Stop-MotionBrowser.
+function Start-MotionBrowser([string]$Exe, [string]$LookedFor, [string]$Which, [switch]$Headed) {
+  $res = [pscustomobject]@{ Status = 'error'; Message = ''; Error = $null; Proc = $null; ProfileDir = $null; ProfileLeaf = $null; WsUrl = $null; Port = 0; Version = '' }
+  # the start state a caller's finally falls back to when this function never returns (a Ctrl-C during the wait below)
+  $script:motionStart = @{ Proc = $null; ProfileDir = $null; ProfileLeaf = $null }
+  try {
+    $res.ProfileLeaf = "dad-motion-" + [guid]::NewGuid().ToString("N")
+    $res.ProfileDir = Join-Path ([System.IO.Path]::GetTempPath()) $res.ProfileLeaf
+    $script:motionStart.ProfileLeaf = $res.ProfileLeaf
+    $script:motionStart.ProfileDir = $res.ProfileDir
+    $profileDir = $res.ProfileDir
+    $null = New-Item -ItemType Directory -Force -Path $profileDir -ErrorAction Stop
+    $argList = @()
+    if (-not $Headed) { $argList += "--headless=new" }
+    $argList += @(
+      "--remote-debugging-port=0",
+      ('--user-data-dir="' + $profileDir + '"'),
+      "--window-size=1280,720",
+      "--force-device-scale-factor=1",
+      "--hide-scrollbars",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-extensions",
+      "--mute-audio",
+      "--remote-allow-origins=*",
+      "about:blank"
+    )
+    # hidden, so a console program given as -Browser flashes no window
+    $startArgs = @{ FilePath = $Exe; ArgumentList = $argList; PassThru = $true; ErrorAction = 'Stop' }
+    if (-not $Headed) { $startArgs['WindowStyle'] = 'Hidden' }
+    try { $proc = Start-Process @startArgs }
+    catch {
+      $res.Status = 'failed'
+      $res.Message = "the browser could not be started: " + $Exe + " (looked for " + $LookedFor + "; -Browser was '" + $Which + "'): " + $_.Exception.Message
+      return $res
+    }
+    $res.Proc = $proc
+    $script:motionStart.Proc = $proc
+
+    # wait for the DevTools port (port 0: the browser writes it to DevToolsActivePort in its profile)
+    $portFile = Join-Path $profileDir "DevToolsActivePort"
+    $wc = New-Object System.Net.WebClient
+    $wc.Proxy = $null
+    $wsUrl = $null; $realPort = 0
+    $swStart = [System.Diagnostics.Stopwatch]::StartNew()
+    $endedEarly = $false
+    while ($swStart.ElapsedMilliseconds -lt 20000 -and -not $wsUrl) {
+      # a started process that has already EXITED and left no DevToolsActivePort is not going to offer a page: stop after about 3 s
+      if ($swStart.ElapsedMilliseconds -ge 3000 -and $realPort -eq 0 -and -not (Test-Path -LiteralPath $portFile)) {
+        $hasExited = $false
+        try { $hasExited = [bool]$proc.HasExited } catch { }
+        if ($hasExited) { $endedEarly = $true; break }
+      }
+      if ($realPort -eq 0 -and (Test-Path -LiteralPath $portFile)) {
+        try { $realPort = [int](@(Get-Content -LiteralPath $portFile)[0]) } catch { $realPort = 0 }
+      }
+      if ($realPort -ne 0) {
+        try {
+          $list = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/list"))
+          foreach ($t in $list) { if ($t['type'] -eq 'page') { $wsUrl = $t['webSocketDebuggerUrl']; break } }
+        } catch { }
+      }
+      if (-not $wsUrl) { Start-Sleep -Milliseconds 50 }
+    }
+    if (-not $wsUrl) {
+      if ($endedEarly) { $why = "was started but ended at once and offered no page target" } else { $why = "was started but offered no page target within 20 s" }
+      $res.Status = 'failed'
+      $res.Message = "the browser " + $Exe + " " + $why + " (looked for " + $LookedFor + "; -Browser was '" + $Which + "')"
+      return $res
+    }
+    $res.WsUrl = $wsUrl
+    $res.Port = $realPort
+    $ver = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/version"))
+    $res.Version = [string]$ver['Browser']
+    $res.Status = 'ok'
+  } catch {
+    $res.Status = 'error'
+    $res.Error = $_
+  }
+  return $res
+}
+
+# Opens the protocol connection to the page target into $script:ws. Returns nothing; a failure throws.
+function Connect-MotionCdp([string]$WsUrl) {
+  $script:ws = New-Object System.Net.WebSockets.ClientWebSocket
+  $ct = $script:ws.ConnectAsync([System.Uri]$WsUrl, [System.Threading.CancellationToken]::None)
+  try { if (-not $ct.Wait(10000)) { throw "timeout" } }
+  catch { throw ("the protocol connection to " + $WsUrl + " failed: " + $_.Exception.GetBaseException().Message) }
+}
+
+# The timed frame loop: before each frame it adds the next gap to the due time ($Due, in ms of $Stopwatch), waits until then
+# (request to request), and takes a screenshot; the due time then restarts from that frame's request time.
+# Returns { Times (ms of $Stopwatch, one per frame); Pngs (one image per frame) }. A failure throws.
+function Get-MotionFrames([System.Diagnostics.Stopwatch]$Stopwatch, [int[]]$Gaps, [long]$Due = 0) {
+  $times = @()
+  $pngs = @()
+  foreach ($gap in $Gaps) {
+    $Due += $gap
+    $wait = $Due - $Stopwatch.ElapsedMilliseconds
+    if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+    $times += [int]$Stopwatch.ElapsedMilliseconds
+    $pngs += , (Get-Screenshot)
+    $Due = $times[$times.Count - 1]
+  }
+  return [pscustomobject]@{ Times = $times; Pngs = $pngs }
+}
+
+# Scores pairs of frames: changed pixels / all pixels, in percent. $Second holds the 1-based number of the second frame of
+# each pair (pair 1-2 compares $Pngs[0] and $Pngs[1]). Returns the scores in that order. Frames of different sizes throw.
+function Measure-MotionPairs($Pngs, [int[]]$Second) {
+  $scores = @()
+  foreach ($i in $Second) {
+    $r = [DadMotionDiff]::Compare($Pngs[$i - 1], $Pngs[$i])
+    if ($null -eq $r) { throw ("frames " + $i + " and " + ($i + 1) + " differ in size; that is a failure, not a score") }
+    $scores += ([double]$r[0] / [double]$r[1] * 100.0)
+  }
+  return $scores
+}
+
+# On EVERY path: ask the browser to close, drop the socket, stop what still carries OUR profile name, remove the profile.
+# $ProfileLeaf empty: there is no profile to clean (the browser was never started). Returns nothing; never throws.
+function Stop-MotionBrowser($Proc, [string]$ProfileLeaf, [string]$ProfileDir) {
+  $closed = $false
+  if ($script:ws -and $script:ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
+    try { $null = Invoke-Cdp 'Browser.close' @{} 2000; $closed = $true } catch { }
+  }
+  if ($script:ws) { try { $script:ws.Dispose() } catch { } }
+  if ($Proc -and $closed) { try { $null = $Proc.WaitForExit(3000) } catch { } }
+  if ($ProfileLeaf) {
+    $left = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($ProfileLeaf) -and $_.ProcessId -ne $PID })
+    foreach ($p in $left) { try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch { } }
+    for ($k = 0; $k -lt 40 -and (Test-Path -LiteralPath $ProfileDir); $k++) {
+      try { Remove-Item -LiteralPath $ProfileDir -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 150 }
+    }
+    if (Test-Path -LiteralPath $ProfileDir) { Say "warning: the temp profile was not removed: $ProfileDir" }
+  }
+}
+
+$script:cdpId = 0; $script:ws = $null; $script:clip = $null
+$script:motionStart = @{ Proc = $null; ProfileDir = $null; ProfileLeaf = $null }
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Web.Extensions
+
+# ---------------------------------------------------------------- the dot-source guard (T76.1)
+# '. .\motion-check.ps1' stops HERE: the functions above are defined and System.Drawing / System.Web.Extensions are loaded;
+# no sweep, no browser, no output, no exit. Initialize-MotionCapture compiles DadMotionDiff when it is first called.
+# KNOWN HAZARD for a caller (T76.2): dot-sourcing runs the param() block above IN THE CALLER'S SCOPE, so the caller's
+# $Url, $Frames, $IntervalMs, $SettleMs, $Selector, $Out, $ProjectDir and $Browser are reset to motion-check's defaults -
+# copy your own parameters to other names BEFORE the dot-source. It also defines Say and $diffSource in that scope, and
+# the functions keep their state in $script:cdpId, $script:ws, $script:clip, $script:json, $script:recvBuf, $script:recvSeg.
+# Start-MotionBrowser also publishes the process, profile dir and profile leaf to $script:motionStart (Proc, ProfileDir,
+# ProfileLeaf) as soon as each exists, BEFORE its wait. A Ctrl-C (a pipeline stop: no catch sees it, a finally does) during
+# that wait means the function never returns: a caller's finally then passes the $script:motionStart values to
+# Stop-MotionBrowser, so the browser and its profile are still cleaned.
+if ($MyInvocation.InvocationName -eq '.') { return }
+
 # ================================================================ main
+$script:exitCode = 4
+$proc = $null
+$profileDir = $null
+$profileLeaf = $null
+$outDir = $null
+$madeDirs = New-Object System.Collections.ArrayList
+$summaryWritten = $false
+$target = ""
+$exe = $null
+$browserVersion = ""
+$minimum = 0.05
+$minimumSource = "default"
+$declared = $false
+$notes = New-Object System.Collections.ArrayList
+$warnings = New-Object System.Collections.ArrayList
+
 try {
-  Add-Type -AssemblyName System.Drawing
-  Add-Type -AssemblyName System.Web.Extensions
   $ErrorActionPreference = "Stop"
 
   # ---- arguments (exit 2)
@@ -415,65 +589,18 @@ try {
     Say "no browser found - looked for $lookedFor; -Browser was '$Browser'"
     $script:exitCode = 3; exit 3
   }
-  $script:json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-  $script:json.MaxJsonLength = [int]::MaxValue
-  $script:recvBuf = New-Object byte[] 65536
-  $script:recvSeg = New-Object System.ArraySegment[byte] -ArgumentList @(, $script:recvBuf)
-  Add-Type -TypeDefinition $diffSource -ReferencedAssemblies System.Drawing
+  Initialize-MotionCapture
 
-  $profileLeaf = "dad-motion-" + [guid]::NewGuid().ToString("N")
-  $profileDir = Join-Path ([System.IO.Path]::GetTempPath()) $profileLeaf
-  $null = New-Item -ItemType Directory -Force -Path $profileDir
-  $argList = @(
-    "--headless=new",
-    "--remote-debugging-port=0",
-    ('--user-data-dir="' + $profileDir + '"'),
-    "--window-size=1280,720",
-    "--force-device-scale-factor=1",
-    "--hide-scrollbars",
-    "--no-first-run",
-    "--no-default-browser-check",
-    "--disable-extensions",
-    "--mute-audio",
-    "--remote-allow-origins=*",
-    "about:blank"
-  )
-  # hidden, so a console program given as -Browser flashes no window
-  try { $proc = Start-Process -FilePath $exe -ArgumentList $argList -WindowStyle Hidden -PassThru }
-  catch { Say ("the browser could not be started: " + $exe + " (looked for " + $lookedFor + "; -Browser was '" + $Browser + "'): " + $_.Exception.Message); $script:exitCode = 3; exit 3 }
-
-  # wait for the DevTools port (port 0: the browser writes it to DevToolsActivePort in its profile)
-  $portFile = Join-Path $profileDir "DevToolsActivePort"
-  $wc = New-Object System.Net.WebClient
-  $wc.Proxy = $null
-  $wsUrl = $null; $realPort = 0
-  $swStart = [System.Diagnostics.Stopwatch]::StartNew()
-  $endedEarly = $false
-  while ($swStart.ElapsedMilliseconds -lt 20000 -and -not $wsUrl) {
-    # a started process that has already EXITED and left no DevToolsActivePort is not going to offer a page: stop after about 3 s
-    if ($swStart.ElapsedMilliseconds -ge 3000 -and $realPort -eq 0 -and -not (Test-Path -LiteralPath $portFile)) {
-      $hasExited = $false
-      try { $hasExited = [bool]$proc.HasExited } catch { }
-      if ($hasExited) { $endedEarly = $true; break }
-    }
-    if ($realPort -eq 0 -and (Test-Path -LiteralPath $portFile)) {
-      try { $realPort = [int](@(Get-Content -LiteralPath $portFile)[0]) } catch { $realPort = 0 }
-    }
-    if ($realPort -ne 0) {
-      try {
-        $list = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/list"))
-        foreach ($t in $list) { if ($t['type'] -eq 'page') { $wsUrl = $t['webSocketDebuggerUrl']; break } }
-      } catch { }
-    }
-    if (-not $wsUrl) { Start-Sleep -Milliseconds 50 }
-  }
-  if (-not $wsUrl) {
-    if ($endedEarly) { $why = "was started but ended at once and offered no page target" } else { $why = "was started but offered no page target within 20 s" }
-    Say ("the browser " + $exe + " " + $why + " (looked for " + $lookedFor + "; -Browser was '" + $Browser + "')")
-    $script:exitCode = 3; exit 3
-  }
-  $ver = $script:json.DeserializeObject($wc.DownloadString("http://127.0.0.1:$realPort/json/version"))
-  $browserVersion = [string]$ver['Browser']
+  # the browser start returns a status instead of exiting; the profile and the process are known on every status, so the
+  # finally below cleans them whichever way the start went
+  $started = Start-MotionBrowser -Exe $exe -LookedFor $lookedFor -Which $Browser
+  $proc = $started.Proc
+  $profileDir = $started.ProfileDir
+  $profileLeaf = $started.ProfileLeaf
+  if ($started.Status -eq 'error') { throw $started.Error }
+  if ($started.Status -ne 'ok') { Say $started.Message; $script:exitCode = 3; exit 3 }
+  $wsUrl = $started.WsUrl
+  $browserVersion = $started.Version
 
   # ---- the output directory: a NEW one per run, created only now so an exit 2 or 3 leaves none (exit 4 if it cannot be made)
   # -Out: that directory, created when it is not there and used as it is when it exists (a FILE of that name, or a path
@@ -498,10 +625,7 @@ try {
   }
 
   # ---- connect, fix the viewport, ONE navigation (exit 4 from here on, through the catch)
-  $script:ws = New-Object System.Net.WebSockets.ClientWebSocket
-  $ct = $script:ws.ConnectAsync([System.Uri]$wsUrl, [System.Threading.CancellationToken]::None)
-  try { if (-not $ct.Wait(10000)) { throw "timeout" } }
-  catch { throw ("the protocol connection to " + $wsUrl + " failed: " + $_.Exception.GetBaseException().Message) }
+  Connect-MotionCdp $wsUrl
 
   $null = Invoke-Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1280; height = 720; deviceScaleFactor = 1; mobile = $false }
   # T46.43: the NORMAL frames are captured under an emulated prefers-reduced-motion = no-preference, before the page loads, so the
@@ -547,44 +671,25 @@ try {
   $intervals = @(0)
   for ($k = 2; $k -le $nFrames; $k++) { $intervals += ($baseMs + $cycle[($k - 2) % 3]) }
   # NOT $frames: PowerShell variables are case-insensitive and $Frames is the parameter
-  $pngs = @()
-  $times = @()
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  $due = 0
-  for ($i = 0; $i -lt $nFrames; $i++) {
-    $due += $intervals[$i]
-    $wait = $due - $sw.ElapsedMilliseconds
-    if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
-    $times += [int]$sw.ElapsedMilliseconds
-    $pngs += , (Get-Screenshot)
-    $due = $times[$i]
-  }
+  $captured = Get-MotionFrames -Stopwatch $sw -Gaps $intervals -Due 0
+  $pngs = @($captured.Pngs)
+  $times = @($captured.Times)
 
   # ---- reduced motion: emulated on the SAME open page (no second load), 300 ms to settle, two frames -IntervalMs apart
   $null = Invoke-Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
   $emulationSeen = [bool](Invoke-Js 'window.matchMedia("(prefers-reduced-motion: reduce)").matches')
   Start-Sleep -Milliseconds 300
-  $due = [int]$sw.ElapsedMilliseconds
-  foreach ($gap in @(0, $baseMs)) {
-    $due += $gap
-    $wait = $due - $sw.ElapsedMilliseconds
-    if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
-    $times += [int]$sw.ElapsedMilliseconds
-    $pngs += , (Get-Screenshot)
-    $due = $times[$times.Count - 1]
-  }
+  $captured = Get-MotionFrames -Stopwatch $sw -Gaps @(0, $baseMs) -Due ([int]$sw.ElapsedMilliseconds)
+  $pngs = $pngs + @($captured.Pngs)
+  $times = $times + @($captured.Times)
   # the recorded time of a frame is its request in ms from the request of frame 1
   $t0 = $times[0]
   $times = @($times | ForEach-Object { [int]($_ - $t0) })
 
   # ---- score: changed pixels / all pixels, in percent, per consecutive pair; the one reduced pair is the last two frames
   # ($i is the 1-based number of the second frame of a pair: pair 1-2 compares frames[0] and frames[1])
-  $scores = @()
-  foreach ($i in (@(1..($nFrames - 1)) + @($nFrames + 1))) {
-    $r = [DadMotionDiff]::Compare($pngs[$i - 1], $pngs[$i])
-    if ($null -eq $r) { throw ("frames " + $i + " and " + ($i + 1) + " differ in size; that is a failure, not a score") }
-    $scores += ([double]$r[0] / [double]$r[1] * 100.0)
-  }
+  $scores = @(Measure-MotionPairs -Pngs $pngs -Second (@(1..($nFrames - 1)) + @($nFrames + 1)))
   $reducedScore = $scores[$nPairs]
   $scores = @($scores[0..($nPairs - 1)])
   if ($reducedScore -lt $minimum) { $reducedWord = "stops" } else { $reducedWord = "still moves" }
@@ -650,21 +755,14 @@ catch {
   }
 }
 finally {
-  # on EVERY path: ask the browser to close, drop the socket, stop what still carries OUR profile name, remove it
-  $closed = $false
-  if ($script:ws -and $script:ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
-    try { $null = Invoke-Cdp 'Browser.close' @{} 2000; $closed = $true } catch { }
+  # on EVERY path: ask the browser to close, drop the socket, stop what still carries OUR profile name, remove it.
+  # Start-MotionBrowser never returned (a Ctrl-C during its wait): take what it published to $script:motionStart instead.
+  if (-not $profileLeaf -and $script:motionStart.ProfileLeaf) {
+    $proc = $script:motionStart.Proc
+    $profileDir = $script:motionStart.ProfileDir
+    $profileLeaf = $script:motionStart.ProfileLeaf
   }
-  if ($script:ws) { try { $script:ws.Dispose() } catch { } }
-  if ($proc -and $closed) { try { $null = $proc.WaitForExit(3000) } catch { } }
-  if ($profileLeaf) {
-    $left = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileLeaf) -and $_.ProcessId -ne $PID })
-    foreach ($p in $left) { try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch { } }
-    for ($k = 0; $k -lt 40 -and (Test-Path -LiteralPath $profileDir); $k++) {
-      try { Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 150 }
-    }
-    if (Test-Path -LiteralPath $profileDir) { Say "warning: the temp profile was not removed: $profileDir" }
-  }
+  Stop-MotionBrowser -Proc $proc -ProfileLeaf $profileLeaf -ProfileDir $profileDir
   Say ("exit " + $script:exitCode)
 }
 exit $script:exitCode

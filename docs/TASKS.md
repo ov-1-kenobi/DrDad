@@ -1399,7 +1399,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T75.7 - README, GUIDE and CHEATSHEET name `/site` and `dad site-check` and say the look is the owner's and no check scores it; the CHANGELOG paragraph for S75   (Story S75)
 - archived: docs/archive/TASKS-S75.md (commit 4fb127a)
 
-### [ ] T76.1 - `motion-check.ps1` becomes dot-sourceable: the browser start, the CDP connect, the frame capture and the pair scorer move into functions, a dot-source guard stops before the main body, and `dad motion-check` behaves exactly as before   (Story S76)
+### [x] T76.1 - `motion-check.ps1` becomes dot-sourceable: the browser start, the CDP connect, the frame capture and the pair scorer move into functions, a dot-source guard stops before the main body, and `dad motion-check` behaves exactly as before   (Story S76)
 - **Goal:** one CDP client, one browser-start routine and one frame scorer in the kit, callable by `ux-run.ps1` (S76 Behavior "The runner"; AC6). Everything else in S76 stands on this, so it is FIRST.
 - **Touches:** `motion-check.ps1` (refactor only), `test-kit.ps1` (new cases after the last `T75.` case if S75's cases exist, else after the last `T74.` case, else after the last `T73.` case, else at the end of the S66 cases).
 - **Do:**

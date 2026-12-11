@@ -10846,6 +10846,140 @@ Test-Case "T75.7 S75 AC7 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md
   Assert ($hit[0] -match '^## 0\.65\.0') "the first CHANGELOG entry naming S75 is not 0.65.0: $(($hit[0] -split "`n")[0])"
 }
 
+# ---------------------------------------------------------------- S76: motion-check.ps1 is dot-sourceable (T76.1)
+# The functions ux-run.ps1 dot-sources out of motion-check.ps1 (one browser start, one CDP client, one frame scorer).
+$script:T761MotionFunctions = @('Initialize-MotionCapture', 'Start-MotionBrowser', 'Connect-MotionCdp', 'Get-MotionFrames', 'Measure-MotionPairs', 'Stop-MotionBrowser')
+
+Test-Case "T76.1 S76 AC6 (dot-source): a child powershell that dot-sources motion-check.ps1 gets the browser-start, connect, capture, scorer and cleanup functions, prints no 'motion-check:' line, starts no process holding 'dad-motion-', writes no _tmp\motion-check folder, and continues after the dot-source (it prints a marker line and exits 0)" {
+  $sb = New-Sandbox
+  try {
+    $before = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') } | ForEach-Object { [int]$_.ProcessId })
+    $lines = @(
+      ("Set-Location -LiteralPath '" + $sb + "'"),
+      (". '" + (Join-Path $kit 'motion-check.ps1') + "'"),
+      ("foreach (`$f in @('" + ($script:T761MotionFunctions -join "', '") + "')) { if (-not (Get-Command `$f -CommandType Function -ErrorAction SilentlyContinue)) { 'T761-MISSING ' + `$f } }"),
+      "'T761-AFTER-DOT-SOURCE'",
+      "exit 0"
+    )
+    $f = "$sb\dot.ps1"
+    [System.IO.File]::WriteAllText($f, (($lines -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $f 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    Assert ($o -notmatch '(?m)^motion-check:') "dot-sourcing motion-check.ps1 ran its main body - it printed a 'motion-check:' line: $o"
+    Assert ($o.Contains('T761-AFTER-DOT-SOURCE')) "the caller did not continue after the dot-source (no marker line; exit $code): $o"
+    Assert ($code -eq 0) "the dot-sourcing child exited $code, want 0: $o"
+    Assert ($o -notmatch 'T761-MISSING') "the dot-source did not define every function ux-run needs: $o"
+    Assert (-not (Test-Path -LiteralPath "$sb\_tmp\motion-check")) "the dot-source wrote $sb\_tmp\motion-check"
+    $new = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') -and $before -notcontains [int]$_.ProcessId })
+    Assert ($new.Count -eq 0) "the dot-source left $($new.Count) process(es) holding 'dad-motion-'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.1 S76 AC6 (moved, not copied): motion-check.ps1 holds the --headless=new argument, the DevToolsActivePort wait and DadMotionDiff::Compare each in exactly one place, inside a function" {
+  $path = Join-Path $kit 'motion-check.ps1'
+  $txt = [System.IO.File]::ReadAllText($path)
+  $tok = $null; $err = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseInput($txt, [ref]$tok, [ref]$err)
+  Assert ($err.Count -eq 0) "motion-check.ps1 does not parse: $($err | ForEach-Object { $_.Message })"
+  $fns = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
+  foreach ($needle in @('--headless=new', '"DevToolsActivePort"', '[DadMotionDiff]::Compare')) {
+    $hits = @([regex]::Matches($txt, [regex]::Escape($needle)))
+    Assert ($hits.Count -eq 1) "'$needle' stands in $($hits.Count) place(s) of motion-check.ps1, want exactly 1 (moved, not copied)"
+    $at = $hits[0].Index
+    $in = @($fns | Where-Object { $_.Extent.StartOffset -le $at -and $at -lt $_.Extent.EndOffset })
+    Assert ($in.Count -ge 1) "'$needle' (offset $at) is not inside a function of motion-check.ps1"
+  }
+  foreach ($name in $script:T761MotionFunctions) {
+    Assert (@($fns | Where-Object { $_.Name -eq $name }).Count -eq 1) "motion-check.ps1 does not define the function $name exactly once"
+  }
+}
+
+Test-Case "T76.1 S76 AC6 (strict caller): & motion-check.ps1 with no url from a Set-StrictMode -Version Latest session prints 'motion-check: exit 2' and leaves `$LASTEXITCODE 2; a strict caller that dot-sources and calls Stop-MotionBrowser before Initialize-MotionCapture does not throw" {
+  $sb = New-Sandbox
+  try {
+    $mc = Join-Path $kit 'motion-check.ps1'
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $runLines = @(
+      "Set-StrictMode -Version Latest",
+      ("Set-Location -LiteralPath '" + $sb + "'"),
+      ("& '" + $mc + "'"),
+      "'T761-LASTEXITCODE ' + `$LASTEXITCODE",
+      "exit 0"
+    )
+    [System.IO.File]::WriteAllText("$sb\strict-run.ps1", (($runLines -join "`r`n") + "`r`n"), $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$sb\strict-run.ps1" 2>&1 | Out-String)
+    Assert ($o -match '(?m)^motion-check: exit 2\s*$') "a strict caller running motion-check.ps1 with no url did not get 'motion-check: exit 2': $o"
+    Assert ($o -match 'T761-LASTEXITCODE 2\b') "a strict caller running motion-check.ps1 with no url did not see `$LASTEXITCODE 2: $o"
+    Assert ($o -notmatch 'cannot be retrieved') "a strict caller running motion-check.ps1 hit an unset variable: $o"
+    $dotLines = @(
+      "Set-StrictMode -Version Latest",
+      "`$ErrorActionPreference = 'Stop'",
+      ("Set-Location -LiteralPath '" + $sb + "'"),
+      (". '" + $mc + "'"),
+      "try { Stop-MotionBrowser -Proc `$null -ProfileLeaf '' -ProfileDir ''; 'T761-STOP-OK' } catch { 'T761-STOP-THREW ' + `$_.Exception.Message }",
+      "exit 0"
+    )
+    [System.IO.File]::WriteAllText("$sb\strict-dot.ps1", (($dotLines -join "`r`n") + "`r`n"), $enc)
+    $o2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$sb\strict-dot.ps1" 2>&1 | Out-String)
+    Assert ($o2.Contains('T761-STOP-OK')) "a strict caller that dot-sources motion-check.ps1 and calls Stop-MotionBrowser before Initialize-MotionCapture got a throw: $o2"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.1 S76 AC6 (start state): Start-MotionBrowser publishes the process, profile dir and profile leaf to script scope before it waits" {
+  # static: the three publish lines stand inside Start-MotionBrowser BEFORE the DevToolsActivePort wait, and the main finally
+  # falls back to that state; a real Ctrl-C during the wait cannot be sent from a test
+  $path = Join-Path $kit 'motion-check.ps1'
+  $txt = [System.IO.File]::ReadAllText($path)
+  $tok = $null; $err = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseInput($txt, [ref]$tok, [ref]$err)
+  Assert ($err.Count -eq 0) "motion-check.ps1 does not parse: $($err | ForEach-Object { $_.Message })"
+  $fn = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-MotionBrowser' }, $true))
+  Assert ($fn.Count -eq 1) "motion-check.ps1 does not define Start-MotionBrowser exactly once"
+  $body = $fn[0].Extent.Text
+  $wait = $body.IndexOf('"DevToolsActivePort"')
+  Assert ($wait -gt 0) "Start-MotionBrowser does not hold the DevToolsActivePort wait"
+  foreach ($key in @('ProfileLeaf', 'ProfileDir', 'Proc')) {
+    $m = [regex]::Match($body, '\$script:motionStart\.' + $key + '\s*=\s*\$')
+    Assert $m.Success "Start-MotionBrowser does not publish $key to `$script:motionStart"
+    Assert ($m.Index -lt $wait) "Start-MotionBrowser publishes $key to `$script:motionStart only AFTER the DevToolsActivePort wait (offset $($m.Index), wait at $wait)"
+  }
+  # the per-call reset: a state left by an earlier call in the same session must not survive into this one
+  $reset = [regex]::Match($body, '\$script:motionStart\s*=\s*@\{')
+  Assert ($reset.Success -and $reset.Index -lt $body.IndexOf('$script:motionStart.ProfileLeaf')) "Start-MotionBrowser does not reset `$script:motionStart at its start, before it publishes the new leaf"
+  $guard = $txt.IndexOf("if (`$MyInvocation.InvocationName -eq '.') { return }")
+  $init = [regex]::Match($txt, '(?m)^\$script:motionStart\s*=\s*@\{')
+  Assert ($init.Success -and $guard -gt 0 -and $init.Index -lt $guard) "`$script:motionStart is not initialised above the dot-source guard"
+  $fin = [regex]::Match($txt, '(?ms)^finally \{.*?Stop-MotionBrowser')
+  Assert ($fin.Success -and $fin.Value.Contains('$script:motionStart.ProfileLeaf')) "the main finally does not fall back to `$script:motionStart before Stop-MotionBrowser"
+  # behavioural, on the cheap failed path: an -Exe that ends at once (about 3 s), then the state equals what was returned
+  $sb = New-Sandbox
+  try {
+    $exeEnds = Join-Path $env:SystemRoot 'System32\whoami.exe'
+    $lines = @(
+      ("Set-Location -LiteralPath '" + $sb + "'"),
+      (". '" + $path + "'"),
+      "Initialize-MotionCapture",
+      ("`$r = Start-MotionBrowser -Exe '" + $exeEnds + "' -LookedFor 'test' -Which 'test'"),
+      "'T761-STATUS ' + `$r.Status",
+      "'T761-LEAF ' + `$script:motionStart.ProfileLeaf",
+      "'T761-SAME-LEAF ' + ([bool]`$r.ProfileLeaf -and `$script:motionStart.ProfileLeaf -eq `$r.ProfileLeaf)",
+      "'T761-SAME-DIR ' + ([bool]`$r.ProfileDir -and `$script:motionStart.ProfileDir -eq `$r.ProfileDir)",
+      "'T761-SAME-PROC ' + ([bool]`$r.Proc -and [object]::ReferenceEquals(`$script:motionStart.Proc, `$r.Proc))",
+      "Stop-MotionBrowser -Proc `$r.Proc -ProfileLeaf `$r.ProfileLeaf -ProfileDir `$r.ProfileDir",
+      "'T761-DIR-LEFT ' + [bool](`$r.ProfileDir -and (Test-Path -LiteralPath `$r.ProfileDir))",
+      "exit 0"
+    )
+    [System.IO.File]::WriteAllText("$sb\start-state.ps1", (($lines -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$sb\start-state.ps1" 2>&1 | Out-String)
+    Assert ($o -match 'T761-STATUS failed\b') "Start-MotionBrowser with an -Exe that ends at once did not return 'failed': $o"
+    Assert ($o -match 'T761-LEAF dad-motion-[0-9a-f]{32}\b') "`$script:motionStart.ProfileLeaf is not set after the failed start: $o"
+    Assert ($o -match 'T761-SAME-LEAF True\b') "`$script:motionStart.ProfileLeaf does not equal the returned ProfileLeaf: $o"
+    Assert ($o -match 'T761-SAME-DIR True\b') "`$script:motionStart.ProfileDir does not equal the returned ProfileDir: $o"
+    Assert ($o -match 'T761-SAME-PROC True\b') "`$script:motionStart.Proc is not the returned Proc: $o"
+    Assert ($o -match 'T761-DIR-LEFT False\b') "Stop-MotionBrowser left the temp profile of the failed start: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
