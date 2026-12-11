@@ -10511,6 +10511,25 @@ function New-SiteFixture([string]$dir, [string]$name, [string]$kind) {
     'srcset2' { $t = $t.Replace('</body>', '<picture><source srcset="a.png 1x, https://example.org/b.png 2x"></picture>' + "`n</body>") }
     'noprint' { $t = $t.Replace('@media print { body { color: #000; } }', '') }
     'nowritten' { $t = $t.Replace('<!-- Written against: 0.0.0 -->', '<!-- built by hand -->') }
+    # T75.2 motion kinds (reduced motion: the clean page's no-preference block is lines 7-9)
+    'motionout' { $t = $t.Replace('.motion-off * { animation: none; }', ".motion-off * { animation: none; }`n.spin { animation: spin 1s linear infinite; }") }
+    'motionafter' { $t = $t.Replace("  .pulse { animation: pulse 2s infinite; }`n}", "  .pulse { animation: pulse 2s infinite; }`n}`n.late { transition: opacity .3s; }") }
+    'motionnested' { $t = $t.Replace('  .pulse { animation: pulse 2s infinite; }', "  .pulse { animation: pulse 2s infinite; }`n  @media (min-width: 600px) {`n    .wide { animation: wide 3s ease-in-out infinite; }`n  }") }
+    'motionnoquery' { $t = $t.Replace("@media (prefers-reduced-motion: no-preference) {`n  .pulse { animation: pulse 2s infinite; }`n}`n", '') }
+    'motioncomment' { $t = $t.Replace('  .pulse { animation: pulse 2s infinite; }', "  /* a stray } and ; animation: spin 1s here */`n  .pulse { animation: pulse 2s infinite; }`n  .tag::after { content: `"}`"; }`n  .tag2::before { content: '; animation: x \' }'; }`n  .spin { animation: spin 1s linear infinite; }").Replace('.motion-off * { animation: none; }', ".motion-off * { animation: none; }`n/* ; transition: all 1s } */") }
+    'motionkeyframes' { $t = $t.Replace('.motion-off * { animation: none; }', ".motion-off * { animation: none; }`n@keyframes spin { from { transform: none } to { transform: rotate(360deg) } }`n@keyframes fade { from { animation-timing-function: ease-in; opacity: 0 } to { opacity: 1 } }") }
+    'motionselector' { $t = $t.Replace('.motion-off * { animation: none; }', ".motion-off * { animation: none; }`n.animation-box { color: red; will-change: transition; --animation-speed: 2s; }`n.no-transition:hover { color: blue; }") }
+    'motionstyleattr' { $t = $t.Replace('<p>See', '<p style="transition: opacity .2s">See') }
+    'motionreduceonly' { $t = $t.Replace("@media (prefers-reduced-motion: no-preference) {`n  .pulse { animation: pulse 2s infinite; }`n}", ".pulse { animation: pulse 2s infinite; }`n@media (prefers-reduced-motion: reduce) {`n  * { animation: none; }`n}") }
+    'motionreducenone' { $t = $t.Replace("@media (prefers-reduced-motion: no-preference) {`n  .pulse { animation: pulse 2s infinite; }`n}", "@media (prefers-reduced-motion: reduce) {`n  * { animation: none; }`n}") }
+    'motionnonelist' { $t = $t.Replace('.motion-off * { animation: none; }', ".motion-off * { animation: none; }`n.fade { transition: none, opacity 1s; }") }
+    # T75.2 motion-control kinds
+    'nomotionoff' { $t = $t.Replace('.motion-off * { animation: none; }', '.quiet * { animation: none; }') }
+    'nomotioncontrol' { $t = $t.Replace('<button id="motion">MOTION</button>', '<button id="motion-toggle" class="motion">Play</button>') }
+    'motioncontrolcomment' { $t = $t.Replace('<button id="motion">MOTION</button>', '<!-- <button>MOTION</button> -->') }
+    'motionlabel' { $t = $t.Replace('<button id="motion">MOTION</button>', '<label><input type="checkbox" checked> Motion</label>') }
+    'motioninput' { $t = $t.Replace('<button id="motion">MOTION</button>', '<input type="button" value="Motion: on">') }
+    'motionemotional' { $t = $t.Replace('<button id="motion">MOTION</button>', '<button>Emotional</button>') }
   }
   $path = Join-Path $dir $name
   if ($kind -eq 'nonascii') {
@@ -10578,6 +10597,72 @@ Test-Case "T75.1 S75: dad with no arguments prints one line for dad site-check" 
   $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)
   $lines = @($u -split "\r?\n" | Where-Object { $_ -match '^\s+dad site-check\b' })
   Assert ($lines.Count -eq 1) "the usage has $($lines.Count) line(s) for 'dad site-check', want 1:`n$u"
+}
+
+# T75.2: run site-check.ps1 on a fixture -> @{ Out; Code; Fails }, and the 1-based line of the first line holding $needle
+function Invoke-SiteCheckFixture([string]$file) {
+  $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "site-check.ps1") $file 2>&1 | Out-String)
+  $code = $LASTEXITCODE
+  return @{ Out = $o; Code = $code; Fails = @($o -split "\r?\n" | Where-Object { $_ -match '^FAIL ' }) }
+}
+function Get-SiteFixtureLine([string]$file, [string]$needle) {
+  $ls = [System.IO.File]::ReadAllText($file) -split "`n"
+  for ($i = 0; $i -lt $ls.Count; $i++) { if ($ls[$i].Contains($needle)) { return $i + 1 } }
+  return 0
+}
+
+Test-Case "T75.2 S75 AC2 (motion): an animation declared outside the @media (prefers-reduced-motion: no-preference) block fails exactly the reduced-motion rule; an animation nested inside a further block within it passes; a page without the query fails it" {
+  $sb = New-Sandbox
+  try {
+    # failing fixtures -> the line the one FAIL line must name
+    $bad = [ordered]@{ motionout = '.spin {'; motionafter = '.late {'; motionstyleattr = '<p style='; motionreduceonly = '.pulse {'; motionnonelist = '.fade {' }
+    foreach ($k in $bad.Keys) {
+      $f = New-SiteFixture $sb "$k.html" $k
+      $n = Get-SiteFixtureLine $f $bad[$k]
+      Assert ($n -gt 0) "fixture '$k': the needle '$($bad[$k])' is not in the fixture"
+      $r = Invoke-SiteCheckFixture $f
+      Assert ($r.Code -eq 1) "fixture '$k': exit $($r.Code), want 1:`n$($r.Out)"
+      Assert ($r.Fails.Count -eq 1) "fixture '$k': $($r.Fails.Count) FAIL line(s), want exactly 1:`n$($r.Out)"
+      Assert ($r.Fails[0] -match '^FAIL reduced motion') "fixture '$k': the FAIL line names the wrong rule: $($r.Fails[0])"
+      Assert ($r.Fails[0] -match "at line $n\b") "fixture '$k': the FAIL line does not name line ${n}: $($r.Fails[0])"
+    }
+    $r = Invoke-SiteCheckFixture (New-SiteFixture $sb "motionstyleattr2.html" "motionstyleattr")
+    Assert ($r.Fails[0] -match 'style= attribute') "the style= fixture's FAIL line does not say style= attribute: $($r.Fails[0])"
+    $f = New-SiteFixture $sb "motionnoquery.html" "motionnoquery"
+    $r = Invoke-SiteCheckFixture $f
+    Assert ($r.Code -eq 1) "fixture 'motionnoquery': exit $($r.Code), want 1:`n$($r.Out)"
+    Assert ($r.Fails.Count -eq 1 -and $r.Fails[0] -match '^FAIL reduced motion' -and $r.Fails[0] -match 'no @media \(prefers-reduced-motion') "fixture 'motionnoquery' must fail exactly the reduced-motion rule saying there is no query:`n$($r.Out)"
+    # passing fixtures: nested @media inside the block; } and animation: in a comment and in content strings;
+    # @keyframes outside; selectors / a custom property / a value naming the words; a reduce-only page whose only
+    # declaration is animation: none (a declaration of 'none' switches motion off and is allowed anywhere)
+    foreach ($ok in @('motionnested', 'motioncomment', 'motionkeyframes', 'motionselector', 'motionreducenone')) {
+      $r = Invoke-SiteCheckFixture (New-SiteFixture $sb "$ok.html" $ok)
+      Assert ($r.Code -eq 0 -and $r.Fails.Count -eq 0) "fixture '$ok' must pass the whole check, exit $($r.Code):`n$($r.Out)"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T75.2 S75 (motion control): a page without the motion-off class, and one without a MOTION control, each fail exactly the motion-control rule; T75.1's clean fixture still exits 0 with every rule PASS" {
+  $sb = New-Sandbox
+  try {
+    $bad = [ordered]@{ nomotionoff = 'motion-off'; nomotioncontrol = 'MOTION control'; motioncontrolcomment = 'MOTION control'; motionemotional = 'MOTION control' }
+    foreach ($k in $bad.Keys) {
+      $r = Invoke-SiteCheckFixture (New-SiteFixture $sb "$k.html" $k)
+      Assert ($r.Code -eq 1) "fixture '$k': exit $($r.Code), want 1:`n$($r.Out)"
+      Assert ($r.Fails.Count -eq 1) "fixture '$k': $($r.Fails.Count) FAIL line(s), want exactly 1:`n$($r.Out)"
+      Assert ($r.Fails[0] -match '^FAIL motion control') "fixture '$k': the FAIL line names the wrong rule: $($r.Fails[0])"
+      Assert ($r.Fails[0].Contains($bad[$k])) "fixture '$k': the FAIL line does not name what is missing ($($bad[$k])): $($r.Fails[0])"
+    }
+    foreach ($ok in @('motionlabel', 'motioninput')) {
+      $r = Invoke-SiteCheckFixture (New-SiteFixture $sb "$ok.html" $ok)
+      Assert ($r.Code -eq 0 -and $r.Fails.Count -eq 0) "fixture '$ok' must pass the whole check, exit $($r.Code):`n$($r.Out)"
+    }
+    $r = Invoke-SiteCheckFixture (New-SiteFixture $sb "clean.html" "clean")
+    Assert ($r.Code -eq 0) "the clean fixture exited $($r.Code), want 0:`n$($r.Out)"
+    $rules = @($r.Out -split "\r?\n" | Where-Object { $_ -match '^(PASS|FAIL) ' })
+    Assert ($rules.Count -eq 8 -and @($rules | Where-Object { $_ -match '^PASS ' }).Count -eq 8) "the clean fixture must PASS all 8 rules:`n$($r.Out)"
+    Assert ($rules[6] -match '^PASS reduced motion' -and $rules[7] -match '^PASS motion control') "the motion rules are not rules 7 and 8 in order:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
 }
 
 Test-Case "scaffold experience: TEDD instead of DESIGN" {

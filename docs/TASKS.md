@@ -1405,7 +1405,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** none in code. Edits `test-kit.ps1`, so it never runs beside another open task that edits it (T73.x and T74.x included).
 - **Context:** S75 Behavior: "It reads the file and reports one line per rule, PASS or FAIL, exit 0 only when all pass, exit 2 when the file is missing ... It never scores the look or the motion: its last line says that `dad motion-check` checks motion and a person judges the look." S75 does not name an exit code for a failing rule beyond "non-zero"; 1 is this map's default (Open questions "S75 site-check exit codes"). Not in scope (S75): width checks, scripts-off and print renders (they need a browser). ASCII only; LF.
 
-### [ ] T75.2 - `site-check` motion rule: a `prefers-reduced-motion` query exists, every `animation` / `transition` sits inside the `no-preference` block (a real brace parse), and `motion-off` plus a MOTION control exist   (Story S75)
+### [x] T75.2 - `site-check` motion rule: a `prefers-reduced-motion` query exists, every `animation` / `transition` sits inside the `no-preference` block (a real brace parse), and `motion-off` plus a MOTION control exist   (Story S75)
 - **Goal:** the motion invariants of the page are checked by the script without judging the motion itself (S75 Behavior, the reduced-motion rule; AC2 "an `animation` outside the reduced-motion block").
 - **Touches:** `site-check.ps1` (the place T75.1 left for the motion rule), `test-kit.ps1` (new cases after the last `T75.1` case).
 - **Do:**
