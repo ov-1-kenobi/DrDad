@@ -61,3 +61,20 @@ d3f0fa3 T75.5: doc-stats site finding when the page version differs from the ver
      test-kit.ps1            | 51 +++++++++++++++++++++++++++++++++++++++++++++++++
      uninstall.ps1           |  2 +-
 T75.7: not committed yet (this close)
+
+## Late close S75 (close-unit, 2026-12-11)
+
+Late close (close-unit, 2026-12-11): S75; tests exit 0, 39 ran
+
+4fb127a T75.7: README GUIDE and CHEATSHEET name the site command and site-check with the S75 changelog paragraph
+     CHANGELOG.md           |  3 +++
+     CHEATSHEET.md          |  2 ++
+     README.md              | 10 ++++++++
+     _site/dash.html        | 12 +++++-----
+     docs/GUIDE.md          |  1 +
+     docs/STATUS.md         |  7 +++---
+     docs/STORIES.md        |  2 +-
+     docs/TASKS.md          |  2 +-
+     grades/S75_EVIDENCE.md | 63 ++++++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl |  2 ++
+     test-kit.ps1           | 23 ++++++++++++++++++

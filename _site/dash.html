@@ -118,6 +118,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><strong>S69</strong>: ?</li>
 <li><strong>S73</strong>: A-</li>
 <li><strong>S74</strong>: A</li>
+<li><strong>S75</strong>: A</li>
 </ul>
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
@@ -134,7 +135,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T75.7</strong> README, GUIDE and CHEATSHEET name `/site` and `dad site-check` and say the look is the owner's and no check scores it; the CHANGELOG paragraph for S75 <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T75.7</strong> README, GUIDE and CHEATSHEET name `/site` and `dad site-check` and say the look is the owner's and no check scores it; the CHANGELOG paragraph for S75 <span class="muted">4fb127a 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T75.6</strong> [e2e] `global/commands/site.md` (`/site` and `/site check`) with its inventory rows (uninstall `$commands`, install's command echo, the prose command count 18 -&gt; 19), and an installed kit plus a scaffolded project carry it end to end <span class="muted">275b559 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T75.5</strong> `doc-stats -Findings` prints one `[site]` line when the page's `Written against:` version differs from the project's version file, and nothing otherwise <span class="muted">d3f0fa3 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T75.4</strong> the prompt becomes a template: `site/PROMPT.md` -&gt; `templates/_common/site/PROMPT.md`; `new-project.ps1` copies it, `upgrade-project.ps1` adds it when missing and never overwrites <span class="muted">80ce1af 2026-12-11</span></li>
@@ -143,14 +145,12 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T75.1</strong> `site-check.ps1` + `site-check.cmd`: the file rules (ASCII, LF, one file, nothing leaves the page, `@media print`, `Written against:`) with PASS / FAIL lines, exit 0 / non-zero / 2, and the `dad` usage line <span class="muted">3d1d74b 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="muted">ce1c5bc 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.6</strong> README, GUIDE and CHEATSHEET name `deploy-agent`, step 2d and the `Release review:` header and say it warns and never blocks; the CHANGELOG paragraph for S74 <span class="muted">467fb2f 2026-12-07</span></li>
-<li><span class="badge done">DONE</span> <strong>T74.5</strong> [e2e] `/design` step 2d suggests the release review by project kind, waits for the owner, asks the deployment target, spawns `deploy-agent` through the Task tool, and an installed kit carries it end to end <span class="muted">2a5cd59 2026-12-07</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 6 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-11 (human; auth-keyword hits: 151)</li>
 <li>[design] DESIGN.md has grown to 278 KB (36 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[grade] S75 (no card)</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 <li>[change] change 'web-search-rework' was applied and R61 (added) has no story - run: /change follow-up web-search-rework</li>
 </ul>

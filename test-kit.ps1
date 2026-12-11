@@ -10516,6 +10516,12 @@ function New-SiteFixture([string]$dir, [string]$name, [string]$kind) {
     'srcset2' { $t = $t.Replace('</body>', '<picture><source srcset="a.png 1x, https://example.org/b.png 2x"></picture>' + "`n</body>") }
     'noprint' { $t = $t.Replace('@media print { body { color: #000; } }', '') }
     'nowritten' { $t = $t.Replace('<!-- Written against: 0.0.0 -->', '<!-- built by hand -->') }
+    # T75.1 comment and data- attribute kinds
+    'cmtimg' { $t = $t.Replace('</body>', '<!-- no <img> here -->' + "`n</body>") }
+    'cmtscript' { $t = $t.Replace('</body>', '<!-- was: <script src="https://x.example.org/y.js"></script> -->' + "`n</body>") }
+    'datasrc' { $t = $t.Replace('</body>', '<script data-src="x.js">var a = 1;</script><div data-src="https://x.example.org/y" data-srcset="https://x.example.org/z 1x"></div>' + "`n</body>") }
+    'imgaftercmt' { $t = $t.Replace('</body>', '<!-- note --><img src="https://x.example.org/y.png">' + "`n</body>") }
+    'unclosedcmt' { $t = $t.Replace('</body>', '<!-- oops <img src="https://x.example.org/y.png">' + "`n</body>") }
     # T75.2 motion kinds (reduced motion: the clean page's no-preference block is lines 7-9)
     'motionout' { $t = $t.Replace('.motion-off * { animation: none; }', ".motion-off * { animation: none; }`n.spin { animation: spin 1s linear infinite; }") }
     'motionafter' { $t = $t.Replace("  .pulse { animation: pulse 2s infinite; }`n}", "  .pulse { animation: pulse 2s infinite; }`n}`n.late { transition: opacity .3s; }") }
@@ -10562,7 +10568,7 @@ Test-Case "T75.1 S75 AC1: dad site-check on the clean fixture exits 0 with every
     Assert ($code -eq 0) "dad site-check on the clean fixture exited $code, want 0:`n$o"
     $ls = @($o -split "\r?\n" | Where-Object { $_.Trim() -ne '' })
     $rules = @($ls | Where-Object { $_ -match '^(PASS|FAIL) ' })
-    Assert ($rules.Count -ge 6) "want at least 6 rule lines, got $($rules.Count):`n$o"
+    Assert ($rules.Count -eq 8) "want exactly 8 rule lines, got $($rules.Count):`n$o"
     Assert (@($rules | Where-Object { $_ -notmatch '^PASS ' }).Count -eq 0) "a rule did not PASS on the clean fixture:`n$o"
     Assert ($ls[-1] -match 'dad motion-check' -and $ls[-1] -match 'person') "the last line does not name dad motion-check and a person: $($ls[-1])"
     $o2 = (& cmd /c "`"$dadCmd`" site-check `"$(Join-Path $sb 'nope.html')`" 2>&1" | Out-String); $code2 = $LASTEXITCODE
@@ -10589,6 +10595,20 @@ Test-Case "T75.1 S75 AC2 (file rules): each broken fixture fails exactly its rul
       $oo = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script $fo 2>&1 | Out-String)
       Assert ($LASTEXITCODE -eq 0) "fixture '$ok' must pass the whole check, exit $LASTEXITCODE`:`n$oo"
       Assert ($oo -notmatch '(?m)^FAIL ') "fixture '$ok' must pass the whole check:`n$oo"
+    }
+    foreach ($ok in @('cmtimg', 'cmtscript', 'datasrc')) {
+      $fo = New-SiteFixture $sb "$ok.html" $ok
+      $oo = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script $fo 2>&1 | Out-String)
+      Assert ($LASTEXITCODE -eq 0) "fixture '$ok' (comment / data- attribute) must pass the whole check, exit $LASTEXITCODE`:`n$oo"
+      Assert ($oo -notmatch '(?m)^FAIL ') "fixture '$ok' must pass the whole check:`n$oo"
+    }
+    # a real resource right after a closed comment, and one inside an UNCLOSED comment (only closed comments are blanked), still fail
+    foreach ($k in @('imgaftercmt', 'unclosedcmt')) {
+      $fk = New-SiteFixture $sb "$k.html" $k
+      $ok2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script $fk 2>&1 | Out-String)
+      Assert ($LASTEXITCODE -eq 1) "fixture '$k': exit $LASTEXITCODE, want 1:`n$ok2"
+      Assert ($ok2 -match '(?m)^FAIL one file') "fixture '$k': the one file rule did not fail:`n$ok2"
+      Assert ($ok2 -match '(?m)^FAIL no resource leaves the page') "fixture '$k': the resource rule did not fail:`n$ok2"
     }
     $c = New-SiteFixture $sb "clean.html" "clean"
     $oc = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script $c 2>&1 | Out-String)

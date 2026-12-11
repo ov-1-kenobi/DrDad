@@ -58,11 +58,17 @@ for ($i = 0; $i -lt $bytes.Length; $i++) {
 }
 Write-Rule 'LF line endings' @($p)
 
+# Rules 3 and 4 judge the page with every CLOSED HTML comment blanked to spaces (newlines kept, so line numbers
+# stay right). An UNCLOSED <!-- is not blanked: that would hide the rest of the page and let a real resource
+# after it pass. <script> bodies are NOT blanked (fetch( and the like in a script must still be caught).
+# Rule 6 reads the raw page, since "Written against:" lives in a comment.
+$noCmt = [regex]::Replace($text, '(?s)<!--.*?-->', [System.Text.RegularExpressions.MatchEvaluator] { param($x) [regex]::Replace($x.Value, '[^\n]', ' ') })
+
 # 3. one file
 $p = New-Object System.Collections.ArrayList
 $oneFile = @(
   @('<link rel="stylesheet">', '(?is)<link\b[^>]*\brel\s*=\s*["'']?stylesheet'),
-  @('<script src', '(?is)<script\b[^>]*\bsrc\b'),
+  @('<script src', '(?is)<script\b[^>]*(?<![\w-])src\b'),
   @('<img', '(?i)<img\b'),
   @('<iframe', '(?i)<iframe\b'),
   @('<video', '(?i)<video\b'),
@@ -70,16 +76,16 @@ $oneFile = @(
   @('<object', '(?i)<object\b')
 )
 foreach ($r in $oneFile) {
-  $m = [regex]::Match($text, $r[1])
-  if ($m.Success) { [void]$p.Add(($r[0] + " at line " + (Get-LineNo $text $m.Index))) }
+  $m = [regex]::Match($noCmt, $r[1])
+  if ($m.Success) { [void]$p.Add(($r[0] + " at line " + (Get-LineNo $noCmt $m.Index))) }
 }
 Write-Rule 'one file (no stylesheet link, script src, img, iframe, video, audio, object)' @($p)
 
 # 4. no resource leaves the page: check the VALUES only
 $p = New-Object System.Collections.ArrayList
 $valuePatterns = @(
-  @('src=', '(?is)\bsrc\s*=\s*("[^"]*"|''[^'']*''|[^\s>]+)'),
-  @('srcset=', '(?is)\bsrcset\s*=\s*("[^"]*"|''[^'']*''|[^\s>]+)'),
+  @('src=', '(?is)(?<![\w-])src\s*=\s*("[^"]*"|''[^'']*''|[^\s>]+)'),
+  @('srcset=', '(?is)(?<![\w-])srcset\s*=\s*("[^"]*"|''[^'']*''|[^\s>]+)'),
   @('url()', '(?is)\burl\(\s*([^)]*)\)'),
   @('@import', '(?is)@import\s+([^;]*)'),
   @('fetch(', '(?is)\bfetch\s*\(([^)]*)\)'),
@@ -100,7 +106,7 @@ function Test-ExternalStart([string]$value, [bool]$socket) {
   return $false
 }
 foreach ($vp in $valuePatterns) {
-  foreach ($m in [regex]::Matches($text, $vp[1])) {
+  foreach ($m in [regex]::Matches($noCmt, $vp[1])) {
     $v = $m.Groups[1].Value
     $cands = @($v)
     if ($vp[0] -eq 'srcset=') { $cands = @($v.Trim().Trim([char[]]@('"', "'")) -split ',') }
@@ -110,7 +116,7 @@ foreach ($vp in $valuePatterns) {
     if ($hit) {
       $shown = $v.Trim()
       if ($shown.Length -gt 40) { $shown = $shown.Substring(0, 40) + '...' }
-      [void]$p.Add(($vp[0] + " " + $shown + " at line " + (Get-LineNo $text $m.Index)))
+      [void]$p.Add(($vp[0] + " " + $shown + " at line " + (Get-LineNo $noCmt $m.Index)))
     }
   }
 }
