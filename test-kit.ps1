@@ -11135,6 +11135,231 @@ Test-Case "T76.2 S76: dad with no arguments prints one line for dad ux-run" {
   Assert ($lines[0] -match 'grades\\ux') "the usage line does not say the evidence goes to grades\ux: $($lines[0])"
 }
 
+# ---------------------------------------------------------------- S76: ux-run runs a scenario (T76.3)
+# The suite's OWN browser lookup - deliberately NOT the script's discovery: a broken discovery in the script
+# must fail a case, not turn every case into a SKIP. (Defined here, not at S59: the T76.3 cases run earlier in the file.)
+function Get-MotionTestBrowser {
+  foreach ($n in @(@('msedge.exe', 'Microsoft\Edge\Application'), @('chrome.exe', 'Google\Chrome\Application'))) {
+    foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+      if ($root) { $p = Join-Path $root (Join-Path $n[1] $n[0]); if (Test-Path -LiteralPath $p -PathType Leaf) { return $p } }
+    }
+  }
+  return $null
+}
+$script:MotionNeedBrowser = "neither Microsoft Edge nor Google Chrome was found - dad motion-check cannot capture"
+
+# A sandbox project <sb>\proj (docs\ux\ for the scenarios) and a static page <sb>\site\page.html (T76.3 Do 8), plus a
+# paragraph #w whose text is not ASCII (caf + e-acute) and a non-ASCII title, so a FAIL note quoting the page proves the
+# evidence files stay ASCII. Returns { Proj; Site; Url = the file:// url of <sb>\site\ with a trailing slash }.
+function New-UxRunFixture([string]$Sandbox) {
+  $p = Join-Path $Sandbox 'proj'
+  $site = Join-Path $Sandbox 'site'
+  $null = New-Item -ItemType Directory -Force -Path (Join-Path $p 'docs\ux'), $site
+  $e = [string][char]0xE9
+  $page = '<!doctype html><html><head><meta charset="utf-8"><title>T' + $e + 'st</title></head><body>' +
+    '<main><div class="panel">Hello</div><input id="q"><button id="b">Go</button></main><p id="w">caf' + $e + '</p></body></html>'
+  [System.IO.File]::WriteAllText((Join-Path $site 'page.html'), $page, (New-Object System.Text.UTF8Encoding($false)))
+  return [pscustomobject]@{ Proj = $p; Site = $site; Url = ([System.Uri]($site + '\')).AbsoluteUri }
+}
+function Write-UxScenario([string]$Proj, [string]$Name, [string[]]$Lines) {
+  $path = Join-Path $Proj ('docs\ux\' + $Name + '.ftux.md')
+  [System.IO.File]::WriteAllText($path, (($Lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+  return $path
+}
+# Runs the REPOSITORY's dad.cmd ux-run (the installed 'dad' is an older kit) with input redirected from NUL, so ux-run
+# sees input that is not a console on every machine, the owner's console included.
+function Invoke-UxRun([string[]]$ArgList) {
+  $q = ($ArgList | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+  $out = & cmd /c "`"$kit\dad.cmd`" ux-run $q < NUL 2>&1" | Out-String
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+# The evidence folders <Root>\<unit>\<stamp> under $Root (each a DirectoryInfo).
+function Get-UxRunDirs([string]$Root) {
+  if (-not (Test-Path -LiteralPath $Root)) { return @() }
+  return @(Get-ChildItem -LiteralPath $Root -Directory | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory })
+}
+# '' when the file is ASCII, has no BOM and no CR; else the reason.
+function Get-UxTextFault([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return "$Path does not exist" }
+  $b = [System.IO.File]::ReadAllBytes($Path)
+  if ($b.Count -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { return "$Path starts with a BOM" }
+  for ($i = 0; $i -lt $b.Count; $i++) {
+    if ($b[$i] -gt 127) { return "$Path holds a byte above 127 at offset $i" }
+    if ($b[$i] -eq 13) { return "$Path holds a CR at offset $i (want LF only)" }
+  }
+  return ''
+}
+
+Test-Case "T76.3 S76 (parser): Test-UxSafeName -Folder refuses Windows device names and a trailing dot, a label may not end in a dot, a control character is a parse error naming line and column, a Unit:/Url: line after the header is prose, an unknown press key is a parse error" {
+  $sb = New-Sandbox
+  try {
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText("$sb\late.md", ("Intro`nUnit: X`n1. open /`nUrl: y`n2.`topen`t/`n"), $enc)
+    [System.IO.File]::WriteAllText("$sb\twounit.md", ("Unit: A`nUnit: B`n1. open /`n"), $enc)
+    [System.IO.File]::WriteAllText("$sb\emptyurl.md", ("Url:`n1. open /`n"), $enc)
+    [System.IO.File]::WriteAllText("$sb\con.md", ("Unit: con.txt`n1. open /`n"), $enc)
+    [System.IO.File]::WriteAllText("$sb\keys.md", ("1. press enter`n2. press ArrowDown`n3. press SPACE`n4. press Hyperjump`n"), $enc)
+    [System.IO.File]::WriteAllBytes("$sb\ctl.md", [byte[]](@([System.Text.Encoding]::ASCII.GetBytes('1. type #q "a')) + @(1) + @([System.Text.Encoding]::ASCII.GetBytes("b`"`n2. open /")) + @(0x1B) + @(10)))
+    $lines = @(
+      (". '" + (Join-Path $kit 'ux-run.ps1') + "'"),
+      "foreach (`$n in @('CON', 'con', 'Nul.txt', 'COM1', 'lpt9.log', 'AUX', 'PRN', 'T1.')) { 'T763-FOLDER[' + `$n + ']=' + (Test-UxSafeName `$n -Folder) }",
+      "foreach (`$n in @('T1.2', 'COM10', 'CONSOLE', 'LPT0', 'adhoc')) { 'T763-FOLDER[' + `$n + ']=' + (Test-UxSafeName `$n -Folder) }",
+      "foreach (`$n in @('drift.', 'con', 'drift')) { 'T763-LABEL[' + `$n + ']=' + (Test-UxSafeName `$n) }",
+      "`$r = ConvertFrom-UxScenario (Read-UxScenarioText '$sb\late.md')",
+      "'T763-LATE=' + `$r.Errors.Count + '|' + `$r.Unit + '|' + `$r.Url + '|' + `$r.Steps.Count + '|' + (`$r.Steps[0].Prose -join '#') + '|' + (`$r.Steps[1].Prose -join '#') + '|' + `$r.Steps[1].Verb",
+      "foreach (`$k in @('twounit', 'emptyurl', 'con', 'keys', 'ctl')) { `$x = ConvertFrom-UxScenario (Read-UxScenarioText ('$sb\' + `$k + '.md')); 'T763-ERR[' + `$k + ']=' + (`$x.Errors -join ' / ') }",
+      "exit 0"
+    )
+    [System.IO.File]::WriteAllText("$sb\parse.ps1", (($lines -join "`r`n") + "`r`n"), $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$sb\parse.ps1" 2>&1 | Out-String)
+    foreach ($n in @('CON', 'con', 'Nul.txt', 'COM1', 'lpt9.log', 'AUX', 'PRN', 'T1.')) { Assert ($o.Contains('T763-FOLDER[' + $n + ']=False')) "Test-UxSafeName -Folder did not refuse '$n':`n$o" }
+    foreach ($n in @('T1.2', 'COM10', 'CONSOLE', 'LPT0', 'adhoc')) { Assert ($o.Contains('T763-FOLDER[' + $n + ']=True')) "Test-UxSafeName -Folder refused '$n':`n$o" }
+    Assert ($o.Contains('T763-LABEL[drift.]=False')) "a label ending in a dot was accepted:`n$o"
+    Assert ($o.Contains('T763-LABEL[con]=True')) "the label 'con' was refused (labels keep their rule: the NN- prefix makes them safe):`n$o"
+    Assert ($o.Contains('T763-LABEL[drift]=True')) "the label 'drift' was refused:`n$o"
+    Assert ($o.Contains('T763-LATE=0|||2|Intro#Unit: X|Url: y|open')) "a Unit:/Url: line after the header zone is not prose (or a tab no longer separates):`n$o"
+    Assert ($o -match "T763-ERR\[twounit\]=line 2: a second Unit: line") "a second Unit: line in the header is no longer an error:`n$o"
+    Assert ($o -match "T763-ERR\[emptyurl\]=line 1: Url: needs") "an empty Url: in the header is no longer an error:`n$o"
+    Assert ($o -match "T763-ERR\[con\]=line 1: Unit: 'con.txt'") "Unit: con.txt (a device name) was not a parse error:`n$o"
+    Assert ($o -match "T763-ERR\[keys\]=line 4: [^/]*Hyperjump") "press Hyperjump was not a parse error naming line 4, or a known key in another case was refused:`n$o"
+    Assert ($o -match "T763-ERR\[ctl\]=line 1: a control character \(code 1\) at column 14.* / line 2: a control character \(code 27\) at column 10") "control characters were not parse errors naming line and column:`n$o"
+    # the command line: -Unit CON is a bad call (exit 2) before anything starts
+    $fx = New-UxRunFixture $sb
+    $null = Write-UxScenario $fx.Proj 'one' @('1. wait 1')
+    $r = Invoke-UxRun @('one', '-ProjectDir', $fx.Proj, '-Unit', 'CON')
+    Assert ($r.Code -eq 2) "dad ux-run -Unit CON exited $($r.Code), want 2:`n$($r.Out)"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $fx.Proj 'grades'))) "dad ux-run -Unit CON wrote a grades folder"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.3 S76 AC3 (FAIL goes on): an expect on a selector the page does not have FAILs, the steps after it still run and are recorded in run.jsonl, and the exit code is 1; run.jsonl has one line per run step with the eight C11 fields" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    $null = Write-UxScenario $fx.Proj 'goes-on' @(
+      'Unit: T9.3', ('Url: ' + $fx.Url),
+      '1. resize 1024X700', '2. open page.html', '3. expect "main .panel" "Hello"', '4. expect "#missing"',
+      '5. type #q "hello world"', '6. expect #q "hello world"', '7. click #b', '8. press enter', '9. wait 50',
+      '10. wait main', '11. reduced-motion ON', '12. expect-not .nothing', '13. expect "#w" "tea"',
+      '14. open missing.html', '15. expect-not "div[title=''a b'']"')
+    $before = Get-UxDadMotionPids
+    $r = Invoke-UxRun @('goes-on', '-ProjectDir', $fx.Proj, '-Out', "$sb\out")
+    Assert ($r.Code -eq 1) "a run with failing steps exited $($r.Code), want 1:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs "$sb\out")
+    Assert ($dirs.Count -eq 1) "want one evidence folder under $sb\out, found $($dirs.Count):`n$($r.Out)"
+    $jl = Join-Path $dirs[0].FullName 'run.jsonl'
+    $fault = Get-UxTextFault $jl
+    Assert (-not $fault) $fault
+    $rows = @([System.IO.File]::ReadAllText($jl) -split "`n" | Where-Object { $_ -ne '' })
+    Assert ($rows.Count -eq 15) "run.jsonl holds $($rows.Count) line(s), want 15 (one per run step; a FAIL does not stop the run):`n$($r.Out)"
+    $want = @{ 1 = 'PASS'; 2 = 'PASS'; 3 = 'PASS'; 4 = 'FAIL'; 5 = 'PASS'; 6 = 'PASS'; 7 = 'PASS'; 8 = 'PASS'; 9 = 'PASS'; 10 = 'PASS'; 11 = 'PASS'; 12 = 'PASS'; 13 = 'FAIL'; 14 = 'FAIL'; 15 = 'PASS' }
+    for ($i = 0; $i -lt 15; $i++) {
+      $obj = $rows[$i] | ConvertFrom-Json
+      $names = @($obj.PSObject.Properties | ForEach-Object { $_.Name })
+      Assert (($names -join ',') -eq 'step,verb,args,start,ms,result,file,note') "run.jsonl line $($i + 1) has the fields $($names -join ','), want step,verb,args,start,ms,result,file,note: $($rows[$i])"
+      Assert ($obj.step -eq ($i + 1)) "run.jsonl line $($i + 1) is step $($obj.step)"
+      Assert ($obj.result -ceq $want[$i + 1]) "step $($i + 1) ($($obj.verb)) recorded $($obj.result), want $($want[$i + 1]); note: $($obj.note)"
+      Assert ($obj.start -match '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$') "step $($i + 1): start '$($obj.start)' is not ISO 8601 UTC"
+      Assert ($obj.ms -is [int] -or $obj.ms -is [long]) "step $($i + 1): ms is not a whole number: $($rows[$i])"
+      Assert ($null -eq $obj.file) "step $($i + 1): file is not null: $($rows[$i])"
+    }
+    Assert (($rows[1] | ConvertFrom-Json).args[0] -ceq 'page.html') "step 2's args do not hold page.html: $($rows[1])"
+    Assert ((($rows[2] | ConvertFrom-Json).args -join '#') -ceq 'main .panel#Hello') "step 3's args are not [main .panel, Hello]: $($rows[2])"
+    Assert (($rows[3] | ConvertFrom-Json).note -match '#missing') "the FAIL note of step 4 does not name the selector: $($rows[3])"
+    Assert (($rows[12] | ConvertFrom-Json).note -match 'caf\u00e9') "the FAIL note of step 13 does not quote the page text (escaped, not dropped): $($rows[12])"
+    foreach ($f in @('answers.md', 'summary.md')) { $fault = Get-UxTextFault (Join-Path $dirs[0].FullName $f); Assert (-not $fault) $fault }
+    $new = @(Get-UxDadMotionPids | Where-Object { $before -notcontains $_ })
+    Assert ($new.Count -eq 0) "the run left $($new.Count) process(es) holding 'dad-motion-'"
+    $prof = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetTempPath()) -Directory -Filter 'dad-motion-*' -ErrorAction SilentlyContinue)
+    Assert ($prof.Count -eq 0) "the run left a dad-motion- profile in %TEMP%: $($prof.Name -join ', ')"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.3 S76 AC4: -Steps 2-3 runs only steps 2 and 3 in file order and summary.md names the selection; the unit folder is the -Unit value, else the Unit: line, else adhoc; -Out <dir> puts the folder under <dir> and nothing under grades\ux" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    $null = Write-UxScenario $fx.Proj 'sel' @('Unit: T9.4', ('Url: ' + $fx.Url), '1. resize 800x600', '2. open page.html', '3. expect "main .panel"')
+    $null = Write-UxScenario $fx.Proj 'nounit' @(('Url: ' + $fx.Url), '1. resize 800x600', '2. open page.html', '3. expect "main .panel"')
+    # -Unit wins over Unit:, and -Out keeps grades\ux empty
+    $r = Invoke-UxRun @('sel', '-Steps', '2-3', '-Unit', 'T9.9', '-ProjectDir', $fx.Proj, '-Out', "$sb\out")
+    Assert ($r.Code -eq 0) "dad ux-run sel -Steps 2-3 exited $($r.Code), want 0:`n$($r.Out)"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $fx.Proj 'grades'))) "-Out was given and the run still wrote under $($fx.Proj)\grades"
+    $dirs = @(Get-UxRunDirs "$sb\out")
+    Assert ($dirs.Count -eq 1 -and $dirs[0].Parent.Name -ceq 'T9.9') "want one folder <out>\T9.9\<stamp> (the -Unit value), found: $($dirs | ForEach-Object { $_.FullName })"
+    Assert ($dirs[0].Name -match '^\d{8}-\d{6}$') "the run folder '$($dirs[0].Name)' is not yyyymmdd-hhmmss"
+    $rows = @([System.IO.File]::ReadAllText((Join-Path $dirs[0].FullName 'run.jsonl')) -split "`n" | Where-Object { $_ -ne '' } | ForEach-Object { $_ | ConvertFrom-Json })
+    Assert ((@($rows | ForEach-Object { $_.step }) -join ',') -eq '2,3') "-Steps 2-3 ran the steps $(@($rows | ForEach-Object { $_.step }) -join ','), want 2,3"
+    $sum = [System.IO.File]::ReadAllText((Join-Path $dirs[0].FullName 'summary.md'))
+    Assert ($sum -match '(?m)^Steps selected: 2,3\b') "summary.md does not name the selection 'Steps selected: 2,3':`n$sum"
+    Assert ($sum -match '(?m)^Unit: T9\.9$') "summary.md does not name the unit T9.9:`n$sum"
+    # no -Unit: the Unit: line, under the default <ProjectDir>\grades\ux
+    $r = Invoke-UxRun @('sel', '-Steps', '2-3', '-ProjectDir', $fx.Proj)
+    Assert ($r.Code -eq 0) "dad ux-run sel (default -Out) exited $($r.Code), want 0:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs (Join-Path $fx.Proj 'grades\ux'))
+    Assert ($dirs.Count -eq 1 -and $dirs[0].Parent.Name -ceq 'T9.4') "want one folder grades\ux\T9.4\<stamp> (the Unit: line), found: $($dirs | ForEach-Object { $_.FullName })"
+    Assert ($r.Out.Contains($dirs[0].FullName)) "the run did not print the folder it wrote ($($dirs[0].FullName)):`n$($r.Out)"
+    # neither: adhoc
+    $r = Invoke-UxRun @('nounit', '-Steps', '2-3', '-ProjectDir', $fx.Proj, '-Out', "$sb\out2")
+    Assert ($r.Code -eq 0) "dad ux-run nounit exited $($r.Code), want 0:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs "$sb\out2")
+    Assert ($dirs.Count -eq 1 -and $dirs[0].Parent.Name -ceq 'adhoc') "want one folder <out2>\adhoc\<stamp>, found: $($dirs | ForEach-Object { $_.FullName })"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.3 S76 AC7: summary.md holds a Ux-host: window=<w>; parent=<p> line, the scenario's git blob id equal to git hash-object of the file, and the browser version; an ask under redirected input is UNANSWERED in run.jsonl and answers.md and the exit code stays 0; every text file is ASCII, LF, no BOM" {
+  $exe = Get-MotionTestBrowser
+  if (-not $exe) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    $scen = Write-UxScenario $fx.Proj 'ask' @('Unit: T9.5', ('Url: ' + $fx.Url), '1. open page.html', 'Look at the panel.', '2. ask "Does the panel read Hello?"', '3. expect "main .panel"')
+    $r = Invoke-UxRun @('ask', '-ProjectDir', $fx.Proj, '-Browser', $exe)
+    Assert ($r.Code -eq 0) "a run whose only non-PASS step is an UNANSWERED ask exited $($r.Code), want 0:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs (Join-Path $fx.Proj 'grades\ux'))
+    Assert ($dirs.Count -eq 1 -and $dirs[0].Parent.Name -ceq 'T9.5') "want one folder grades\ux\T9.5\<stamp>, found: $($dirs | ForEach-Object { $_.FullName })"
+    $d = $dirs[0].FullName
+    foreach ($f in @('run.jsonl', 'answers.md', 'summary.md')) { $fault = Get-UxTextFault (Join-Path $d $f); Assert (-not $fault) $fault }
+    $rows = @([System.IO.File]::ReadAllText((Join-Path $d 'run.jsonl')) -split "`n" | Where-Object { $_ -ne '' } | ForEach-Object { $_ | ConvertFrom-Json })
+    Assert ($rows.Count -eq 3 -and $rows[1].verb -ceq 'ask' -and $rows[1].result -ceq 'UNANSWERED') "run.jsonl does not record step 2 (ask) as UNANSWERED: $($rows | ForEach-Object { $_.step, $_.verb, $_.result -join ' ' })"
+    $ans = [System.IO.File]::ReadAllText((Join-Path $d 'answers.md'))
+    Assert ($ans.Contains('Does the panel read Hello?') -and $ans -cmatch 'UNANSWERED') "answers.md does not hold the question with UNANSWERED:`n$ans"
+    $sum = [System.IO.File]::ReadAllText((Join-Path $d 'summary.md'))
+    Assert ($sum -match '(?m)^Ux-host: window=(visible|hidden|none|unknown); parent=[A-Za-z0-9_.-]+$') "summary.md has no 'Ux-host: window=<w>; parent=<p>' line:`n$sum"
+    Assert ($sum -notmatch 'Feel-host:') "summary.md holds a Feel-host: line (it must read Ux-host:):`n$sum"
+    $blob = ((& git hash-object -- $scen) | Out-String).Trim()
+    Assert ($blob -match '^[0-9a-f]{40}$') "git hash-object gave '$blob'"
+    Assert ($sum -match ('(?m)^Scenario blob: ' + $blob + '\b')) "summary.md does not hold the scenario's git blob id $blob :`n$sum"
+    Assert ($sum -match '(?m)^Scenario: docs/ux/ask\.ftux\.md$') "summary.md does not name the scenario path:`n$sum"
+    $ver = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+    Assert ($sum -match ('(?m)^Browser version: \S*' + [regex]::Escape($ver) + '\s*$')) "summary.md does not hold the browser version $ver :`n$sum"
+    Assert ($sum -match ('(?m)^Browser: ' + [regex]::Escape($exe) + '$')) "summary.md does not name the browser $exe :`n$sum"
+    $want = 'dad close-unit -Id T9.5 -Title "<short title>" -FeelReviewed -FeelNote "<what I saw> (evidence: grades/ux/T9.5/' + $dirs[0].Name + ')"'
+    Assert ($sum.Contains($want)) "summary.md does not hold the sign-off line '$want':`n$sum"
+    Assert ($r.Out.Contains($want)) "the run did not print the sign-off line:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.3 S76 (exit 3): a -Browser path that does not exist exits 3 and writes no folder" {
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    $null = Write-UxScenario $fx.Proj 'nob' @('Unit: T9.6', ('Url: ' + $fx.Url), '1. open page.html')
+    $tree = Get-UxTreeList $fx.Proj
+    $r = Invoke-UxRun @('nob', '-ProjectDir', $fx.Proj, '-Browser', "$sb\no-such-browser.exe")
+    Assert ($r.Code -eq 3) "a -Browser path that does not exist exited $($r.Code), want 3:`n$($r.Out)"
+    Assert ($r.Out.Contains('no-such-browser.exe')) "the output does not name the browser path:`n$($r.Out)"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $fx.Proj 'grades'))) "an exit 3 wrote a grades folder"
+    $after = Get-UxTreeList $fx.Proj
+    Assert (($after -join '|') -eq ($tree -join '|')) "an exit 3 changed the project tree: before $($tree -join ', ') after $($after -join ', ')"
+    $r = Invoke-UxRun @('nob', '-ProjectDir', $fx.Proj, '-Out', "$sb\out", '-Browser', "$sb\no-such-browser.exe")
+    Assert ($r.Code -eq 3) "with -Out: exited $($r.Code), want 3:`n$($r.Out)"
+    Assert (-not (Test-Path -LiteralPath "$sb\out")) "an exit 3 created the -Out folder $sb\out"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
@@ -21867,16 +22092,7 @@ Test-Case "S56 AC7 (d): a hand-edited ## Modes section is replaced whole by the 
 }
 
 # ---------------------------------------------------------------- S59: dad motion-check (T59.1)
-# The suite's OWN browser lookup - deliberately NOT the script's discovery: a broken discovery in the script
-# must fail a case, not turn every case into a SKIP.
-function Get-MotionTestBrowser {
-  foreach ($n in @(@('msedge.exe', 'Microsoft\Edge\Application'), @('chrome.exe', 'Google\Chrome\Application'))) {
-    foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
-      if ($root) { $p = Join-Path $root (Join-Path $n[1] $n[0]); if (Test-Path -LiteralPath $p -PathType Leaf) { return $p } }
-    }
-  }
-  return $null
-}
+# Get-MotionTestBrowser and $script:MotionNeedBrowser are defined above the T76.3 cases (they run earlier in the file).
 function New-MotionFixture([string]$sb) {
   $enc = New-Object System.Text.UTF8Encoding($false)
   $null = New-Item -ItemType Directory -Force -Path "$sb\proj\docs", "$sb\noproj", "$sb\pages"
@@ -21952,7 +22168,6 @@ function Invoke-MotionCheck([string[]]$ArgList, [switch]$ViaPowerShell) {
 function Get-MotionPairScores([string]$out) {
   return @([regex]::Matches($out, '(?m)^motion-check: pair \d+-\d+: score ([0-9.]+)%') | ForEach-Object { [double]::Parse($_.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture) })
 }
-$script:MotionNeedBrowser = "neither Microsoft Edge nor Google Chrome was found - dad motion-check cannot capture"
 $script:MotionRuns = @{}
 $script:MotionSb = $null
 function Get-MotionReducedScore([string]$out) {
