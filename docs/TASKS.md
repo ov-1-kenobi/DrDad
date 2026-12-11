@@ -1449,7 +1449,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T75.3 (edits `test-kit.ps1`; no code dependency).
 - **Context:** S75: "`site/PROMPT.md` moves to `templates/_common/site/PROMPT.md` (the kit keeps no second copy ...). `new-project.ps1` copies it to a new project's `site/PROMPT.md`; `upgrade-project.ps1` adds it to a project that has none and never overwrites one the owner has edited (it is project-owned once copied)." The prompt's own text says it is OUTSIDE the design contract (its line 7) - S75 does not say to change it (Open questions "S75 prompt text"). Not in scope: a second prompt per project kind. ASCII only.
 
-### [ ] T75.5 - `doc-stats -Findings` prints one `[site]` line when the page's `Written against:` version differs from the project's version file, and nothing otherwise   (Story S75)
+### [x] T75.5 - `doc-stats -Findings` prints one `[site]` line when the page's `Written against:` version differs from the project's version file, and nothing otherwise   (Story S75)
 - **Goal:** a stale page is OFFERED for regeneration at release, never regenerated automatically (S75 Behavior "Offered at release"; AC5).
 - **Touches:** `doc-stats.ps1` (a new block in the `-Findings` path, findings added with `$f.Add(...)` as the other blocks do), `test-kit.ps1` (new cases after the last `T75.4` case). `close-unit.ps1` is NOT edited.
 - **Do:**

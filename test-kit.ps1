@@ -10711,6 +10711,47 @@ Test-Case "T75.4 S75 AC4 (upgrade): upgrade-project adds site/PROMPT.md to a pro
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T75.5 S75 AC5 (stale): Written against: 0.1.0 with VERSION 0.2.0 prints exactly one [site] line naming both versions and /site" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs", "$p\site" | Out-Null
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", "# Design`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Goal`nx`n", $u8)
+    [System.IO.File]::WriteAllText("$p\VERSION", "0.2.0`n", $u8)
+    [System.IO.File]::WriteAllText("$p\site\index.html", "<!--`nWritten against: 0.1.0`n-->`n<html></html>`n", $u8)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String)
+    $lines = @($o -split "`r?`n" | Where-Object { $_ -match '\[site\]' })
+    Assert ($lines.Count -eq 1) "expected exactly one [site] line, got $($lines.Count):`n$o"
+    Assert ($lines[0] -match '0\.1\.0' -and $lines[0] -match '0\.2\.0' -and $lines[0] -match '/site') "the [site] line does not name both versions and /site: $($lines[0])"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T75.5 S75 AC5 (quiet): equal versions, no site/index.html, and no VERSION file each print no [site] line" {
+  $sb = New-Sandbox
+  try {
+    $ds = Join-Path $kit "doc-stats.ps1"
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    $p = Join-Path $sb "p"; New-Item -ItemType Directory -Force "$p\docs", "$p\site" | Out-Null
+    [System.IO.File]::WriteAllText("$p\docs\DESIGN.md", "# Design`nStatus: DRAFT`nSecurity review: NOT-REQUIRED (test fixture, never deployed)`n`n## Goal`nx`n", $u8)
+    function SiteLines($page, $ver) {
+      Remove-Item -LiteralPath "$p\site\index.html", "$p\VERSION" -Force -ErrorAction SilentlyContinue
+      if ($null -ne $page) { [System.IO.File]::WriteAllText("$p\site\index.html", $page, $u8) }
+      if ($null -ne $ver) { [System.IO.File]::WriteAllText("$p\VERSION", $ver, $u8) }
+      $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ds -ProjectDir $p -Findings 2>&1 | Out-String)
+      return @($o -split "`r?`n" | Where-Object { $_ -match '\[site\]' })
+    }
+    $pg = "<!--`nWritten against: 0.2.0`n-->`n<html></html>`n"
+    Assert ((SiteLines $pg "0.2.0`n").Count -eq 0) "equal versions printed a [site] line"
+    Assert ((SiteLines $null "0.2.0`n").Count -eq 0) "no site/index.html printed a [site] line"
+    Assert ((SiteLines $pg $null).Count -eq 0) "no VERSION file printed a [site] line"
+    Assert ((SiteLines $pg "  `n").Count -eq 0) "a whitespace-only VERSION printed a [site] line"
+    Assert ((SiteLines "<html>no marker</html>`n" "0.2.0`n").Count -eq 0) "a page with no Written against line printed a [site] line"
+    Assert ((SiteLines "<!-- Written against: 0.2.0-->`n" "0.2.0`n").Count -eq 0) "'Written against: 0.2.0-->' was not read as 0.2.0"
+    Assert ((SiteLines "<!-- Written against: 0.2.0 -->`n" "0.2.0`n").Count -eq 0) "'Written against: 0.2.0 -->' was not read as 0.2.0"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

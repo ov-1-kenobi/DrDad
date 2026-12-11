@@ -837,6 +837,25 @@ if ($Findings) {
       }
     }
   }
+  # [site] T75.5 / S75 AC5: a stale site page is OFFERED for regeneration, never regenerated. The page's
+  # 'Written against: <v>' (in its opening comment) is compared with the project's VERSION file. SILENT when
+  # there is no page, no such line, no VERSION (or an empty one), the versions are equal, or the page cannot
+  # be read. '-->' glued to the version ('0.2.0-->') is cut off: the version is the token up to any '-->'.
+  $sitePage = Join-Path $proj "site\index.html"
+  $siteVerFile = Join-Path $proj "VERSION"
+  if ((Test-Path -LiteralPath $sitePage -PathType Leaf) -and (Test-Path -LiteralPath $siteVerFile -PathType Leaf)) {
+    try {
+      $siteRaw = [System.IO.File]::ReadAllText($sitePage)
+      $siteM = [regex]::Match($siteRaw, 'Written against:\s*(\S+)')
+      $projVer = ([System.IO.File]::ReadAllText($siteVerFile)).Trim()
+      if ($siteM.Success -and $projVer) {
+        $siteVer = ($siteM.Groups[1].Value -replace '-->.*$', '').Trim()
+        if ($siteVer -and $siteVer -ne $projVer) {
+          $f.Add("[site] the site page was written against $siteVer, the project is at $projVer - run /site")
+        }
+      }
+    } catch { }
+  }
   foreach ($m in $missing) { $f.Add("[grade] $m") }
   foreach ($o in $orphanTests) { $f.Add("[dev] test project not in the solution (dotnet test silently skips it): $o") }
 
