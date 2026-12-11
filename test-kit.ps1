@@ -10803,6 +10803,29 @@ Test-Case "T75.6 S75 [e2e]: a sandboxed install puts commands\site.md into the p
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T75.7 S75 AC7 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name /site and dad site-check and say the look is the owner's and no check scores it; the in-progress CHANGELOG entry holds (S75)" {
+  $miss = New-Object System.Collections.ArrayList
+  $docs = [ordered]@{ 'README.md' = 'README.md'; 'docs/GUIDE.md' = 'docs\GUIDE.md'; 'CHEATSHEET.md' = 'CHEATSHEET.md' }
+  $need = [ordered]@{
+    '/site'                      = '`/site\b'
+    'dad site-check'             = 'dad site-check'
+    'site/PROMPT.md'             = 'site/PROMPT\.md'
+    '[site]'                     = '(?-i)\[site\]'
+    'the look is the owner'      = "the look is the owner's"
+    'no check scores it'         = 'no check scores it'
+  }
+  foreach ($d in $docs.Keys) {
+    $t = [regex]::Replace((Get-Content (Join-Path $kit $docs[$d]) -Raw), '\s+', ' ')
+    foreach ($k in $need.Keys) { if (-not [regex]::IsMatch($t, $need[$k], 'IgnoreCase')) { [void]$miss.Add("$d lacks $k") } }
+  }
+  Assert ($miss.Count -eq 0) ("S75 AC7: " + ($miss -join ' | '))
+  $log = Get-Content (Join-Path $kit "CHANGELOG.md") -Raw
+  $entries = [regex]::Split($log, '(?m)^(?=## \d+\.\d+\.\d+)')
+  $hit = @($entries | Where-Object { $_ -match '^## \d' -and $_ -match '\(S75\b|\bS75\b' })
+  Assert ($hit.Count -ge 1) "no CHANGELOG release entry names S75"
+  Assert ($hit[0] -match '^## 0\.65\.0') "the first CHANGELOG entry naming S75 is not 0.65.0: $(($hit[0] -split "`n")[0])"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

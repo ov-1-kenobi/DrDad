@@ -43,6 +43,7 @@ after editing the table re-run `install.cmd`.
 | `/document [area]` | BROWNFIELD: reverse-engineer an existing codebase into a design doc + stories, every claim cited to a real file | either | before /design on a project the kit did not create |
 | `/grade [unit id]` | Grade ONE completed unit into `grades/<id>_GRADE.md` via grade-agent; empty = list DONE units with no card | either | backfilling a missing grade card |
 | `/retro [apply]` | Read grade trends across all units, propose convention changes, feed them into CLAUDE.md / RECIPES.md on your approval | either | after several stories close |
+| `/site [check]` | Reads `site/PROMPT.md`, writes a DRAFT `site/index.html` + `site/README.md` from the project's own documents and `docs/STYLE.md`, runs `dad site-check` and `dad motion-check`, never commits; `check` runs only the two checks | either | a project page for the owner to review |
 
 Scaffold is stack-agnostic. The STACK is chosen in `/design` step 2 - EARLY - cribbed from a
 profile fragment `templates/<stack>/PROFILE.md` (dotnet | web | avalonia | python | embedded | unity).
@@ -61,6 +62,7 @@ profile fragment `templates/<stack>/PROFILE.md` (dotnet | web | avalonia | pytho
 ```
 Epics: **E0** (Foundation) and **E1** (MVP) come before any other epic - `architect-agent` lays them out in `/design` step 4; step 4c drafts `## Versioning` (scheme, version file, bump meaning, when) and you choose. `/scaffold` writes `VERSION` `0.1.0` + `CHANGELOG.md`. `/stories` refuses a feature epic while E0 or E1 is missing; `doc-stats` WARNs, never blocks. Numbered epics: forward only, never renumbered (`- E1-equivalent: E<n>`).
 Release review: `/design` step 2d suggests the `Release review: REQUIRED | NOT-REQUIRED (<why>) | DONE <date>` header by project kind and you decide; on REQUIRED you name the deploy target and `deploy-agent` (online) pins current dated CI/CD guidance into `## Release decisions`, returns a boilerplate list (for E0) and a research list you approve, stops if it cannot search, and leaves secrets and pinning to `security-agent`. `doc-stats` WARNs on it; it never blocks `/build`.
+Project page: `/site` reads `site/PROMPT.md` (`new-project` copies it; `dad upgrade-project` adds it when missing, never overwrites), writes a DRAFT `site/index.html` + `site/README.md` from the project's own documents and `docs/STYLE.md`, runs `dad site-check` and `dad motion-check`, and never commits; `/site check` runs only the two checks and changes nothing. `dad site-check [path]` (default `site/index.html`) applies the mechanical rules (ASCII, LF, one file, nothing leaves the page, `@media print`, a `Written against:` line, reduced motion, a motion control): exit 0 all pass, 1 a rule fails, 2 no file. `doc-stats -Findings` prints a `[site]` line when the page's `Written against:` version differs from `VERSION`; nothing regenerates the page. The look is the owner's, and no check scores it.
 
 `/build` cost discipline: **per TASK only dev + qa run**, then `close-unit.ps1` does the bookkeeping
 deterministically. **grade + hygiene run per STORY** (grade card = `grades/<story id>_GRADE.md`), which cut

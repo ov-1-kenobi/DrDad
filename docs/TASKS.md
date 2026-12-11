@@ -1480,7 +1480,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T75.5 (the `[site]` line the [e2e] case reads; edits `test-kit.ps1`); T75.1, T75.2 (the verb), T75.4 (the template the scaffold copies).
 - **Context:** S75 owner decisions of 2026-12-07: (a) a slash command, because a model writes the page; (c) regenerated on request and offered at release, never automatically. S75 AC6: "The command inventory cases pass (uninstall lists, install's command echo, no clash with a built-in name, the `.cmd` wrapper for `site-check.ps1`)." `uninstall.ps1` has only `$commands` and `$agents` arrays - no script list (Open questions "S75 uninstall script list"). Not in scope: choosing the look; committing the page. ASCII only.
 
-### [ ] T75.7 - README, GUIDE and CHEATSHEET name `/site` and `dad site-check` and say the look is the owner's and no check scores it; the CHANGELOG paragraph for S75   (Story S75)
+### [x] T75.7 - README, GUIDE and CHEATSHEET name `/site` and `dad site-check` and say the look is the owner's and no check scores it; the CHANGELOG paragraph for S75   (Story S75)
 - **Goal:** the owner can find the page command and its check where the kit's other commands are (S75 AC7), and the release entry records S75 (CLAUDE.md, the CHANGELOG rule).
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (the S75 paragraph in the `## <version> - in progress` entry), `test-kit.ps1` (new case after the last `T75.6` case).
 - **Do:**

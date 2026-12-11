@@ -271,6 +271,16 @@ approval. It never chooses the target, stops when it cannot search, and leaves s
 pinning to `security-agent`. `dad doc-stats -Findings` WARNs on REQUIRED and on DONE with no cited decision;
 it never blocks `/build`.
 
+A project page is drafted, not generated for good. `/site` reads `site/PROMPT.md` (`new-project` copies it into the
+project; `dad upgrade-project` adds it when missing and never overwrites one), writes a DRAFT `site/index.html` and
+`site/README.md` from the project's own documents and `docs/STYLE.md`, runs the prompt's browser checks, `dad
+site-check` and `dad motion-check`, and never commits; `/site check` runs only the two checks and changes nothing.
+`dad site-check [path]` (default `site/index.html`) applies mechanical rules - ASCII only, LF line endings, one
+file, no resource leaves the page, `@media print`, a `Written against:` line, reduced motion, a motion control -
+and exits 0 when all pass, 1 when a rule fails, 2 when there is no file. `dad doc-stats -Findings`
+prints a `[site]` line when the page's `Written against:` version differs from `VERSION`; nothing regenerates the
+page. The look is the owner's, and no check scores it.
+
 Once the design is LOCKED, a change to a requirement or a contract does not unlock it: `/change <summary>`
 writes a proposal under `docs/changes/` (active proposals; an applied one moves to `docs/changes/archive/`)
 and the design stays LOCKED. `dad change-impact <name>` validates the proposal and writes its `Base:` lines
