@@ -10980,6 +10980,161 @@ Test-Case "T76.1 S76 AC6 (start state): Start-MotionBrowser publishes the proces
   } finally { Remove-Sandbox $sb }
 }
 
+# T76.2 (S76): ux-run's command line, scenario parser, -Steps parser and -List. Fixtures are written into a sandbox at run
+# time: C11's worked example as <p>\docs\ux\landing.ftux.md, and three broken copies whose fault stands on line 4.
+# Returns the project dir. T76.3 and later build on it.
+function New-UxScenarioFixture([string]$Sandbox) {
+  $p = Join-Path $Sandbox 'proj'
+  $ux = Join-Path $p 'docs\ux'
+  New-Item -ItemType Directory -Force $ux | Out-Null
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  $landing = @(
+    'Unit: T5.4',
+    'Url: http://localhost:5173/',
+    'The first thing a new visitor sees: the drifting background behind a still panel.',
+    '1. resize 1280x800',
+    '2. open /',
+    '3. expect "main .panel"',
+    '4. motion drift 4 1500',
+    'Watch the shapes for ten seconds before answering.',
+    '5. ask "Does the background drift slowly behind a panel that stays still?"',
+    '6. reduced-motion on',
+    '7. motion drift-reduced 2 1500',
+    '8. ask "With reduced motion on, does the background stop?"'
+  )
+  [System.IO.File]::WriteAllText((Join-Path $ux 'landing.ftux.md'), (($landing -join "`n") + "`n"), $enc)
+  $broken = @{
+    'gap'    = @('Unit: T5.4', '1. resize 1280x800', '2. open /', '4. expect "main .panel"')
+    'repeat' = @('Unit: T5.4', '1. resize 1280x800', '2. open /', '2. expect "main .panel"')
+    'verb'   = @('Unit: T5.4', '1. resize 1280x800', '2. open /', '3. hover .x')
+  }
+  foreach ($k in $broken.Keys) { [System.IO.File]::WriteAllText((Join-Path $ux ($k + '.ftux.md')), (($broken[$k] -join "`n") + "`n"), $enc) }
+  return $p
+}
+function Get-UxDadMotionPids { return @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('dad-motion-') } | ForEach-Object { [int]$_.ProcessId }) }
+function Get-UxTreeList([string]$Dir) { return @(Get-ChildItem -LiteralPath $Dir -Recurse -Force | ForEach-Object { $_.FullName.Substring($Dir.Length) } | Sort-Object) }
+
+Test-Case "T76.2 S76 AC1 (-List): dad ux-run landing -List -ProjectDir <p> prints the eight numbered steps with their verbs and exits 0; no dad-motion- process is started and no grades\ux folder is written" {
+  $sb = New-Sandbox
+  try {
+    $p = New-UxScenarioFixture $sb
+    $dadCmd = Join-Path $kit 'dad.cmd'
+    $tree = Get-UxTreeList $p
+    $before = Get-UxDadMotionPids
+    $o = (& cmd /c "`"$dadCmd`" ux-run landing -List -ProjectDir `"$p`" 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 0) "dad ux-run landing -List exited $code, want 0:`n$o"
+    $want = @('1. resize 1280x800', '2. open /', '3. expect "main .panel"', '4. motion drift 4 1500',
+      '5. ask "Does the background drift slowly behind a panel that stays still?"', '6. reduced-motion on',
+      '7. motion drift-reduced 2 1500', '8. ask "With reduced motion on, does the background stop?"')
+    $got = @($o -split "\r?\n" | Where-Object { $_ -ne '' })
+    Assert ($got.Count -eq 8) "-List printed $($got.Count) line(s), want the 8 steps:`n$o"
+    for ($i = 0; $i -lt 8; $i++) { Assert ($got[$i] -ceq $want[$i]) "-List line $($i + 1) reads '$($got[$i])', want '$($want[$i])'" }
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p 'grades'))) "-List wrote a grades folder under $p"
+    $after = Get-UxTreeList $p
+    Assert (($after -join '|') -eq ($tree -join '|')) "-List changed the project tree: before $($tree -join ', ') after $($after -join ', ')"
+    $new = @(Get-UxDadMotionPids | Where-Object { $before -notcontains $_ })
+    Assert ($new.Count -eq 0) "-List started $($new.Count) process(es) holding 'dad-motion-'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.2 S76 AC1 (parse errors): a gap, a repeated number and an unknown verb each exit 2 naming the line, and write no folder; a missing scenario file exits 2" {
+  $sb = New-Sandbox
+  try {
+    $p = New-UxScenarioFixture $sb
+    $dadCmd = Join-Path $kit 'dad.cmd'
+    $tree = Get-UxTreeList $p
+    $want = @{
+      'gap'    = 'line 4: step 4 where step 3 was expected'
+      'repeat' = 'line 4: step 2 repeats the step 2 of line 3'
+      'verb'   = "line 4: unknown verb 'hover'"
+    }
+    foreach ($k in @('gap', 'repeat', 'verb')) {
+      foreach ($extra in @('', ' -List')) {
+        $o = (& cmd /c "`"$dadCmd`" ux-run $k -ProjectDir `"$p`"$extra 2>&1" | Out-String); $code = $LASTEXITCODE
+        Assert ($code -eq 2) "dad ux-run $k$extra exited $code, want 2:`n$o"
+        Assert ($o.Contains($k + '.ftux.md ' + $want[$k])) "dad ux-run $k$extra does not say '$($want[$k])' after the file name:`n$o"
+        Assert ($o -notmatch '(?m)^\d+\. ') "dad ux-run $k$extra printed steps although the scenario does not parse:`n$o"
+      }
+    }
+    $o = (& cmd /c "`"$dadCmd`" ux-run nosuch -ProjectDir `"$p`" -List 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 2) "dad ux-run on a missing scenario exited $code, want 2:`n$o"
+    Assert ($o -match 'nosuch\.ftux\.md') "dad ux-run on a missing scenario does not name the path it looked for:`n$o"
+    $after = Get-UxTreeList $p
+    Assert (($after -join '|') -eq ($tree -join '|')) "an exit 2 changed the project tree: before $($tree -join ', ') after $($after -join ', ')"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p 'grades'))) "an exit 2 wrote a grades folder under $p"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.2 S76 (parser): quoted arguments keep their spaces, a selector is one argument, prose lines attach to the next step, Unit: and Url: are read; ConvertFrom-UxStepList turns '3,5-7' into 3,5,6,7 and refuses '7-5', '0' and 'x'" {
+  $sb = New-Sandbox
+  try {
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $good = @(
+      'Unit: T9.1',
+      'Url: file:///C:/site/',
+      '',
+      'Intro line one',
+      '  1. an indented number is prose',
+      '1. expect "main .panel" "Hello  there"',
+      'Watch it.',
+      '2. click main>.panel',
+      '3. type #q "a b  c"',
+      '4. wait 250',
+      'Trailing words'
+    )
+    [System.IO.File]::WriteAllText("$sb\good.md", (($good -join "`n") + "`n"), $enc)
+    # one byte above 127 on line 2; a column-1 '2019.' line; a quote glued to a closing quote
+    [System.IO.File]::WriteAllBytes("$sb\bad.md", [byte[]](@([System.Text.Encoding]::ASCII.GetBytes("1. open /`n2. open caf")) + @(0xE9) + @([System.Text.Encoding]::ASCII.GetBytes("`n2019. was a good year`n")) ))
+    [System.IO.File]::WriteAllText("$sb\quote.md", ("1. type #q " + '"a"b' + "`n"), $enc)
+    $lines = @(
+      (". '" + (Join-Path $kit 'ux-run.ps1') + "'"),
+      "`$r = ConvertFrom-UxScenario (Read-UxScenarioText '$sb\good.md')",
+      "'T762-UNIT=' + `$r.Unit",
+      "'T762-URL=' + `$r.Url",
+      "'T762-ERRORS=' + `$r.Errors.Count + ' ' + (`$r.Errors -join ' / ')",
+      "'T762-COUNT=' + `$r.Steps.Count",
+      "foreach (`$s in `$r.Steps) { 'T762-STEP' + `$s.Number + '=' + `$s.Verb + '|' + `$s.Args.Count + '|' + (`$s.Args -join '#') + '|' + (`$s.Prose -join '#') + '|' + `$s.Line }",
+      "'T762-TRAIL=' + (`$r.TrailingProse -join '#')",
+      "`$b = ConvertFrom-UxScenario (Read-UxScenarioText '$sb\bad.md')",
+      "'T762-BAD=' + (`$b.Errors -join ' / ')",
+      "`$q = ConvertFrom-UxScenario (Read-UxScenarioText '$sb\quote.md')",
+      "'T762-QUOTE=' + (`$q.Errors -join ' / ')",
+      "foreach (`$l in @('3,5-7', '2,2,1', ' 1 - 3 ')) { `$x = ConvertFrom-UxStepList `$l 8; 'T762-LIST[' + `$l + ']=' + (`$x.Steps -join ',') + '|' + `$x.Error }",
+      "foreach (`$l in @('7-5', '0', 'x', '9', '3,', '')) { `$x = ConvertFrom-UxStepList `$l 8; 'T762-REFUSE[' + `$l + ']=' + `$x.Steps.Count + '|' + [bool]`$x.Error }",
+      "exit 0"
+    )
+    [System.IO.File]::WriteAllText("$sb\parse.ps1", (($lines -join "`r`n") + "`r`n"), $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$sb\parse.ps1" 2>&1 | Out-String)
+    Assert ($o.Contains('T762-UNIT=T9.1')) "Unit: was not read:`n$o"
+    Assert ($o.Contains('T762-URL=file:///C:/site/')) "Url: was not read:`n$o"
+    Assert ($o -match 'T762-ERRORS=0 ') "the good scenario has parse errors:`n$o"
+    Assert ($o -match 'T762-COUNT=4\b') "the good scenario does not hold 4 steps:`n$o"
+    Assert ($o.Contains('T762-STEP1=expect|2|main .panel#Hello  there|Intro line one#  1. an indented number is prose|6')) "step 1: the quoted selector and text did not keep their spaces, or the prose before it did not attach to it:`n$o"
+    Assert ($o.Contains('T762-STEP2=click|1|main>.panel|Watch it.|8')) "step 2: the selector is not one argument or 'Watch it.' did not attach to it:`n$o"
+    Assert ($o.Contains('T762-STEP3=type|2|#q#a b  c||9')) "step 3: the quoted text did not keep its spaces:`n$o"
+    Assert ($o.Contains('T762-STEP4=wait|1|250||10')) "step 4 was not read:`n$o"
+    Assert ($o.Contains('T762-TRAIL=Trailing words')) "prose after the last step was not kept:`n$o"
+    Assert ($o -match "T762-BAD=line 2: a character that is not ASCII \(code 233\)") "a non-ASCII byte on line 2 was not a parse error naming the line:`n$o"
+    Assert ($o -match "T762-BAD=.*line 3: step 2019 where step 2 was expected.*line 3: unknown verb 'was'") "a column-1 '2019.' line was not a parse error (gap, unknown verb):`n$o"
+    Assert ($o -match "T762-QUOTE=line 1: text right after a closing double quote") "a double quote inside a quoted argument was not a parse error:`n$o"
+    Assert ($o.Contains('T762-LIST[3,5-7]=3,5,6,7|')) "ConvertFrom-UxStepList '3,5-7' is not 3,5,6,7:`n$o"
+    Assert ($o.Contains('T762-LIST[2,2,1]=1,2|')) "ConvertFrom-UxStepList '2,2,1' is not 1,2 (each step once, in file order):`n$o"
+    Assert ($o.Contains('T762-LIST[ 1 - 3 ]=1,2,3|')) "ConvertFrom-UxStepList ' 1 - 3 ' is not 1,2,3:`n$o"
+    foreach ($l in @('7-5', '0', 'x', '9', '3,', '')) {
+      Assert ($o.Contains('T762-REFUSE[' + $l + ']=0|True')) "ConvertFrom-UxStepList did not refuse '$l' for an 8-step scenario:`n$o"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.2 S76: dad with no arguments prints one line for dad ux-run" {
+  $dadCmd = Join-Path $kit 'dad.cmd'
+  $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)
+  $lines = @($u -split "\r?\n" | Where-Object { $_ -match '^\s+dad ux-run\b' })
+  Assert ($lines.Count -eq 1) "the usage has $($lines.Count) line(s) for 'dad ux-run', want 1:`n$u"
+  Assert ($lines[0].Contains('dad ux-run <scenario>')) "the usage line does not read 'dad ux-run <scenario>' (an escaped ^< ^> must print as < >): $($lines[0])"
+  Assert ($lines[0] -match 'grades\\ux') "the usage line does not say the evidence goes to grades\ux: $($lines[0])"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

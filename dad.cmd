@@ -89,6 +89,7 @@ echo     dad doc-stats                 the REAL counts - never estimate these
 echo     dad doc-stats -Findings       computed state findings (the model must not author these)
 echo     dad doc-stats -Contract C6    does contract C6 exist? settles it by grep
 echo     dad motion-check ^<url^>       does the page MOVE? frames over time from ONE load; exit 0 moving, 1 static, 2 bad call, 3 no browser, 4 failed
+echo     dad ux-run ^<scenario^>         run an FTUX scenario, leave evidence in grades\ux; exit 0 ok, 1 a step failed, 2 bad call, 3 no browser, 4 failed
 echo     dad site-check [path]          the page's mechanical rules; exit 0 all pass, 1 a rule fails, 2 no file
 echo     dad docs-find "question"      search the indexed corpus from the shell
 echo     dad source-stats              citation integrity for /research
