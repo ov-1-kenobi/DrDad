@@ -8,7 +8,11 @@
 # (motion-check.ps1's functions, dot-sourced), the selected steps in file order, the evidence folder
 # <Out>\<unit>\<yyyymmdd-hhmmss>\ (run.jsonl, answers.md, summary.md). T76.4: 'shot' writes NN-<label>.png and 'motion'
 # writes NN-<label>\ (C8's frame files, contact-sheet.png, summary.json) with motion-check.ps1's capture, scorer and writers;
-# MOVING / STATIC / UNVERIFIED never change the exit code. The console half (step prompt, headed browser, answered ask) is T76.5.
+# MOVING / STATIC / UNVERIFIED never change the exit code. T76.5, the console half: at a console without -Steps the steps
+# are listed and a selection is read (Resolve-UxSelection), the browser is headed unless -Headless, each step's prose is
+# shown before it, an ask reads one line and records it (Format-UxAnswer), and the sign-off line is PRINTED - ux-run never
+# runs it, never starts the close of a unit, never writes the feel exemption file and never edits the task map.
+# "A console" is decided in ONE place, Get-UxNotConsoleReason: input AND output both not redirected (see there).
 #
 # Plain string parameters and no [CmdletBinding()] ON PURPOSE (as motion-check.ps1): an unknown argument is left in
 # $args and is exit 2 with a message, not PowerShell's own exit 1. A NAMED parameter given without its value
@@ -318,6 +322,61 @@ function ConvertFrom-UxStepList([string]$List, [int]$Count) {
   return [pscustomobject]@{ Steps = [int[]]@($set); Error = '' }
 }
 
+# ================================================================ the console half (T76.5)
+# THE one decision "is this a console?" for the step prompt, the headed browser and the ask. Returns '' at a console, else
+# the reason. C11 names the input ("with input that is not a console it runs all"); the OUTPUT counts too (a decision
+# where C11 is silent): with output redirected (dad ux-run x > log.txt, or piped) a prompt would go into the file or
+# pipe and the run would wait for an answer to a question nobody sees - so that run is treated as not a console: all
+# steps, no prompt, headless, every ask UNANSWERED. An input or output that cannot be probed counts as redirected
+# (as close-unit's console check).
+function Get-UxNotConsoleReason {
+  $inRedirected = $true
+  try { $inRedirected = [Console]::IsInputRedirected } catch { $inRedirected = $true }
+  if ($inRedirected) { return 'input is not a console' }
+  $outRedirected = $true
+  try { $outRedirected = [Console]::IsOutputRedirected } catch { $outRedirected = $true }
+  if ($outRedirected) { return 'output is not a console' }
+  return ''
+}
+
+# One line typed at the console, ended by Enter; $null when the input has ended (Ctrl-Z then Enter, a closed input, or a
+# read that throws) - the caller then stops asking, it never loops on an ended input.
+function Read-UxConsoleLine {
+  $line = $null
+  try { $line = [Console]::In.ReadLine() } catch { return $null }
+  if ($null -eq $line) { return $null }
+  if ($line.Length -gt 0 -and [int]$line[0] -eq 26) { return $null }
+  return $line
+}
+
+# The steps as -List prints them: '<n>. <verb> <arguments as written>', one string per step.
+function Get-UxStepListLines($Parsed) {
+  $out = New-Object System.Collections.Generic.List[string]
+  foreach ($st in $Parsed.Steps) {
+    $line = [string]$st.Number + '. ' + $st.Verb
+    if ($st.ArgText) { $line += ' ' + $st.ArgText }
+    $out.Add($line)
+  }
+  return [string[]]$out.ToArray()
+}
+
+# One answer typed at the step prompt (C11: "asks for that list (a = all, q = quit, Enter = all)"), for a scenario of
+# $Count steps. Prints nothing; returns @{ Action = 'run' | 'quit' | 'refuse'; Steps = [int[]]; Error = '' or the reason }.
+# The text is trimmed; 'a' / 'A' or nothing = every step; 'q' / 'Q' = quit; anything else is a -Steps list read by
+# ConvertFrom-UxStepList ('3,5-7'), and a list it refuses is 'refuse' with its reason (the prompt asks again).
+function Resolve-UxSelection([string]$Text, [int]$Count) {
+  $t = ([string]$Text).Trim()
+  if ($t -eq '' -or $t -ieq 'a') {
+    $all = New-Object System.Collections.Generic.List[int]
+    for ($i = 1; $i -le $Count; $i++) { $all.Add($i) }
+    return [pscustomobject]@{ Action = 'run'; Steps = [int[]]$all.ToArray(); Error = '' }
+  }
+  if ($t -ieq 'q') { return [pscustomobject]@{ Action = 'quit'; Steps = [int[]]@(); Error = '' } }
+  $sel = ConvertFrom-UxStepList $t $Count
+  if ($sel.Error) { return [pscustomobject]@{ Action = 'refuse'; Steps = [int[]]@(); Error = $sel.Error } }
+  return [pscustomobject]@{ Action = 'run'; Steps = [int[]]$sel.Steps; Error = '' }
+}
+
 # A positional argument PowerShell bound to a NAMED parameter: without [CmdletBinding()] every string parameter is
 # positional, so 'ux-run landing extra' would quietly set -Unit to 'extra'. Read from the raw command line of a
 # 'powershell -File ...ux-run.ps1 ...' call; returns the first stray token, or '' (also when not run that way).
@@ -537,11 +596,28 @@ function Invoke-UxExpectNot([string]$Selector) {
   return (New-UxOutcome 'PASS' '')
 }
 
-# ask (T76.3): never a pass. Input that is not a console: UNANSWERED (R60, C11). At a console the question is asked by
-# T76.5; until then it is UNANSWERED there too, and says so.
+# The record of one answer (T76.5, C11 "An ASK answer is free text ended by Enter; an empty answer is recorded as
+# (no answer) and counts as ANSWERED"). $Text is the line as typed; $null = the input ended before a line was read.
+#   a line with any character other than spaces / tabs -> ANSWERED, note = the line EXACTLY as typed (nothing trimmed,
+#                                                         nothing escaped here; the writers keep the files ASCII)
+#   '' or only spaces / tabs                           -> ANSWERED, note = '(no answer)'
+#   $null                                              -> UNANSWERED (the input ended: nothing was answered)
+function Format-UxAnswer($Text) {
+  if ($null -eq $Text) { return (New-UxOutcome 'UNANSWERED' 'the input ended before an answer was typed') }
+  $typed = [string]$Text
+  if ($typed.Trim() -eq '') { return (New-UxOutcome 'ANSWERED' '(no answer)') }
+  return (New-UxOutcome 'ANSWERED' $typed)
+}
+
+# ask: never a pass. Not a console (Get-UxNotConsoleReason, decided once by the main body into $script:uxNoConsole):
+# UNANSWERED, the question not asked (R60, C11). At a console: the question is shown, ONE line is read and recorded by
+# Format-UxAnswer - asked once, never again.
+$script:uxNoConsole = 'input is not a console'
 function Invoke-UxAsk([string]$Question) {
-  if ([Console]::IsInputRedirected) { return (New-UxOutcome 'UNANSWERED' 'input is not a console: the question was not asked') }
-  return (New-UxOutcome 'UNANSWERED' 'answering at a console is not built yet (T76.5)')
+  if ($script:uxNoConsole) { return (New-UxOutcome 'UNANSWERED' ($script:uxNoConsole + ': the question was not asked')) }
+  Write-UxLine ('QUESTION: ' + (ConvertTo-UxAscii $Question))
+  Write-Host -NoNewline 'ux-run: your answer (one line, Enter ends it; Enter alone = no answer)> '
+  return (Format-UxAnswer (Read-UxConsoleLine))
 }
 
 # The NN of NN-<label>: the step number, at least two digits (step 7 -> '07'; step 123 -> '123'). Step numbers are unique
@@ -694,6 +770,17 @@ function Write-UxEvidence([string]$Dir, $Info) {
   foreach ($r in $asks) {
     $a.Add('## Step ' + $r['step'])
     $a.Add('Question: ' + (ConvertTo-UxAscii ([string]@($r['args'])[0])))
+    if ([string]$r['result'] -eq 'ANSWERED') {
+      # T76.5: the words as typed on an indented line of their own - Markdown shows an indented block literally, so
+      # quotes, backticks, '|', '#', a leading '-' or '*' in an answer cannot break the file's structure; the spaces
+      # typed before and after the words are kept. A character above 127 is written \uXXXX (ASCII file, C11);
+      # run.jsonl's note holds the same answer as a JSON string that reads back to the exact characters typed.
+      $a.Add('Answer: ANSWERED - as typed, on the indented line below:')
+      $a.Add('')
+      $a.Add('    ' + (ConvertTo-UxAscii ([string]$r['note'])))
+      $a.Add('')
+      continue
+    }
     $answer = [string]$r['result']
     if ($r['note']) { $answer += ' (' + (ConvertTo-UxAscii ([string]$r['note'])) + ')' }
     $a.Add('Answer: ' + $answer)
@@ -701,7 +788,7 @@ function Write-UxEvidence([string]$Dir, $Info) {
   }
   [System.IO.File]::WriteAllText((Join-Path $Dir 'answers.md'), (($a -join "`n") + "`n"), $enc)
 
-  $count = @{ PASS = 0; FAIL = 0; UNANSWERED = 0; MOVING = 0; STATIC = 0; UNVERIFIED = 0 }
+  $count = @{ PASS = 0; FAIL = 0; ANSWERED = 0; UNANSWERED = 0; MOVING = 0; STATIC = 0; UNVERIFIED = 0 }
   foreach ($r in $recs) { if ($count.ContainsKey([string]$r['result'])) { $count[[string]$r['result']]++ } }
   $s = New-Object System.Collections.Generic.List[string]
   $s.Add('# ux-run summary - ' + $Info.Unit + ' - ' + $Info.Stamp)
@@ -713,7 +800,7 @@ function Write-UxEvidence([string]$Dir, $Info) {
   $s.Add('Browser version: ' + (ConvertTo-UxAscii $Info.Version))
   $s.Add('Steps selected: ' + ($Info.Selected -join ',') + ' (' + $Info.Given + '; the scenario has ' + $Info.StepCount + ' step(s))')
   $s.Add('Started: ' + $Info.Started)
-  $s.Add('Exit: ' + $Info.Exit + ' (' + $count.PASS + ' PASS, ' + $count.FAIL + ' FAIL, ' + $count.UNANSWERED + ' UNANSWERED, ' + $count.MOVING + ' MOVING, ' + $count.STATIC + ' STATIC, ' + $count.UNVERIFIED + ' UNVERIFIED; no exit code is a feel sign-off)')
+  $s.Add('Exit: ' + $Info.Exit + ' (' + $count.PASS + ' PASS, ' + $count.FAIL + ' FAIL, ' + $count.ANSWERED + ' ANSWERED, ' + $count.UNANSWERED + ' UNANSWERED, ' + $count.MOVING + ' MOVING, ' + $count.STATIC + ' STATIC, ' + $count.UNVERIFIED + ' UNVERIFIED; no exit code is a feel sign-off)')
   if ($Info.Error) { $s.Add('Error: ' + (ConvertTo-UxAscii $Info.Error)) }
   $s.Add('')
   $s.Add('| Step | Verb | Result | File |')
@@ -776,19 +863,37 @@ if ($uxStepsGiven) {
 
 # ---- -List: every step as written, one line each; no browser, no folder
 if ($uxList) {
-  foreach ($st in $parsed.Steps) {
-    $line = [string]$st.Number + '. ' + $st.Verb
-    if ($st.ArgText) { $line += ' ' + $st.ArgText }
-    Write-Output $line
-  }
+  foreach ($line in (Get-UxStepListLines $parsed)) { Write-Output $line }
   exit 0
+}
+
+# ---- the console (T76.5): decided ONCE, here, by Get-UxNotConsoleReason ('' = a console)
+$script:uxNoConsole = Get-UxNotConsoleReason
+$uxHeaded = (-not $script:uxNoConsole) -and (-not $uxHeadless)
+$uxPromptText = $null
+
+# ---- the step prompt: at a console without -Steps (C11). Input that is not a console: every step, no prompt. A list
+# ConvertFrom-UxStepList refuses is named and the prompt asks again; 'q' - or an input that ends - quits: exit 0, no
+# browser started, no folder written (TASKS Open questions "S76 quit").
+if (-not $uxStepsGiven -and -not $script:uxNoConsole) {
+  Write-UxLine ($scenarioPath + ' - ' + $parsed.Steps.Count + ' step(s):')
+  foreach ($line in (Get-UxStepListLines $parsed)) { Write-Host ('  ' + $line) }
+  while ($true) {
+    Write-Host -NoNewline 'ux-run: steps to run (3,5-7; a or Enter = all; q = quit)> '
+    $uxTyped = Read-UxConsoleLine
+    if ($null -eq $uxTyped) { $uxPick = [pscustomobject]@{ Action = 'quit'; Steps = [int[]]@(); Error = '' } }
+    else { $uxPick = Resolve-UxSelection $uxTyped $parsed.Steps.Count }
+    if ($uxPick.Action -eq 'quit') { Write-UxLine 'quit - no browser was started and no folder was written'; Write-UxLine 'exit 0'; exit 0 }
+    if ($uxPick.Action -eq 'run') { $selected = $uxPick.Steps; $uxPromptText = $uxTyped.Trim(); break }
+    Write-UxLine ('not a step list: ' + (ConvertTo-UxAscii $uxPick.Error) + ' - type it again, or q to quit')
+  }
 }
 
 # ---- the run (T76.3). Order: dot-source motion-check.ps1 and feel-lib.ps1 -> Initialize-MotionCapture -> Find-Browser
 # (none: exit 3) -> Invoke-LeftoverSweep -> Start-MotionBrowser (failed: exit 3; error: exit 4) -> the evidence folder
 # (only now, so exits 2 and 3 leave none) -> Connect-MotionCdp -> the steps -> answers.md + summary.md. The finally stops
-# the browser and removes its profile on EVERY path. Headless always in T76.3 (T76.5 makes it headed at a console unless
-# -Headless; $uxHeadless is read there).
+# the browser and removes its profile on EVERY path. The browser is headed at a console unless -Headless ($uxHeaded, T76.5);
+# a 'resize' or the 1280 x 720 start viewport is an emulated viewport, whatever the size of the visible window.
 # Dot-sourcing motion-check.ps1 resets $Url, $Frames, $IntervalMs, $SettleMs, $Selector, $Out, $ProjectDir and $Browser here
 # and defines Say: nothing below reads those names - only the ux* copies.
 $uxExit = 4
@@ -809,9 +914,14 @@ if (-not $uxUnitName) { $uxUnitName = $parsed.Unit }
 if (-not $uxUnitName) { $uxUnitName = 'adhoc' }
 if ($uxOut) { $uxOutRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($uxOut) }
 else { $uxOutRoot = Join-Path $uxProjFull 'grades\ux' }
-if ($uxStepsGiven) { $uxGiven = '-Steps ' + $uxSteps.Trim() } else { $uxGiven = 'all' }
+if ($uxStepsGiven) { $uxGiven = '-Steps ' + $uxSteps.Trim() }
+elseif ($null -ne $uxPromptText) {
+  if ($uxPromptText -eq '') { $uxGiven = 'all (Enter at the prompt)' } else { $uxGiven = "typed at the prompt: '" + (ConvertTo-UxAscii $uxPromptText) + "'" }
+}
+else { $uxGiven = 'all (' + $script:uxNoConsole + ')' }
 $uxStarted = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
 $uxInfo = $null
+$uxSignOff = ''
 
 try {
   . (Join-Path $PSScriptRoot 'motion-check.ps1')
@@ -826,7 +936,8 @@ try {
   # C8 invariant (iv): an earlier, killed run's browsers and profiles go first (this run's do not exist yet)
   $uxSwept = [int](Invoke-LeftoverSweep)
   if ($uxSwept -gt 0) { Write-UxLine ("swept " + $uxSwept + " left-over browser process(es) of an earlier run") }
-  $uxStart = Start-MotionBrowser -Exe $uxExe -LookedFor $uxLookedFor -Which $uxBrowser
+  # T76.5: a visible browser at a console (C11), unless -Headless; headless whenever it is not a console
+  $uxStart = Start-MotionBrowser -Exe $uxExe -LookedFor $uxLookedFor -Which $uxBrowser -Headed:$uxHeaded
   $uxProc = $uxStart.Proc
   $uxProfileDir = $uxStart.ProfileDir
   $uxProfileLeaf = $uxStart.ProfileLeaf
@@ -847,14 +958,18 @@ try {
     }
   } catch { throw ("the evidence folder under " + $uxOutRoot + " could not be created: " + $_.Exception.GetBaseException().Message) }
   $uxEvidence = Get-UxShownPath $uxRunDir $uxProjFull
+  # the line the PERSON types at a console after looking (C9, R55); printed at the end, written into summary.md - never run
+  $uxSignOff = Get-FeelSignOffLine $uxUnitName '' ('<what I saw> (evidence: ' + $uxEvidence + ')')
   $uxInfo = @{
     Scenario = (Get-UxShownPath $uxScenarioFull $uxProjFull); Blob = (Get-UxBlobId $uxScenarioFull); Unit = $uxUnitName
     Exe = $uxExe; Version = $uxVersion; Selected = $selected; StepCount = $parsed.Steps.Count; Given = $uxGiven
     Started = $uxStarted; Records = $uxRecords; Exit = 4; Error = ''; Stamp = $uxStamp
     HostLine = ((Get-FeelHostLine) -replace '^Feel-host:', 'Ux-host:')
-    SignOff = (Get-FeelSignOffLine $uxUnitName '' ('<what I saw> (evidence: ' + $uxEvidence + ')'))
+    SignOff = $uxSignOff
   }
-  Write-UxLine ($scenarioPath + ": " + $selected.Count + " of " + $parsed.Steps.Count + " step(s); unit " + $uxUnitName + "; browser " + $uxVersion)
+  $uxMode = 'headless'
+  if ($uxHeaded) { $uxMode = 'headed' }
+  Write-UxLine ($scenarioPath + ": " + $selected.Count + " of " + $parsed.Steps.Count + " step(s); unit " + $uxUnitName + "; browser " + $uxVersion + " (" + $uxMode + ")")
 
   # ---- connect; the viewport and the media emulation start where motion-check's do (1280 x 720; prefers-reduced-motion
   # no-preference, so the machine's own "show animations" switch does not decide what the page does - T46.43)
@@ -870,6 +985,9 @@ try {
   $uxRunCtx = @{ Dir = $uxRunDir; ProjectFull = $uxProjFull; Exe = $uxExe; Version = $uxVersion }
   foreach ($uxStep in $parsed.Steps) {
     if ($selected -notcontains $uxStep.Number) { continue }
+    # T76.5: the prose lines before this step (T76.2 attaches them to it), shown before it runs - in every mode, so a
+    # redirected run's log reads as the person's screen does. A skipped step's prose is not shown.
+    foreach ($uxProse in @($uxStep.Prose)) { Write-UxLine ('| ' + $uxProse.Trim()) }
     $uxAt = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", $uxInv)
     $uxSw = [System.Diagnostics.Stopwatch]::StartNew()
     $uxOutcome = Invoke-UxStep $uxStep $parsed.Url $uxProjFull $uxRunCtx
@@ -892,6 +1010,9 @@ try {
     if ($uxOutcome.Note -and $uxOutcome.Result -ne 'PASS') { $uxLine += " - " + $uxOutcome.Note }
     Write-UxLine (ConvertTo-UxAscii $uxLine)
   }
+  # prose after the scenario's LAST step follows that step: shown after the steps when that step ran, else not at all
+  $uxLastNumber = $parsed.Steps[$parsed.Steps.Count - 1].Number
+  if ($selected -contains $uxLastNumber) { foreach ($uxProse in @($parsed.TrailingProse)) { Write-UxLine ('| ' + $uxProse.Trim()) } }
 
   # ---- the exit code (C11): 1 when a step FAILED; PASS, UNANSWERED, MOVING, STATIC and UNVERIFIED leave it 0
   $uxRunExit = 0
@@ -926,7 +1047,8 @@ finally {
   if ($uxProfileLeaf) { Stop-MotionBrowser -Proc $uxProc -ProfileLeaf $uxProfileLeaf -ProfileDir $uxProfileDir }
   if ($uxRunDir) {
     Write-UxLine ("evidence: " + $uxRunDir)
-    if ($uxInfo) { Write-UxLine ("sign-off (ux-run never runs it): " + $uxInfo.SignOff) }
+    # T76.5 Do 4: on EVERY run that wrote a folder - the complete line for the person to type at a console after looking
+    if ($uxSignOff) { Write-UxLine ("sign-off (ux-run never runs it; look at the surface, then type it at a console): " + $uxSignOff) }
   }
   Write-UxLine ("exit " + $uxExit)
 }

@@ -11545,6 +11545,156 @@ Test-Case "T76.4 S76 (UNVERIFIED): a motion step whose capture throws records UN
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S76: the console half of ux-run (T76.5)
+# The prompt and the answer cannot run here - the suite's input is never a console (S76 Dev notes) - so the selection
+# and the answer recorder are tested as functions, in a child powershell that dot-sources the REPOSITORY's ux-run.ps1.
+Test-Case "T76.5 S76 (selection): Resolve-UxSelection turns '3,5-7' into 3,5,6,7, 'a' and '' into every step, 'q' into quit, and refuses '9' for an eight-step scenario" {
+  $sb = New-Sandbox
+  try {
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $lines = @(
+      (". '" + (Join-Path $kit 'ux-run.ps1') + "'"),
+      "foreach (`$l in @('3,5-7', 'a', 'A', '', '  ', 'q', ' Q ', '9', 'x', '7-5', '0')) { `$x = Resolve-UxSelection `$l 8; 'T765-SEL[' + `$l + ']=' + `$x.Action + '|' + (`$x.Steps -join ',') + '|' + [bool]`$x.Error }",
+      "exit 0"
+    )
+    [System.IO.File]::WriteAllText("$sb\sel.ps1", (($lines -join "`r`n") + "`r`n"), $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$sb\sel.ps1" 2>&1 | Out-String)
+    Assert ($o.Contains('T765-SEL[3,5-7]=run|3,5,6,7|False')) "'3,5-7' is not the steps 3,5,6,7:`n$o"
+    foreach ($l in @('a', 'A', '', '  ')) { Assert ($o.Contains('T765-SEL[' + $l + ']=run|1,2,3,4,5,6,7,8|False')) "'$l' is not every step of eight:`n$o" }
+    foreach ($l in @('q', ' Q ')) { Assert ($o.Contains('T765-SEL[' + $l + ']=quit||False')) "'$l' is not quit:`n$o" }
+    foreach ($l in @('9', 'x', '7-5', '0')) { Assert ($o.Contains('T765-SEL[' + $l + ']=refuse||True')) "'$l' is not refused with a reason for an eight-step scenario:`n$o" }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.5 S76 (answers): Format-UxAnswer records 'It drifts, slowly' verbatim and '' as (no answer), both ANSWERED" {
+  $sb = New-Sandbox
+  try {
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    # an answer that would break a naive writer: spaces around it, quotes, backticks, a pipe, a hash, a dash, Markdown
+    # emphasis and an e-acute; read by the child from a file, so no quoting of this script touches it
+    $bt = [string][char]96
+    $tricky = '  - "quoted" ' + $bt + 'tick' + $bt + ' | # **bold** caf' + [string][char]0xE9 + '  '
+    [System.IO.File]::WriteAllText("$sb\tricky.txt", $tricky, $enc)
+    $null = New-Item -ItemType Directory -Path "$sb\run"
+    $lines = @(
+      (". '" + (Join-Path $kit 'ux-run.ps1') + "'"),
+      "Add-Type -AssemblyName System.Web.Extensions",
+      "`$script:uxJson = New-Object System.Web.Script.Serialization.JavaScriptSerializer",
+      "foreach (`$t in @('It drifts, slowly', '')) { `$a = Format-UxAnswer `$t; 'T765-ANS[' + `$t + ']=' + `$a.Result + '|' + `$a.Note }",
+      "'T765-EOF=' + (Format-UxAnswer `$null).Result",
+      "`$tricky = [System.IO.File]::ReadAllText('$sb\tricky.txt', (New-Object System.Text.UTF8Encoding(`$false)))",
+      "`$recs = New-Object System.Collections.Generic.List[object]",
+      "`$enc = New-Object System.Text.UTF8Encoding(`$false)",
+      "`$n = 5",
+      "foreach (`$t in @('It drifts, slowly', '', `$tricky)) {",
+      "  `$a = Format-UxAnswer `$t",
+      "  `$rec = New-Object 'System.Collections.Generic.Dictionary[string,object]'",
+      "  `$rec['step'] = `$n; `$rec['verb'] = 'ask'; `$rec['args'] = [string[]]@('Question ' + `$n + '?'); `$rec['start'] = 'x'; `$rec['ms'] = 1",
+      "  `$rec['result'] = `$a.Result; `$rec['file'] = `$null; `$rec['note'] = `$a.Note",
+      "  `$recs.Add(`$rec)",
+      "  [System.IO.File]::AppendAllText('$sb\run\run.jsonl', ((ConvertTo-UxJsonLine `$rec) + `"``n`"), `$enc)",
+      "  `$n++",
+      "}",
+      "Write-UxEvidence '$sb\run' @{ Unit = 'T9.9'; Stamp = 's'; Records = `$recs; Scenario = 'x'; Blob = 'b'; Exe = 'e'; Version = 'v'; Selected = @(5, 6, 7); StepCount = 7; Given = 'all'; Started = 's'; Exit = 0; Error = ''; HostLine = 'Ux-host: x'; SignOff = 'y' }",
+      "exit 0"
+    )
+    [System.IO.File]::WriteAllText("$sb\ans.ps1", (($lines -join "`r`n") + "`r`n"), $enc)
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$sb\ans.ps1" 2>&1 | Out-String)
+    Assert ($o.Contains('T765-ANS[It drifts, slowly]=ANSWERED|It drifts, slowly')) "'It drifts, slowly' is not ANSWERED with the words as typed:`n$o"
+    Assert ($o.Contains('T765-ANS[]=ANSWERED|(no answer)')) "an empty answer is not ANSWERED with the note (no answer):`n$o"
+    Assert ($o.Contains('T765-EOF=UNANSWERED')) "an input that ended (no line read) is not UNANSWERED:`n$o"
+    # run.jsonl: each note reads back to the characters typed, the e-acute and the outer spaces included
+    $fault = Get-UxTextFault "$sb\run\run.jsonl"; Assert (-not $fault) $fault
+    $rows = @([System.IO.File]::ReadAllLines("$sb\run\run.jsonl") | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+    Assert ($rows.Count -eq 3) "run.jsonl holds $($rows.Count) line(s), want 3:`n$o"
+    Assert ($rows[0].note -ceq 'It drifts, slowly' -and $rows[1].note -ceq '(no answer)' -and $rows[2].note -ceq $tricky) "run.jsonl's notes are not the answers as typed: <$($rows[0].note)> <$($rows[1].note)> <$($rows[2].note)>"
+    Assert (@($rows | Where-Object { $_.result -cne 'ANSWERED' }).Count -eq 0) "run.jsonl has a result other than ANSWERED: $($rows | ForEach-Object { $_.result })"
+    # answers.md: ASCII, LF; each answer on an indented line of its own, so the Markdown in it is literal text
+    $fault = Get-UxTextFault "$sb\run\answers.md"; Assert (-not $fault) $fault
+    $md = [System.IO.File]::ReadAllText("$sb\run\answers.md")
+    $shown = $tricky.Replace([string][char]0xE9, ('\' + 'u00e9'))
+    foreach ($want in @('It drifts, slowly', '(no answer)', $shown)) { Assert ($md.Contains("`n`n    " + $want + "`n")) "answers.md does not hold <$want> on an indented line of its own:`n$md" }
+    Assert (@([regex]::Matches($md, '(?m)^## ')).Count -eq 3) "answers.md does not have exactly three '## Step' headings (an answer broke its structure):`n$md"
+    Assert ($md -notmatch 'UNANSWERED') "answers.md calls an answer UNANSWERED:`n$md"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.5 S76 AC5: in a git sandbox project whose TASKS.md holds an open [feel] task T5.4 and a scenario with Unit: T5.4, a run with input not a console exits 0 and prints the complete dad close-unit -Id T5.4 ... -FeelReviewed -FeelNote `"... (evidence: grades/ux/T5.4/<stamp>)`" line naming the folder it wrote; afterwards T5.4 is still [ ] and dad close-unit -Id T5.4 without a console sign-off is refused as before" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    $p = $fx.Proj
+    # the S63 fixture's shape (New-FeelGateFixture is defined further down the suite): story S5, T5.3 ticked, T5.4 open and [feel]
+    $head = '### [ ] T5.4 - [feel] the landing panel reads Hello   (Story S5)'
+    "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``cmd /c echo Total: 1```n`n## Human-in-loop`n- Human-gate WIP limit: 3" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    "# Stories`n`n### Story S5: Landing   <!-- Status: TODO -->" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+    (@('# Task map', '', '## Tasks', '', '### [x] T5.3 - the landing page   (Story S5)', '- **Goal:** x', '', $head, '- **Goal:** z') -join "`n") | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+    $null = Write-UxScenario $p 'landing' @('Unit: T5.4', ('Url: ' + $fx.Url), 'Look at the panel.', '1. open page.html', '2. expect "main .panel" "Hello"',
+      'Then say what you saw.', '3. ask "Does the panel read Hello?"', 'Thank you.')
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    git init -q; git config core.autocrlf false
+    git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+    $ErrorActionPreference = $prev; Pop-Location
+    $tasks0 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes("$p\docs\TASKS.md"))
+    $before = Get-UxDadMotionPids
+    $r = Invoke-UxRun @('landing', '-ProjectDir', $p)
+    Assert ($r.Code -eq 0) "the run exited $($r.Code), want 0:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs (Join-Path $p 'grades\ux'))
+    Assert ($dirs.Count -eq 1 -and $dirs[0].Parent.Name -ceq 'T5.4') "want one folder grades\ux\T5.4\<stamp>, found: $($dirs | ForEach-Object { $_.FullName })"
+    $want = 'dad close-unit -Id T5.4 -Title "<short title>" -FeelReviewed -FeelNote "<what I saw> (evidence: grades/ux/T5.4/' + $dirs[0].Name + ')"'
+    $printed = @($r.Out -split "`r?`n" | Where-Object { $_.Contains('dad close-unit') })
+    Assert ($printed.Count -eq 1 -and $printed[0].EndsWith($want)) "the run did not print ONE line ending in <$want>:`n$($r.Out)"
+    $o = $r.Out
+    # input not a console (qa T76.5): no step prompt, no question asked, a headless browser, each ask UNANSWERED for that
+    # reason - and the sign-off is printed after the last step line
+    Assert ($o -notmatch 'steps to run|QUESTION:|your answer') "a run with input not a console printed the step prompt or asked a question:`n$o"
+    Assert ($o -match '(?m)^ux-run: .*step\(s\); unit T5\.4; browser .*\(headless\)\s*$') "the start line does not say the browser is headless:`n$o"
+    $jl = @([System.IO.File]::ReadAllLines((Join-Path $dirs[0].FullName 'run.jsonl')) | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+    $ask = @($jl | Where-Object { $_.verb -eq 'ask' })
+    Assert ($ask.Count -eq 1 -and $ask[0].result -ceq 'UNANSWERED' -and ([string]$ask[0].note).StartsWith('input is not a console')) "the ask is not UNANSWERED because the input is not a console: $($ask | ForEach-Object { $_.result + ' / ' + $_.note })"
+    Assert ($o.IndexOf($printed[0]) -gt $o.IndexOf('ux-run: | Thank you.')) "the sign-off line is not printed after the steps:`n$o"
+    # the prose is shown before the step it belongs to, and the prose after the last step after it
+    Assert ($o.IndexOf('ux-run: | Then say what you saw.') -ge 0 -and $o.IndexOf('ux-run: | Then say what you saw.') -lt $o.IndexOf('ux-run: step 3 ask')) "the prose of step 3 is not printed before step 3:`n$o"
+    Assert ($o.IndexOf('ux-run: | Thank you.') -gt $o.IndexOf('ux-run: step 3 ask')) "the prose after the last step is not printed after it:`n$o"
+    # ux-run started no close: no close-unit line, no gate-log row, no commit, the task map as it was
+    Assert ($o -notmatch '\[close-unit\]|FEEL GATE') "the run printed a close-unit line:`n$o"
+    Assert (-not (Test-Path -LiteralPath "$p\grades\gates-log.jsonl")) "the run wrote a gate-log row (a close was started)"
+    Assert ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes("$p\docs\TASKS.md")) -ceq $tasks0) "the run changed docs\TASKS.md:`n$([System.IO.File]::ReadAllText("$p\docs\TASKS.md"))"
+    Assert (-not (Test-Path -LiteralPath "$p\grades\feel-exempt.txt")) "the run wrote grades\feel-exempt.txt"
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $commits = ((git rev-list --count HEAD) | Out-String).Trim()
+    $ErrorActionPreference = $prev; Pop-Location
+    Assert ($commits -eq '1') "the project has $commits commit(s) after the run, want 1"
+    # and the gate is where it was: the REPOSITORY's close-unit.ps1, input not a console, refuses T5.4
+    $cu = Join-Path $kit 'close-unit.ps1'
+    $x = (& cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File `"$cu`" -Id T5.4 -Title `"landing panel`" -ProjectDir `"$p`" -NoReindex < NUL 2>&1" | Out-String)
+    $code = $LASTEXITCODE
+    Assert ($code -eq 1) "close-unit -Id T5.4 after the run exited $code, want 1 (the FEEL GATE refusal):`n$x"
+    Assert ($x.Contains("[close-unit] FEEL GATE - 'T5.4' is NOT closed.")) "close-unit did not print the FEEL GATE refusal for T5.4:`n$x"
+    Assert ([System.IO.File]::ReadAllText("$p\docs\TASKS.md").Contains($head)) "T5.4 is no longer open after the refusal"
+    $new = @(Get-UxDadMotionPids | Where-Object { $before -notcontains $_ })
+    Assert ($new.Count -eq 0) "the run left $($new.Count) process(es) holding 'dad-motion-'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.5 S76 AC5 (static): ux-run.ps1 never invokes close-unit and never writes feel-exempt.txt" {
+  $path = Join-Path $kit 'ux-run.ps1'
+  $tokens = $null; $errs = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errs)
+  Assert ($errs.Count -eq 0) "ux-run.ps1 does not parse: $($errs | ForEach-Object { $_.Message })"
+  # the code, comments left out: no word of the close (close-unit, CloseUnit), of the exemption file, or of the task map
+  $hits = @($tokens | Where-Object { $_.Kind -ne 'Comment' -and $_.Text -match '(?i)close-?unit|feel-?exempt|TASKS\.md' } | ForEach-Object { 'line ' + $_.Extent.StartLineNumber + ': ' + $_.Text })
+  Assert ($hits.Count -eq 0) "ux-run.ps1's code names the close, the exemption file or the task map:`n$($hits -join "`n")"
+  # of feel-lib.ps1 it calls only the host line and the spelling of the sign-off line
+  $feel = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() } | Where-Object { $_ -match '(?i)Feel' } | Sort-Object -Unique)
+  $extra = @($feel | Where-Object { @('Get-FeelHostLine', 'Get-FeelSignOffLine') -notcontains $_ })
+  Assert ($extra.Count -eq 0) "ux-run.ps1 calls feel-lib functions beyond Get-FeelHostLine and Get-FeelSignOffLine: $($extra -join ', ')"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
