@@ -1231,3 +1231,6 @@
 {"v":1,"ts":"2026-12-11T05:31:21.519Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T75.1","session":""}
 {"v":1,"ts":"2026-12-11T05:45:42.208Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 947, stories 72, tasks 303)","session":""}
 {"v":1,"ts":"2026-12-11T05:45:43.315Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T75.2","session":""}
+{"v":1,"ts":"2026-12-11T05:47:45.074Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 1 code file(s) and nothing has verified them - site\\index.html Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass -File \u0027D:\\Tools\\DrDad\\close-unit.ps1\u0027 -Id \u003ctask","session":"eaa56b2b-0de4-4d7a-a6a1-74ad2dc127fa"}
+{"v":1,"ts":"2026-12-11T05:50:25.703Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 948, stories 72, tasks 303)","session":""}
+{"v":1,"ts":"2026-12-11T05:50:26.810Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T75.3","session":""}

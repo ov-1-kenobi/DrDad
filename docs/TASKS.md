@@ -1420,7 +1420,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T75.1 (the script; both edit `test-kit.ps1`).
 - **Context:** S75 Behavior: "a `prefers-reduced-motion` media query is present and every `animation` / `transition` declaration sits inside the `no-preference` block; the `motion-off` class and a MOTION control exist". What counts as "a MOTION control" is not pinned by S75 (Open questions "S75 MOTION control"). PowerShell 5.1; ASCII only.
 
-### [ ] T75.3 - the kit's own page carries `Written against:` and passes `dad site-check`; `site/README.md` points at R62 and S75 and names `dad site-check`   (Story S75)
+### [x] T75.3 - the kit's own page carries `Written against:` and passes `dad site-check`; `site/README.md` points at R62 and S75 and names `dad site-check`   (Story S75)
 - **Goal:** the kit's own page is held by the same check a project's page is (S75 Behavior "The kit's own page"; AC3).
 - **Touches:** `site/index.html` (ONE comment line in the opening HTML comment - nothing else; do NOT read the 156 KB file whole, Grep it), `site/README.md`, `test-kit.ps1` (new case after the last `T75.2` case).
 - **Do:**

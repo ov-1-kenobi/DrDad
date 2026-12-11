@@ -10665,6 +10665,18 @@ Test-Case "T75.2 S75 (motion control): a page without the motion-off class, and 
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T75.3 S75 AC3: dad site-check site/index.html on the kit's own page exits 0, and its Written against: version is a dated (released) entry of CHANGELOG.md" {
+  $page = Join-Path $kit "site\index.html"
+  $r = Invoke-SiteCheckFixture $page
+  Assert ($r.Code -eq 0 -and $r.Fails.Count -eq 0) "site-check on the kit's own page exited $($r.Code), want 0:`n$($r.Out)"
+  $text = [System.IO.File]::ReadAllText($page)
+  $m = [regex]::Match($text, 'Written against:\s*(\d+\.\d+\.\d+)')
+  Assert $m.Success "the page has no 'Written against: <version>' line"
+  $ver = $m.Groups[1].Value
+  $log = [System.IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md"))
+  Assert ([regex]::IsMatch($log, '(?m)^## ' + [regex]::Escape($ver) + ' - \d{4}-\d{2}-\d{2}\s*$')) "the page is Written against: $ver, which has no dated '## $ver - YYYY-MM-DD' heading in CHANGELOG.md"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

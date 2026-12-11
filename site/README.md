@@ -28,19 +28,22 @@ stops.
 - The map's SVG was generated once from a table of pieces and connections and pasted in as static markup;
   each piece and line carries `data-s`, the steps that use it. The captions are the text of that list.
 
-## Status: OUTSIDE the design contract
+## Status: held by R62 and Story S75
 
-This folder is not a kit feature. It is not installed by `install.cmd`, no requirement or contract in
-`docs/DESIGN.md` describes it, and it has no story or task. Nothing in the kit reads it.
+This folder is not a kit feature. It is not installed by `install.cmd` and nothing in the kit reads it.
+Its mechanical rules (one file, ASCII, LF, no resource leaves the page, `@media print`, a `Written against:`
+line, reduced motion, a MOTION control) are requirement R62 in `docs/DESIGN.md` and Story S75, and
+`dad site-check site/index.html` is the check of them. The look and the motion stay the owner's call, held
+by `dad motion-check` and a person.
 
 Two consequences:
 
 - The page is written by hand from `README.md`, `CHEATSHEET.md`, `docs/GUIDE.md`, `CLAUDE.md` and
   `CHANGELOG.md` as they stood at 0.64.0, brought up to 0.64.3 on 2026-12-06. Those files are the truth. When they change, this page does not
   follow by itself - update it by hand, or delete it.
-- No suite case holds its content. The suite's general sweeps read this README like any other kit markdown
-  (ASCII-only text, line endings, script names that must exist) and read `index.html` only for the
-  previous product name. Keep both files ASCII with LF line endings anyway.
+- The suite holds the page's mechanical rules (the T75.3 case runs `site-check.ps1` on it) and its general
+  sweeps read this README like any other kit markdown (ASCII-only text, line endings, script names that
+  must exist). It does not hold the page's content or look. Keep both files ASCII with LF line endings.
 
 ## How to open it
 
