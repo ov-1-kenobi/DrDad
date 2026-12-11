@@ -1433,7 +1433,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T75.2 (the complete rule set; edits `test-kit.ps1`).
 - **Context:** S75: "`site/index.html` gains the `Written against:` line (0.64.3 today) and passes `dad site-check`; `site/README.md` drops 'OUTSIDE the design contract' for a pointer to R62 and this story, and names `dad site-check`." The page's own opening comment also says "OUTSIDE the kit's design contract" (line 6); S75 does not ask for it to change (Open questions "S75 page comment"). Not in scope: restyling the page. ASCII only; LF.
 
-### [ ] T75.4 - the prompt becomes a template: `site/PROMPT.md` -> `templates/_common/site/PROMPT.md`; `new-project.ps1` copies it, `upgrade-project.ps1` adds it when missing and never overwrites   (Story S75)
+### [x] T75.4 - the prompt becomes a template: `site/PROMPT.md` -> `templates/_common/site/PROMPT.md`; `new-project.ps1` copies it, `upgrade-project.ps1` adds it when missing and never overwrites   (Story S75)
 - **Goal:** every new or upgraded project has the prompt `/site` reads, and an owner-edited copy is never touched (S75 Behavior "The prompt as a template"; AC4).
 - **Touches:** `templates/_common/site/PROMPT.md` (new - the content of `site/PROMPT.md`), `site/PROMPT.md` (deleted), `new-project.ps1` (a `Copy-Item` beside the `_common\docs\...` copies near lines 53-79, creating `site\` first), `upgrade-project.ps1` (beside the add-if-missing loop near line 254), `test-kit.ps1` (new cases after the last `T75.3` case).
 - **Do:**

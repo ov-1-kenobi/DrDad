@@ -10677,6 +10677,40 @@ Test-Case "T75.3 S75 AC3: dad site-check site/index.html on the kit's own page e
   Assert ([regex]::IsMatch($log, '(?m)^## ' + [regex]::Escape($ver) + ' - \d{4}-\d{2}-\d{2}\s*$')) "the page is Written against: $ver, which has no dated '## $ver - YYYY-MM-DD' heading in CHANGELOG.md"
 }
 
+Test-Case "T75.4 S75 AC4 (scaffold): a sandbox project from new-project.ps1 has site/PROMPT.md byte-equal to templates/_common/site/PROMPT.md, and site/PROMPT.md is gone from the kit root" {
+  $sb = New-Sandbox
+  try {
+    $tmpl = Join-Path $kit "templates\_common\site\PROMPT.md"
+    Assert (Test-Path -LiteralPath $tmpl) "the template templates\_common\site\PROMPT.md is missing"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $kit "site\PROMPT.md"))) "site\PROMPT.md is still in the kit root (a second copy)"
+    $np = Join-Path $sb "gen"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $np 2>&1 | Out-Null
+    $got = Join-Path $np "site\PROMPT.md"
+    Assert (Test-Path -LiteralPath $got) "no site\PROMPT.md in the scaffolded project"
+    Assert ((Get-FileHash -LiteralPath $got -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $tmpl -Algorithm SHA256).Hash) "the scaffolded site\PROMPT.md differs from the template"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T75.4 S75 AC4 (upgrade): upgrade-project adds site/PROMPT.md to a project without one; an edited site/PROMPT.md is byte-for-byte unchanged after upgrade-project" {
+  $sb = New-Sandbox
+  try {
+    $tmpl = Join-Path $kit "templates\_common\site\PROMPT.md"
+    $up = Join-Path $kit "upgrade-project.ps1"
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    "# Project: t`n`n## Stack`n- x" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+    $sp = Join-Path $p "site\PROMPT.md"
+    Assert (-not (Test-Path -LiteralPath $sp)) "the fixture already has site\PROMPT.md"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $up $p 2>&1 | Out-Null
+    Assert (Test-Path -LiteralPath $sp) "upgrade-project did not add site\PROMPT.md"
+    Assert ((Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $tmpl -Algorithm SHA256).Hash) "the added site\PROMPT.md differs from the template"
+    # the owner edits it; a second upgrade must not touch it
+    [System.IO.File]::WriteAllText($sp, "# my own prompt - edited by the owner`n", (New-Object System.Text.UTF8Encoding($false)))
+    $before = (Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $up $p 2>&1 | Out-Null
+    Assert ((Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash -eq $before) "upgrade-project changed an edited site\PROMPT.md"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

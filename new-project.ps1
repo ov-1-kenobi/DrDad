@@ -89,6 +89,9 @@ Copy-Item (Join-Path $templates "_common\docs\DATASETS.md") (Join-Path $proj "do
 Copy-Item (Join-Path $templates "_common\docs\STYLE.md") (Join-Path $proj "docs\STYLE.md") -Force
 # Optional UI tooling reference: the offline see->adjust loop + the external tools the kit does NOT install.
 Copy-Item (Join-Path $templates "_common\docs\UI-TOOLING.md") (Join-Path $proj "docs\UI-TOOLING.md") -Force
+New-Item -ItemType Directory -Force (Join-Path $proj "site") | Out-Null
+# The prompt /site reads (T75.4, S75 AC4): project-owned once copied.
+Copy-Item (Join-Path $templates "_common\site\PROMPT.md") (Join-Path $proj "site\PROMPT.md") -Force
 New-Item -ItemType Directory -Force (Join-Path $proj "docs\sources") | Out-Null
 
 # A minimal README and a CI workflow (T46.11): the project is verifiable somewhere other than one machine.
@@ -207,7 +210,7 @@ if (-not $env:DAD_HOME -and -not [Environment]::GetEnvironmentVariable("DAD_HOME
   Write-Host "  NOTE: DAD_HOME is not set. .mcp.json finds the kit through it - run the kit's install.cmd once" -ForegroundColor Yellow
   Write-Host "        (it sets DAD_HOME for every shell), then restart the editor." -ForegroundColor Yellow
 }
-Write-Host "  created: CLAUDE.md (generic), .mcp.json (docs -> $proj\docs), docs\$docName (Status: DRAFT), docs\RECIPES.md, docs\STATUS.md, docs\SOURCES.md + docs\sources\, grades\gates-log.jsonl" -ForegroundColor Green
+Write-Host "  created: CLAUDE.md (generic), .mcp.json (docs -> $proj\docs), docs\$docName (Status: DRAFT), docs\RECIPES.md, docs\STATUS.md, docs\SOURCES.md + docs\sources\, site\PROMPT.md, grades\gates-log.jsonl" -ForegroundColor Green
 Write-Host ""
 Write-Host "Next:" -ForegroundColor Green
 Write-Host "  1. Open $proj in VS Code (Claude Code); approve the local-tools server."

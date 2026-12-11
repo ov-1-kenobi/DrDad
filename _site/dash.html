@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">70/72</span> done <span class="bar done"><span style="width:97%"></span></span> 70/72</li>
-<li>Tasks: <span id="tasks">290/303</span> done <span class="bar done"><span style="width:95%"></span></span> 290/303</li>
+<li>Tasks: <span id="tasks">291/303</span> done <span class="bar done"><span style="width:96%"></span></span> 291/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T75.4 (Story S75)</p></section>
+<p id="next-unit">T75.5 (Story S75)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:42%"></span></span> 3/7</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:57%"></span></span> 4/7</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 </ul>
 </section>
@@ -123,8 +123,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T75.5 needs T75.4</li>
-<li><span class="badge blocked">BLOCKED</span> T75.6 needs T75.5, T75.4</li>
+<li><span class="badge blocked">BLOCKED</span> T75.6 needs T75.5</li>
 <li><span class="badge blocked">BLOCKED</span> T75.7 needs T75.6</li>
 <li><span class="badge blocked">BLOCKED</span> T76.2 needs T76.1</li>
 <li><span class="badge blocked">BLOCKED</span> T76.3 needs T76.2, T76.1</li>
@@ -138,7 +137,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T75.3</strong> the kit's own page carries `Written against:` and passes `dad site-check`; `site/README.md` points at R62 and S75 and names `dad site-check` <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T75.4</strong> the prompt becomes a template: `site/PROMPT.md` -&gt; `templates/_common/site/PROMPT.md`; `new-project.ps1` copies it, `upgrade-project.ps1` adds it when missing and never overwrites <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T75.3</strong> the kit's own page carries `Written against:` and passes `dad site-check`; `site/README.md` points at R62 and S75 and names `dad site-check` <span class="muted">a88e9ff 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T75.2</strong> `site-check` motion rule: a `prefers-reduced-motion` query exists, every `animation` / `transition` sits inside the `no-preference` block (a real brace parse), and `motion-off` plus a MOTION control exist <span class="muted">4aba5d6 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T75.1</strong> `site-check.ps1` + `site-check.cmd`: the file rules (ASCII, LF, one file, nothing leaves the page, `@media print`, `Written against:`) with PASS / FAIL lines, exit 0 / non-zero / 2, and the `dad` usage line <span class="muted">3d1d74b 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="muted">ce1c5bc 2026-12-07</span></li>
@@ -147,7 +147,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T74.4</strong> `deploy-agent` joins the roster: `global/agents/deploy-agent.md`, its `agentModels` row (`quality`), `uninstall.ps1`, and the suite's 18 -&gt; 19 count cases, in ONE task <span class="muted">32fdc8c 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.3</strong> the no-gate pin: `global/commands/build.md` names no `Release review:` refusal, and a LOCKED design with security settled and `Release review: REQUIRED` gets a release WARN that says it does not block <span class="muted">9040273 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.2</strong> `doc-stats -Findings` WARNs on `Release review: DONE` with no cited source in `## Release decisions` and on `REQUIRED`, and prints nothing otherwise <span class="muted">d5d6465 2026-12-07</span></li>
-<li><span class="badge done">DONE</span> <strong>T74.1</strong> the DESIGN and TEDD templates carry the header line `Release review: REQUIRED` under `Security review:` and an empty `## Release decisions` section <span class="muted">53797a3 2026-12-07</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

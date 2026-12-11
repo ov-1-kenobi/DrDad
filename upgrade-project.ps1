@@ -259,6 +259,13 @@ foreach ($doc in @("STATUS.md","RECIPES.md","SOURCES.md","DATASETS.md","STYLE.md
   }
 }
 New-Item -ItemType Directory -Force (Join-Path $proj "docs\sources") | Out-Null
+# The prompt /site reads (T75.4, S75 AC4): added when missing; project-owned once copied, never compared or refreshed.
+$sitePrompt = Join-Path $proj "site\PROMPT.md"
+if (-not (Test-Path -LiteralPath $sitePrompt)) {
+  New-Item -ItemType Directory -Force (Join-Path $proj "site") | Out-Null
+  Copy-Item (Join-Path $templates "_common\site\PROMPT.md") $sitePrompt
+  Write-Host "  added site\PROMPT.md" -ForegroundColor Green
+}
 
 # --- 2) Git safety net (same as scaffold) ---
 if (Get-Command git -ErrorAction SilentlyContinue) {
