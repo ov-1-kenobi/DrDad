@@ -11360,6 +11360,191 @@ Test-Case "T76.3 S76 (exit 3): a -Browser path that does not exist exits 3 and w
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S76: shot and motion (T76.4)
+# Two more pages in the T76.3 fixture's site folder (New-MotionFixture is defined further down the file, after these
+# cases run): drift.html - C11's worked-example surface, a still 'main .panel' and a red box drifting 1000 px in 7 s that
+# stops under prefers-reduced-motion: reduce (the S59 drift fixture's CSS); dialog.html - an alert() 800 ms after the load,
+# which blocks the page, so every capture after it times out (a dialog-blocked session, TASKS Open questions).
+function Add-UxMotionPages([string]$Site) {
+  $enc = New-Object System.Text.UTF8Encoding($false)
+  $css = '<style>html,body{margin:0;background:#fff}.panel{position:absolute;left:400px;top:40px}' +
+    '.box{position:absolute;left:40px;top:200px;width:160px;height:120px;background:#c0392b;animation:drift 7s linear infinite alternate}' +
+    '@keyframes drift{from{transform:translateX(0)}to{transform:translateX(1000px)}}@media (prefers-reduced-motion: reduce){.box{animation:none}}</style>'
+  [System.IO.File]::WriteAllText((Join-Path $Site 'drift.html'), ('<!doctype html><html><head><meta charset="utf-8">' + $css + '</head><body><main><div class="panel">Hello</div><div class="box"></div></main></body></html>'), $enc)
+  [System.IO.File]::WriteAllText((Join-Path $Site 'dialog.html'), '<!doctype html><html><body><main><div class="panel">Hello</div></main><script>setTimeout(function(){alert("blocked")},800)</script></body></html>', $enc)
+  # counter.html (qa T76.4): counts its own loads in sessionStorage and shows 'loads=<n>' in #loads (a reload makes it 2);
+  # a green box that starts drifting only when #go is clicked - so a motion step that reloads loses both the count and the click
+  $cnt = '<script>var n=parseInt(sessionStorage.getItem("loads")||"0",10)+1;sessionStorage.setItem("loads",String(n));' +
+    'document.addEventListener("DOMContentLoaded",function(){document.getElementById("loads").textContent="loads="+n;' +
+    'document.getElementById("go").addEventListener("click",function(){document.getElementById("box").className="run"})})</script>'
+  $ccss = '<style>body{margin:0;background:#fff}#box{position:absolute;left:40px;top:200px;width:160px;height:120px;background:#2a7}' +
+    '.run{animation:drift 3s linear infinite alternate}@keyframes drift{from{transform:translateX(0)}to{transform:translateX(900px)}}' +
+    '#go{position:absolute;left:20px;top:20px;width:100px;height:40px}#loads{position:absolute;left:200px;top:20px;font:20px monospace}</style>'
+  [System.IO.File]::WriteAllText((Join-Path $Site 'counter.html'), ('<!doctype html><html><head><meta charset="utf-8">' + $ccss + $cnt + '</head><body><button id="go">Go</button><div id="loads">?</div><div id="box"></div></body></html>'), $enc)
+}
+# @(width, height) from a PNG's IHDR, or $null when the file does not start with the PNG signature, does not END with the
+# IEND chunk (a truncated write - qa T76.4: a 200-byte head of a real shot passed the header-only check), or does not
+# decode with System.Drawing at the size its header states.
+function Get-UxPngSize([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+  $b = [System.IO.File]::ReadAllBytes($Path)
+  $sig = @(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+  if ($b.Count -lt 45) { return $null }
+  for ($i = 0; $i -lt 8; $i++) { if ($b[$i] -ne $sig[$i]) { return $null } }
+  $iend = @(0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82)
+  for ($i = 0; $i -lt 8; $i++) { if ($b[$b.Count - 8 + $i] -ne $iend[$i]) { return $null } }
+  $w = ([int]$b[16] -shl 24) -bor ([int]$b[17] -shl 16) -bor ([int]$b[18] -shl 8) -bor [int]$b[19]
+  $h = ([int]$b[20] -shl 24) -bor ([int]$b[21] -shl 16) -bor ([int]$b[22] -shl 8) -bor [int]$b[23]
+  Add-Type -AssemblyName System.Drawing
+  $ms = New-Object System.IO.MemoryStream(, $b)
+  try {
+    $img = New-Object System.Drawing.Bitmap($ms)
+    try { if ($img.Width -ne $w -or $img.Height -ne $h) { return $null } } finally { $img.Dispose() }
+  } catch { return $null } finally { $ms.Dispose() }
+  return @($w, $h)
+}
+function Read-UxRunRows([string]$Dir) {
+  return @([System.IO.File]::ReadAllText((Join-Path $Dir 'run.jsonl')) -split "`n" | Where-Object { $_ -ne '' } | ForEach-Object { $_ | ConvertFrom-Json })
+}
+# A motion folder's summary.json: no BOM, ASCII, parses; returns the parsed object.
+function Read-UxMotionSummary([string]$Folder) {
+  $p = Join-Path $Folder 'summary.json'
+  Assert (Test-Path -LiteralPath $p -PathType Leaf) "$p does not exist"
+  $b = [System.IO.File]::ReadAllBytes($p)
+  Assert (-not ($b.Count -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) "$p starts with a BOM"
+  Assert (@($b | Where-Object { $_ -gt 127 }).Count -eq 0) "$p holds a byte above 127"
+  return ([System.Text.Encoding]::ASCII.GetString($b) | ConvertFrom-Json)
+}
+
+Test-Case "T76.4 S76 AC2: a run of C11's worked-example shape against the sandbox drift page, input not a console, exits 0, records both ask steps UNANSWERED, and writes run.jsonl (one line per run step), the shot PNG, NN-<label>\contact-sheet.png and summary.json for each motion step, answers.md and summary.md - all text ASCII, LF, no BOM" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    Add-UxMotionPages $fx.Site
+    $null = Write-UxScenario $fx.Proj 'landing' @(
+      'Unit: T5.4', ('Url: ' + $fx.Url),
+      'The first thing a new visitor sees: the drifting background behind a still panel.',
+      '1. resize 1280x800', '2. open drift.html', '3. expect "main .panel"', '4. shot home', '5. motion drift 4 1500',
+      'Watch the shapes for ten seconds before answering.',
+      '6. ask "Does the background drift slowly behind a panel that stays still?"',
+      '7. reduced-motion on', '8. motion drift-reduced 2 1500', '9. ask "With reduced motion on, does the background stop?"')
+    $before = Get-UxDadMotionPids
+    $r = Invoke-UxRun @('landing', '-ProjectDir', $fx.Proj)
+    Assert ($r.Code -eq 0) "the worked-example run exited $($r.Code), want 0:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs (Join-Path $fx.Proj 'grades\ux'))
+    Assert ($dirs.Count -eq 1 -and $dirs[0].Parent.Name -ceq 'T5.4') "want one folder grades\ux\T5.4\<stamp>, found: $($dirs | ForEach-Object { $_.FullName })"
+    $d = $dirs[0].FullName
+    foreach ($f in @('run.jsonl', 'answers.md', 'summary.md')) { $fault = Get-UxTextFault (Join-Path $d $f); Assert (-not $fault) $fault }
+    $rows = Read-UxRunRows $d
+    Assert ($rows.Count -eq 9) "run.jsonl holds $($rows.Count) line(s), want 9:`n$($r.Out)"
+    $got = (@($rows | ForEach-Object { '' + $_.step + ':' + $_.result + ':' + $_.file }) -join ' ')
+    Assert ($got -ceq '1:PASS: 2:PASS: 3:PASS: 4:PASS:04-home.png 5:MOVING:05-drift/ 6:UNANSWERED: 7:PASS: 8:STATIC:08-drift-reduced/ 9:UNANSWERED:') "run.jsonl step:result:file reads '$got'"
+    # the shot: a real PNG of the 1280 x 800 viewport the scenario set
+    $size = Get-UxPngSize (Join-Path $d '04-home.png')
+    Assert ($size) "04-home.png is missing, truncated or not a PNG that decodes"
+    Assert (($size -join 'x') -eq '1280x800') "04-home.png is $($size -join 'x'), want 1280x800 (the resize before it)"
+    # each motion folder: the frames asked for, the contact sheet, summary.json agreeing with the step
+    foreach ($m in @(@('05-drift', 4, 'MOVING'), @('08-drift-reduced', 2, 'STATIC'))) {
+      $md = Join-Path $d $m[0]
+      Assert (Test-Path -LiteralPath $md -PathType Container) "the motion folder $($m[0]) was not written"
+      $frames = @(Get-ChildItem -LiteralPath $md -Filter 'frame-*.png' | ForEach-Object { $_.Name } | Sort-Object)
+      $want = @(0..($m[1] - 1) | ForEach-Object { 'frame-{0:d2}.png' -f $_ })
+      Assert (($frames -join ',') -ceq ($want -join ',')) "$($m[0]) holds the frames $($frames -join ','), want $($want -join ',')"
+      foreach ($fr in $frames) { $fs = Get-UxPngSize (Join-Path $md $fr); Assert (($fs -join 'x') -eq '1280x800') "$($m[0])\$fr is $($fs -join 'x'), want a 1280x800 PNG" }
+      $cs = Get-UxPngSize (Join-Path $md 'contact-sheet.png')
+      Assert ($cs) "$($m[0])\contact-sheet.png is missing, truncated or not a PNG that decodes"
+      Assert ($cs[0] -gt 320 * $m[1]) "$($m[0])\contact-sheet.png is $($cs -join 'x'): not $($m[1]) frames side by side"
+      $js = Read-UxMotionSummary $md
+      Assert ($js.result -ceq $m[2]) "$($m[0])\summary.json says result '$($js.result)', want $($m[2]) (the step's result)"
+      Assert ($js.frames -eq $m[1] -and @($js.pairs).Count -eq ($m[1] - 1) -and @($js.frameFiles).Count -eq $m[1]) "$($m[0])\summary.json: frames $($js.frames), pairs $(@($js.pairs).Count), frameFiles $(@($js.frameFiles).Count)"
+      Assert ($js.minimumPercent -eq 0.05) "$($m[0])\summary.json: minimum $($js.minimumPercent), want C8's 0.05"
+    }
+    $ans = [System.IO.File]::ReadAllText((Join-Path $d 'answers.md'))
+    Assert ($ans.Contains('Does the background drift slowly') -and $ans.Contains('does the background stop?') -and ([regex]::Matches($ans, 'UNANSWERED')).Count -eq 2) "answers.md does not hold both questions UNANSWERED:`n$ans"
+    $sum = [System.IO.File]::ReadAllText((Join-Path $d 'summary.md'))
+    Assert ($sum.Contains('| 4 | shot | PASS | 04-home.png |') -and $sum.Contains('| 5 | motion | MOVING | 05-drift/ |')) "summary.md's table does not name the shot and motion files:`n$sum"
+    $new = @(Get-UxDadMotionPids | Where-Object { $before -notcontains $_ })
+    Assert ($new.Count -eq 0) "the run left $($new.Count) process(es) holding 'dad-motion-'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.4 S76 AC3 (STATIC is not a FAIL): a motion step on the static page records STATIC and the exit code is 0" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    $null = Write-UxScenario $fx.Proj 'still' @('Unit: T9.7', ('Url: ' + $fx.Url), '1. resize 800x600', '2. open page.html', '3. shot still', '4. motion still 3 400')
+    $r = Invoke-UxRun @('still', '-ProjectDir', $fx.Proj, '-Out', "$sb\out")
+    Assert ($r.Code -eq 0) "a run whose motion step is STATIC exited $($r.Code), want 0:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs "$sb\out")
+    Assert ($dirs.Count -eq 1) "want one evidence folder, found $($dirs.Count):`n$($r.Out)"
+    $d = $dirs[0].FullName
+    $rows = Read-UxRunRows $d
+    Assert ($rows.Count -eq 4 -and $rows[3].result -ceq 'STATIC' -and $rows[3].file -ceq '04-still/') "step 4 is not STATIC with file 04-still/: $($rows | ForEach-Object { '' + $_.step + ' ' + $_.result + ' ' + $_.file + ' ' + $_.note })"
+    $js = Read-UxMotionSummary (Join-Path $d '04-still')
+    Assert ($js.result -ceq 'STATIC') "04-still\summary.json says '$($js.result)', want STATIC"
+    Assert (@(Get-ChildItem -LiteralPath (Join-Path $d '04-still') -Filter 'frame-*.png').Count -eq 3) "04-still does not hold the 3 frames asked for"
+    $size = Get-UxPngSize (Join-Path $d '03-still.png')
+    Assert (($size -join 'x') -eq '800x600') "03-still.png is $($size -join 'x'), want an 800x600 PNG (resize 800x600 before it)"
+    Assert ([System.IO.File]::ReadAllText((Join-Path $d 'summary.md')) -match '(?m)^Exit: 0 ') "summary.md does not record Exit: 0"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.4 S76 (SAME page load): a motion step captures the page as the earlier steps left it - no reload - so an animation a click started is MOVING, the page's own load counter is unchanged after it, and the step before the click is STATIC" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    Add-UxMotionPages $fx.Site
+    $null = Write-UxScenario $fx.Proj 'sameload' @('Unit: T9.9', ('Url: ' + $fx.Url), '1. open counter.html', '2. expect #loads "loads=1"',
+      '3. motion before 3 400', '4. click #go', '5. motion after 3 400', '6. expect #loads "loads=1"')
+    $r = Invoke-UxRun @('sameload', '-ProjectDir', $fx.Proj, '-Out', "$sb\out")
+    $dirs = @(Get-UxRunDirs "$sb\out")
+    Assert ($dirs.Count -eq 1) "want one evidence folder, found $($dirs.Count):`n$($r.Out)"
+    $rows = Read-UxRunRows $dirs[0].FullName
+    $got = (@($rows | ForEach-Object { '' + $_.step + ':' + $_.result }) -join ' ')
+    Assert ($got -ceq '1:PASS 2:PASS 3:STATIC 4:PASS 5:MOVING 6:PASS') "want '1:PASS 2:PASS 3:STATIC 4:PASS 5:MOVING 6:PASS' (no reload: the click's animation moves, loads stays 1), got '$got':`n$($r.Out)"
+    Assert ($r.Code -eq 0) "the run exited $($r.Code), want 0:`n$($r.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.4 S76 AC6 (no second copy): ux-run.ps1 holds no ClientWebSocket, no DevToolsActivePort, no --headless and no DadMotionDiff source - it dot-sources motion-check.ps1" {
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit 'ux-run.ps1'))
+  foreach ($bad in @('ClientWebSocket', 'DevToolsActivePort', '--headless', 'DadMotionDiff', 'LockBits', 'Page.captureScreenshot', 'function Get-Screenshot', 'function Get-MotionFrames', 'function Measure-MotionPairs', 'function Write-ContactSheet', 'function Write-Summary')) {
+    Assert (-not $src.Contains($bad)) "ux-run.ps1 holds '$bad' - a second copy of motion-check.ps1's browser, protocol client or frame scorer"
+  }
+  Assert ($src -match "(?m)^\s*\. \(Join-Path \`$PSScriptRoot 'motion-check\.ps1'\)") "ux-run.ps1 does not dot-source motion-check.ps1"
+  foreach ($call in @('Get-Screenshot', 'Get-MotionFrames', 'Measure-MotionPairs', 'Get-MotionPairsNeeded', 'Write-ContactSheet', 'Write-Summary')) {
+    Assert ($src -match ('(?m)^[^#]*\b' + $call + '\b')) "ux-run.ps1 does not call motion-check.ps1's $call"
+  }
+}
+
+Test-Case "T76.4 S76 (UNVERIFIED): a motion step whose capture throws records UNVERIFIED with the error in note, and the exit code is not changed by it" {
+  if (-not (Get-MotionTestBrowser)) { Skip-Case $script:MotionNeedBrowser }
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxRunFixture $sb
+    Add-UxMotionPages $fx.Site
+    # an alert() 800 ms after the load blocks the page: the capture of step 3 times out and throws
+    $null = Write-UxScenario $fx.Proj 'blocked' @('Unit: T9.8', ('Url: ' + $fx.Url), '1. open dialog.html', '2. wait 1500', '3. motion blocked 2 400')
+    $before = Get-UxDadMotionPids
+    $r = Invoke-UxRun @('blocked', '-ProjectDir', $fx.Proj, '-Out', "$sb\out")
+    Assert ($r.Code -eq 0) "a run whose only non-PASS step is an UNVERIFIED motion exited $($r.Code), want 0:`n$($r.Out)"
+    $dirs = @(Get-UxRunDirs "$sb\out")
+    Assert ($dirs.Count -eq 1) "want one evidence folder, found $($dirs.Count):`n$($r.Out)"
+    $rows = Read-UxRunRows $dirs[0].FullName
+    Assert ($rows.Count -eq 3 -and $rows[2].result -ceq 'UNVERIFIED') "step 3 is not UNVERIFIED: $($rows | ForEach-Object { '' + $_.step + ' ' + $_.result + ' ' + $_.note })"
+    Assert ($rows[2].note -match 'could not be captured: .*(did not answer|outstanding|closed|timed out)') "step 3's note does not carry the capture error: $($rows[2].note)"
+    $js = Read-UxMotionSummary (Join-Path $dirs[0].FullName '03-blocked')
+    Assert ($js.result -ceq 'UNVERIFIED') "03-blocked\summary.json says '$($js.result)', want UNVERIFIED"
+    $sum = [System.IO.File]::ReadAllText((Join-Path $dirs[0].FullName 'summary.md'))
+    Assert ($sum -match '(?m)^Exit: 0 .*1 UNVERIFIED') "summary.md does not record Exit: 0 with 1 UNVERIFIED:`n$sum"
+    $new = @(Get-UxDadMotionPids | Where-Object { $before -notcontains $_ })
+    Assert ($new.Count -eq 0) "the run left $($new.Count) process(es) holding 'dad-motion-'"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

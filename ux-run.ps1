@@ -6,8 +6,9 @@
 #       3 no browser could be started | 4 the browser started but a failure left no evidence.
 # T76.2: the command line, the scenario parser, the -Steps parser and -List. T76.3: the run - one headless browser
 # (motion-check.ps1's functions, dot-sourced), the selected steps in file order, the evidence folder
-# <Out>\<unit>\<yyyymmdd-hhmmss>\ (run.jsonl, answers.md, summary.md). 'shot' and 'motion' are T76.4: until then a
-# selected one records FAIL with the note 'not built yet'. The console half (step prompt, headed browser, answered ask) is T76.5.
+# <Out>\<unit>\<yyyymmdd-hhmmss>\ (run.jsonl, answers.md, summary.md). T76.4: 'shot' writes NN-<label>.png and 'motion'
+# writes NN-<label>\ (C8's frame files, contact-sheet.png, summary.json) with motion-check.ps1's capture, scorer and writers;
+# MOVING / STATIC / UNVERIFIED never change the exit code. The console half (step prompt, headed browser, answered ask) is T76.5.
 #
 # Plain string parameters and no [CmdletBinding()] ON PURPOSE (as motion-check.ps1): an unknown argument is left in
 # $args and is exit 2 with a message, not PowerShell's own exit 1. A NAMED parameter given without its value
@@ -415,7 +416,8 @@ function Resolve-UxTarget([string]$Target, [string]$Base, [string]$ProjectFull) 
   return ([System.Uri]([System.IO.Path]::GetFullPath([System.IO.Path]::Combine($ProjectFull, $Target)))).AbsoluteUri
 }
 
-function New-UxOutcome([string]$Result, [string]$Note) { return [pscustomobject]@{ Result = $Result; Note = $Note } }
+# $File: what the step wrote, relative to the run folder ('03-home.png', '04-drift/'), or $null - run.jsonl's 'file'.
+function New-UxOutcome([string]$Result, [string]$Note, $File = $null) { return [pscustomobject]@{ Result = $Result; Note = $Note; File = $File } }
 
 # Runs $Body in the page as function(sel, txt): the selector and the text go in as JSON literals (DATA), never spliced
 # into the script, so a quote or a backslash in a selector is just a character. Returns the string the body returns.
@@ -542,9 +544,120 @@ function Invoke-UxAsk([string]$Question) {
   return (New-UxOutcome 'UNANSWERED' 'answering at a console is not built yet (T76.5)')
 }
 
+# The NN of NN-<label>: the step number, at least two digits (step 7 -> '07'; step 123 -> '123'). Step numbers are unique
+# in a scenario, so two steps with the same label never share a name.
+function Get-UxStepPrefix([int]$Number) { return ('{0:d2}' -f $Number) }
+
+# shot <label> (T76.4): ONE screenshot of the page as it is (motion-check.ps1's Get-Screenshot: the viewport, no clip),
+# written as NN-<label>.png in the run folder. A capture that fails is the step's FAIL; nothing is ever overwritten.
+function Invoke-UxShot([string]$Label, [int]$Number, [string]$RunDir) {
+  $name = (Get-UxStepPrefix $Number) + '-' + $Label + '.png'
+  $path = Join-Path $RunDir $name
+  if (Test-Path -LiteralPath $path) { return (New-UxOutcome 'FAIL' ($name + ' exists already in the run folder; nothing is overwritten')) }
+  try { [byte[]]$png = Get-Screenshot }
+  catch { return (New-UxOutcome 'FAIL' ('the capture failed: ' + $_.Exception.GetBaseException().Message)) }
+  [System.IO.File]::WriteAllBytes($path, $png)
+  return (New-UxOutcome 'PASS' '' $name)
+}
+
+# motion <label> [frames] [intervalMs] (T76.4, C11 "C8 frames + scores + contact sheet in the SAME page load"): the page AS
+# IT IS - no navigation, no extra settle, the reduced-motion emulation left as the scenario set it, and none of C8's two
+# extra reduced-motion frames (TASKS Open questions "S76 motion details"). C8's schedule (frame 1 at once, then the gaps
+# cycle base - 200, base, base + 200 ms), motion-check.ps1's Get-MotionFrames, Measure-MotionPairs and
+# Get-MotionPairsNeeded (MOVING when the pairs at or above the minimum are at least two thirds of the pairs, rounded up:
+# with 2 frames the ONE pair decides), and its writers: frame-00.png .. in NN-<label>\, Write-ContactSheet, Write-Summary.
+# The minimum is C8's: 0.05%, or ONE valid 'Motion check minimum' line of <ProjectDir>\docs\STYLE.md (Read-MotionStyle);
+# a line below 0.05 is ignored with a warning. Anything that throws (the capture, frames of different sizes, the files, a
+# STYLE.md motion-check refuses) is UNVERIFIED with the error in the note: never a pass, never a FAIL - none of MOVING,
+# STATIC and UNVERIFIED changes the exit code (C11). $Run: @{ Dir; ProjectFull; Exe; Version }.
+function Invoke-UxMotion([string[]]$Arguments, [int]$Number, $Run) {
+  $label = $Arguments[0]
+  $nFrames = 4
+  if ($Arguments.Count -ge 2) { $nFrames = [int]$Arguments[1] }
+  $baseMs = 1500
+  if ($Arguments.Count -ge 3) { $baseMs = [int]$Arguments[2] }
+  $name = (Get-UxStepPrefix $Number) + '-' + $label
+  $dir = Join-Path $Run.Dir $name
+  if (Test-Path -LiteralPath $dir) { return (New-UxOutcome 'FAIL' ($name + ' exists already in the run folder; nothing is overwritten')) }
+  $notes = New-Object System.Collections.ArrayList
+  $warnings = New-Object System.Collections.ArrayList
+  $minimum = 0.05
+  $minimumSource = 'default'
+  $target = ''
+  $made = $false
+  $browserInfo = [ordered]@{ path = (ConvertTo-UxAscii $Run.Exe); version = (ConvertTo-UxAscii $Run.Version) }
+  try {
+    $style = Read-MotionStyle $Run.ProjectFull
+    if ($style.Faults.Count -gt 0) { throw ('the motion minimum cannot be read: ' + ($style.Faults -join '; ')) }
+    if ($style.Minimums.Count -eq 1) {
+      $mn = $style.Minimums[0]
+      $mv = [double]::Parse($mn.Number, [System.Globalization.CultureInfo]::InvariantCulture)
+      if ($mv -lt 0.05) { [void]$warnings.Add('docs\STYLE.md line ' + $mn.Line + " ('" + (ConvertTo-UxAscii $mn.Text) + "') is below 0.05% and is ignored; the default 0.05% is used") }
+      else { $minimum = $mv; $minimumSource = 'docs\STYLE.md:' + $mn.Line }
+    }
+    $null = New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+    $made = $true
+    $cycle = @(-200, 0, 200)
+    $gaps = @(0)
+    for ($k = 2; $k -le $nFrames; $k++) { $gaps += ($baseMs + $cycle[($k - 2) % 3]) }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $captured = Get-MotionFrames -Stopwatch $sw -Gaps $gaps -Due 0
+    $pngs = @($captured.Pngs)
+    $t0 = $captured.Times[0]
+    $times = @($captured.Times | ForEach-Object { [int]($_ - $t0) })
+    # read AFTER the frames (the step neither navigates nor emulates, so this is the state they were taken in)
+    $target = ConvertTo-UxAscii ([string](Invoke-Js 'location.href'))
+    $reducedOn = [bool](Invoke-Js 'window.matchMedia("(prefers-reduced-motion: reduce)").matches')
+    $nPairs = $nFrames - 1
+    $scores = @(Measure-MotionPairs -Pngs $pngs -Second @(1..$nPairs))
+    $reaching = @($scores | Where-Object { $_ -ge $minimum }).Count
+    $needed = Get-MotionPairsNeeded $nPairs
+    if ($reaching -ge $needed) { $resultWord = 'MOVING' } else { $resultWord = 'STATIC' }
+    [void]$notes.Add('' + $reaching + ' of ' + $nPairs + ' pair(s) reach the minimum ' + (Format-Pct $minimum) + '% (' + $needed + ' needed); scores: ' + ((@($scores | ForEach-Object { (Format-Pct $_) + '%' })) -join ', '))
+    if ($reducedOn) { [void]$notes.Add('captured with prefers-reduced-motion: reduce (the scenario set it)') }
+    $shots = @()
+    $files = @()
+    for ($i = 0; $i -lt $nFrames; $i++) {
+      $frameName = ('frame-{0:d2}.png' -f $i)
+      [System.IO.File]::WriteAllBytes((Join-Path $dir $frameName), $pngs[$i])
+      $files += $frameName
+      $shots += , @{ png = $pngs[$i]; label = ('#' + $i + ' t=' + $times[$i] + 'ms'); brush = [System.Drawing.Brushes]::White }
+    }
+    Write-ContactSheet $shots (Join-Path $dir 'contact-sheet.png')
+    $pairList = @()
+    for ($i = 0; $i -lt $nPairs; $i++) { $pairList += [pscustomobject]@{ pair = ('' + ($i + 1) + '-' + ($i + 2)); scorePercent = $scores[$i] } }
+    Write-Summary $dir ([ordered]@{
+      step = $Number; label = $label; url = $target; frames = $nFrames; intervalMs = $baseMs; frameTimesMs = @($times); frameFiles = @($files)
+      pairs = @($pairList); minimumPercent = $minimum; minimumSource = $minimumSource; styleDeclaresMotion = $null
+      result = $resultWord; notes = @($notes); warnings = @($warnings); exitCode = $null; browser = $browserInfo
+      reducedMotion = $null; reducedMotionEmulated = $reducedOn
+    })
+    $note = (@($notes) -join '; ')
+    if ($warnings.Count -gt 0) { $note += '; warning: ' + ($warnings -join '; ') }
+    return (New-UxOutcome $resultWord $note ($name + '/'))
+  } catch {
+    $msg = ConvertTo-UxAscii $_.Exception.GetBaseException().Message
+    $file = $null
+    if ($made) {
+      $file = $name + '/'
+      try {
+        [void]$notes.Add('failed: ' + $msg)
+        Write-Summary $dir ([ordered]@{
+          step = $Number; label = $label; url = $target; frames = 0; intervalMs = $baseMs; frameTimesMs = @(); frameFiles = @()
+          pairs = @(); minimumPercent = $minimum; minimumSource = $minimumSource; styleDeclaresMotion = $null
+          result = 'UNVERIFIED'; notes = @($notes); warnings = @($warnings); exitCode = $null; browser = $browserInfo
+          reducedMotion = $null; reducedMotionEmulated = $null
+        })
+      } catch { }
+    }
+    return (New-UxOutcome 'UNVERIFIED' ('the frames could not be captured: ' + $msg) $file)
+  }
+}
+
 # One step: dispatch on the verb; anything that throws (a refused protocol call, a page script error, a closed
-# browser) is the step's FAIL with the error as its note - the run goes on (C11).
-function Invoke-UxStep($Step, [string]$Base, [string]$ProjectFull) {
+# browser) is the step's FAIL with the error as its note - the run goes on (C11). 'motion' catches its own throws
+# (UNVERIFIED). $Run: @{ Dir (the run folder); ProjectFull; Exe; Version } for shot and motion.
+function Invoke-UxStep($Step, [string]$Base, [string]$ProjectFull, $Run) {
   $a = @($Step.Args)
   try {
     switch ($Step.Verb) {
@@ -558,9 +671,8 @@ function Invoke-UxStep($Step, [string]$Base, [string]$ProjectFull) {
       'expect' { if ($a.Count -ge 2) { return (Invoke-UxExpect $a[0] $a[1]) } else { return (Invoke-UxExpect $a[0] $null) } }
       'expect-not' { return (Invoke-UxExpectNot $a[0]) }
       'ask' { return (Invoke-UxAsk $a[0]) }
-      # T76.4 builds these; until then a selected one is a FAIL, never a silent pass
-      'shot' { return (New-UxOutcome 'FAIL' 'not built yet') }
-      'motion' { return (New-UxOutcome 'FAIL' 'not built yet') }
+      'shot' { return (Invoke-UxShot $a[0] ([int]$Step.Number) $Run.Dir) }
+      'motion' { return (Invoke-UxMotion ([string[]]$a) ([int]$Step.Number) $Run) }
       default { return (New-UxOutcome 'FAIL' ("no handler for the verb '" + $Step.Verb + "'")) }
     }
   } catch {
@@ -589,7 +701,7 @@ function Write-UxEvidence([string]$Dir, $Info) {
   }
   [System.IO.File]::WriteAllText((Join-Path $Dir 'answers.md'), (($a -join "`n") + "`n"), $enc)
 
-  $count = @{ PASS = 0; FAIL = 0; UNANSWERED = 0 }
+  $count = @{ PASS = 0; FAIL = 0; UNANSWERED = 0; MOVING = 0; STATIC = 0; UNVERIFIED = 0 }
   foreach ($r in $recs) { if ($count.ContainsKey([string]$r['result'])) { $count[[string]$r['result']]++ } }
   $s = New-Object System.Collections.Generic.List[string]
   $s.Add('# ux-run summary - ' + $Info.Unit + ' - ' + $Info.Stamp)
@@ -601,7 +713,7 @@ function Write-UxEvidence([string]$Dir, $Info) {
   $s.Add('Browser version: ' + (ConvertTo-UxAscii $Info.Version))
   $s.Add('Steps selected: ' + ($Info.Selected -join ',') + ' (' + $Info.Given + '; the scenario has ' + $Info.StepCount + ' step(s))')
   $s.Add('Started: ' + $Info.Started)
-  $s.Add('Exit: ' + $Info.Exit + ' (' + $count.PASS + ' PASS, ' + $count.FAIL + ' FAIL, ' + $count.UNANSWERED + ' UNANSWERED; no exit code is a feel sign-off)')
+  $s.Add('Exit: ' + $Info.Exit + ' (' + $count.PASS + ' PASS, ' + $count.FAIL + ' FAIL, ' + $count.UNANSWERED + ' UNANSWERED, ' + $count.MOVING + ' MOVING, ' + $count.STATIC + ' STATIC, ' + $count.UNVERIFIED + ' UNVERIFIED; no exit code is a feel sign-off)')
   if ($Info.Error) { $s.Add('Error: ' + (ConvertTo-UxAscii $Info.Error)) }
   $s.Add('')
   $s.Add('| Step | Verb | Result | File |')
@@ -755,11 +867,12 @@ try {
   $uxEnc = New-Object System.Text.UTF8Encoding($false)
   [System.IO.File]::WriteAllText($uxJsonl, '', $uxEnc)
   $uxInv = [System.Globalization.CultureInfo]::InvariantCulture
+  $uxRunCtx = @{ Dir = $uxRunDir; ProjectFull = $uxProjFull; Exe = $uxExe; Version = $uxVersion }
   foreach ($uxStep in $parsed.Steps) {
     if ($selected -notcontains $uxStep.Number) { continue }
     $uxAt = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", $uxInv)
     $uxSw = [System.Diagnostics.Stopwatch]::StartNew()
-    $uxOutcome = Invoke-UxStep $uxStep $parsed.Url $uxProjFull
+    $uxOutcome = Invoke-UxStep $uxStep $parsed.Url $uxProjFull $uxRunCtx
     $uxMs = [int]$uxSw.ElapsedMilliseconds
     $uxRec = New-Object 'System.Collections.Generic.Dictionary[string,object]'
     $uxRec['step'] = [int]$uxStep.Number
@@ -769,6 +882,7 @@ try {
     $uxRec['ms'] = $uxMs
     $uxRec['result'] = [string]$uxOutcome.Result
     $uxRec['file'] = $null
+    if ($uxOutcome.File) { $uxRec['file'] = [string]$uxOutcome.File }
     $uxRec['note'] = [string]$uxOutcome.Note
     $uxRecords.Add($uxRec)
     [System.IO.File]::AppendAllText($uxJsonl, ((ConvertTo-UxJsonLine $uxRec) + "`n"), $uxEnc)
@@ -779,7 +893,7 @@ try {
     Write-UxLine (ConvertTo-UxAscii $uxLine)
   }
 
-  # ---- the exit code (C11): 1 when a step FAILED; PASS and UNANSWERED (and T76.4's MOVING / STATIC) leave it 0
+  # ---- the exit code (C11): 1 when a step FAILED; PASS, UNANSWERED, MOVING, STATIC and UNVERIFIED leave it 0
   $uxRunExit = 0
   foreach ($uxRec in $uxRecords) { if ($uxRec['result'] -eq 'FAIL') { $uxRunExit = 1 } }
   $uxInfo.Exit = $uxRunExit
