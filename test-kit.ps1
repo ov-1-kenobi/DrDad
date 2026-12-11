@@ -10491,6 +10491,95 @@ Test-Case "T74.6 S74 AC7 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md
   Assert ($hit[0] -match '^## 0\.65\.0') "the first CHANGELOG entry naming S74 is not 0.65.0: $(($hit[0] -split "`n")[0])"
 }
 
+# T75.1 fixtures: written into a sandbox at run time, never committed (a committed non-ASCII or CRLF file would break the kit's own cases)
+function New-SiteFixture([string]$dir, [string]$name, [string]$kind) {
+  $clean = "<!doctype html>`n<html lang=`"en`">`n<head>`n<!-- Written against: 0.0.0 -->`n<style>`n.motion-off * { animation: none; }`n@media (prefers-reduced-motion: no-preference) {`n  .pulse { animation: pulse 2s infinite; }`n}`n@media print { body { color: #000; } }`n</style>`n</head>`n<body>`n<button id=`"motion`">MOTION</button>`n<p>See <a href=`"https://example.org/`">the docs</a>.</p>`n</body>`n</html>`n"
+  $t = $clean
+  $bytes = $null
+  switch ($kind) {
+    'clean' { }
+    'nonascii' { $t = $t.Replace('<p>See', '<p>See #NA# ') }
+    'crlf' { $t = $t.Replace('<p>See <a', "<p>See`r`n<a") }
+    'script' { $t = $t.Replace('</head>', '<script src="app.js"></script>' + "`n</head>") }
+    'font' { $t = $t.Replace('</style>', '@font-face { font-family: X; src: url(https://fonts.example.org/x.woff2); }' + "`n</style>") }
+    'fetch' { $t = $t.Replace('</body>', '<script>fetch("https://api.example.org/data");</script>' + "`n</body>") }
+    'protorel' { $t = $t.Replace('</style>', '@font-face { font-family: X; src: url(//fonts.example.org/x.woff2); }' + "`n</style>") }
+    'dataurl' { $t = $t.Replace('</style>', 'body { background: url("data:image/svg+xml;utf8,<svg xmlns=''http://www.w3.org/2000/svg''></svg>"); }' + "`n</style>") }
+    'svgxmlns' { $t = $t.Replace('</body>', '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>' + "`n</body>") }
+    'screenprint' { $t = $t.Replace('@media print {', '@media screen, print {') }
+    'wss' { $t = $t.Replace('</body>', '<script>new WebSocket("wss://example.org/s");</script>' + "`n</body>") }
+    'srcset2' { $t = $t.Replace('</body>', '<picture><source srcset="a.png 1x, https://example.org/b.png 2x"></picture>' + "`n</body>") }
+    'noprint' { $t = $t.Replace('@media print { body { color: #000; } }', '') }
+    'nowritten' { $t = $t.Replace('<!-- Written against: 0.0.0 -->', '<!-- built by hand -->') }
+  }
+  $path = Join-Path $dir $name
+  if ($kind -eq 'nonascii') {
+    $a = [System.Text.Encoding]::ASCII.GetBytes($t)
+    $marker = [System.Text.Encoding]::ASCII.GetBytes('#NA#')
+    $idx = 0
+    for ($i = 0; $i -le $a.Length - 4; $i++) { if ($a[$i] -eq 35 -and $a[$i+1] -eq 78 -and $a[$i+2] -eq 65 -and $a[$i+3] -eq 35) { $idx = $i; break } }
+    $out = New-Object System.Collections.Generic.List[byte]
+    for ($i = 0; $i -lt $idx; $i++) { $out.Add($a[$i]) }
+    $out.Add([byte]0xE9)
+    for ($i = $idx + 4; $i -lt $a.Length; $i++) { $out.Add($a[$i]) }
+    [System.IO.File]::WriteAllBytes($path, $out.ToArray())
+  } else {
+    [System.IO.File]::WriteAllBytes($path, [System.Text.Encoding]::ASCII.GetBytes($t))
+  }
+  return $path
+}
+
+Test-Case "T75.1 S75 AC1: dad site-check on the clean fixture exits 0 with every rule PASS and the closing line naming dad motion-check and a person; on a missing file it exits 2 and says so" {
+  $sb = New-Sandbox
+  try {
+    $dadCmd = Join-Path $kit "dad.cmd"
+    $f = New-SiteFixture $sb "clean.html" "clean"
+    $o = (& cmd /c "`"$dadCmd`" site-check `"$f`" 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 0) "dad site-check on the clean fixture exited $code, want 0:`n$o"
+    $ls = @($o -split "\r?\n" | Where-Object { $_.Trim() -ne '' })
+    $rules = @($ls | Where-Object { $_ -match '^(PASS|FAIL) ' })
+    Assert ($rules.Count -ge 6) "want at least 6 rule lines, got $($rules.Count):`n$o"
+    Assert (@($rules | Where-Object { $_ -notmatch '^PASS ' }).Count -eq 0) "a rule did not PASS on the clean fixture:`n$o"
+    Assert ($ls[-1] -match 'dad motion-check' -and $ls[-1] -match 'person') "the last line does not name dad motion-check and a person: $($ls[-1])"
+    $o2 = (& cmd /c "`"$dadCmd`" site-check `"$(Join-Path $sb 'nope.html')`" 2>&1" | Out-String); $code2 = $LASTEXITCODE
+    Assert ($code2 -eq 2) "dad site-check on a missing file exited $code2, want 2:`n$o2"
+    Assert ($o2 -match 'missing') "the missing-file line does not say the file is missing:`n$o2"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T75.1 S75 AC2 (file rules): each broken fixture fails exactly its rule and exits non-zero - a non-ASCII byte, a CRLF line, a <script src>, an https:// font in url(...), a fetch( call, no @media print, no Written against: line; the clean page with a plain <a href=`"https://...`"> passes" {
+  $sb = New-Sandbox
+  try {
+    $script = Join-Path $kit "site-check.ps1"
+    $want = [ordered]@{ nonascii = '^FAIL ASCII only'; crlf = '^FAIL LF line endings'; script = '^FAIL one file'; font = '^FAIL no resource leaves the page'; fetch = '^FAIL no resource leaves the page'; protorel = '^FAIL no resource leaves the page'; wss = '^FAIL no resource leaves the page'; srcset2 = '^FAIL no resource leaves the page'; noprint = '^FAIL @media print'; nowritten = '^FAIL a Written against:' }
+    foreach ($k in $want.Keys) {
+      $f = New-SiteFixture $sb "$k.html" $k
+      $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script $f 2>&1 | Out-String); $code = $LASTEXITCODE
+      Assert ($code -eq 1) "fixture '$k': exit $code, want 1:`n$o"
+      $fails = @($o -split "\r?\n" | Where-Object { $_ -match '^FAIL ' })
+      Assert ($fails.Count -eq 1) "fixture '$k': $($fails.Count) FAIL line(s), want exactly 1:`n$o"
+      Assert ($fails[0] -match $want[$k]) "fixture '$k': the FAIL line names the wrong rule: $($fails[0])"
+    }
+    foreach ($ok in @('dataurl', 'svgxmlns', 'screenprint')) {
+      $fo = New-SiteFixture $sb "$ok.html" $ok
+      $oo = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script $fo 2>&1 | Out-String)
+      Assert ($LASTEXITCODE -eq 0) "fixture '$ok' must pass the whole check, exit $LASTEXITCODE`:`n$oo"
+      Assert ($oo -notmatch '(?m)^FAIL ') "fixture '$ok' must pass the whole check:`n$oo"
+    }
+    $c = New-SiteFixture $sb "clean.html" "clean"
+    $oc = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script $c 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "the clean page with a plain <a href=https://...> exited $LASTEXITCODE, want 0:`n$oc"
+    Assert ($oc -notmatch '(?m)^FAIL ') "the clean page with a plain <a href> failed a rule:`n$oc"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T75.1 S75: dad with no arguments prints one line for dad site-check" {
+  $dadCmd = Join-Path $kit "dad.cmd"
+  $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)
+  $lines = @($u -split "\r?\n" | Where-Object { $_ -match '^\s+dad site-check\b' })
+  Assert ($lines.Count -eq 1) "the usage has $($lines.Count) line(s) for 'dad site-check', want 1:`n$u"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

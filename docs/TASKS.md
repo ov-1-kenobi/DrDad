@@ -1378,7 +1378,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T74.6 - README, GUIDE and CHEATSHEET name `deploy-agent`, step 2d and the `Release review:` header and say it warns and never blocks; the CHANGELOG paragraph for S74   (Story S74)
 - archived: docs/archive/TASKS-S74.md (commit 467fb2f)
 
-### [ ] T75.1 - `site-check.ps1` + `site-check.cmd`: the file rules (ASCII, LF, one file, nothing leaves the page, `@media print`, `Written against:`) with PASS / FAIL lines, exit 0 / non-zero / 2, and the `dad` usage line   (Story S75)
+### [x] T75.1 - `site-check.ps1` + `site-check.cmd`: the file rules (ASCII, LF, one file, nothing leaves the page, `@media print`, `Written against:`) with PASS / FAIL lines, exit 0 / non-zero / 2, and the `dad` usage line   (Story S75)
 - **Goal:** any project can run `dad site-check [path]` and get one PASS / FAIL line per mechanical rule of the page (S75 Behavior "`dad site-check [path]`"; AC1, and AC2 for every rule except the motion rule, which T75.2 adds).
 - **Touches:** `site-check.ps1` (new, kit root), `site-check.cmd` (new, kit root, the shape of `motion-check.cmd`), `dad.cmd` (one usage `echo` line under the `dad motion-check` line near line 91), `test-kit.ps1` (new cases after the last `T74.` case if S74's cases exist, else after the last `T73.` case, else at the end of the S66 cases). If no release is in progress when this task closes: `VERSION`, the README banner and `CHANGELOG.md` (step 7).
 - **Do:**

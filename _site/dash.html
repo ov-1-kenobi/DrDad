@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">70/72</span> done <span class="bar done"><span style="width:97%"></span></span> 70/72</li>
-<li>Tasks: <span id="tasks">287/303</span> done <span class="bar done"><span style="width:94%"></span></span> 287/303</li>
+<li>Tasks: <span id="tasks">288/303</span> done <span class="bar done"><span style="width:95%"></span></span> 288/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T75.1 (Story S75)</p></section>
+<p id="next-unit">T75.2 (Story S75)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:0%"></span></span> 0/7</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="bar in-progress"><span style="width:14%"></span></span> 1/7</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 </ul>
 </section>
@@ -123,11 +123,10 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T75.2 needs T75.1</li>
 <li><span class="badge blocked">BLOCKED</span> T75.3 needs T75.2</li>
 <li><span class="badge blocked">BLOCKED</span> T75.4 needs T75.3</li>
 <li><span class="badge blocked">BLOCKED</span> T75.5 needs T75.4</li>
-<li><span class="badge blocked">BLOCKED</span> T75.6 needs T75.5, T75.1, T75.2, T75.4</li>
+<li><span class="badge blocked">BLOCKED</span> T75.6 needs T75.5, T75.2, T75.4</li>
 <li><span class="badge blocked">BLOCKED</span> T75.7 needs T75.6</li>
 <li><span class="badge blocked">BLOCKED</span> T76.2 needs T76.1</li>
 <li><span class="badge blocked">BLOCKED</span> T76.3 needs T76.2, T76.1</li>
@@ -141,7 +140,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T75.1</strong> `site-check.ps1` + `site-check.cmd`: the file rules (ASCII, LF, one file, nothing leaves the page, `@media print`, `Written against:`) with PASS / FAIL lines, exit 0 / non-zero / 2, and the `dad` usage line <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S74</strong> `deploy-agent` and the release review - current CI/CD guidance pinned for the stack, a boilerplate list for E0, and a research list the owner approves   (R64) <span class="muted">ce1c5bc 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.6</strong> README, GUIDE and CHEATSHEET name `deploy-agent`, step 2d and the `Release review:` header and say it warns and never blocks; the CHANGELOG paragraph for S74 <span class="muted">467fb2f 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.5</strong> [e2e] `/design` step 2d suggests the release review by project kind, waits for the owner, asks the deployment target, spawns `deploy-agent` through the Task tool, and an installed kit carries it end to end <span class="muted">2a5cd59 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T74.4</strong> `deploy-agent` joins the roster: `global/agents/deploy-agent.md`, its `agentModels` row (`quality`), `uninstall.ps1`, and the suite's 18 -&gt; 19 count cases, in ONE task <span class="muted">32fdc8c 2026-12-07</span></li>
@@ -150,12 +150,11 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T74.1</strong> the DESIGN and TEDD templates carry the header line `Release review: REQUIRED` under `Security review:` and an empty `## Release decisions` section <span class="muted">53797a3 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>S73</strong> Versioning strategy and E0 / E1 - a scaffolded project records how it is versioned, and lays its epics out foundation-first with the architect   (R63) <span class="muted">2a5c3ff 2026-12-07</span></li>
 <li><span class="badge done">DONE</span> <strong>T73.9</strong> README, GUIDE and CHEATSHEET state the E0 / E1 rule, the `## Versioning` section and the forward-only rule; the CHANGELOG paragraph for S73 <span class="muted">ba2634b 2026-12-07</span></li>
-<li><span class="badge done">DONE</span> <strong>T73.8</strong> `/stories` refuses to expand a feature epic while `## Epics` lacks `E0` or `E1`, writes nothing, and names which one and `/design` <span class="muted">0539a7f 2026-12-07</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
-<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 6 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-07 (human; auth-keyword hits: 151)</li>
+<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 6 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-11 (human; auth-keyword hits: 151)</li>
 <li>[design] DESIGN.md has grown to 278 KB (36 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[feel] 10 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 <li>[change] change 'web-search-rework' was applied and R61 (added) has no story - run: /change follow-up web-search-rework</li>
@@ -164,58 +163,72 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-07 2a5c3ff Story S73 (R63) closed by close-unit, grade A- (grades/S73_GRADE.md); task
-  bodies archived to docs/archive/TASKS-S73.md. Story test 46 passed, 0 failed (about 85 s).
-- 2026-12-07 ba2634b T73.9: README, GUIDE, CHEATSHEET state the E0 / E1 rule, `## Versioning`
-  and forward-only adoption; S73 paragraph in `## 0.65.0 - in progress`.
-- 2026-12-07 0539a7f T73.8: /stories REFUSE FIRST - no feature epic while `## Epics` lacks E0 or
-  E1 (an E1-equivalent line satisfies E1; no `## Epics` section is not refused).
-- 2026-12-07 333bbf0 T73.7 + 0befd5a (ADMINISTRATIVE): /design step 4 spawns architect-agent for
-  the epic layout and E0; step 4c drafts `## Versioning` for the owner to choose.
-- 2026-12-07 6c75784 T73.6: architect-agent job 4, EPIC LAYOUT and VERSIONING.
-- 2026-12-07 20ca80e, 2dfde7f, 7084562 T73.3-T73.5: doc-stats [design] Versioning WARN on a
-  LOCKED design; [epics] WARNs for missing E0 / E1, unknown epic tag, later epic DONE while E0 open.
-- 2026-12-07 822e162, 774e41c T73.1-T73.2: /scaffold writes VERSION 0.1.0 + CHANGELOG.md stub;
-  DESIGN / TEDD templates carry `## Versioning` and the E0 / E1 Epics comment.
+<pre>- 2026-12-07 ce1c5bc Story S74 (R64, deploy-agent and the release review) closed by close-unit,
+  grade A (grades/S74_GRADE.md); task bodies archived to docs/archive/TASKS-S74.md. 9 new cases;
+  Story test 35 passed, 0 failed (about 56 s).
+- 2026-12-07 467fb2f T74.6: README, GUIDE, CHEATSHEET name deploy-agent, step 2d and the
+  `Release review:` header (warns, never blocks /build); S74 paragraph in 0.65.0.
+- 2026-12-07 2a5cd59 T74.5: /design step 2d suggests the review by project kind, waits for the
+  owner, asks the deploy target, spawns deploy-agent; step 4 passes its boilerplate list on.
+- 2026-12-07 32fdc8c T74.4: deploy-agent joins the roster as the 19th agent (agentModels
+  `quality`, uninstall.ps1, the suite's 18 -&gt; 19 cases; README suite floor &quot;more than 750&quot;).
+- 2026-12-07 53797a3, d5d6465, 9040273 T74.1-T74.3: templates carry `Release review: REQUIRED`
+  and `## Release decisions`; doc-stats [design] WARNs on REQUIRED and on DONE uncited; the
+  no-gate pin (build.md names no Release review).
+- 2026-12-07 2a5c3ff Story S73 (R63, versioning and E0 / E1) closed, grade A- (T73.1-T73.9,
+  822e162..ba2634b); Story test 46 passed, 0 failed.
 - Earlier: T46.44 (e27a793, opened 0.65.0), changes roster-and-epic-checks / ux-gate-harness
   applied, S76 written, release 0.64.3 (33c3bb5) - see CHANGELOG.md and grades/.</pre>
 <h3>In progress / next ready</h3>
-<pre>- Release 0.65.0 in progress (opened by T46.44); S73's paragraph is in. No story bumps VERSION.
-- Next: T74.1 (Story S74, deploy-agent and the release review). T74.1-T74.3 are buildable now;
-  T74.4 (19th agent) is unblocked since the roster change was applied.
-- Scoped: S74, S75, S76 - open tasks T74.1-T74.6, T75.1-T75.7, T76.1-T76.9 (Tasks 281/303,
-  Stories 69/72 per doc-stats).
+<pre>- Release 0.65.0 in progress (opened by T46.44); T46.44, S73 and S74 paragraphs are in.
+  No story bumps VERSION.
+- Next: T75.1 (Story S75, `dad site-check` file rules). Then T75.2-T75.7, then S76.
+- Scoped: S75, S76 - open tasks T75.1-T75.7, T76.1-T76.9 (Tasks 287/303, Stories 70/72 per
+  doc-stats).
 - R61 (web grounding) has no story: its decisions await /design, then
   `/change follow-up web-search-rework`.</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
 <pre>- 2026-12-07 /retro is due: 10 grader suggestions recur on 3+ cards; close-unit holds the story
   close after 5 closes without one.
 - 2026-12-07 Owner must redeploy to D:\Tools (clean worktree of the tag) and re-run install.cmd
-  from the installed copy: `dad` runs the installed copy, so the S73 agent / command text and the
-  new doc-stats checks are not live yet.
-- 2026-12-07 Stale lines since S73 closed (librarian audit, awaiting the owner's OK): TASKS T74.5
-  step 1 and STORIES S74 Dependencies still say &quot;until S73 ...&quot; / &quot;this story can land first&quot;;
-  TASKS Open questions on the VERSION placeholder and the release number are answered and shipped.
+  from the installed copy: `dad` runs the installed copy, so the S73 / S74 agent and command text
+  (deploy-agent, design step 2d / 4 / 4c, stories REFUSE FIRST) and the new doc-stats checks are
+  not live yet.
+- 2026-12-07 Stale doc lines awaiting the owner's OK (librarian audit): TASKS Open questions
+  that are answered or shipped (S73 VERSION placeholder, S73 release number, S74 roster change,
+  S74 DONE with no section, S74 Release decisions placement); the S73 / S74 build-order notes and
+  T75.1 step 7 (&quot;S73 or S74 opened it&quot;; T46.44 did). STORIES S74 Dependencies &quot;can land first&quot;
+  is now history.
+- 2026-12-07 site/index.html:491 says 18 sub-agents (now 19); :489 says &gt;550 checks (README
+  says more than 750). Owner's page.
 - 2026-12-07 DESIGN C11 header still reads &quot;Status: PROPOSED 2026-12-05&quot; though applied; fix at
   the next /design unlock or a /change.
+- 2026-12-07 /design step 2d has never run live against an online agent (the [e2e] case covers a
+  sandboxed install + scaffold + doc-stats only).
 - 2026-12-05 /design step 2c has never run live; TASKS Open questions &quot;NEXT VERIFICATION RUN&quot;.</pre>
 <h3>Notes for the next session</h3>
-<pre>- Owner, from the S73 grade card: forward-only adoption WARNs &quot;E0 is not finished&quot; at once while
-  older DONE stories exist - accept, exempt epics below the E1-equivalent, or other.
-- [dev] follow-ups: architect-agent.md description names only the Contracts job; the Versioning
-  check passes a partly filled line (`- Scheme: SemVer &lt;x&gt;`), and &quot;being locked&quot; is covered only
-  once Status reads LOCKED (/design step 6 does not check Versioning; Open questions &quot;S73 being
-  locked&quot;).
-- QA notes on S73: a fresh project with the template's `(Epic E1)` story and only the placeholder
-  epic gets three [epics] lines (the third mostly redundant); a lower-case `(epic e0)` tag and a
-  second epic tag on a heading are ignored; stories.md REFUSE FIRST does not say a placeholder
-  `### E0:` block does not count.
-- Owner, S73 Open questions: confirm the shipped defaults (placeholder skip, never overwrite
-  VERSION / CHANGELOG, E1-equivalent in /stories, finding tags); the /change aligning R63 (d)
-  with S73 and the /change adding `## Versioning` to the kit's DESIGN are still to write.
-- Owner, standing: should upgrade-project.ps1 add VERSION / CHANGELOG stubs; review the
-  ACK-REMOVED syntax (T46.44 default); &quot;S75 kit page version&quot; ([site] fires while the page says
-  0.64.3); &quot;S76 command count&quot;; &quot;S76 manual checks&quot;.
+<pre>- Owner decisions, S74: bare `Release review: NOT-REQUIRED` and unknown values (TBD) are silent
+  (the security header warns on a missing reason) - keep or WARN (&quot;S74 bare NOT-REQUIRED&quot;);
+  &quot;S74 kind templates&quot; (/change R64 (e) or a later task); &quot;S74 build.md obeys doc-stats&quot;
+  (shipped default, T74.3 pin; /change optional).
+- Owner decisions, S73: forward-only adoption WARNs &quot;E0 is not finished&quot; at once while older DONE
+  stories exist; confirm the shipped defaults (placeholder skip, never overwrite VERSION /
+  CHANGELOG, E1-equivalent in /stories, finding tags); &quot;S73 being locked&quot;.
+- Owner decisions, standing: should upgrade-project.ps1 add VERSION / CHANGELOG stubs and the
+  Release review header (out of S74's scope); the ACK-REMOVED syntax (T46.44 default);
+  &quot;S75 kit page version&quot; ([site] WILL fire on the kit: VERSION is 0.65.0, the page says 0.64.3);
+  &quot;S76 command count&quot;; &quot;S76 manual checks&quot;.
+- /change proposals to write: R63 (d) alignment with S73; `## Versioning` for the kit's DESIGN.
+- [dev] follow-ups: doc-stats DONE-uncited release WARN does not say it does not block /build;
+  architect-agent.md description names only the Contracts job; the Versioning check passes a
+  partly filled line; test-kit &quot;every agent referenced by a command exists&quot; (near line 1668)
+  matches only `*-agent` tokens and never reads `subagent_type: &quot;...&quot;`, so a misspelled spawn
+  target or doc-researcher goes unchecked.
+- QA notes, S74: a `Security review:` line inside an HTML comment in the header is read as the
+  real one (the release check strips comments); a `[S001]` inside a comment in
+  `## Release decisions` counts as a citation; with two `Release review:` lines the first wins.
+- QA notes, S73: a fresh project gets three [epics] lines; lower-case and second epic tags are
+  ignored; stories.md REFUSE FIRST does not define a &quot;real&quot; E0 block.
 - doc-stats asks to re-confirm the security waiver and to slim DESIGN (278 KB) at the next unlock.
 - Deploy to D:\Tools only from a clean worktree of the tag, never from the repo tree.</pre>
 </section>
