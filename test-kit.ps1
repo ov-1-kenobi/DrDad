@@ -867,6 +867,11 @@ Test-Case "prose never names a model alias or roster count that is not real" {
   foreach ($f in (Get-KitFiles @("*.md"))) {
     if ($f.Name -eq "CHANGELOG.md") { continue }        # history: correct when written, not now
     if (Test-GeneratedEvidence $f) { continue }         # generated close evidence: quotes commit subjects
+    # Planning records are history too: a closed story, a closed task and an applied proposal state the
+    # count that was true when they were written (S58 said 18 agents; S74 made it 19 and this case then
+    # failed on five such files, unseen because no filtered run selected it). The prose a reader or a
+    # model acts on - README, GUIDE, CHEATSHEET, SUBAGENTS, global\, templates\ - stays checked.
+    if ($f.FullName -match '\\docs\\(archive|changes)\\' -or $f.FullName -match '\\docs\\(STORIES|TASKS)\.md$') { continue }
     foreach ($m in [regex]::Matches((Get-Content $f.FullName -Raw), '(?i)\b(\d{1,2})\s+(?:slash\s+)?(commands|agents)\b')) {
       $n = [int]$m.Groups[1].Value
       $what = $m.Groups[2].Value.ToLower()
@@ -10749,6 +10754,52 @@ Test-Case "T75.5 S75 AC5 (quiet): equal versions, no site/index.html, and no VER
     Assert ((SiteLines "<html>no marker</html>`n" "0.2.0`n").Count -eq 0) "a page with no Written against line printed a [site] line"
     Assert ((SiteLines "<!-- Written against: 0.2.0-->`n" "0.2.0`n").Count -eq 0) "'Written against: 0.2.0-->' was not read as 0.2.0"
     Assert ((SiteLines "<!-- Written against: 0.2.0 -->`n" "0.2.0`n").Count -eq 0) "'Written against: 0.2.0 -->' was not read as 0.2.0"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T75.6 S75 AC6 (command text): site.md has description frontmatter, reads site/PROMPT.md, stops with a message naming dad upgrade-project when it is missing, runs dad site-check and dad motion-check, says the page is a draft it does not commit, and /site check runs only the two checks" {
+  $f = Join-Path $kit "global\commands\site.md"
+  Assert (Test-Path -LiteralPath $f -PathType Leaf) "global\commands\site.md does not exist"
+  $t = [System.IO.File]::ReadAllText($f)
+  Assert ($t -match '(?s)\A---\r?\n(?:[^\r\n]*\r?\n)*?description:\s*\S[^\r\n]*\r?\n(?:[^\r\n]*\r?\n)*?---') "site.md has no description: frontmatter"
+  Assert ($t.Contains('site/PROMPT.md')) "site.md does not read site/PROMPT.md"
+  Assert ($t -match '(?i)\bmissing\b[^\r\n]*\r?\n?[^\r\n]*dad upgrade-project[^\r\n]*\r?\n?[^\r\n]*STOP') "site.md does not stop with a message naming dad upgrade-project when the prompt is missing"
+  Assert ($t.Contains('dad site-check')) "site.md does not run dad site-check"
+  Assert ($t.Contains('dad motion-check site/index.html')) "site.md does not run dad motion-check site/index.html"
+  Assert ($t -match '(?i)\bDRAFT\b' -and $t -match '(?i)do NOT commit') "site.md does not say the page is a draft it does not commit"
+  Assert ($t -match '(?i)`check`[^\r\n]*\r?\n?[^\r\n]*only') "site.md does not say /site check runs only the two checks"
+  Assert ($t -match '(?i)\bcheck\b[^\r\n]*\r?\n?[^\r\n]*change NOTHING' -and $t -match '(?i)In `check` mode only report') "site.md does not say /site check changes nothing (fixing belongs to the write path only)"
+  # the usage line of upgrade must name a verb the repo's dad.cmd really offers
+  $dad = [System.IO.File]::ReadAllText((Join-Path $kit "dad.cmd"))
+  Assert ($dad.Contains('dad upgrade-project')) "dad.cmd has no 'dad upgrade-project' verb"
+}
+
+Test-Case "T75.6 S75 [e2e]: a sandboxed install puts commands\site.md into the profile; a scaffolded project has site/PROMPT.md; the clean fixture passes dad.cmd site-check from the project folder, and a stale Written against: makes dad.cmd doc-stats print the [site] line" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $o = Invoke-SandboxInstall $h $m @("-Cloud")
+    Assert ($script:LastInstallExit -eq 0) "sandboxed install exited $($script:LastInstallExit): $o"
+    $inst = Join-Path $h ".claude\commands\site.md"
+    Assert (Test-Path -LiteralPath $inst -PathType Leaf) "the install put no commands\site.md into the sandbox profile"
+    $text = [System.IO.File]::ReadAllText($inst)
+    Assert ($text.Contains('dad site-check') -and $text.Contains('site/PROMPT.md')) "the installed site.md is not the command text"
+    $p = Join-Path $sb "proj"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+    Assert (Test-Path -LiteralPath (Join-Path $p "site\PROMPT.md")) "the scaffolded project has no site\PROMPT.md"
+    $dadCmd = Join-Path $kit "dad.cmd"
+    New-Item -ItemType Directory -Force (Join-Path $p "site") | Out-Null
+    $page = New-SiteFixture (Join-Path $p "site") "index.html" "clean"
+    $o = (& cmd /c "cd /d `"$p`" && `"$dadCmd`" site-check 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 0) "dad.cmd site-check from the project folder exited $code, want 0:`n$o"
+    Assert (@($o -split "\r?\n" | Where-Object { $_ -match '^FAIL ' }).Count -eq 0) "dad.cmd site-check printed a FAIL line:`n$o"
+    # the clean fixture is Written against: 0.0.0; the project VERSION differs
+    [System.IO.File]::WriteAllText((Join-Path $p "VERSION"), "0.0.1`n", (New-Object System.Text.UTF8Encoding($false)))
+    $o = (& cmd /c "`"$dadCmd`" doc-stats -ProjectDir `"$p`" -Findings 2>&1" | Out-String)
+    $lines = @($o -split "\r?\n" | Where-Object { $_ -match '\[site\]' })
+    Assert ($lines.Count -eq 1) "dad.cmd doc-stats printed $($lines.Count) [site] line(s), want 1:`n$o"
+    Assert ($lines[0] -match '0\.0\.0' -and $lines[0] -match '0\.0\.1' -and $lines[0] -match '/site') "the [site] line does not name both versions and /site: $($lines[0])"
   } finally { Remove-Sandbox $sb }
 }
 
