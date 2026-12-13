@@ -38,6 +38,56 @@
 | S011 | primary | 2026-11-25 | OpenSpec archive command source (archive.ts) - pre-archive checks, flags, prompts, the write-and-move transaction and its rollback, archive naming (branch main, package 2.2.0) | https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/src/core/archive.ts | undated | human 2026-11-25 |
 | S012 | primary | 2026-11-25 | OpenSpec CLI Archive Command Specification, with the specs-sync-skill and opsx-archive-skill specs - the project's own requirements for archive and sync (branch main) | https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/openspec/specs/cli-archive/spec.md | undated | human 2026-11-25 |
 | S013 | primary | 2026-11-25 | OpenSpec shipped skill instructions for sync, archive and bulk archive (npm package 2.2.0), with docs/commands.md - the agent-driven merge and the cross-change conflict check | https://app.unpkg.com/@fission-ai/openspec@2.2.0/files/dist/core/templates/workflows/sync-specs.js | 2026-11-24 | human 2026-11-25 |
+| S014 | unknown | 2026-12-13 | Ollama library page for qwen4:35b-a3b - capability badges, its mlx and llamacpp variants with layers, sizes and quantisation, and the readme (thinking levels, 1M context, licence) | https://ollama.com/library/qwen4:35b-a3b | 2026-12-12 |
+| S015 | unknown | 2026-12-13 | Ollama library qwen4 tags page - the eight tags with digest, size, context window and input type | https://ollama.com/library/qwen4/tags | 2026-12-12 |
+| S016 | unknown | 2026-12-13 | Ollama release v0.40.21 (GitHub release notes) - announces Qwen4-35B-A3B | https://github.com/ollama/ollama/releases/tag/v0.40.21 | 2026-12-04 |
+| S017 | unknown | 2026-12-13 | Ollama release v0.40.22 (GitHub release notes) - Qwen4 thinking levels in ollama run, launch-with-Claude context size | https://github.com/ollama/ollama/releases/tag/v0.40.22 | 2026-12-05 |
+| S018 | unknown | 2026-12-13 | Ollama docs - Context length (VRAM-based default context, OLLAMA_CONTEXT_LENGTH) | https://docs.ollama.com/context-length | undated |
+| S020 | unknown | 2026-12-13 | Ollama docs - Anthropic compatibility: /v1/messages, Claude Code env vars, supported fields and events, thinking and effort mapping, not-supported and partial-support lists | https://docs.ollama.com/api/anthropic-compatibility | undated |
+| S021 | unknown | 2026-12-13 | Ollama docs - Claude Code integration: ollama launch claude, 64k+ context advice, --yes non-interactive run, manual env setup, direct cloud | https://docs.ollama.com/integrations/claude-code | undated |
+| S022 | unknown | 2026-12-13 | Ollama docs - Thinking: /api/show thinking values and default, the think field (bool, null, model-defined level string) | https://docs.ollama.com/capabilities/thinking | undated |
+| S023 | unknown | 2026-12-13 | Ollama docs - API reference POST /api/chat: body and response fields, the think parameter (child attributes collapsed in the capture) | https://docs.ollama.com/api/chat | undated |
+| S024 | unknown | 2026-12-13 | Ollama docs - Tool calling (abridged): single, parallel, agent loop, tool calling with streaming on /api/chat | https://docs.ollama.com/capabilities/tool-calling | undated |
+| S026 | unknown | 2026-12-13 | Qwen4-35B-A3B model card (Qwen team, Hugging Face README.md): licence apache-2.0, parameter breakdown incl. 20B n-gram embedding and 2B MTP, 1,048,576 context, sampling sets, reasoning_effort levels, output-length advice | https://huggingface.co/Qwen/Qwen4-35B-A3B/raw/main/README.md | 2026-12-07 |
+| S027 | unknown | 2026-12-13 | Qwen4-35B-A3B config.json and generation_config.json (Qwen team, Hugging Face): max_position_embeddings, n-gram and MTP settings, shipped default sampling | https://huggingface.co/Qwen/Qwen4-35B-A3B/raw/main/config.json | undated |
+| S028 | unknown | 2026-12-13 | Qwen4-35B-A3B README-tokenizer.md (Qwen team, Hugging Face): reference chat encoder, tool-call parsing helpers, compat-template caveats (think tags stripped by the fetch) | https://huggingface.co/Qwen/Qwen4-35B-A3B/raw/main/README-tokenizer.md | undated |
+| S029 | unknown | 2026-12-13 | Qwen4-35B-A3B tokenizer-compat/chat_template.jinja (Qwen team, Hugging Face): tools block, tool_call/function/parameter format, tool role, think tags, reasoning_effort and preserve_thinking handling | https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/tokenizer-compat/chat_template.jinja | 2026-12-03 |
+| S030 | unknown | 2026-12-13 | Hugging Face Hub record of Qwen/Qwen4-35B-A3B (excerpt): created/lastModified, licence tag, safetensors parameter total 56,823,261,843, file list | https://huggingface.co/api/models/Qwen/Qwen4-35B-A3B | 2026-12-08 |
+| S032 | unknown | 2026-12-13 | Basalt README.md - what it is, requirements, quick start (port 8080 config, /health, /v1/chat/completions example), model table, licence MIT | https://raw.githubusercontent.com/jesdga95/basalt/main/README.md | undated |
+| S033 | unknown | 2026-12-13 | Basalt docs/running.md (excerpt) - start-up and /health, slots and the KV pool, session-affinity headers, which listener serves the Anthropic paths, KV RAM figures, memory floors | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/running.md | undated |
+| S034 | unknown | 2026-12-13 | Basalt docs/configuration/index.md (excerpt) - server options (host 127.0.0.1, port 8080, api-key, grammar, gbnf-grammar), max-context default 8192 and kv types, slots and kv-pool | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/configuration/index.md | undated |
+| S035 | unknown | 2026-12-13 | Basalt docs/configuration/models.md - models and the router: /v1/models statuses and context_length, model naming, queue limits, Anthropic error shape on /v1/messages | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/configuration/models.md | undated |
+| S036 | unknown | 2026-12-13 | Basalt docs/configuration/sampling.md - sampling and thinking fields, Anthropic thinking.budget_tokens, logprobs on three APIs, /v1/answer_now, /props detection, raw grammars vs the tool grammar | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/configuration/sampling.md | undated |
+| S037 | unknown | 2026-12-13 | Basalt serve/handler.py (excerpt) - route tables (POST routes, 501 families incl. /v1/embeddings, /v1/v1 alias), Host/Origin checks, API-key check, serve() defaults | https://raw.githubusercontent.com/jesdga95/basalt/main/serve/handler.py | undated |
+| S038 | unknown | 2026-12-13 | Basalt docs/models/qwen4-35b-a3b.md (excerpt) - the NVFP4 and MXFP8 packs, the community STQ packs for 16/12/8 GB cards, settings, memory and cards (experts that do not fit stay in RAM) | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/models/qwen4-35b-a3b.md | undated |
+| S039 | unknown | 2026-12-13 | Basalt docs/platforms.md (excerpt) - supported OS/GPU (Blackwell sm_120/121), CUDA 13 and Python 3.12+, release archives and their needs (R580+ driver, cuBLAS 13, uv), Windows limitations, building on Windows | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/platforms.md | undated |
+| S040 | unknown | 2026-12-13 | Basalt basalt doctor source - src/program/cli/doctor.cpp, with excerpts of doctor_run.cpp and serve/doctor.py: driver, GPU compute capability, cuBLAS, Python and uv.lock packages, model files, port | https://raw.githubusercontent.com/jesdga95/basalt/main/src/program/cli/doctor.cpp | undated |
+| S041 | unknown | 2026-12-13 | Basalt docs/changelog/index.md - versioning policy (0.x, patch releases may rename or remove flags, no shims) and the release table 0.1.0 to 0.7.3 | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/changelog/index.md | 2026-12-10 |
+| S042 | unknown | 2026-12-13 | Basalt docs/changelog/0.7.3.md (excerpt, contributor names removed) - STQ packs for 12 and 16 GB cards, Windows exit-hang fixes, Upgrading | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/changelog/0.7.3.md | 2026-12-10 |
+| S043 | unknown | 2026-12-13 | Basalt docs/changelog/0.7.2.md (excerpt, contributor names removed) - 8-bit Qwen4 pack, experts-in-RAM decode fix, stability fixes, Windows items, Upgrading (--max-running default 1), Known issues | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/changelog/0.7.2.md | 2026-12-08 |
+| S044 | unknown | 2026-12-13 | OpenCode docs - Config (V2): opencode.json(c) locations incl. Windows %ProgramData%\opencode and HKLM policy key, merge order and precedence, top-level keys | https://opencode.ai/docs/config/ | undated |
+| S045 | unknown | 2026-12-13 | OpenCode docs - Instructions (rules page): AGENTS.md scope and order, CLAUDE.md fallback, instructions array | https://opencode.ai/docs/rules/ | undated |
+| S046 | unknown | 2026-12-13 | OpenCode docs - Commands: Markdown command files, locations, frontmatter fields, $ARGUMENTS and positions, loading precedence | https://opencode.ai/docs/commands/ | undated |
+| S047 | unknown | 2026-12-13 | OpenCode docs - Agents: Markdown agent files, locations, frontmatter/JSON fields, modes, built-ins, permissions, merging | https://opencode.ai/docs/agents/ | undated |
+| S048 | unknown | 2026-12-13 | OpenCode docs - MCP servers: mcp.servers local (stdio) and remote declaration, fields, timeouts, tool naming <server>_<tool> | https://opencode.ai/docs/mcp-servers/ | undated |
+| S049 | unknown | 2026-12-13 | OpenCode configuration JSON Schema (excerpt: agents, commands, instructions, mcp, permissions; V1 keys marked deprecated) | https://opencode.ai/config.json | undated |
+| S050 | unknown | 2026-12-13 | OpenCode docs - Permissions (V2): rule fields, last-match-wins, wildcards, action/resource table (shell, subagent, edit, MCP), shell scanner, default and built-in agent policies, global vs agent rules, approvals | https://opencode.ai/docs/permissions/ | undated |
+| S051 | unknown | 2026-12-13 | OpenCode docs - Tools: every built-in tool and the permission action it checks; the subagent tool (background child session, sessionID, nesting depth one) | https://opencode.ai/docs/tools/ | undated |
+| S052 | unknown | 2026-12-13 | OpenCode docs - Models (excerpt): model selection per session/run/agent/command, #variant for reasoning effort, variants and capabilities.reasoning, selector syntax, Ollama discovery | https://opencode.ai/docs/models/ | undated |
+| S053 | unknown | 2026-12-13 | OpenCode docs - Policies (excerpt): binary hard-deny statements above permissions, tool.use <action>:<value> incl. subagent and shell, precedence from MDM/system down to project | https://opencode.ai/docs/policies/ | undated |
+| S054 | unknown | 2026-12-13 | OpenCode docs - Migrate from V1 (excerpt): permission action renames (bash->shell, task->subagent), agent field renames, Agent files and Command files rules, subagent_depth under experimental | https://opencode.ai/docs/migrate-v1/ | undated |
+| S056 | unknown | 2026-12-13 | OpenCode docs - Build > Plugins > Server (excerpt, V2): setup/cleanup lifecycle, ctx.location, permission assert, session API, event stream, session/permission/push/shell/tool hooks and their reference types | https://opencode.ai/docs/build/plugins/server/ | undated |
+| S057 | unknown | 2026-12-13 | OpenCode docs - Build > Plugins > Migrate from V1 (excerpt): V1 -> V2 hook table, throwing in tool execute.before, session.idle via ctx.event.subscribe, Bun shell helper removed | https://opencode.ai/docs/build/plugins/migrate-v1/ | undated |
+| S058 | unknown | 2026-12-13 | OpenCode docs - Build > Plugins > Overview: plugin package parts (server, TUI, GUI, RPC), @opencode/plugin, ES module .ts/.tsx/.js entry files, loading and publishing | https://opencode.ai/docs/build/plugins/ | undated |
+| S059 | unknown | 2026-12-13 | OpenCode docs - Configure > Plugins: plugins array, .opencode/plugins discovery of .ts/.js files, enable/disable, plugin CLI, auto-update and reload | https://opencode.ai/docs/plugins/ | undated |
+| S060 | unknown | 2026-12-13 | OpenCode docs - CLI commands (excerpt): opencode run (--standalone, --format json, --auto, --archived, --session), serve, service, api, session, plugin, acp | https://opencode.ai/docs/cli/commands/ | undated |
+| S061 | unknown | 2026-12-13 | OpenCode docs - Build > SDK overview: @opencode/sdk in-process headless host, sessions.prompt, events.subscribe, plugins passed to OpenCode.create | https://opencode.ai/docs/build/sdk/ | undated |
+| S062 | unknown | 2026-12-13 | OpenCode LICENSE (anomalyco/opencode, branch dev): MIT, copyright 2025 opencode | https://raw.githubusercontent.com/anomalyco/opencode/dev/LICENSE | undated |
+| S063 | unknown | 2026-12-13 | OpenCode CHANGELOG.md (excerpt, V2 release notes v2.0.26 to v2.5.1): every entry's version and date, all Breaking changes and Upgrade notes sections, V1/V2 config-compatibility lines | https://raw.githubusercontent.com/anomalyco/opencode/dev/CHANGELOG.md | 2026-12-09 |
+| S064 | unknown | 2026-12-13 | npm registry record of @opencode/cli (excerpt, no maintainer data) with opencode.ai's latest-version endpoint: latest 2.5.1, licence MIT, repository github.com/anomalyco/opencode, publish times of all 58 stable 2.x releases | https://registry.npmjs.org/@opencode/cli | 2026-12-13 |
+| S065 | unknown | 2026-12-13 | OpenCode docs - Migrate from V1 (complement to S054): the three breaking areas, V1 config "remains supported" and read from the same locations, V1/V2 mixing rules, cli.json migration, server API, verify | https://opencode.ai/docs/migrate-v1/ | undated |
+| S066 | unknown | 2026-12-13 | OpenCode docs - CLI Settings (excerpt): ~/.config/opencode/cli.json, $XDG_CONFIG_HOME/opencode/cli.json when set, legacy tui.json migration | https://opencode.ai/docs/cli/config/ | undated |
+| S067 | unknown | 2026-12-13 | CodeGraph issue #535 (third party, excerpt, user names removed): OpenCode on Windows reads C:\Users\<user>\.config\opencode, XDG_CONFIG_HOME honoured, never %APPDATA% (tested with opencode 1.17.4) | https://github.com/colbymchenry/codegraph/issues/535 | 2026-06-12 |
 
 ## Why each source was captured
 
@@ -111,6 +161,157 @@ came from where.
   cross-change conflict check found (bulk archive, per capability file). Captured because these
   instructions, not the CLI, are the default workflow since 1.0.
 
+- **S014** - Q1 of the 2026-12-12 topic: the capabilities of `qwen4:35b-a3b` (vision, tools,
+  thinking), its two runtime variants (mlx 36GB, llamacpp Q4_K_M 37GB), the four thinking levels
+  and the 1M native context. Captured as Ollama's own page for the tag. `published` derived from
+  the page's relative "Updated yesterday"; the capture header states the basis.
+- **S015** - Q1 of the 2026-12-12 topic: the exact tags of `qwen4`, their quantisation names,
+  sizes, context window and input types. Captured as Ollama's own tag list. `published` derived as
+  for S014.
+- **S016** - Q1 of the 2026-12-12 topic: the first Ollama release that announces Qwen4-35B-A3B
+  (v0.40.21), the basis for the minimum version. Year of the release date inferred; user names
+  removed from the capture.
+- **S017** - Q1 of the 2026-12-12 topic: the release after it (v0.40.22), which makes `ollama run`
+  offer Qwen4's thinking levels and changes the context size `ollama launch` hands to Claude.
+  Year of the release date inferred.
+- **S018** - Q1 of the 2026-12-12 topic: the default context Ollama allocates (by VRAM) and how to
+  change it, since the library pages give only the model's 1M maximum.
+- **S044** - Q6 of the 2026-12-12 topic: the name, locations (system incl. Windows
+  `%ProgramData%\opencode` and the HKLM policy key, global `~/.config/opencode`, project root and
+  `.opencode/`) and precedence of OpenCode's configuration. Captured as OpenCode's own config page.
+- **S045** - Q6 of the 2026-12-12 topic: which rules files OpenCode reads - `AGENTS.md` (global and
+  per directory, order), the `CLAUDE.md` fallback and its opt-out variables, the `instructions` key.
+- **S046** - Q6 of the 2026-12-12 topic: command files - names, global and project folders,
+  frontmatter fields, `$ARGUMENTS` / `$1`, and which definition wins.
+- **S047** - Q6 of the 2026-12-12 topic: agent files - names, global and project folders, V2
+  frontmatter fields (`description`, `mode`, `model`, `permissions`, `steps` ...), merging.
+- **S048** - Q6 of the 2026-12-12 topic: how a local (stdio) MCP server is declared under
+  `mcp.servers` and how its tools are named (`<server>_<tool>`, normalised).
+- **S049** - Q6 of the 2026-12-12 topic: the published config schema that S044 calls the source of
+  truth; confirms the V2 keys and shows the V1 keys (`agent`, `command`, `permission`, servers
+  directly under `mcp`) still accepted but deprecated. Captured as an excerpt (the header says so).
+- **S020** - Q2 of the 2026-12-12 topic: the Anthropic-compatible endpoint (`/v1/messages` on
+  `http://localhost:11434`), the env vars Claude Code needs, what is supported (streaming events,
+  base64 images, thinking and `output_config.effort`) and what is not or only partly. Captured as
+  Ollama's own API page; it contradicts itself on `tool_choice`, `metadata` and streamed errors.
+- **S021** - Q2 of the 2026-12-12 topic: Ollama's Claude Code guide - `ollama launch claude`, the
+  64k+ context advice for local models, `--yes` for unattended runs, the manual env setup.
+- **S022** - Q2 of the 2026-12-12 topic: how a thinking level is passed natively (`think`: bool,
+  null or a model-defined string from `/api/show`), which S020's effort mapping refers to.
+- **S023** - Q2 of the 2026-12-12 topic: the API reference's own definition of `think` on
+  `POST /api/chat` (type boolean or string, numbers not supported). Child attributes not captured.
+- **S024** - Q2 of the 2026-12-12 topic: the documented pattern for tool calls while streaming
+  (native `/api/chat`, accumulate `tool_calls` across chunks); no limit stated. Abridged capture.
+- **S032** - Q4 of the 2026-12-12 topic: that Basalt (jesdga95/basalt, MIT) serves the OpenAI and
+  Anthropic APIs, the quick-start config on port 8080, `/health` on 127.0.0.1:8080 and the
+  `/v1/chat/completions` example. Captured as the project's own README.
+- **S033** - Q4 of the 2026-12-12 topic: that `--port` serves `/v1/*` and "the Anthropic paths",
+  `/health` behaviour during a load, how slots share an elastic KV pool, and the RAM size of a
+  Qwen4-35B-A3B context with int8 KV (about 12 GiB per million tokens). Excerpt (the header says so).
+- **S034** - Q4 of the 2026-12-12 topic: the server defaults (`host` 127.0.0.1, `port` 8080), the
+  optional `api-key` (none by default; `Authorization: Bearer` or `x-api-key`), `max-context`
+  default 8192 and the `kv` types with their per-cell sizes, and the `grammar` switch that holds tool
+  calls to their schema. Excerpt (the header says so).
+- **S035** - Q4 of the 2026-12-12 topic: that `/v1/models` lists the models with their status and
+  `context_length`, how a request names a model, and the Anthropic error shape on `/v1/messages`.
+- **S036** - Q4 of the 2026-12-12 topic: the generation routes (`/v1/chat/completions`,
+  `/v1/messages`, `/v1/responses`, `/v1/completions`), Anthropic `thinking.budget_tokens`, and that a
+  request's own grammar cannot be combined with tools (the tool grammar is the server's).
+- **S037** - Q4 of the 2026-12-12 topic: the exact route list from the server source, that
+  `/v1/embeddings` is answered 501 (not implemented), `/v1/messages/count_tokens`, the `/v1/v1/messages`
+  alias, and the API-key check. Excerpt of the source (the header says so).
+- **S050** - Q7 of the 2026-12-12 topic: OpenCode's permission model - the rule shape, last match
+  wins, wildcards and Windows path matching, the action/resource table (shell, subagent, edit, MCP
+  tools), the shell scanner, the default policy and each built-in agent's additions, global rules
+  vs `agents.<id>.permissions`, and the approval replies. Captured as OpenCode's own page.
+- **S051** - Q7 of the 2026-12-12 topic: how a primary agent hands work to a named sub-agent (the
+  `subagent` tool: agent ID, description, prompt; background child session; `sessionID` to
+  continue) and the stated nesting depth of one; also the permission action of every built-in tool.
+- **S052** - Q7 of the 2026-12-12 topic: how a model and a variant (reasoning effort) are chosen
+  per session, run, agent and command (`provider/model#variant`), and how variants are defined.
+  Excerpt (the header lists what was left out).
+- **S053** - Q7 of the 2026-12-12 topic: the hard-deny `policies` layer above permissions
+  (`tool.use` with `subagent:<id>` / `shell:<pattern>`) and its reversed, global-wins precedence.
+  Excerpt (the header lists what was left out).
+- **S054** - Q7 of the 2026-12-12 topic: the V1 -> V2 renames (bash -> shell, task -> subagent,
+  write/patch -> edit; prompt -> system, model#variant, maxSteps -> steps), the "Agent files" rules
+  S047 refers to, and `subagent_depth` moved under `experimental`. Excerpt; Q9 may want the full page.
+- **S026** - Q3 of the 2026-12-12 topic: the publisher's own model card - licence (apache-2.0),
+  the parameter breakdown (35B with 3B active, plus 20B n-gram embedding and 2B MTP), the
+  1,048,576 native context, the thinking and non-thinking sampling sets, the four
+  `reasoning_effort` levels with their guidance, and the output-length advice. States no memory
+  figures. `published` is the card's own "Update (2026/12/07)" note.
+- **S027** - Q3 of the 2026-12-12 topic: the shipped configuration behind the card - context
+  (`max_position_embeddings` 1048576), the n-gram table and MTP settings, and the default
+  sampling in `generation_config.json` (temperature 1.0, top_k 20, top_p 0.95). Two files in one
+  capture; the header names both URLs.
+- **S028** - Q3 of the 2026-12-12 topic: where the publisher puts the chat protocol (a Python
+  reference encoder; the Jinja template is "for backward compatibility only"), how tool-call
+  arguments are typed when parsed, and the compat-template caveats. Think tags stripped by the
+  fetch; the header says so.
+- **S029** - Q3 of the 2026-12-12 topic: the literal tool-call format (`<tool_call>` /
+  `<function=...>` / `<parameter=...>`), the tools block, the `tool` role, the think tags and how
+  `reasoning_effort`, `enable_thinking` and `preserve_thinking` are applied. Captured from the
+  rendered page because the raw route strips the tags. `published` derived from "10 days ago";
+  the committer's user name was removed.
+- **S030** - Q3 of the 2026-12-12 topic (and the 56.4B point Q1 left open): the Hub's safetensors
+  parameter total for the publisher's upload (56,823,261,843) and the repository dates. Excerpt;
+  the Spaces list (user names) was removed.
+- **S038** - Q5 of the 2026-12-12 topic: whether a 16 GB card runs Qwen4-35B-A3B and with which
+  pack - the NVFP4 pack with the experts that do not fit kept in RAM, or the community STQ 3.0 bpw
+  "16GB" pack (11.39 GiB of experts, about 4.5 GiB fixed overhead) at 256K context with
+  `--kv nvfp4` - and the RAM figures. Excerpt; the fetch dropped angle-bracketed tokens.
+- **S039** - Q5 of the 2026-12-12 topic: which cards (Blackwell sm_120 on x64; sm_121 on Arm64)
+  and drivers (R580 branch or newer, no Windows minimum published), CUDA 13 cuBLAS and Python
+  3.12+ via uv, the Windows release archive and its steps, and the Windows limitations (commit
+  charge, TDR, quality not measured on Windows). Excerpt.
+- **S040** - Q5 of the 2026-12-12 topic: exactly what `basalt doctor` checks and what it says -
+  driver present and CUDA 13-capable, NVML loads, a GPU of the build's compute capability visible,
+  cuBLAS loads, Python 3.12+ with the uv.lock packages, the model files, the port. Three source
+  files in one capture (the header names all three URLs); the fetch stripped angle brackets.
+- **S041** - Q5 of the 2026-12-12 topic: the project's versioning policy (patch releases may break
+  a config; Upgrading lists it) and the dates and one-line summaries of 0.7.0 to 0.7.3.
+  `published` derived from the newest entry; the header says so.
+- **S042** - Q5 of the 2026-12-12 topic: 0.7.3, the release that brings STQ packs to 16 GB cards
+  and fixes Windows exit hangs; its Upgrading section (nothing removed or renamed). Excerpt with
+  contributor names removed.
+- **S043** - Q5 of the 2026-12-12 topic: 0.7.2, its one breaking change (`--max-running` default
+  1), its stability fixes and its open known issues. Excerpt with contributor names removed.
+- **S056** - Q8 of the 2026-12-12 topic: the V2 server-plugin API - which hooks exist (session,
+  permission `evaluate`, push `send`, shell `create.before`, tool `execute.before`/`after`), the
+  public event stream, the fields each documented payload carries (sessionID, agent, cwd), and that
+  a permission hook may turn a decision into deny. Excerpt (the header lists what was left out).
+- **S057** - Q8 of the 2026-12-12 topic: the V1 -> V2 hook map, the guard example that refuses a
+  tool call by throwing in `execute.before`, `session.idle` as the "session completed" event, and
+  that V1's Bun `$` shell helper is gone (plugins manage their own process API). Excerpt.
+- **S058** - Q8 of the 2026-12-12 topic: what a plugin package is (an ES module in TypeScript or
+  JavaScript depending on `@opencode/plugin`, with server/TUI/GUI/RPC parts) and how it loads.
+- **S059** - Q8 of the 2026-12-12 topic: where plugins are declared and discovered (direct `.ts`/
+  `.js` files under `.opencode/plugins/`), how they are switched off, updated and reloaded.
+- **S060** - Q8 of the 2026-12-12 topic: the run modes with no person at the keyboard -
+  `opencode run` with `--standalone`, `--format json`, `--auto`, `--archived` - and `serve`/`api`
+  for driving a server. Excerpt; the header also summarises the CLI intro page.
+- **S061** - Q8 of the 2026-12-12 topic: hosting OpenCode in-process from a test (`@opencode/sdk`,
+  no HTTP listener), sending prompts, streaming events, and passing plugins to the host.
+- **S062** - Q9 of the 2026-12-12 topic: OpenCode's licence (MIT) from the repository's own
+  LICENSE file. The repository address comes from the package record (S064), not from a guess.
+- **S063** - Q9 of the 2026-12-12 topic: the maintainers' own V2 release notes - dates of v2.0.26
+  to v2.5.1, every Breaking changes / Upgrade notes section (they land in minor AND patch
+  releases, mostly plugin, SDK and policy contracts), and the V1/V2 config-compatibility lines.
+  Excerpt; the file holds nothing before v2.0.26.
+- **S064** - Q9 of the 2026-12-12 topic: the current version (2.5.1, also from opencode.ai's own
+  latest-version endpoint), the publish date of every stable 2.x release from 2.0.0 (2026-09-11)
+  - the cadence - and the licence and repository the package declares. Maintainer data removed.
+- **S065** - Q9 of the 2026-12-12 topic: what the maintainers promise about V1 configuration under
+  V2 ("remains supported", same locations, normalised in memory, a break is a compatibility bug)
+  and the three intentional breaking areas. Complement to the S054 excerpt (same URL).
+- **S066** - Q9 (the point Q6 left open): the one OpenCode page found that states
+  `$XDG_CONFIG_HOME/opencode/...` replaces `~/.config/opencode/...` when set (for `cli.json`).
+- **S067** - Q9 (the point Q6 left open): SECONDARY, third-party - another project's maintainer,
+  citing OpenCode's source, says OpenCode resolves its config folder as `XDG_CONFIG_HOME` else
+  `~/.config` on every platform (on Windows `C:\Users\<user>\.config\opencode`), never
+  `%APPDATA%`; tested with OpenCode 1.17.4 (V1). Captured only because no OpenCode page says it.
+
 ## Open questions
 
 <!-- Questions research has NOT answered yet. These are the next /research targets, and they belong here
@@ -176,39 +377,111 @@ tools, and no source was captured), so every claim below still needs its source.
   tags and quantisations, the size of each, the capabilities listed (tools, vision, thinking), the
   default context, and the minimum Ollama version that runs it. Settled by: the ollama.com library
   page for the model and the Ollama release notes on GitHub.
+  - 2026-12-13: tags, sizes, quantisation, capabilities and 1M window settled (S014, S015); default
+    context is Ollama's VRAM rule, 4k/32k/256k (S018); first release naming the model is v0.40.21
+    (S016), thinking levels in `ollama run` from v0.40.22 (S017). NOT established: a stated minimum
+    version (none printed; v0.40.21 is inferred), any num_ctx in the model's params, the quant of
+    the mlx and nvfp4 tags, the 56.4B figure. Settled by: a "requires Ollama" note or the params blob.
 - **Q2 - Ollama behind Claude Code, as of now.** What Ollama documents for its Anthropic-compatible
   endpoint and for coding agents: the endpoint path, the context setting it recommends, how a
   thinking level is passed, and any stated limits (tool calls while streaming, images). Settled by:
   docs.ollama.com.
+  - 2026-12-13: endpoint `/v1/messages` at `http://localhost:11434`, env vars and `ollama launch
+    claude` (S020, S021); 64k+ context (S021, S018); thinking via `thinking.type` and
+    `output_config.effort` on /v1/messages, `think` natively (S020, S022, S023); base64 images
+    only, no prompt caching / count_tokens / PDF, budget_tokens not enforced (S020); streamed tool
+    calls documented with no limit (S020 input_json_delta, S024). NOT established: whether
+    `tool_choice`/`metadata` are honoured (S020 lists both as supported and unsupported), effort
+    names for qwen4, any per-version limit. Settled by: Ollama's anthropic handler source or a run.
 - **Q3 - the Qwen4-35B-A3B model card.** From the publisher: the licence, the tool-call format, the
   thinking levels and the guidance for each, the recommended sampling settings, the context length,
   and the memory figures it states. Settled by: the model card on Hugging Face or ModelScope and the
   Qwen repository.
+  - 2026-12-13: licence apache-2.0, 1,048,576 context, sampling sets, effort levels xhigh/high/low/off
+    with guidance (S026, S027); tool-call format `<tool_call>`/`<function=>`/`<parameter=>` (S029,
+    S028); 56.4B = 35B + 20B n-gram + 2B MTP, Hub total 56.82B (S026, S030). NOT established: any
+    memory/VRAM figure (the card states none), the LICENSE file text, and how Ollama maps its level
+    names to `reasoning_effort`. Would settle: the LICENSE file, a Qwen memory table, Ollama's renderer.
 - **Q4 - Basalt's server.** From Basalt's own documentation or source: the exact paths of its
   Anthropic-compatible and OpenAI-compatible endpoints, whether a key is required, the default
   host and port, whether it lists models, whether it serves embeddings, how the context limit is
   set and what it costs in memory, and how a tool call is constrained. Settled by: the Basalt
   repository (README, docs folder, the server source).
+  - 2026-12-13: SETTLED from branch `main` (S032 to S037): `/v1/messages` and
+    `/v1/messages/count_tokens` (`/v1/v1/...` aliased), `/v1/chat/completions`, `/v1/completions`,
+    `/v1/responses`, `/v1/models`; no key unless `--api-key` (Bearer or `x-api-key`); 127.0.0.1:8080;
+    `/v1/embeddings` answers 501; `max-context` default 8192, elastic KV pool; tool calls held to
+    their schema by the engine grammar (`grammar` on). NOT established: the version these pages
+    describe (read from `main`, undated); the exact JSON of a `/v1/models` row and of
+    `count_tokens`; the per-token KV cost of Qwen4-35B-A3B at fp16/nvfp4 and on VRAM (only the int8
+    RAM figure, about 12 GiB per 1M tokens, is stated); how the grammar is built (`serve/tool_calls.py`
+    not read). Would settle: the same files at the release tag in use, `docs/models/qwen4-35b-a3b.md`
+    (memory and cards), and `serve/tool_calls.py`.
 - **Q5 - Basalt on this machine.** Which cards and drivers Basalt supports, whether a 16 GB card
   runs a Qwen4-35B-A3B pack and at which quantisation, what happens to the part that does not fit
   (system memory or refusal), the Windows install steps, what its `doctor` checks, and what its
   changelog says about stability between 0.7 releases. Settled by: the Basalt repository
   (requirements, release notes, issues the maintainers answered).
+  - 2026-12-13: settled from `main` (S032, S033, S038 to S043): Blackwell sm_120 (RTX 50 / RTX PRO)
+    only, R580+ driver, cuBLAS 13, Python 3.12+ via uv (S039, S040); 16 GB runs Qwen4 with the NVFP4
+    pack's spilled experts in RAM, or the community STQ 3.0 bpw 16GB pack at 256K (S038, S042);
+    settings that do not fit are refused, exit 78 (S033); Windows zip + `uv sync` + `basalt doctor`
+    (S039, S032); doctor's checks (S040); 0.7.x patches broke one default and fixed hangs/races
+    (S041 to S043). NOT established: any RTX 5080 run, the NVFP4 pack's file size and RAM need on 16 GB,
+    the Windows driver minimum, open Windows issues, 0.7.0/0.7.1 entries in full. Would settle: the
+    HF pack listing, the issues labelled `windows`, the 0.7.0/0.7.1 pages, a doctor run here.
 - **Q6 - OpenCode's files on Windows.** The names, the locations and the precedence of its
   configuration, of its command files and of its agent files; which rules files it reads
   (`AGENTS.md`, and whether it reads `CLAUDE.md`, `.claude\commands` or `.mcp.json`); how an MCP
   server over stdio is declared and how its tools are named. Settled by: the OpenCode documentation
   site and the repository's configuration schema.
+    - 2026-12-13: SETTLED from the docs (V2): config files, locations, precedence (S044, S049);
+      command files (S046); agent files (S047); AGENTS.md plus CLAUDE.md fallback (S045); stdio MCP
+      under `mcp.servers` and tool names `<server>_<tool>` (S048, S049). NOT established: what `~`
+      (`~/.config/opencode`) resolves to on Windows (%USERPROFILE%\.config? XDG_CONFIG_HOME?);
+      whether `.claude\commands`, `.claude\agents` or `.mcp.json` are read (no page says so; S045
+      names only CLAUDE.md and `.claude` skills); the GitHub repository (links stripped on fetch).
+      Would settle: the skills docs page, the config-path source in the repository, or a run on Windows.
 - **Q7 - OpenCode's sub-agents and permissions.** How a primary agent hands work to a named
   sub-agent, whether sub-agents nest, what limits apply, how a model and an effort are chosen per
   agent, and the permission model (which actions, shell patterns, per agent or global). Settled by:
   the OpenCode documentation on agents and permissions, and the source where the two disagree.
+  - 2026-12-13: SETTLED from the V2 docs: handoff via the `subagent` tool (agent ID + description +
+    prompt), always background, `sessionID` to continue (S051, S047); depth 1 by default,
+    `experimental.subagent_depth` raises it (S051, S044, S054); per-agent `steps` cap (S047); model
+    and effort as `provider/model#variant`, child inherits parent model if unset (S047, S052);
+    ordered `{action, resource, effect}` rules, last match wins, global then agent, child uses its
+    own rules not a subset, shell patterns per scanned subcommand incl. PowerShell (S050); hard-deny
+    `policies` with `tool.use` above them (S053); V1 bash/task -> shell/subagent (S054). NOT
+    established: the docs were read, not the source; the shape of `policies` is shown two ways
+    (S050 Scanner example nests `permissions` inside a policy, S053 uses flat `tool.use`
+    statements); no limit on concurrent children, child timeout or cost is documented; effort names
+    for a local Ollama model. Would settle: the config schema's `policies` definition, the
+    repository's subagent tool source, or a run.
 - **Q8 - OpenCode's hooks.** Which events a plugin receives, whether a plugin can refuse a tool
   call before it runs and can act when a turn ends, whether it can start an external process (the
   kit's gates are PowerShell scripts), which runtime a plugin needs, and whether there is a run
   mode with no person at the keyboard that a test suite can drive. Settled by: the OpenCode plugin
   documentation and the plugin type definitions in the repository.
+  - 2026-12-13: from the V2 docs: hooks on session (prompt, context, compaction, generate, title,
+    model/http, retry, fork), permission `evaluate` (may set deny), shell `create.before` (cwd, env),
+    tool `execute.before`/`after`, plus `ctx.event.subscribe` incl. `session.idle` (S056, S057);
+    refusal by throwing in `execute.before` shown in an example only (S057); plugins are TS/JS ES
+    modules on `@opencode/plugin`, V1's Bun `$` helper removed (S058, S059, S057); unattended
+    `opencode run --standalone --format json --auto`, `serve`/`api`, in-process `@opencode/sdk`
+    (S060, S061). NOT established: the JS runtime (Bun or Node) that runs plugins; the fields of
+    `ToolExecuteBefore` (sessionID? cwd?) and what a throw does to the call; whether tool hooks fire
+    for a sub-agent's child session; a documented turn-end hook (only the observe-only event and the
+    experimental push `turn`); the event type list. Would settle: `@opencode/plugin` type
+    definitions, the V2EventEncoded schema, or a run with a logging plugin.
 - **Q9 - OpenCode's stability and licence.** The licence, the current version, the release
   cadence, and what the maintainers say about breaking changes to the configuration schema (the
   "V2" naming seen on 2026-12-11). Settled by: the repository's LICENSE, releases and any
   migration document.
+  - 2026-12-13: SETTLED: MIT (S062, S064); repo github.com/anomalyco/opencode, branch dev (S064);
+    latest 2.5.1 of 2026-12-09, 2.0.0 of 2026-09-11, 58 stable releases in 90 days, breaking notes
+    in minor and patch releases (S064, S063); V1 config "remains supported", V2 shape optional,
+    breaks limited to plugins, server API, tui.json (S065, S054, S049); XDG_CONFIG_HOME honoured
+    (S066). NOT established: any V1-key removal date or semver/stability policy (none published);
+    the Windows `~` = `%USERPROFILE%` only from a third party on V1 (S067). Would settle: a stated
+    policy, OpenCode's config-path source, or a run on Windows.

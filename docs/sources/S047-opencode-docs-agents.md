@@ -1,0 +1,266 @@
+# Source: https://opencode.ai/docs/agents/
+
+<!-- Captured 2026-12-13 with ingest_url for Q6 of the 2026-12-12 topic (OpenCode's files on Windows).
+     Publisher: OpenCode documentation site (opencode.ai). Page carries no date: published = undated.
+     Transcription notes: navigation text and Copy-button labels dropped; non-ASCII replaced with ASCII
+     (curly apostrophes -> ', arrow -> ->). Text otherwise as fetched. -->
+
+Agents
+
+Create a Markdown file to add a reusable agent. This example adds a read-only reviewer that the main agent can launch for code reviews:
+
+.opencode/agents/reviewer.md
+---
+description: Reviews changes for correctness and regressions
+mode: subagent
+model: anthropic/claude-sonnet-5-5#high
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+---
+
+Review the current changes. List findings in severity order with file and line references.
+
+Ask your primary agent to use it:
+Use the reviewer subagent to review my current changes.
+
+An agent combines a system prompt, model preference, permissions, and display details into a named assistant profile.
+
+## Locations
+Save Markdown agents globally for all projects or inside a project:
+
+~/.config/opencode/agents/<name>.md
+.opencode/agents/<name>.md
+
+OpenCode discovers project .opencode directories from the current directory to the filesystem root. A nested path becomes part of the agent ID:
+
+.opencode/agents/team/reviewer.md  ->  team/reviewer
+
+To set the agent ID explicitly instead of deriving it from the file path, add a string name field to the Markdown frontmatter. Any agents.<id> entry in opencode.jsonc must match that same ID to merge with the file, or omit name to keep the path-derived ID.
+
+## Formats
+
+### Markdown
+Frontmatter accepts the same fields as an agents configuration entry, plus an optional name string that overrides the path-derived agent ID. The Markdown body becomes the agent's system prompt:
+
+.opencode/agents/explainer.md
+---
+description: Explains code without changing it
+mode: subagent
+---
+
+Explain the relevant code with short examples. Do not edit files.
+
+V1 frontmatter fields are deprecated. See Agent files for how files that still use them are read.
+
+### JSONC
+Define agents under agents in any OpenCode configuration file:
+
+opencode.jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "reviewer": {
+      "description": "Reviews current changes",
+      "mode": "subagent",
+      "system": "Report findings in severity order.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+      ],
+    },
+  },
+}
+
+## Selection
+Set the primary agent used when a session has not selected one:
+
+opencode.jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "writer",
+  "agents": {
+    "writer": { "mode": "primary" },
+  },
+}
+
+The selected default must exist, be visible, and support primary use. Otherwise OpenCode uses build, then the first visible primary-capable agent. Changing this setting does not replace the agent stored on an existing session.
+
+## Modes
+Set mode according to where the agent should run:
+{
+  "agents": {
+    "reviewer": { "mode": "subagent" },
+  },
+}
+
+Mode     | Behavior
+primary  | Runs as the main agent for a session. This is the default for a new custom agent.
+subagent | Runs only in a child session through the subagent tool.
+all      | Runs either as a primary agent or a subagent.
+
+Subagents run with fresh context in their own child sessions. They always run in
+the background: the parent receives a report when a child goes idle, and again
+after each later round of work. The parent agent's subagent permissions control
+which agents it may launch; the child uses its own configured permissions.
+{
+  "agents": {
+    "orchestrator": {
+      "permissions": [
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "reviewer", "effect": "allow" },
+      ],
+    },
+  },
+}
+
+## Built-ins
+OpenCode includes these visible agents:
+
+Agent             | Mode     | Purpose
+Build (build)     | primary  | Default coding agent. Tools and access outside the workspace are allowed by default; sensitive environment-file reads ask for approval.
+Plan (plan)       | primary  | Explores and plans without editing normal project files. It may write OpenCode plan files when asked, and shell commands remain permission-controlled.
+General (general) | subagent | Handles research and multi-step work with broad tool access, but cannot launch more subagents.
+Explore (explore) | subagent | Searches and reads code or web sources without editing files.
+
+Override a built-in by using the same ID:
+{
+  "agents": {
+    "build": {
+      "permissions": [
+        { "action": "shell", "resource": "git push *", "effect": "ask" },
+      ],
+    },
+  },
+}
+
+Hidden compaction, title, and summary agents perform maintenance and cannot be selected directly. V2 has no built-in scout agent.
+
+## Merging
+Agent definitions merge in configuration order. Later scalar values replace earlier values, request maps merge by key, and permission rules append:
+{
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+  ],
+  "agents": {
+    "build": {
+      "permissions": [
+        { "action": "shell", "resource": "git status", "effect": "allow" },
+      ],
+    },
+  },
+}
+Global permissions apply before agent-specific rules, so later agent rules can refine them.
+
+## Options
+
+### Description
+description explains the agent's purpose. Add it to subagents because OpenCode shows it to the model choosing which agent to launch:
+description: Reviews database migrations for safety
+
+### Mode
+mode accepts primary, subagent, or all. When omitted on a new custom agent, it defaults to primary:
+mode: all
+
+### Model
+model uses provider/model with an optional #variant:
+model: anthropic/claude-sonnet-5-5#high
+
+JSON configuration also accepts the expanded form:
+{
+  "agents": {
+    "reviewer": {
+      "model": {
+        "providerID": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "variant": "high",
+      },
+    },
+  },
+}
+
+- A subagent uses its configured model, or inherits the parent session's model when none is configured.
+- A session stores its selected model separately. Selecting a primary agent by ID does not change that model.
+
+### System
+system sets the agent's system prompt. A non-empty value replaces the provider's base prompt for that agent:
+{
+  "agents": {
+    "reviewer": { "system": "Review only. Do not modify files." },
+  },
+}
+Project instructions, skills, references, and other instruction sources are still added. In a Markdown agent, put this text in the document body instead of a system frontmatter field.
+
+### Permissions
+permissions is an ordered list of matching rules:
+{
+  "agents": {
+    "reviewer": {
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "src/**", "effect": "allow" },
+      ],
+    },
+  },
+}
+
+Field    | Meaning
+action   | Tool or permission action. Wildcards are supported.
+resource | Path, command, agent ID, or other value matched by the action. Wildcards are supported.
+effect   | allow, ask, or deny.
+
+The last matching rule wins, so put broad rules before exceptions. Common actions include:
+
+Action             | Covers
+shell              | Shell commands
+edit               | Edit, write, and patch tools
+subagent           | Child agents
+read, glob, grep   | Local discovery tools
+webfetch, websearch| Web tools
+skill              | Skill loading
+
+For read, edit, and external_directory resources, OpenCode expands ~ and $HOME:
+{ "action": "read", "resource": "~/notes/**", "effect": "allow" }
+Shell resources remain raw command text and do not expand those values.
+
+### Steps
+steps sets a positive maximum number of model steps:
+steps: 8
+On the final step, OpenCode removes tools and asks the model to summarize in text. New user input resets the allowance.
+
+### Hidden
+hidden removes an agent from normal listings, interactive discovery, and the subagent catalog:
+hidden: true
+This controls visibility, not security. Use permissions to restrict behavior.
+
+### Color
+color sets the agent's UI color using a six-digit hex value:
+color: "#ff6b6b"
+
+### Disabled
+disabled removes a built-in or custom agent at that point in configuration loading:
+{
+  "agents": {
+    "plan": { "disabled": true },
+  },
+}
+
+### Request
+request accepts per-agent header and JSON body overlays:
+{
+  "agents": {
+    "reviewer": {
+      "request": {
+        "headers": { "x-agent": "reviewer" },
+        "body": { "temperature": 0.1 },
+      },
+    },
+  },
+}
+Warning: The V2 session runner preserves these values but does not yet send them with model requests. Configure active request
+settings on the provider, model, or model variant instead.
+
+Do not use legacy top-level fields such as temperature, top_p, prompt, permission, tools, disable, or maxSteps in new V2 agent configuration.

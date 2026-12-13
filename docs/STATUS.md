@@ -23,8 +23,10 @@
   S76 paragraphs are in. It is not released or deployed; D:\Tools stays on 0.64.3 on purpose.
 - Next, the owner's choice: release 0.65.0, `/retro`, or the follow-ups below.
 - Requirements with no story: R61 (`/change follow-up web-search-rework`, after its /design
-  decisions) and R65-R69 (`/change follow-up runtime-and-harness-reach`, after sources for
-  Q1-Q9 in docs/SOURCES.md `## Open questions` are captured; none are captured yet).
+  decisions) and R65-R69 (`/change follow-up runtime-and-harness-reach`, now that sources for
+  Q1-Q9 are captured: S014-S067, 50 sources, 2026-12-13, every one waiting for the owner's tier
+  through `dad source-tier`; what no source settled is listed under each question in docs/SOURCES.md
+  `## Open questions`).
 
 ## Issues & blockers (dated; clear them when resolved)
 - 2026-12-13 /retro is due: 5 story closes since the last one, so close-unit holds the next story

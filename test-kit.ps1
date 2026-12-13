@@ -2843,7 +2843,9 @@ Test-Case "S51 AC2: no kit file names a superseded model id outside history and 
   }
   $history = @('CHANGELOG.md', 'docs\STORIES.md', 'docs\TASKS.md', 'docs\DESIGN.md', 'docs\archive\VERIFICATION.md', 'docs\archive\PROPOSALS.md')
   # docs\.index is the search index: gitignored, generated, and a chunked copy of the docs (history included).
-  $historyDirs = @('docs\archive\', 'grades\', 'docs\.index\')
+  # docs\sources holds CAPTURED pages (/research): other people's text, kept as fetched. A vendor's page that
+  # shows an older model id as its example (S052, the OpenCode models page, 2026-12-13) is a quotation, not a kit claim.
+  $historyDirs = @('docs\archive\', 'grades\', 'docs\.index\', 'docs\sources\')
   $root = $kit.TrimEnd([char]92)
   $offenders = New-Object System.Collections.Generic.List[string]
   $scanned = 0
