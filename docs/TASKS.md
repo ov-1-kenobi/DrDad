@@ -511,6 +511,17 @@ the DuckDuckGo scrape, offline / no-credential behaviour and the secret scan, th
 owner's live smoke after `install.cmd`, and the [e2e] MCP `tools/call` case with the S81 CHANGELOG paragraph. T81.2-T81.4, T81.6,
 T81.7 and T81.10 change or test the C# server, so their cases run WITHOUT `-SkipBuild`. Every task after T81.1 adds cases to
 `test-kit.ps1`, so they run one after the other and never beside another task that edits it.)
+T82.1 [human] (needs T80.9 + the owner's apply of the T80.8 proposal) -> T82.2 (needs T82.1) -> T82.3 (needs T82.2) -> T82.4 (needs T82.3) -> T82.5 (needs T82.4) -> T82.6 (needs T82.5) -> T82.7 (needs T82.6) -> T82.8 (needs T82.7) -> T82.9 (needs T82.8) -> T82.10 [human] [e2e] (needs T82.9)
+(added 2026-12-13; Story S82 - R69 (a)-(f), R68, R65, change runtime-and-harness-reach: T82.1 is the gate - S80's record
+`docs/measurements/opencode-<date>.md` (T80.7) must read ADMITTED or ADMITTED-WITH-LIMITS AND the owner must have applied the T80.8
+`/change` so DESIGN holds the contract; otherwise S82 stops with a question, and on NOT ADMITTED the story closes as "not started -
+R68 said no" (R65 (g)). Every later task reads the contract's tool names, sub-agent launch form and payload fields from the contract
+and S80's fixtures and never guesses; a NOT-RUN field is out of scope. Then the generator (one OpenCode file per `global\` command and
+agent, frontmatter, "generated from" note), the tool-name and Task-tool translation, the per-project MCP entry, the gate adapter and
+`dad gates-smoke` under it, the explicit `install.ps1` switch (Claude side byte-identical without it), uninstall, the honest boundary,
+the documents with the S82 CHANGELOG paragraph, and the owner's end-to-end run under real OpenCode. The generator tasks cannot be fully
+specified until T80.2 / T80.7 land (Open questions "S82 unspecified until S80"). T82.2-T82.9 add cases to `test-kit.ps1`, so they run
+one after the other and never beside another task that edits it.)
 (added 2026-11-26; Stories S59-S65 - release 0.64.0, motion and feel: DESIGN R53-R57, the amended playtest-agent clause of R6, contracts
 C8 and C9. T59.1 opens the release and may only do so once 0.63.0 has its date - it says what to do when it has not. S62 and S63 need
 nothing of S59-S61 in code; they are chained behind them because every task adds cases to `test-kit.ps1` and S64 needs all of them.
@@ -2073,6 +2084,156 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T81.9 (the paragraph carries its result); `## 0.66.0 - in progress` opened by S77.
 - **Context:** R61, per the R61 contract (id from T81.1). S81 Acceptance: "fixtures = a local stub HTTP server and a sandbox project; no suite case reaches the real web." The MCP tools/list helper `Get-McpToolList` sits in `test-kit.ps1` before "MCP server advertises the expected tools". ASCII only, LF.
 
+### [ ] T82.1 - [human] the gate: S80's record `docs/measurements/opencode-<date>.md` reads ADMITTED or ADMITTED-WITH-LIMITS and DESIGN `## Contracts` holds the applied OpenCode contract; its id and the facts S82 needs are written into this task's report - otherwise stop with a question   (Story S82)
+- **Goal:** no S82 file is generated on documentation alone (S82 Behavior "Gate first"; R69 "It starts only when R68 admitted OpenCode"; R65 (f), (g)).
+- **Touches:** nothing tracked. Read only: `docs/measurements/opencode-<date>.md` (T80.7), `docs/changes/<name>/` (T80.8), `docs/DESIGN.md` `## Contracts` and `## Out of scope`, `harness-tests\opencode-marker\fixtures\` (T80.3).
+- **Do (the orchestrator reads; the OWNER confirms at a console):**
+  1. Read the record's `Verdict:` line. `NOT ADMITTED - <reason>`: STOP. S82 closes as "not started - R68 said no" (R65 (g): a NOT ADMITTED record is a complete result); no later T82 task runs and nothing is generated.
+  2. Confirm the T80.8 proposal was APPLIED by the owner (`dad change-apply`): DESIGN `## Contracts` holds the OpenCode contract citing the record by path. Not applied, or the record is missing: STOP and ask. Never apply it yourself; never edit DESIGN.
+  3. Write into the report, each with the contract line or fixture file it comes from: the contract id; the OpenCode version measured; the folders OpenCode reads commands, agents and config from, with precedence; how a stdio MCP server is declared and the names `local-tools` tools appear under; the named sub-agent launch form; the hook events and payload fields the adapter needs, whether a plugin can refuse a tool call and act at turn end, whether it can start `powershell.exe`; each `ADMITTED-WITH-LIMITS` limit; each `NOT-RUN` field; whether the contract creates `harnesses.json`. A fact the contract does not pin is listed as OUT OF SCOPE for S82, not guessed (S82 Dev notes).
+  4. Confirm or replace the proposed names, which then bind T82.2-T82.10: generator `opencode-gen.ps1` + `opencode-gen.cmd` (kit root), the PowerShell payload shim `dad-guard-opencode.ps1` + `.cmd`, the plugin adapter file (proposal `opencode\dad-gates.js`), the switch `-OpenCode` on `install.ps1`, `new-project.ps1` and `upgrade-project.ps1` (Open questions "S82 project opt-in").
+- **Acceptance:** the report names the record path and its verdict (ADMITTED or ADMITTED-WITH-LIMITS), the contract id as found in DESIGN, the fact list of step 3 and the confirmed names - or S82 stopped with the question asked.
+- **Depends on:** T80.9 (S80 closed) and the owner's `dad change-apply` of the T80.8 proposal; `## 0.66.0 - in progress` opened by S77.
+- **Context:** R69 ("It starts only when R68 admitted OpenCode, and R39's rules for Copilot CLI parity hold here word for word: measure first, no fork, explicit and additive and reversible, an honest boundary"); R68 (a), (b); R65 (f), (g). S82 Behavior "Gate first" verbatim: "before the first task, check that DESIGN holds the contract from S80's `/change` and that S80's record is not `NOT ADMITTED`. When either is missing, stop with a question; no file is generated on documentation alone." DESIGN is LOCKED; changes go through `/change`.
+
+### [ ] T82.2 - `opencode-gen.ps1` + `.cmd`: one OpenCode file per `global\commands\*.md` and `global\agents\*.md` into a target folder, frontmatter translated per the contract, the argument placeholder mapped, and a "generated from <file>" note in the first lines   (Story S82)
+- **Goal:** OpenCode's command and agent files are produced FROM the Claude-side single source, never hand-kept (S82 Behavior "Commands and agents generated"; R69 (a); AC1 coverage and note parts).
+- **Touches:** `opencode-gen.ps1`, `opencode-gen.cmd` (new, kit root; names as confirmed in T82.1), any inventory list the existing inventory cases require for a new root script (run them; add only the row they ask for), `test-kit.ps1` (new cases after the last `T80.9` case).
+- **Do:**
+  1. Params (proposals - CONFIRM in the report): `-Source <kit root>` (default the script's folder), `-OutDir <root>`; writes into `<OutDir>\<the contract's command folder>` and `<OutDir>\<the contract's agent folder>` (folders from the contract, T82.1 step 3). The logic lives in functions the suite can dot-source.
+  2. For each source file: read its YAML frontmatter (`description`, the agent `name`, the tool list, the R58 model pin as the Claude side carries it - CONFIRM where install applies it today); write the OpenCode file with the contract's field names for description, mode, model and the tool list as permission rules; map the Claude-side argument placeholder (`$ARGUMENTS`) to the contract's form. Body text is copied (T82.3 rewrites names in it).
+  3. The first lines of every generated file say it is generated, by `opencode-gen.ps1`, from `global\commands\<file>` or `global\agents\<file>`, and not to edit it (the form the contract's file format allows - Open questions "S82 generated note").
+  4. A field the contract does not pin (NOT-RUN) is not written; the script prints one line naming each such field. UTF-8 without BOM, LF, ASCII.
+  5. Cases (no case runs OpenCode or a model; fixtures = a sandbox folder):
+     a. `T82.2 S82 AC1 (one per source): regenerating into a sandbox yields one OpenCode file for every file of global\commands and global\agents`.
+     b. `T82.2 S82 AC1 (generated note): every generated file's first lines say it is generated and name its source file`.
+     c. `T82.2 S82 (bytes): every generated file is ASCII, LF, no BOM`.
+  6. SEEDS, each shown FAILING and then restored: skip one agent file (a. fails); drop the note from commands (b. fails).
+  7. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|line endings are consistent|every \.ps1 has a \.cmd wrapper|uninstall\.ps1 lists every|frontmatter"` prints `0 failed`.
+- **Acceptance:** the three `T82.2` cases PASS, each failed against its seed, and the inventory cases pass with the new script present.
+- **Depends on:** T82.1 (the contract facts and confirmed names), T80.9 (one `test-kit.ps1` editor at a time).
+- **Context:** R69 (a) verbatim: "`global\commands\*.md` and `global\agents\*.md` stay the only hand-edited source. The OpenCode install step writes OpenCode's command and agent files FROM them: the frontmatter translated to OpenCode's fields (description, mode, the model pin of R58, the tool list as OpenCode's permission rules), the argument placeholder mapped ... A generated file says in its first lines that it is generated and from which file." OpenCode field names come ONLY from the contract (id from T82.1) and S80's fixtures - never from documentation or memory. Per CLAUDE.md every `.ps1` at the root has a `.cmd` wrapper. PowerShell 5.1, ASCII only, LF.
+
+### [ ] T82.3 - tool names in generated text rewritten to the contract's measured names and the Task-tool instruction translated to the contract's named sub-agent launch form; agent names unchanged, no "Task tool" wording left   (Story S82)
+- **Goal:** a generated file names only tools and agents that exist under OpenCode, and a command that launches an agent says it the OpenCode way (S82 Behavior "Commands and agents generated", "Task-tool wording translated"; R69 (a), (b); AC1 names part, AC2).
+- **Touches:** `opencode-gen.ps1` (the rewrite tables and the translation), `test-kit.ps1` (new cases after the last `T82.2` case).
+- **Do:**
+  1. One table in the generator: each Claude-side tool name the `global\` text uses (built-ins and `mcp__local-tools__<tool>`) -> the name the contract measured (T82.1 step 3). Values copied from the contract, citing it in a comment. A Claude-side tool with no measured counterpart: STOP and ask (Open questions "S82 unmatched tool") - never invent a name.
+  2. The instruction to launch a `*-agent` with the Task tool by exact name is mapped to the contract's measured launch form; the agent name text is kept byte-for-byte.
+  3. The "exists under OpenCode" set the case checks = the contract's measured tool names plus the agents T82.2 generates.
+  4. Cases:
+     a. `T82.3 S82 AC1 (names exist): no generated file names a tool or an agent that does not exist under OpenCode`.
+     b. `T82.3 S82 AC2 (launch form): a generated command that launches an agent contains the contract's launch form and the unchanged agent name, and no generated file contains "Task tool"`.
+  5. SEEDS, each shown FAILING and then restored: leave one `mcp__local-tools__` name unrewritten (a. fails); skip the Task-tool mapping in one command (b. fails).
+  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|line endings are consistent|name the Task tool"` prints `0 failed`.
+- **Acceptance:** the two `T82.3` cases PASS, each failed against its seed; every `T82.2` case and the Claude-side `name the Task tool` case still pass (`global\` is unchanged).
+- **Depends on:** T82.2.
+- **Context:** R69 (b) verbatim: "The kit's commands tell the orchestrator to launch `*-agent` sub-agents with the Task tool by exact name. The generator maps that instruction to OpenCode's own way of launching a named sub-agent (measured in R68 (a)); the agent names do not change." S82 AC2 verbatim: "a generated command that tells the orchestrator to launch an agent contains OpenCode's measured launch form and the unchanged agent name, and contains no 'Task tool' wording." Launch form and tool names from the contract (id from T82.1) and S80's fixtures only. ASCII only, LF.
+
+### [ ] T82.4 - `new-project.ps1` and `upgrade-project.ps1` write the project's OpenCode MCP entry for `local-tools` from the same placeholder the `.mcp.json` template uses; no machine path in a committed file; the move-safety case still passes   (Story S82)
+- **Goal:** `local-tools` is reachable per project under OpenCode without a machine path in a tracked file (S82 Behavior "`local-tools` per project"; R69 (c); AC3).
+- **Touches:** `new-project.ps1`, `upgrade-project.ps1`, the template holding the OpenCode project config (beside the `.mcp.json` template; file name and declaration shape from the contract), `test-kit.ps1` (new cases after the last `T82.3` case; the existing `dev-path placeholder preserved in ALL configs (move-safety)` case must cover the new template).
+- **Do:**
+  1. Read how `new-project.ps1` / `upgrade-project.ps1` write `.mcp.json` today (placeholder in the template, rewrite at project creation, tracked or ignored) and make the OpenCode entry follow it EXACTLY; the declaration shape is the contract's (T82.1 step 3).
+  2. The entry is written only on the explicit opt-in (DEFAULT `-OpenCode` on both scripts - Open questions "S82 project opt-in"); without it both scripts' output is unchanged.
+  3. Cases (fixtures = sandbox projects):
+     a. `T82.4 S82 AC3 (new-project): new-project -OpenCode on a sandbox writes the OpenCode MCP entry pointing at local-tools through the placeholder-derived path`.
+     b. `T82.4 S82 AC3 (upgrade-project): upgrade-project -OpenCode on a fixture project does the same and keeps every other file as before`.
+     c. `T82.4 S82 AC3 (committed): no file git tracks in the sandbox project holds a machine-specific path`.
+  4. SEEDS, each shown FAILING and then restored: hard-code an absolute path in the template (move-safety and c. fail); drop the entry from `upgrade-project.ps1` (b. fails).
+  5. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|placeholder preserved in ALL|new-project|upgrade-project|config JSON parses|all \.ps1 parse|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** the three `T82.4` cases PASS, each failed against its seed, and the move-safety case passes with the new template in its scope.
+- **Depends on:** T82.3 (one `test-kit.ps1` editor at a time).
+- **Context:** R69 (c) verbatim: "The project's MCP entry for OpenCode is written by `new-project.ps1` and `upgrade-project.ps1` from the same placeholder the `.mcp.json` template uses, and the dev-path placeholder rule and its move-safety case still hold." CLAUDE.md: preserve the placeholder `C:\Projects\Claude\MCP\DrDad` in config files; JSON config = no BOM. Contract id from T82.1. ASCII only, LF.
+
+### [ ] T82.5 - the gate adapter: a thin OpenCode plugin that hands the payload to `dad-guard.ps1` / `dad-loopguard.ps1` through a PowerShell shim and returns their decision; `dad gates-smoke` on S80's recorded payloads blocks what the Claude-side run blocks and writes the gate log line; a seeded adapter fails   (Story S82)
+- **Goal:** the Stop guard, the loop guard, the gate log and `dad gates-smoke` work under OpenCode from the same scripts (S82 Behavior "Gates travel"; R69 (d); AC4).
+- **Touches:** the plugin adapter (proposal `opencode\dad-gates.js`), the shim `dad-guard-opencode.ps1` + `.cmd` (proposals; read the Copilot side's equivalent first if one exists and follow its shape), `dad-gates-smoke.ps1` (an OpenCode mode on recorded payloads), `test-kit.ps1` (new cases after the last `T82.4` case). `dad-guard.ps1`, `dad-loopguard.ps1`, `close-unit.ps1`, `doc-stats.ps1` are NOT changed.
+- **Do:**
+  1. The plugin holds NO gate logic: on the contract's refusing hook and turn-end event it starts `powershell.exe` with the shim and the payload, and returns the shim's decision in the shape the contract says OpenCode honours. If the record says a plugin cannot start `powershell.exe` or cannot refuse, STOP and ask - that is a boundary for T82.8, not a workaround.
+  2. The shim maps the contract's payload fields (working directory, session id, tool name, arguments - T82.1 step 3) to the input the guards read today and calls them unchanged; the gate log line is the guards' own. A payload field the contract marks NOT-RUN: that gate part is out of scope and listed for T82.8.
+  3. `dad-gates-smoke.ps1` gains an OpenCode mode (proposal `-Harness opencode`) that feeds S80's recorded payloads (`harness-tests\opencode-marker\fixtures\`) through the shim.
+  4. Cases (no case runs OpenCode, Node or a model):
+     a. `T82.5 S82 AC4 (same blocks): gates-smoke in OpenCode mode on the recorded payloads blocks the same cases the Claude-side run blocks and writes the gate log line`.
+     b. `T82.5 S82 AC4 (seeded adapter): with a sandbox copy of the shim that inverts the decision, gates-smoke in OpenCode mode reports the gate NOT intercepted and exits non-zero`.
+     c. `T82.5 S82 (thin): the plugin file names powershell.exe and the shim, holds no guard rule, and is ASCII, LF, no BOM` (static; the kit-wide ASCII case does not cover `.js`).
+     d. `T82.5 S82 R55: no plugin text and no generated permission rule answers a [feel] sign-off (no -FeelReviewed / -FeelNote)`.
+  5. SEEDS, each shown FAILING and then restored: drop the gate-log line from the shim path (a. fails); put a guard rule into the plugin (c. fails).
+  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|gates-smoke|dad-guard|loopguard|all \.ps1 parse|if-EXPRESSION|variable is READ|every \.ps1 has a \.cmd wrapper|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** the four `T82.5` cases PASS, a./c. failed against their seeds, b. is the in-suite seeded-adapter failure AC4 asks for, and every existing gates-smoke / guard case still passes.
+- **Depends on:** T82.4.
+- **Context:** R69 (d) verbatim: "The Stop guard, the loop guard, the gate log (R38 (b)) and `dad gates-smoke` work under OpenCode from the same scripts; `close-unit`, `doc-stats` and every other `dad` verb are harness-independent already and are not changed. A `[feel]` sign-off is still typed by a person at a console (R55): no OpenCode permission rule or plugin answers it." R68 (d): "The adapter holds no gate logic: it passes the payload to the guard and returns the guard's decision in the shape OpenCode honours." R37 (a): one guard, no fork. Payload fields from the contract (id from T82.1) and S80's fixtures only (Open questions "S82 unspecified until S80", "S82 adapter testability"). PowerShell 5.1, ASCII only, LF.
+
+### [ ] T82.6 - `install.ps1 -OpenCode`: explicit and additive - generates the command and agent files into the contract's folders and installs the plugin; without the switch the Claude-side install result is byte-identical to before   (Story S82)
+- **Goal:** the OpenCode loop is installed only on request and the Claude side is untouched (S82 Behavior "Commands and agents generated" - "at install time"; R69 (a); R65; AC7).
+- **Touches:** `install.ps1` (the switch, a call to `opencode-gen.ps1`, the plugin and shim copy, a measured-version warning in the shape of the Copilot `-CopilotCli` block), `install.cmd` only if it does not pass arguments through, `test-kit.ps1` (new cases after the last `T82.5` case).
+- **Do:**
+  1. `param(... [switch]$OpenCode ...)`: an ADDITIVE target like `-CopilotCli` (install.ps1 header lines 18-23), not a mode. With it: run `opencode-gen.ps1 -OutDir <the contract's global config folder>`, copy the plugin and shim, and warn loudly when the installed OpenCode version differs from the contract's measured version (the C2f pattern near `$CopilotMeasuredVersion`). Without it: nothing OpenCode is written, even when `opencode` is on PATH.
+  2. `harnesses.json` only if T82.1 found the contract creates it - then STOP and ask for its own task (Open questions "S82 R68 (d)/(e)").
+  3. Cases (fixtures = a sandbox profile, using the sandbox-profile pattern the existing `install.ps1` cases use; if none installs into a sandbox profile, STOP and ask):
+     a. `T82.6 S82 AC7 (byte-identical): install.ps1 without -OpenCode writes the same Claude-side bytes as the install of the pre-S82 commit` (the baseline install comes from a `git worktree` of the commit before T82.2 - Open questions "S82 AC7 baseline"; compare file hashes of the sandbox Claude-side tree).
+     b. `T82.6 S82 R65 (explicit): without -OpenCode no OpenCode file or plugin exists in the sandbox; with it they do, and the Claude-side tree is still identical`.
+  4. SEED, shown FAILING and then restored: run the generator unconditionally (a. and b. fail).
+  5. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|install|all \.ps1 parse|if-EXPRESSION|variable is READ|command echo matches|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** both `T82.6` cases PASS and failed against the seed; every existing install case still passes.
+- **Depends on:** T82.5 (the plugin and shim it installs).
+- **Context:** R69 ("explicit and additive and reversible"); R68 (d) ("an opt-in switch for OpenCode that leaves the Claude Code and Copilot CLI wiring untouched"); R65 (nothing becomes a default). S82 AC7 verbatim: "without the OpenCode switch, `install.ps1` output for the Claude side is byte-identical to before (git diff of the install result on a sandbox)." Contract id from T82.1. CLAUDE.md: after editing install, re-run `install.cmd` (the owner, in T82.10). ASCII only, LF.
+
+### [ ] T82.7 - `uninstall.ps1` removes every generated OpenCode file and the plugin and shim, and nothing else; the inventory cases pass   (Story S82)
+- **Goal:** the OpenCode install is reversible (S82 Behavior "Teardown and documents"; R69 (f); R37 (e); AC6 teardown part).
+- **Touches:** `uninstall.ps1`, `test-kit.ps1` (new cases after the last `T82.6` case).
+- **Do:**
+  1. Remove each file `opencode-gen.ps1` would generate (derived from `global\` the same way, or recognised by the "generated from" note - never by deleting a whole folder) plus the plugin and shim from the contract's folders.
+  2. Cases (fixtures = a sandbox profile):
+     a. `T82.7 S82 AC6 (teardown): after install.ps1 -OpenCode then uninstall.ps1 on a sandbox, no generated file, plugin or shim remains`.
+     b. `T82.7 S82 AC6 (nothing else): a hand-placed file in the same OpenCode folders survives the uninstall, and the Claude-side uninstall result is as before`.
+  3. SEEDS, each shown FAILING and then restored: skip the plugin (a. fails); delete the whole OpenCode command folder (b. fails).
+  4. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|uninstall|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** both `T82.7` cases PASS, each failed against its seed, and the `uninstall.ps1 lists every` cases pass.
+- **Depends on:** T82.6.
+- **Context:** R69 (f) verbatim: "`uninstall.ps1` removes every generated file and the plugin, tested against a sandbox". S82 AC6: "`uninstall.ps1` on a sandbox removes every generated file and the plugin and nothing else; the inventory cases pass". R37 (e): teardown symmetry. ASCII only, LF.
+
+### [ ] T82.8 - the honest boundary: each limit S80's record names (and each part T82.2-T82.5 left out as NOT-RUN) is stated in the README harness table and found in the contract's `## Out of scope` entry   (Story S82)
+- **Goal:** partial parity says so (S82 Behavior "Honest boundary"; R69 (e); AC5).
+- **Touches:** `README.md` (the harness table's OpenCode row), `test-kit.ps1` (new case after the last `T82.7` case). `docs/DESIGN.md` is NOT edited: the out-of-scope entry comes from the applied contract.
+- **Do:**
+  1. Find the README harness table (the Copilot CLI row); if README has none, STOP and ask. Add the OpenCode row: the switch, the measured version, and each limit in plain words.
+  2. If a limit is missing from DESIGN `## Out of scope`, STOP and ask for a `/change` (DESIGN is LOCKED).
+  3. Case: `T82.8 S82 AC5 (boundary): each limit in the record's ADMITTED-WITH-LIMITS line appears in the README harness table's OpenCode row and in DESIGN's Out of scope entry the contract added` (limits parsed from the record; an ADMITTED record with no limits passes only when the row says "no known limits").
+  4. SEED, shown FAILING and then restored: remove one limit from the README row.
+  5. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|ASCII-only|line endings are consistent|prose never"` prints `0 failed`.
+- **Acceptance:** the `T82.8` case PASSES and failed against its seed.
+- **Depends on:** T82.7 (one `test-kit.ps1` editor at a time; the boundary is final once T82.2-T82.5 know what they left out).
+- **Context:** R69 (e) verbatim: "Whatever the measurement shows OpenCode cannot do - for example a gate that cannot refuse a turn ending, or a sub-agent that cannot be pinned to a model - is recorded in `## Out of scope` with the evidence, and the README's harness table states it. Partial parity that says so beats claimed parity that fails silently (R39 (d))." S82 AC5 verbatim: "each limit named by S80's record appears in the README harness table and in the contract's out-of-scope entry." ASCII only, LF.
+
+### [ ] T82.9 - README, GUIDE and CHEATSHEET name the OpenCode switch, the version the contract was measured against and the parity boundary, none makes OpenCode a default; plus the S82 CHANGELOG paragraph   (Story S82)
+- **Goal:** a reader finds how to opt in and where parity stops, and 0.66.0 records S82 (S82 Behavior "Teardown and documents"; R69 (f); R65; AC6 documents part; CLAUDE.md CHANGELOG rule).
+- **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (an S82 paragraph in `## 0.66.0 - in progress`), `test-kit.ps1` (new cases after the last `T82.8` case). `VERSION` is not touched (0.66.0 is open).
+- **Do:**
+  1. Each of the three names `install.ps1 -OpenCode` (and the project opt-in of T82.4), the measured OpenCode version from the contract, and what is and is not at parity (pointing at the README harness table).
+  2. CHANGELOG: the S82 paragraph - the contract id, the measured version, the generator, the adapter, the limits, cases added, the Story test's count and time; T82.10 appends its result line before the story-level close.
+  3. Cases:
+     a. `T82.9 S82 AC6 (docs): README, GUIDE and CHEATSHEET each name -OpenCode, the contract's measured OpenCode version and the parity boundary`.
+     b. `T82.9 S82 R65 (no default): none of README, GUIDE or CHEATSHEET calls OpenCode the default or recommended harness`.
+  4. SEEDS, each shown FAILING and then restored: drop the version from CHEATSHEET (a. fails); add "recommended" to the GUIDE's OpenCode text (b. fails).
+  5. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T82\.|ASCII-only|line endings are consistent|prose never|VERSION is semver|version banner matches"` prints `0 failed`.
+- **Acceptance:** both `T82.9` cases PASS, each failed against its seed, and the S82 paragraph is in `## 0.66.0 - in progress`.
+- **Depends on:** T82.8.
+- **Context:** R69 (f) verbatim: "README, GUIDE and CHEATSHEET name the OpenCode switch, the version its contract was measured against, and what is and is not at parity." S82 Behavior: "Nothing becomes a default (R65)." Out of scope: any default or recommendation (R65). Contract id from T82.1. ASCII only, LF.
+
+### [ ] T82.10 - [human] [e2e] the owner re-runs `install.cmd` with `-OpenCode` and, in a scratch project made with `new-project -OpenCode`, runs one generated command under real OpenCode that launches a named agent and reaches `local-tools`, provokes the gates, then uninstalls; the result line goes into the S82 CHANGELOG paragraph   (Story S82)
+- **Goal:** the story is reachable through its real entry point - the install switch and a generated command under the real OpenCode binary (no suite case may run OpenCode - S82 Acceptance).
+- **Touches:** `CHANGELOG.md` (the T82.10 result line in the S82 paragraph), `docs/RECIPES.md` (entries for the commands that worked). Scratch project and scratch config folder only - never the owner's real OpenCode config (the S80 procedure `docs/measurements/opencode-marker.md` shows the scratch `XDG_CONFIG_HOME` way, if the contract keeps it).
+- **Do (the OWNER at a console; installing OpenCode and provider sign-in are the owner's acts):**
+  1. `install.cmd -OpenCode` (or the confirmed form); note the version warning, if any.
+  2. `new-project -OpenCode` a scratch project; in OpenCode run one generated command that launches a named `*-agent` (e.g. the command the owner picks) and see a `local-tools` tool answer.
+  3. `dad gates-smoke` under OpenCode on the scratch project: the gates S82 put in scope fire and the gate log line is written; each T82.8 limit behaves as the README says.
+  4. `uninstall.ps1` (or the sandboxed form) and confirm the generated files and plugin are gone.
+  5. Append the result line (version, command run, agent launched, gates fired, limits seen) to the S82 CHANGELOG paragraph; RECIPES entries (Command / Does / When / Gotcha / Verified date+model); commit; reindex.
+- **Acceptance:** the report and the CHANGELOG paragraph state that the generated command launched the named agent, `local-tools` answered, `dad gates-smoke` under OpenCode passed for the in-scope gates, and uninstall removed the OpenCode files - or name exactly which step failed.
+- **Depends on:** T82.9.
+- **Context:** R69 (a)-(f), R68 (c) (a route with no account: an Ollama-served model is fine), R65 (h). S82 Acceptance: "fixtures = a sandbox profile and sandbox projects; no suite case runs OpenCode or a model" - so the real binary is proven only here. CLAUDE.md: re-run `install.cmd` after editing global/commands or install; never record secrets in RECIPES.md. The story-level close then runs the Story test (`S82\b|T82\.` plus the Fast test pattern).
+
 ## Open questions
 - **[design] S78 loaded context (added 2026-12-13, taskmap).** S78 AC1/AC8 need "the context the loaded model runs at against `numCtx`", but no captured source says which output reports the loaded context (S78 Dev notes). T78.2 captures `ollama ps` on the measuring machine; if it shows no context figure, the source of that field needs a decision (and a source) before T78.3 can fill it - T78.3 writes `NOT-RUN` meanwhile, which would leave AC8 unmet.
 - **[human] S78 proposals to confirm (added 2026-12-13, taskmap).** The script name and switches, exit codes 0/1/2/3, the prompt file name and the record path `docs/measurements/<model>-<yyyymmdd>.md` are S78's proposals; T78.1 confirms them in its report. T78.4 picks exit 1 over 3 when a `NO` verdict and a `NOT-RUN` field both apply - the owner may reverse that.
@@ -2089,6 +2250,13 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **[design] S81 existing captures (added 2026-12-13, taskmap).** S81 does not say what happens to pages already in the folder NOT chosen (this kit has `docs\sources\`; projects have `docs\web\` from `ingest_url`), nor whether `source-stats.ps1` / `source-tier.ps1` keep reading it. T81.5 follows whatever T81.1's contract says; options: (a) left in place, read-only, still indexed; (b) moved by the owner; (c) no longer read.
 - **[design] S81 kit CLAUDE.md (added 2026-12-13, taskmap).** S81 names the "CLAUDE.md template text", not the kit's own root `CLAUDE.md`, whose "Web / grounding" section says "`web_search` to find, then `ingest_url`". T81.8 edits the templates only. Option: add the kit's own CLAUDE.md to T81.8.
 - **[human] S81 cache task (added 2026-12-13, taskmap).** T81.6 is CONDITIONAL on (d): with "no cache" it only adds a case that no cache file is written, so it still closes on an observable check. If the owner prefers no task at all for "no cache", T81.6 can be dropped and T81.7 re-pointed to T81.5.
+- **[design] S82 unspecified until S80 (added 2026-12-13, taskmap).** S82's generator, adapter and MCP-entry tasks (T82.2-T82.5) cannot be fully specified until T80.2 (the capture) and T80.7 (the record) land and the T80.8 contract is applied: OpenCode's command / agent folders, frontmatter fields, permission-rule form, argument placeholder, tool names, sub-agent launch form and hook payload fields are in no source today. The tasks say WHAT to produce and read every name from the contract (id from T82.1); no OpenCode field name is written into the map. Re-run `/taskmap S82` after T82.1 if the contract changes the shape of a task.
+- **[design] S82 R68 (d)/(e) home (added 2026-12-13, taskmap).** S80 left R68 (d) (the first wiring: install switch, plugin adapter, gates-smoke under OpenCode) and R68 (e) (`harnesses.json`) to "the contract"; no story lists them except S82, which names the adapter and switch (R69 (d)) and `harnesses.json` only "if the contract creates it". DEFAULT: T82.5 / T82.6 cover R68 (d); `harnesses.json` and the scripts reading it (R68 (e)) are not built here - T82.6 stops and asks if the contract creates it. Options: (a) a later story for R68 (e); (b) add a T82 task for it.
+- **[human] S82 project opt-in (added 2026-12-13, taskmap).** S82 says `new-project.ps1` and `upgrade-project.ps1` write the OpenCode MCP entry, but not whether always or on request. DEFAULT in T82.4: only with an explicit `-OpenCode` switch (R69 "explicit and additive"; R65 nothing becomes a default). Option: always write it (an inert file for Claude Code users).
+- **[design] S82 generated note (added 2026-12-13, taskmap).** If OpenCode's file format (from the contract) allows no comment before the frontmatter, S82's "in its first lines" note goes either in a frontmatter field or as the first body line. T82.2 confirms the form in its report.
+- **[design] S82 unmatched tool (added 2026-12-13, taskmap).** A Claude-side tool a `global\` file names may have no measured OpenCode counterpart. T82.3 STOPS and asks. Options: (a) drop it from the permission rules and record it as a limit in T82.8; (b) leave the file ungenerated and record that.
+- **[human] S82 adapter testability (added 2026-12-13, taskmap).** No suite case runs OpenCode; Node is not assumed on the test machine. T82.5 keeps all payload translation in a PowerShell shim the suite drives with S80's recorded payloads and checks the JS plugin statically only. Option: if Node is a kit prerequisite, also run the plugin in the suite.
+- **[human] S82 AC7 baseline (added 2026-12-13, taskmap).** "byte-identical to before" needs a baseline. DEFAULT in T82.6: a `git worktree` of the commit before T82.2, installed into a second sandbox profile. Option: a stored hash list committed with T82.6.
 - **[human] S73 VERSION placeholder (added 2026-12-07, taskmap).** S73 assumes `/scaffold` writes `VERSION` as `0.0.0`, a neutral placeholder `/design` replaces once the owner chooses the scheme (R63 says "the scheme's starting value", which is unknown at scaffold time). The owner confirms `0.0.0` or names another value. T73.1 builds `0.0.0` until answered. ANSWERED 2026-12-07 (owner): `0.1.0`, not `0.0.0`; S73 and T73.1 now say `0.1.0`.
 - **[human] S73 release number (added 2026-12-07, taskmap).** S73 is the first story of the next release unless the owner sequences another first; S73's Dev notes say 0.65.0, owner to confirm. T73.1 opens `## <version> - in progress` if no release is in progress when it closes. ANSWERED 2026-12-07 (owner): yes, 0.65.0. Release 0.65.0 was then opened by T46.44 (e27a793): S73 is NOT the first unit of the release and does not bump `VERSION` again; it only adds its paragraph to the open entry.
 - **[design] S73 against R63 (d) (added 2026-12-07, taskmap).** R63 (d) says `doc-stats` WARNs "for a feature story under E0 or a foundation story under E1 onward"; S73 puts that check out of scope (a story's kind is not a field). The map follows S73 (T73.5 builds no such check). Options: (a) keep, and a `/change` aligns R63 (d) with S73; (b) a later story adds a kind field and the check. Owner's call. ANSWERED 2026-12-07 (owner): yes - a `/change` brings R63 (d) into line with S73 (the proposal is still to be written and applied; the map keeps following S73).
