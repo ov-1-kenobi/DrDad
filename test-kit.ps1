@@ -12057,9 +12057,9 @@ Test-Case "T76.9 S76 AC11 (documents): README.md, docs/GUIDE.md and CHEATSHEET.m
     Assert ($t.Contains('No result, flag or exit code of `ux-run` is a feel sign-off')) "$rel does not say that no result, flag or exit code of ux-run is a feel sign-off"
   }
   $cl = [System.IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md"))
-  $m = [regex]::Match($cl, '(?s)## 0\.65\.0 - in progress\r?\n(.*?)(?=\r?\n## \d)')
-  Assert $m.Success "CHANGELOG.md has no '## 0.65.0 - in progress' entry"
-  Assert ($m.Groups[1].Value -match '(?m)^### Added - .*\(S76\b') "the in-progress CHANGELOG entry holds no S76 paragraph"
+  $m = [regex]::Match($cl, '(?s)## 0\.65\.0 - [^\r\n]+\r?\n(.*?)(?=\r?\n## \d)')
+  Assert $m.Success "CHANGELOG.md has no '## 0.65.0 - ...' entry"
+  Assert ($m.Groups[1].Value -match '(?m)^### Added - .*\(S76\b') "the 0.65.0 CHANGELOG entry holds no S76 paragraph"
 }
 
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
