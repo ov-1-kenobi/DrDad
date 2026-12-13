@@ -1550,7 +1550,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T76.7 (edits `test-kit.ps1`); T76.2-T76.5 (the complete verb the [e2e] case runs).
 - **Context:** R60: "`playtest-agent` and `ux-agent` write their protocol for a `[feel]` or `[ui]` unit AS a scenario file (a new one, or new steps in the surface's existing one) instead of prose only, and `/build` step 2b / 3b relays the `dad ux-run` line with the protocol. A new global command `/ftux <unit id>` drafts or updates the unit's scenario from STYLE.md `## Motion`, the task's Acceptance and the surface's routes, runs `dad ux-run -List` to show it, and hands the run to the person; it never answers an ASK." S76 AC9 lists the inventory cases. After editing global files: re-run `install.cmd`. ASCII only.
 
-### [ ] T76.9 - README, GUIDE and CHEATSHEET name `dad ux-run`, `/ftux` and the scenario file and say no result of `ux-run` is a feel sign-off; the CHANGELOG paragraph for S76   (Story S76)
+### [x] T76.9 - README, GUIDE and CHEATSHEET name `dad ux-run`, `/ftux` and the scenario file and say no result of `ux-run` is a feel sign-off; the CHANGELOG paragraph for S76   (Story S76)
 - **Goal:** the owner finds the harness where the kit's other commands are (S76 AC11), and the release entry records S76 (CLAUDE.md, the CHANGELOG rule).
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (the S76 paragraph in the open `## 0.65.0 - in progress` entry), `test-kit.ps1` (new case after the last `T76.8` case). `VERSION` is NOT bumped (0.65.0 was opened by T46.44).
 - **Do:**

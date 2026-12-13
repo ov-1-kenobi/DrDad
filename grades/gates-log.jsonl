@@ -1263,3 +1263,9 @@
 {"v":1,"ts":"2026-12-13T04:36:27.330Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T76.7","session":""}
 {"v":1,"ts":"2026-12-13T04:56:24.610Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 983, stories 72, tasks 303)","session":""}
 {"v":1,"ts":"2026-12-13T04:56:26.304Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T76.8","session":""}
+{"v":1,"ts":"2026-12-13T05:10:40.926Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 984, stories 72, tasks 303)","session":""}
+{"v":1,"ts":"2026-12-13T05:10:57.773Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T76.9 INCOMPLETE: reindex failed (exit 1) - the search index of D:\\projects\\DrDad\\docs could not be rebuilt (local-tools.exe says why above; often the embedding backend is not reachable). Fix that and close again, or close again with -NoReindex; bookkeeping ROLLED BACK: the TASKS.md tick, any STORIE","session":""}
+{"v":1,"ts":"2026-12-13T05:13:44.925Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 984, stories 72, tasks 303)","session":""}
+{"v":1,"ts":"2026-12-13T05:14:01.683Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T76.9 INCOMPLETE: reindex failed (exit 1) - the search index of D:\\projects\\DrDad\\docs could not be rebuilt (local-tools.exe says why above; often the embedding backend is not reachable). Fix that and close again, or close again with -NoReindex; bookkeeping ROLLED BACK: the TASKS.md tick, any STORIE","session":""}
+{"v":1,"ts":"2026-12-13T05:17:10.748Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 984, stories 72, tasks 303)","session":""}
+{"v":1,"ts":"2026-12-13T05:17:34.078Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T76.9 (story S76 -\u003e DONE)","session":""}
