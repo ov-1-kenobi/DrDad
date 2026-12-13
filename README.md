@@ -327,7 +327,7 @@ changes.
 **Cloud (`install.ps1`, no flag; `-Cloud` also works):** the default mode.
 The base-URL redirect is dropped, so Claude Code uses
 its normal Anthropic auth. Aliases map to Anthropic models (`fast` -> Haiku 5.5; `dev`, `gemma` ->
-Sonnet 5.5; `coder`, `oss`, `quality` -> Opus 5.5); switch tiers with `dad use-model <alias>`.
+Sonnet 5.5; `coder`, `oss`, `quality`, `rebel` -> Opus 5.5); switch tiers with `dad use-model <alias>`.
 Each agent also runs on the model the `agentModels` table of `models.json` gives it (an alias per agent):
 the installer writes that as a `model:` line into the installed agent files in Cloud and Hybrid. Local has no
 pins - every agent runs on the conversation's model. `dad doctor` reports the pins, `use-model` does not
@@ -350,8 +350,12 @@ afternoon where you still want output. Two examples of the size of job it is for
 
 Do not expect it to carry a large build unattended; that ceiling is the reason Cloud is the default.
 
-The Local recommendation for `/build` is the `quality` alias (`qwen3-coder-next-cc`), which offloads to RAM
-and is slow. `coder` is Qwen3.8 27B (`qwen3.8-27b-cc`): about 18 GB of weights, so it partly offloads on a
+The Local recommendation for `/build` is the `quality` alias (`qwen4-35b-a3b-cc`, Qwen4-35B-A3B): about 36 GB
+loaded, so about two thirds sits in system memory on a 16 GB card, and it is still the fastest large model
+measured here (65 to 78 tokens/s on an RTX 5080 16 GB on 2026-12-13, measured on the robit upload of the same
+Q4_K_M build). `rebel` (`qwen4-35b-a3b-rebel-cc`) is opt-in only: a third-party community upload of the same
+model with its refusal behaviour reduced by weight edits, so its safety filtering is reduced; it is never
+pulled automatically and no agent is mapped to it. `coder` is Qwen3.8 27B (`qwen3.8-27b-cc`): about 18 GB of weights, so it partly offloads on a
 16 GB card; measured in the kit's loop on 2026-12-03, it works there, slowly. `CHEATSHEET.md` has the Local model table.
 
 **Hybrid (`install.ps1 -Hybrid`):** the cloud agent loop of `-Cloud`, **plus** your GPU offered to the cloud

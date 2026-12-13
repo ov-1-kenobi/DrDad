@@ -194,7 +194,7 @@ vision model transcribes it to text - and use that as design input.)
    skill). It hunts UNDERSPECIFIED contracts (data formats, core-function semantics like "what exactly does
    apply/replay/merge do", invariants), proposes options, and - after MY choice per contract - pins each
    into the doc's `## Contracts` section WITH a worked example. Relay its options to me and WAIT for my
-   picks. (Best run on `quality`/Next or a frontier model - it is rare and one-shot; you can also run JUST
+   picks. (Best run on `quality`/Qwen4 or a frontier model - it is rare and one-shot; you can also run JUST
    this step online, then build on any backend.)
    - Retrofit mode: `/design contracts` runs ONLY this step on an existing design (unlock first if LOCKED).
 6. When requirements + epics + CONTRACTS + architecture are set, FIRST run `dad source-stats -LockCheck`.

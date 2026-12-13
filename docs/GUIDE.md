@@ -42,7 +42,7 @@ no API key, no internet after first setup. The loop is
    the global commands/agents and `settings.json` (**paths auto-fixed** to wherever the folder is),
    and - on a Local install - builds the 64K-context model; a Local or Hybrid install also tunes Ollama.
    It checks prerequisites first and warns about anything missing.
-3. **Local and Hybrid installs: restart Ollama** (quit from the system tray, reopen) so the tuning (and, on Local, `qwen3-coder-next-cc`) is live.
+3. **Local and Hybrid installs: restart Ollama** (quit from the system tray, reopen) so the tuning (and, on Local, `qwen4-35b-a3b-cc`) is live.
 4. Scaffold a project (stack-agnostic): `new-project.cmd` (or `/scaffold`) -> open in VS Code -> `/design`
    (picks `docs/DESIGN.md` or `docs/TEDD.md`; stack decided FIRST, then requirements/epics/contracts) -> lock -> `/spec` `/build`.
 
@@ -72,7 +72,7 @@ On a Local install you can unplug the internet after step 2 - everything from he
 | `models.json` | **Single source of truth for models**: alias, `-cc` variant name, upstream tag, role, approx VRAM, which get auto-pulled, which is default, and the `num_ctx` every variant needs (Ollama defaults to ~4K and breaks the agent loop). Add a model = one JSON entry. |
 | `sync-models.ps1` / `.cmd` | Reconciles Ollama with `models.json`: pulls bases, **generates** each `-cc` Modelfile, builds the variants, prints a table (`-Report` to look without changing, `-All` to pull the big optional ones, `-Only <alias>`). |
 | `dad-doctor.ps1` / `.cmd` | **Readiness check** (`brew doctor` style): prerequisites, Ollama + every declared model, the built server + its MCP tool list, the global install, and - with `-ProjectDir` - a project's wiring/index/git/hook. Read-only; prints the fix commands. The one switch that writes is `dad doctor -PrunePermissions`: it lists the allow rules in the project's `.claude\settings.local.json` that are too broad (a wildcard straight after a shell, `curl` or a delete command, or a `Read` of a whole drive) or one-off (any `Bash(...)` rule that is more than one command name followed by a wildcard), asks at the console, keeps a timestamped backup and removes them; it changes nothing when input is not a console, because pruning is the owner's call. |
-| `use-model.ps1` | One-command model switch: `dev` `coder` `oss` `fast` `quality` `gemma`. Restart Claude Code after. |
+| `use-model.ps1` | One-command model switch: `dev` `coder` `oss` `fast` `quality` `gemma` `rebel`. Restart Claude Code after. |
 | `use-fast.cmd` / `use-quality.cmd` | Double-click switches to the fast / quality model. |
 | `use-model.cmd` | Batch wrapper: `use-model.cmd fast \| quality \| <model-name>`. |
 | `reindex.cmd` | Rebuild a project's RAG index from the CLI / a scheduled task: `reindex.cmd <docsDir>`. |
@@ -133,10 +133,10 @@ Ollama is required for Local and for Hybrid (`local_generate`) and optional for 
 The main-model pull and the model-size note apply to Local only. Cloud and Hybrid also need your Anthropic
 login.
 
-- **Ollama** (recent build). Pull your main model: `ollama pull qwen3-coder-next:q4_K_M`.
+- **Ollama** (0.40.21 or newer for Qwen4). Pull your main model: `ollama pull qwen4:35b-a3b-q4_K_M`.
   A Local install pulls `devstral`, the smaller `qwen3:14b`, `nomic-embed-text`, and `gemma3:4b` for you.
-  - **Match the model to the machine.** Next is 80B / 3B-active (~45 GB RAM/VRAM). On a 16 GB card it
-    runs mostly from system RAM with GPU offload - better quality, slower. On a lighter box, make the
+  - **Match the model to the machine.** Qwen4 is 35B / 3B-active (about 36 GB loaded). On a 16 GB card
+    about two thirds of it runs from system RAM with GPU offload - better quality, slower than a GPU-resident model. On a lighter box, make the
     **14B the primary** (`use-fast.cmd`) or point that entry in `models.json` at a smaller model.
 - **Node** - Claude Code engine + extension.
 - **VS Code** - with the `code` CLI on PATH, so install can add the extension.
@@ -155,7 +155,7 @@ winget install Microsoft.VisualStudioCode      # enable "Add to PATH" so `code` 
 winget install Microsoft.DotNet.SDK.8          # only if you want the RAG tools
 npm install -g @anthropic-ai/claude-code        # Claude Code engine (install.cmd also runs this)
 ```
-(Or download each from its vendor site.) Then `ollama pull qwen3-coder-next:q4_K_M` and run `install.cmd`.
+(Or download each from its vendor site.) Then `ollama pull qwen4:35b-a3b-q4_K_M` and run `install.cmd`.
 
 ### Run it native on Windows - not WSL2 (for this stack)
 You may have heard "Claude Code runs better on WSL2." That was true in 2024-early-2025; as of 2026
@@ -323,7 +323,7 @@ Epics and versioning (S73): a scaffolded project has E0 (Foundation: repository,
 Release review (S74): the design header carries `Release review: REQUIRED | NOT-REQUIRED (<why>) | DONE <YYYY-MM-DD>` and the design has an empty `## Release decisions` section (in TEDD it sits between `## Experience vision` and `## Requirements`). `/design` step 2d runs after the security review and the visual contract: it suggests a value from the project kind (NOT-REQUIRED for a local-only script, an unpublished library or a throwaway proof of concept, with the reason in the header; REQUIRED for a web app, a service, a published package or anything someone else installs) and waits for your answer. On REQUIRED you name the deployment target - a platform, a host, a registry - and `/design` spawns `deploy-agent` (online). It pins CURRENT (under about six months old) CI/CD, release, versioning and artifact guidance for your stack and target as one line per decision under `## Release decisions`, each citing a dated `[Snnn]` source in `docs/SOURCES.md`, and returns three things: the decisions, a boilerplate list (the files the target needs, which step 4 passes to `architect-agent` for its E0 proposal) and a research list (questions and documents the corpus lacks; nothing on it is fetched until you approve). It never chooses the target or the CI platform and writes no pipeline file; secrets, credentials, permissions and the pinning of third-party actions or images belong to `security-agent`, and it cites that agent's `## Security decisions` entry or asks you. If it cannot search it says so and stops - no review from memory. It does not flip the header: you approve and `/design` sets `DONE <date>`. `dad doc-stats -Findings` WARNs on `Release review: REQUIRED` and on DONE with no `## Release decisions` section or no `[S<n>]` citation in it; it prints nothing for NOT-REQUIRED or a design with no such header (an older project, this kit's own design), and it NEVER blocks `/build`, unlike the security review. The kit's own design has no `Release review:` header, so nothing prints on the kit.
 Project page (S75): `/site` (the 19th command; no agent) reads `site/PROMPT.md` - `new-project` copies it into a scaffolded project and `dad upgrade-project` adds it when missing and never overwrites one; when it is missing `/site` names `dad upgrade-project` and stops. It writes a DRAFT `site/index.html` and `site/README.md` from the project's own documents and `docs/STYLE.md`, runs the prompt's browser checks, `dad site-check` and `dad motion-check`, and never commits; `/site check` runs only the two checks and changes nothing. `dad site-check [path]` (default `site/index.html`) applies eight mechanical rules: ASCII only; LF line endings; one file; no resource leaves the page; an `@media print` block; a `Written against:` line; reduced motion (every animation or transition sits inside the `prefers-reduced-motion: no-preference` block, a value of exactly `none` passes anywhere); and a motion control (the `motion-off` class and a MOTION control). Exit 0 all pass, 1 a rule fails, 2 no file. `dad doc-stats -Findings` prints one `[site]` line when the page's `Written against:` version differs from `VERSION` (run `/site`) and nothing otherwise; nothing regenerates the page and `close-unit` is unchanged. The look is the owner's, and no check scores it: `dad site-check` does not score the look or the motion, and `dad motion-check` only says whether the page moves.
 First-time-use scenarios (S76): The scenario file `docs/ux/<name>.ftux.md` is prose plus numbered steps `<n>. <verb> <arguments>` in twelve verbs (`open`, `click`, `type`, `press`, `wait`, `resize`, `reduced-motion`, `expect`, `expect-not`, `shot`, `motion`, `ask`), with optional `Unit:` and `Url:` lines first. `/ftux <unit id>` drafts or extends it for one unit and shows it with `dad ux-run <name> -List`; the agents `playtest-agent` and `ux-agent` return the scenario text and `/build` saves it. `dad ux-run <scenario>` (a path, or a bare name resolved to `docs/ux/<name>.ftux.md`) runs it: at a console it lists the steps and reads a selection, opens a visible browser, shows each step's prose and reads one typed line for each `ask`; with input or output redirected, or with `-Headless`, it runs headless and every `ask` is recorded UNANSWERED. `-List` prints the steps and starts no browser. The evidence goes to `grades/ux/<unit>/<yyyymmdd-hhmmss>/` (`run.jsonl`, `answers.md`, `summary.md`, the shots and motion folders). Exit codes: 0 ok, 1 a step failed, 2 a bad call or a scenario parse error, 3 no browser could be started, 4 the browser started but left no evidence. No result, flag or exit code of `ux-run` is a feel sign-off: it only prints the `close-unit ... -FeelReviewed` line, and the person types it at a console after looking. (S76 adds the dad ux-run verb and /ftux, the 20th command; no agent.)
-Tip: `/design` and `/stories` on `use-model.cmd oss`; `use-quality.cmd` (in Local: Next, the Local recommendation for `/build`) for `/taskmap`, hands-off `/build`, hard `/spec`; `use-model.cmd dev` (in Local: Devstral) for fast `/proto` and iteration.
+Tip: `/design` and `/stories` on `use-model.cmd oss`; `use-quality.cmd` (in Local: Qwen4, the Local recommendation for `/build`) for `/taskmap`, hands-off `/build`, hard `/spec`; `use-model.cmd dev` (in Local: Devstral) for fast `/proto` and iteration.
 
 The commands read the project type from `CLAUDE.md`, so the same loop works for Unity, .NET,
 Python, embedded, or anything. It self-loops on auto-testable work; manual/hardware/visual
@@ -528,9 +528,10 @@ on its own (even outside `/build`). It's a one-phrase change to each agent's `de
 
 ## Switching models
 
-Five roles, named here by their Local models (full table in `CHEATSHEET.md`, which also lists the optional
+Five roles and one opt-in build, named here by their Local models (full table in `CHEATSHEET.md`, which also lists the optional
 `gemma` and, under "Backend modes", the Anthropic model each alias takes in Cloud and Hybrid):
-- **`quality` -> `qwen3-coder-next-cc`** - 80B-A3B Next, most capable. **Local default for `/build` & hard `/spec`** (slower, RAM-offloaded - worth it when you fire-and-forget).
+- **`quality` -> `qwen4-35b-a3b-cc`** - Qwen4 35B-A3B MoE, most capable. **Local default for `/build` & hard `/spec`** (about 36 GB loaded, two thirds in system RAM on 16 GB; still the fastest large model measured here - 65 to 78 tokens/s on an RTX 5080 on 2026-12-13, measured on the robit upload of the same build).
+- **`rebel` -> `qwen4-35b-a3b-rebel-cc`** - opt-in only: a THIRD-PARTY community upload of Qwen4 35B-A3B with its refusal behaviour reduced by weight edits (abliteration), so safety filtering is reduced. Never pulled automatically; no agent is mapped to it.
 - **`dev` -> `devstral-cc`** - Devstral 24B, fits the GPU. Fast iteration coding, `/proto`, quick `/spec`; no CJK.
 - **`coder` -> `qwen3.8-27b-cc`** - Qwen3.8 27B: tools, thinking, image input. About 18 GB of weights, so it partly offloads on a 16 GB card. Measured in the kit's loop on 2026-12-03: well-formed tool calls, slow on 16 GB.
 - **`oss` -> `gpt-oss-20b-cc`** - MoE (~A3.6B), THE planner: `/design`, `/stories`, `/audit`. Most literal instruction-follower.
@@ -538,7 +539,7 @@ Five roles, named here by their Local models (full table in `CHEATSHEET.md`, whi
 
 Switch the whole session, then start a new Claude Code session. Any of these:
 ```
-use-model.cmd dev    (or: coder | oss | fast | quality | gemma | <any Ollama model>)
+use-model.cmd dev    (or: coder | oss | fast | quality | gemma | rebel | <any Ollama model>)
 double-click  use-fast.cmd  or  use-quality.cmd       (Explorer-friendly)
 powershell -File use-model.ps1 dev
 ```
@@ -557,8 +558,8 @@ reports the pins, `use-model` does not change them, and after editing the table 
 
 A custom agent can pin its own model via frontmatter: `model: qwen3-14b-cc`. With the direct
 Ollama endpoint the name passes straight through, so in principle you could give `doc-researcher`
-/ `qa-agent` the fast 14B and `dev-agent` the Next model. **Caveat for 16 GB:** only one big model
-fits at a time, so alternating Next (~45 GB) with the 14B every step makes Ollama unload/reload the
+/ `qa-agent` the fast 14B and `dev-agent` the Qwen4 model. **Caveat for 16 GB:** only one big model
+fits at a time, so alternating Qwen4 (about 36 GB) with the 14B every step makes Ollama unload/reload the
 big model each cycle - thrash that usually erases the benefit. Per-agent routing pays off when the
 models are close in size (e.g. all 14B, or 14B + a tiny model for trivial lookups) or on a bigger
 GPU. For now, prefer switching the whole session per mode with `use-model.ps1`.
@@ -584,7 +585,7 @@ Nothing else to edit - install, uninstall, `use-model` and `dad-doctor` all read
 4. **Switch:** `use-model.cmd <model>-cc` (or your alias) -> start a new Claude Code session.
 
 **Sizing for 16 GB:** a model whose Q4 weights are <= ~15 GB runs fully on the GPU (fast). Bigger ones
-offload to system RAM (slower - that's why the 80B Next is the slow one). `ollama ps` shows the split.
+offload to system RAM (slower - that's why the 36 GB Qwen4 runs slower than a GPU-resident model). `ollama ps` shows the split.
 
 ### Devstral - recommended Western-origin coder (already wired in)
 - **Get "Devstral Small 2" (24B)** - it fits your 16 GB GPU (~14 GB at Q4). **NOT** the 123B
@@ -592,7 +593,7 @@ offload to system RAM (slower - that's why the 80B Next is the slow one). `ollam
   [ollama.com/library/devstral](https://ollama.com/library/devstral)).
 - Build the shipped variant: `sync-models.cmd -Only dev` (install.cmd does this automatically).
 - Use it: **`use-model.cmd dev`** -> new session. Apache-2.0, agentic-coding-tuned, no CJK drift.
-  Good primary for `/spec` and `/build`; A/B it against `quality` (Next) and `fast` (14B).
+  Good primary for `/spec` and `/build`; A/B it against `quality` (Qwen4) and `fast` (14B).
 
 ## Running BMAD on this stack (optional)
 
@@ -610,9 +611,9 @@ right alongside the kit. This kit already mirrors its pattern in miniature; BMAD
 
 **Which model for which phase** (use the switchers):
 - **Planning** (PRD + architecture - reasoning-heavy): `use-model.cmd oss` -> `gpt-oss-20b-cc` (MoE reasoner),
-  or `use-quality.cmd` -> Next for the hardest design. Keep projects small, or do heavy planning with
+  or `use-quality.cmd` -> Qwen4 for the hardest design. Keep projects small, or do heavy planning with
   cloud Claude when you have internet, then continue offline.
-- **Implementation** (Dev against BMAD's detailed story files): `use-quality.cmd` -> Next for hands-off
+- **Implementation** (Dev against BMAD's detailed story files): `use-quality.cmd` -> Qwen4 for hands-off
   `/build` and gnarly stories (most capable); `use-model.cmd dev` -> `devstral-cc` for fast iteration on
   well-scoped stories (BMAD embeds context per story, so the dev step often has little to reason about);
   `use-fast.cmd` (14B) for trivial ones.

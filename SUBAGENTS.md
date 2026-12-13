@@ -80,7 +80,7 @@ System prompt goes here...
   `model: qwen3-14b-cc`) and the name passes straight through to the Ollama endpoint. In Cloud and Hybrid
   the loop runs on Anthropic and the kit's aliases resolve to Anthropic models (`CHEATSHEET.md`, "Backend
   modes"), so the `-cc` tags and the caveat that follows are Local only. Local caveat on 16 GB of VRAM:
-  mixing a big model (Next) with a small one across agents makes Ollama swap models in/out each hand-off -
+  mixing a big model (Qwen4) with a small one across agents makes Ollama swap models in/out each hand-off -
   see "Per-agent models" in `docs/GUIDE.md`. Often simpler to switch the whole session with `use-model.ps1`.
 
 ### 3. Orchestrated (the `/build` command)

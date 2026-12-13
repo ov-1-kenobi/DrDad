@@ -2012,7 +2012,7 @@ Test-Case "S48 AC4: CHEATSHEET leads with Cloud, and every local-model default c
   #     (gemma3:4b) applies in every mode and stays in the MCP tools table.
   #     Checked per LINE and per PARAGRAPH. The prose is hard-wrapped at about 110 columns, so a claim
   #     can have "default" on one line and the model on the next ("... the default model is" / newline /
-  #     "`qwen3-coder-next-cc`"), and a per-line check passed exactly that. A paragraph is a run of
+  #     "`qwen4-35b-a3b-cc`"), and a per-line check passed exactly that. A paragraph is a run of
   #     consecutive prose lines joined with a space: a blank line, a heading, a table row, a code fence
   #     (and every line inside one) ends it, and a new list item starts a new one.
   $units = @()
@@ -2050,7 +2050,7 @@ Test-Case "S48 AC4: CHEATSHEET leads with Cloud, and every local-model default c
 
   # (e) Nothing was lost in the move: each local-only name is still on a line inside the section.
   $section = @($lines[($start + 1)..($end - 1)])
-  foreach ($must in @('qwen3-coder-next-cc', 'devstral-cc', 'gpt-oss-20b-cc', 'qwen3-14b-cc', 'use-quality.cmd', 'use-fast.cmd', 'use-model.cmd', 'sync-models.cmd', 'OLLAMA_KEEP_ALIVE')) {
+  foreach ($must in @('qwen4-35b-a3b-cc', 'qwen4-35b-a3b-rebel-cc', 'devstral-cc', 'gpt-oss-20b-cc', 'qwen3-14b-cc', 'use-quality.cmd', 'use-fast.cmd', 'use-model.cmd', 'sync-models.cmd', 'OLLAMA_KEEP_ALIVE')) {
     Assert (@($section | Where-Object { $_.Contains($must) }).Count -ge 1) "'$must' is not on any line of the Local-mode section of CHEATSHEET.md - it applies only to a local GPU and belongs there"
   }
 }
@@ -2785,7 +2785,8 @@ Test-Case "S51 AC1: the manifest maps the aliases to the current Claude models, 
   # The owner's table of 2026-11-24 (DESIGN R9). An alias the table does not know fails too, so a new entry
   # cannot arrive without a decision about its cloud tier.
   $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
-  $want = [ordered]@{ quality = 'claude-opus-5-5'; coder = 'claude-opus-5-5'; oss = 'claude-opus-5-5'; dev = 'claude-sonnet-5-5'; gemma = 'claude-sonnet-5-5'; fast = 'claude-haiku-5-5' }
+  # rebel joined on 2026-12-13 (the owner's lineup change: the abliterated Qwen4 build, Opus 5.5 in Cloud).
+  $want = [ordered]@{ quality = 'claude-opus-5-5'; rebel = 'claude-opus-5-5'; coder = 'claude-opus-5-5'; oss = 'claude-opus-5-5'; dev = 'claude-sonnet-5-5'; gemma = 'claude-sonnet-5-5'; fast = 'claude-haiku-5-5' }
   $bad = @()
   foreach ($a in $want.Keys) {
     $e = @($mf.models | Where-Object { $_.alias -eq $a })
@@ -2822,7 +2823,7 @@ Test-Case "S51 AC1: the manifest maps the aliases to the current Claude models, 
     Assert ("$($j.env.ANTHROPIC_MODEL)" -ceq 'claude-sonnet-5-5') "a Cloud install wrote ANTHROPIC_MODEL '$($j.env.ANTHROPIC_MODEL)', expected claude-sonnet-5-5"
     Assert ("$($j.env.ANTHROPIC_SMALL_FAST_MODEL)" -ceq 'claude-haiku-5-5') "a Cloud install wrote ANTHROPIC_SMALL_FAST_MODEL '$($j.env.ANTHROPIC_SMALL_FAST_MODEL)', expected claude-haiku-5-5"
     Assert ($o -match 'DEFAULT = claude-sonnet-5-5\b') "the Cloud install's closing lines do not name claude-sonnet-5-5 as the default: $o"
-    Assert ($o -match '(?:coder|oss|quality)(?:\|(?:coder|oss|quality)){2} -> claude-opus-5-5' -and $o -notmatch 'claude-fable') "the Cloud install's closing lines do not list the tiers as the manifest has them (coder, oss and quality -> claude-opus-5-5, and no Fable id): $o"
+    Assert ($o -match '(?:coder|oss|quality|rebel)(?:\|(?:coder|oss|quality|rebel)){3} -> claude-opus-5-5' -and $o -notmatch 'claude-fable') "the Cloud install's closing lines do not list the tiers as the manifest has them (coder, oss, quality and rebel -> claude-opus-5-5, and no Fable id): $o"
   } finally { Remove-Sandbox $sb }
 }
 
@@ -2832,7 +2833,8 @@ Test-Case "S51 AC2: no kit file names a superseded model id outside history and 
   # may be named in models.json ONLY inside its 'retired' array, and elsewhere only on a line that says
   # 'retired' (a line that exists to handle the retired entry).
   $oldClaude = '(?i)claude-sonnet-5(?!-5)|claude-opus-5(?!-5)|claude-haiku-4-5|claude-sonnet-4|claude-opus-4'
-  $oldLocal  = '(?i)qwen3-coder-30b-cc|qwen3-coder:30b'
+  # qwen3-coder-next joined the retired list on 2026-12-13 (replaced behind quality by Qwen4-35B-A3B).
+  $oldLocal  = '(?i)qwen3-coder-30b-cc|qwen3-coder:30b|qwen3-coder-next-cc|qwen3-coder-next:'
   foreach ($probe in @('claude-sonnet-5', 'claude-opus-5', 'claude-haiku-4-5', 'claude-sonnet-4-6', 'claude-opus-4-1')) {
     Assert ($probe -match $oldClaude) "the pattern does not flag '$probe' - this case would prove nothing"
   }
@@ -3221,6 +3223,72 @@ Test-Case "S51 AC4: the documents describe the model lineup the manifest has" {
   } finally { Remove-Sandbox $sb }
 
   Assert ($bad.Count -eq 0) "$($bad.Count) place(s) where a document or the installer does not say what models.json says: $($bad -join ' || ')"
+}
+
+Test-Case "models lineup 2026-12-13: quality is the Qwen4 build, rebel is opt-in and unmapped, qwen3-coder-next is retired, and sync-models -Report shows exactly that" {
+  # The owner's lineup change of 2026-12-13. R35: sync-models runs only against a FAKE ollama.cmd in a sandbox
+  # (PATH narrowed to it; the case refuses to launch if 'ollama' resolves anywhere else), with -Report only.
+  $qName = 'qwen4-35b-a3b-cc'; $qFrom = 'qwen4:35b-a3b-q4_K_M'
+  $rName = 'qwen4-35b-a3b-rebel-cc'; $rFrom = 'robit/qwen4-35b-a3b-obliterated'
+  $oldName = 'qwen3-coder-next-cc'; $oldFrom = 'qwen3-coder-next:q4_K_M'   # the retired entry
+  $mf = Get-Content $mfPath -Raw | ConvertFrom-Json
+  $q = @($mf.models | Where-Object { $_.alias -eq 'quality' })
+  Assert ($q.Count -eq 1) "models.json has $($q.Count) 'quality' entries, expected 1"
+  $q = $q[0]
+  Assert ("$($q.name)" -ceq $qName -and "$($q.from)" -ceq $qFrom) "quality is $($q.name) from $($q.from), expected $qName from $qFrom"
+  Assert ($q.approxVramGb -eq 37 -and -not $q.autoPull -and -not $q.default -and "$($q.cloud)" -ceq 'claude-opus-5-5') "quality must be approxVramGb 37, autoPull false, default false, cloud claude-opus-5-5 (is $($q.approxVramGb) / $($q.autoPull) / $($q.default) / $($q.cloud))"
+  $r = @($mf.models | Where-Object { $_.alias -eq 'rebel' })
+  Assert ($r.Count -eq 1) "models.json has $($r.Count) 'rebel' entries, expected 1"
+  $r = $r[0]
+  Assert ("$($r.name)" -ceq $rName -and "$($r.from)" -ceq $rFrom) "rebel is $($r.name) from $($r.from), expected $rName from $rFrom"
+  Assert ($r.PSObject.Properties.Name -contains 'autoPull' -and $r.autoPull -eq $false -and -not $r.default) "rebel must carry autoPull false and default false (is $($r.autoPull) / $($r.default)) - it is opt-in, never pulled automatically"
+  Assert ($r.approxVramGb -eq 37 -and "$($r.cloud)" -ceq 'claude-opus-5-5') "rebel must be approxVramGb 37 and cloud claude-opus-5-5 (is $($r.approxVramGb) / $($r.cloud))"
+  Assert ("$($r.role)" -match '(?i)third-party' -and "$($r.role)" -match '(?i)abliteration' -and "$($r.role)" -match '(?i)safety filtering') "rebel's role text must say plainly it is a third-party abliterated upload with safety filtering reduced: $($r.role)"
+  $mapped = @($mf.agentModels.PSObject.Properties | Where-Object { "$($_.Value)" -eq 'rebel' } | ForEach-Object { $_.Name })
+  Assert ($mapped.Count -eq 0) "agentModels maps agent(s) to rebel: $($mapped -join ', ') - no agent runs on it"
+  $re = @($mf.retired | Where-Object { $_ -and "$($_.name)" -ceq $oldName })   # retired
+  Assert ($re.Count -eq 1) "models.json 'retired' has $($re.Count) entries for the retired $oldName, expected 1"
+  Assert ("$($re[0].from)" -ceq $oldFrom -and "$($re[0].retiredOn)" -ceq '2026-12-13' -and "$($re[0].why)") "the retired entry needs from $oldFrom, retiredOn 2026-12-13 and a why (is $($re[0].from) / $($re[0].retiredOn))"
+  Assert (@($mf.models | Where-Object { "$($_.name)" -eq $oldName -or "$($_.from)" -eq $oldFrom }).Count -eq 0) "the retired model is still a current entry in models.json 'models'"
+
+  $sb = New-Sandbox
+  $real = Get-RealMachineSnapshot
+  try {
+    $h = Join-Path $sb "home"; New-Item -ItemType Directory -Force $h | Out-Null
+    $binAll = Join-Path $sb "bin-all"; $binNone = Join-Path $sb "bin-none"
+    New-Item -ItemType Directory -Force $binAll | Out-Null; New-Item -ItemType Directory -Force $binNone | Out-Null
+    $listed = @($mf.models.name) + @($mf.retired | Where-Object { $_ } | ForEach-Object { $_.name }) + @($mf.embedModel, $mf.visionModel, $mf.smallFastModel) | Where-Object { $_ }   # current and retired
+    Set-Content (Join-Path $binAll "ollama.cmd") "@echo off`r`necho $($listed -join ' ')" -Encoding ASCII
+    Set-Content (Join-Path $binNone "ollama.cmd") "@echo off`r`necho NAME ID SIZE MODIFIED" -Encoding ASCII
+    $runSync = {
+      param([string]$binDir, [string[]]$scriptArgs)
+      $sU = $env:USERPROFILE; $sH = $env:HOME; $sP = $env:PATH
+      try {
+        $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$binDir;$env:SystemRoot\System32;$PSHOME"
+        $resolved = "$((Get-Command ollama -ErrorAction SilentlyContinue).Source)"
+        Assert ($resolved -and $resolved.StartsWith($binDir, [StringComparison]::OrdinalIgnoreCase)) "refusing to launch: 'ollama' resolves to '$resolved', not the sandbox fake"
+        $out = ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "sync-models.ps1") @scriptArgs 2>&1 | Out-String)
+        $script:LineupExit = $LASTEXITCODE
+      } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:PATH = $sP }
+      $out
+    }
+    # everything installed: both Qwen4 rows, with their bases; the retired one only as a retired note
+    $o = & $runSync $binAll @('-Report')
+    Assert ($script:LineupExit -eq 0) "sync-models -Report exited $($script:LineupExit): $o"
+    Assert ($o -match ('(?m)^\s*quality\s+' + [regex]::Escape($qName) + '\s+' + [regex]::Escape($qFrom) + '\s')) "sync-models -Report has no row 'quality $qName $qFrom': $o"
+    Assert ($o -match ('(?m)^\s*rebel\s+' + [regex]::Escape($rName) + '\s+' + [regex]::Escape($rFrom) + '\s')) "sync-models -Report has no row 'rebel $rName $rFrom': $o"
+    $ol = @($o -split "`r?`n" | Where-Object { $_.Contains($oldName) })   # retired
+    Assert (@($ol | Where-Object { $_ -notmatch '(?i)retired' }).Count -eq 0) "sync-models -Report names $oldName on a line that does not say it is retired: $($ol -join ' || ')"
+    # nothing installed: both Qwen4 builds are offered, the retired one and its base never are
+    $o2 = & $runSync $binNone @('-Report')
+    Assert ($script:LineupExit -eq 0) "sync-models -Report (nothing installed) exited $($script:LineupExit): $o2"
+    Assert ($o2 -match 'Not built yet:[^\r\n]*\bquality\b' -and $o2 -match 'Not built yet:[^\r\n]*\brebel\b') "sync-models -Report (nothing installed) does not list quality and rebel as not built: $o2"
+    Assert (-not $o2.Contains('qwen3-coder-next')) "sync-models -Report (nothing installed) offers the retired qwen3-coder-next build or its base: $o2"
+    $o3 = & $runSync $binAll @('-Report', '-Only', $oldName)   # retired
+    Assert ($script:LineupExit -ne 0 -and $o3 -match '(?i)retired') "sync-models -Only <the retired model> must refuse and say it is retired (exit $($script:LineupExit)): $o3"
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed runs" }
+  } finally { Remove-Sandbox $sb }
 }
 
 Test-Case "sync-models -Report runs without changing anything" {

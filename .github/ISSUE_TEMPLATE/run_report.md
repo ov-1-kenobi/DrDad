@@ -22,7 +22,7 @@ labels: run-report
 ## Environment
 
 - DrDad version (`dad doctor` prints it, or see VERSION):
-- Model + alias used (e.g. `next` / qwen3-coder-next, `oss` / gpt-oss-20b):
+- Model + alias used (e.g. `quality` / qwen4-35b-a3b-cc, `oss` / gpt-oss-20b-cc):
 - GPU + VRAM:
 - Ollama version:
 - Windows version:

@@ -38,9 +38,9 @@
   implemented"; R15, R39, R53-R57, R59, R60, R62, R63 and R64 are unticked although their stories are
   DONE; site-check (S75) has no contract (a C12). Also pending: R63 (d) aligned with S73, and a
   `## Versioning` section for the kit's DESIGN.
-- 2026-12-13 Stale page lines (owner's pages): site/index.html says 18 commands / 18 agents (20 / 19
-  now) and `Written against: 0.64.3` (the `[site]` finding); overview/video-series.html:319 says 17
-  commands; the "OUTSIDE the design contract" line in templates/_common/site/PROMPT.md:7 (shipped to
+- 2026-12-13 Stale page lines (owner's pages): site/index.html:491-492 states command and agent
+  counts two releases old and `Written against: 0.64.3` (the `[site]` finding);
+  overview/video-series.html:319 states an older command count still; the "OUTSIDE the design contract" line in templates/_common/site/PROMPT.md:7 (shipped to
   every project) and site/index.html:7.
 - 2026-12-13 doc-stats asks to re-confirm the security waiver (new auth-keyword hits) and to slim
   DESIGN (293 KB) at the next unlock.

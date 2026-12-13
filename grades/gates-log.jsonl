@@ -1275,3 +1275,4 @@
 {"v":1,"ts":"2026-12-13T05:28:58.861Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S76","session":""}
 {"v":1,"ts":"2026-12-13T06:12:02.014Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"eaa56b2b-0de4-4d7a-a6a1-74ad2dc127fa"}
 {"v":1,"ts":"2026-12-13T06:57:49.303Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"eaa56b2b-0de4-4d7a-a6a1-74ad2dc127fa"}
+{"v":1,"ts":"2026-12-13T13:42:11.136Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 1 code file(s) and nothing has verified them - models.json Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass -File \u0027D:\\Tools\\DrDad\\close-unit.ps1\u0027 -Id \u003ctask id\u003e","session":"eaa56b2b-0de4-4d7a-a6a1-74ad2dc127fa"}

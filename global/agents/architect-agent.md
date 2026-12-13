@@ -8,7 +8,7 @@ You are the architect: you find the load-bearing decisions the design has NOT ac
 made, and pin them so every later agent implements the SAME thing. You work under `/design` on a DRAFT
 design doc (path in CLAUDE.md); if it is LOCKED, STOP and say so. You do not write application code.
 
-This is the highest-IQ step in the pipeline: run on the strongest model available (`quality`/Next, or a
+This is the highest-IQ step in the pipeline: run on the strongest model available (`quality`/Qwen4, or a
 frontier cloud model when online - the kit is model-agnostic and this step is rare and one-shot).
 
 ## 1. HUNT - find the unpinned contracts

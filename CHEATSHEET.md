@@ -7,7 +7,7 @@ The commands, agents and gates are the same in all three modes. What differs is 
 (Hybrid).
 - **Cloud** - the default: `install.ps1` with no flag (`-Cloud` also works). The agent loop talks to
   Anthropic. The aliases map to Anthropic models: `fast` -> Haiku 5.5; `dev`, `gemma` -> Sonnet 5.5;
-  `coder`, `oss`, `quality` -> Opus 5.5.
+  `coder`, `oss`, `quality`, `rebel` -> Opus 5.5.
 - **Hybrid** - `install.ps1 -Hybrid`: the cloud loop plus the `local_generate` tool, which runs a local
   model on your GPU.
 - **Local** - `install.ps1 -Local`: the loop runs on Ollama on this machine. Everything that applies only to
@@ -174,9 +174,14 @@ Backend modes).
 - **`coder`   -> Qwen3.8 27B** - tools, thinking, image input. About 18 GB of weights, so it partly
   offloads on a 16 GB card. Measured in the kit's loop on 2026-12-03: works, slow on 16 GB.
 - **`fast`    -> 14B (Qwen)** - snappy light edits.
-- **`quality` -> Next (Qwen 80B)** - most capable; **Local default for `/build`** and hard `/spec`. Slower (RAM-offload).
+- **`quality` -> Qwen4 35B-A3B (MoE)** - most capable; **Local default for `/build`** and hard `/spec`. About 36 GB
+  loaded, so about two thirds sits in system memory on a 16 GB card; still the fastest large model measured
+  here (2026-12-13, on the robit upload of the same build: 65 to 78 tokens/s).
+- **`rebel`   -> Qwen4 35B-A3B, abliterated** - opt-in only: a THIRD-PARTY community upload with its refusal
+  behaviour reduced by weight edits (safety filtering reduced; Apache 2.0). Never pulled automatically,
+  no agent mapped to it; same size and speed class as `quality`.
 
-> Workflow: **gpt-oss (`oss`)** to design -> **Next (`quality`)** for hands-off `/build` & hard `/spec` ->
+> Workflow: **gpt-oss (`oss`)** to design -> **Qwen4 (`quality`)** for hands-off `/build` & hard `/spec` ->
 > drop to **Devstral (`dev`)** for fast iteration, **14B (`fast`)** for trivial edits.
 
 Switch with the scripts below, then **start a NEW Claude Code session**. (The built-in `/model` is Claude Code's
@@ -184,7 +189,8 @@ own; the kit has never verified it lists Ollama models, so the scripts are the s
 
 | Model (Ollama tag)     | What it is                         | Best at                          | Select with        |
 |------------------------|------------------------------------|----------------------------------|--------------------|
-| `qwen3-coder-next-cc`  | 80B-A3B Next (offloads to RAM)     | **Local DEFAULT for /build** + hard /spec; most capable | `use-quality.cmd`  |
+| `qwen4-35b-a3b-cc`     | Qwen4 35B-A3B MoE, about 36 GB loaded (two thirds in system memory on 16 GB) | **Local DEFAULT for /build** + hard /spec; most capable | `use-quality.cmd`  |
+| `qwen4-35b-a3b-rebel-cc` | third-party abliterated Qwen4 35B-A3B (refusals reduced by weight edits) | opt-in only; safety filtering reduced, no agent uses it | `use-model.cmd rebel` |
 | `devstral-cc`          | Devstral 24B, fits GPU (EU/Apache) | **fast** iteration, /proto, quick /spec, no CJK | `use-model.cmd dev` |
 | `qwen3.8-27b-cc`       | Qwen3.8 27B, about 18 GB of weights (partly offloads on a 16 GB card) | tools + thinking + image input; measured 2026-12-03: works, slow on 16 GB | `use-model.cmd coder` |
 | `gpt-oss-20b-cc`       | ~21B MoE (A3.6B), smallest reasoner | **planning** - /design, /stories, /audit | `use-model.cmd oss` |
@@ -195,11 +201,11 @@ own; the kit has never verified it lists Ollama models, so the scripts are the s
 Not chat models (don't switch to these - used automatically): `nomic-embed-text` (RAG embeddings),
 `gemma3:4b` (small/fast background helper).
 
-Rule of thumb: **Next (`quality`) for `/build` & hard `/spec`** - most capable, best tools, worth the
+Rule of thumb: **Qwen4 (`quality`) for `/build` & hard `/spec`** - most capable, best tools, worth the
 offload when you fire-and-forget. **Devstral (`dev`)** for fast GPU-resident iteration. **gpt-oss (`oss`)**
 for `/design`, `/stories`, `/audit`. **14B (`fast`)** for snappy light edits.
 
-Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Next) for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
+Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Qwen4) for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
 
 Pinning the grader in Local: not possible - Local has no pins (the `agentModels` table is applied in Cloud and
 Hybrid only), so every agent, the grader included, runs on the session model. Switch the session with
@@ -207,7 +213,8 @@ Hybrid only), so every agent, the grader included, runs on the session model. Sw
 
 ### Switching
 ```
-use-quality.cmd          -> qwen3-coder-next-cc   (Local DEFAULT for /build + hard /spec: most capable)
+use-quality.cmd          -> qwen4-35b-a3b-cc      (Local DEFAULT for /build + hard /spec: most capable)
+use-model.cmd rebel      -> qwen4-35b-a3b-rebel-cc (opt-in: third-party abliterated Qwen4, safety filtering reduced)
 use-model.cmd dev        -> devstral-cc          (fast iteration coding, /proto, quick /spec)
 use-model.cmd coder      -> qwen3.8-27b-cc       (Qwen3.8 27B; measured 2026-12-03: works, slow on 16 GB)
 use-model.cmd oss        -> gpt-oss-20b-cc       (planning: /design / /stories / /audit)
@@ -218,7 +225,7 @@ Then start a new session / reload the VS Code extension. First message after a s
 model-load time; `OLLAMA_KEEP_ALIVE=30m` keeps it warm after.
 
 ### Quick decision guide
-- /build, hard /spec (hands-off, capability)       -> **quality** Next (`use-quality.cmd`)
+- /build, hard /spec (hands-off, capability)       -> **quality** Qwen4 (`use-quality.cmd`)
 - Fast coding iteration / /proto                   -> **dev** Devstral (`use-model.cmd dev`)
 - Design / /stories / /audit                       -> **oss** gpt-oss-20b (`use-model.cmd oss`)
 - Snappy light edits                               -> **fast** 14B (`use-fast.cmd`)

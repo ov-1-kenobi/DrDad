@@ -86,11 +86,21 @@
     },
     {
       "alias": "quality",
-      "name": "qwen3-coder-next-cc",
-      "from": "qwen3-coder-next:q4_K_M",
+      "name": "qwen4-35b-a3b-cc",
+      "from": "qwen4:35b-a3b-q4_K_M",
       "cloud": "claude-opus-5-5",
-      "role": "Qwen3-Coder-Next 80B-A3B - most capable, and the local recommendation for /build; also /design contracts and /taskmap. Offloads to RAM (slow).",
-      "approxVramGb": 45,
+      "role": "Qwen4-35B-A3B MoE (35B total, 3B active) - tools, thinking, image input, 1M native context (the kit builds it at this manifest's numCtx); needs Ollama 0.40.21 or newer. About 36 GB loaded, so about a third runs on a 16 GB card and the rest in system memory, and still the fastest large model measured here (2026-12-13, measured on the robit upload of the same Q4_K_M build). The Local recommendation for /build; also /design contracts and /taskmap. Replaces Qwen3-Coder-Next 80B behind this alias.",
+      "approxVramGb": 37,
+      "autoPull": false,
+      "default": false
+    },
+    {
+      "alias": "rebel",
+      "name": "qwen4-35b-a3b-rebel-cc",
+      "from": "robit/qwen4-35b-a3b-obliterated",
+      "cloud": "claude-opus-5-5",
+      "role": "A THIRD-PARTY community upload of Qwen4-35B-A3B with its refusal behaviour reduced by direct weight edits (abliteration); Apache 2.0. Safety filtering is reduced, and its author has not measured its quality at this quantisation beyond a 4,096-token context. Opt-in: never pulled automatically, and no agent is mapped to it. Same size and speed class as quality.",
+      "approxVramGb": 37,
       "autoPull": false,
       "default": false
     },
@@ -112,6 +122,12 @@
       "from": "qwen3-coder:30b",
       "retiredOn": "2026-11-24",
       "why": "Replaced behind the 'coder' alias by qwen3.8-27b-cc (Qwen3.8 27B, the same 18 GB class); its Ollama library page was last updated a year before."
+    },
+    {
+      "name": "qwen3-coder-next-cc",
+      "from": "qwen3-coder-next:q4_K_M",
+      "retiredOn": "2026-12-13",
+      "why": "Replaced behind the 'quality' alias by qwen4-35b-a3b-cc (Qwen4-35B-A3B): 36 GB against 53 GB, and faster on the same card (measured 2026-12-13 on an RTX 5080 16 GB)."
     }
   ]
 }
