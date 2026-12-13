@@ -82,3 +82,20 @@ aa420ea T76.8: ftux command the agent scenario protocol build relay and the inve
      test-kit.ps1                    | 101 ++++++++++++++++++++++++++++++++++++++++
      uninstall.ps1                   |   2 +-
 T76.9: not committed yet (this close)
+
+## Late close S76 (close-unit, 2026-12-13)
+
+Late close (close-unit, 2026-12-13): S76; tests exit 0, 56 ran
+
+fbe1ed6 T76.9: README GUIDE and CHEATSHEET name ux-run and ftux and the S76 changelog paragraph
+     CHANGELOG.md           |  3 ++
+     CHEATSHEET.md          |  3 ++
+     README.md              |  2 ++
+     _site/dash.html        | 17 +++++-----
+     docs/GUIDE.md          |  1 +
+     docs/STATUS.md         |  9 +++---
+     docs/STORIES.md        |  2 +-
+     docs/TASKS.md          |  2 +-
+     grades/S76_EVIDENCE.md | 84 ++++++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl |  6 ++++
+     test-kit.ps1           | 14 +++++++++
