@@ -1259,3 +1259,5 @@
 {"v":1,"ts":"2026-12-11T16:33:06.212Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T76.6 not closed: feel gate - a [feel] task closes only on the owner\u0027s console sign-off (-FeelReviewed -FeelNote)","session":""}
 {"v":1,"ts":"2026-12-13T04:23:22.219Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 979, stories 72, tasks 303)","session":""}
 {"v":1,"ts":"2026-12-13T04:23:25.252Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T76.6","session":""}
+{"v":1,"ts":"2026-12-13T04:36:26.218Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 981, stories 72, tasks 303)","session":""}
+{"v":1,"ts":"2026-12-13T04:36:27.330Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T76.7","session":""}

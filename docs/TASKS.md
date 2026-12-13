@@ -1516,7 +1516,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T76.5 (edits `test-kit.ps1`; no code dependency on the runner).
 - **Context:** R60 / S76: "`doc-stats -Findings` reports `[ux-evidence]` (WARN) for a closed `[feel]` task whose sign-off commit names no `grades/ux/` folder while the project has a scenario for that surface." AC8: "... and nothing when the commit names one, when no scenario exists, or when the task is not `[feel]`." It is a WARN only - it blocks nothing. PowerShell 5.1; ASCII only.
 
-### [ ] T76.7 - `dad tidy` and a story close leave `grades\ux\` untouched, and `scan-secrets.ps1` flags a credential typed into a scenario's `type` step   (Story S76)
+### [x] T76.7 - `dad tidy` and a story close leave `grades\ux\` untouched, and `scan-secrets.ps1` flags a credential typed into a scenario's `type` step   (Story S76)
 - **Goal:** the evidence survives the kit's own clean-ups, and a scenario is scanned like any other file (S76 "The evidence folder", "Secrets"; AC10).
 - **Touches:** `test-kit.ps1` (new cases after the last `T76.6` case); `tidy.ps1`, `close-unit.ps1` and `scan-secrets.ps1` ONLY if a case shows one of them touches `grades\ux\` or skips `docs\ux\*.ftux.md` (S76: "`tidy.ps1` only if it would touch `grades\ux\`").
 - **Do:**

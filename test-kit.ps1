@@ -11760,6 +11760,93 @@ Test-Case "T76.6 S76 AC8 (quiet): the sign-off commit names grades/ux/T1.1/20261
   } finally { Remove-Sandbox $sb }
 }
 
+# T76.7: a one-story project (two tasks, a passing build and test command, _tmp\ ignored) for a real story close.
+function New-UxKeepFixture([string]$sb) {
+  $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs","$p\tools" | Out-Null
+  $u8 = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText("$p\docs\TASKS.md", "# Task map`n`n## Tasks`n`n### [ ] T1.1 - unit 1.1   (Story S1)`n- **Goal:** x`n`n### [ ] T1.2 - unit 1.2   (Story S1)`n- **Goal:** x`n", $u8)
+  [System.IO.File]::WriteAllText("$p\docs\STORIES.md", "# Stories`n`n### Story S1: One   <!-- Status: TODO -->`n- x`n", $u8)
+  "@echo off`r`necho Total: 3`r`nexit /b 0" | Set-Content "$p\tools\fake-test.cmd" -Encoding ASCII
+  "# Project: t`n`n## Build / test`n- Build: ``exit 0```n- Test:  ``tools\fake-test.cmd``" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+  ".claude/`n_tmp/" | Set-Content "$p\.gitignore" -Encoding ASCII
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git init -q; git config core.autocrlf false
+  git add -A; git -c user.name=t -c user.email=t@t commit -q -m base
+  $ErrorActionPreference = $prev; Pop-Location
+  return $p
+}
+function Invoke-UxKeepClose([string]$p, [string]$id) {
+  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "close-unit.ps1") -ProjectDir $p -NoReindex -Id $id -Title "u" 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+Test-Case "T76.7 S76 AC10 (kept): in a sandbox project, a grades\ux\T1.1\20261205-153000\ folder (run.jsonl, a PNG, summary.md) dated two hours old is byte-for-byte unchanged after dad tidy and after the story-close sweep" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-UxKeepFixture $sb
+    $ev = "$p\grades\ux\T1.1\20261205-153000"; New-Item -ItemType Directory -Force $ev | Out-Null
+    [System.IO.File]::WriteAllText("$ev\run.jsonl", "{`"step`":1,`"verb`":`"open`"}`n{`"step`":2,`"verb`":`"shot`"}`n", (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllBytes("$ev\step2.png", [byte[]](137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,1,2,3,4,5,6,7,8))
+    [System.IO.File]::WriteAllText("$ev\summary.md", "# ux-run T1.1`n- result: 2 steps`n", (New-Object System.Text.UTF8Encoding($false)))
+    $then = (Get-Date).AddHours(-2)
+    foreach ($it in @(Get-ChildItem -LiteralPath "$p\grades" -Recurse -Force)) { $it.LastWriteTime = $then; $it.CreationTime = $then }
+    $snap = { @(Get-ChildItem -LiteralPath "$p\grades\ux" -Recurse -File -Force | Sort-Object FullName | ForEach-Object { $_.FullName.Substring($p.Length) + "`t" + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }) }
+    $before = & $snap
+    Assert ($before.Count -eq 3) "fixture should hold 3 files, holds $($before.Count)"
+    $oldTmp = { param($n) New-Item -ItemType Directory -Force "$p\_tmp" | Out-Null; "scratch" | Set-Content "$p\_tmp\$n"; $x = Get-Item "$p\_tmp\$n"; $x.LastWriteTime = $then; $x.CreationTime = $then }
+    $td = Join-Path $kit "tidy.ps1"
+    # dad tidy: the dry run, -Fix, and -Fix -TmpOnly -OlderThanHours 1
+    & $oldTmp "a.txt"; "x" | Set-Content "$p\IMPLEMENTATION_SUMMARY.md"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $td -ProjectDir $p | Out-Null
+    Assert (Test-Path "$p\_tmp\a.txt") "the dry run removed a scratch file"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $td -ProjectDir $p -Fix | Out-String)
+    Assert (-not (Test-Path "$p\_tmp\a.txt")) "tidy -Fix did not run (the scratch file is still there):`n$o"
+    & $oldTmp "b.txt"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $td -ProjectDir $p -Fix -TmpOnly -OlderThanHours 1 | Out-String)
+    Assert (-not (Test-Path "$p\_tmp\b.txt")) "tidy -TmpOnly did not run (the scratch file is still there):`n$o"
+    $mid = & $snap
+    Assert (($before -join "`n") -eq ($mid -join "`n")) "grades\ux changed after dad tidy:`nbefore:`n$($before -join "`n")`nafter:`n$($mid -join "`n")"
+    # the story-close sweep
+    & $oldTmp "c.txt"
+    $x = Invoke-UxKeepClose $p "T1.1"; Assert ($x.Code -eq 0) "T1.1:`n$($x.Out)"
+    $x = Invoke-UxKeepClose $p "T1.2"
+    Assert ($x.Code -eq 0 -and $x.Out -match 'story S1 -> DONE') "story close:`n$($x.Out)"
+    Assert (-not (Test-Path "$p\_tmp\c.txt")) "the story-close sweep did not run (the scratch file is still there):`n$($x.Out)"
+    $after = & $snap
+    Assert (($before -join "`n") -eq ($after -join "`n")) "grades\ux changed after the story-close sweep:`nbefore:`n$($before -join "`n")`nafter:`n$($after -join "`n")"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.7 S76 AC10 (secrets): scan-secrets.ps1 flags a docs\ux\login.ftux.md whose step reads 3. type `"#password`" `"<a token of a shape the scanner knows>`", and passes the same file with a plain word" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs\ux" | Out-Null
+    $ss = Join-Path $kit "scan-secrets.ps1"
+    # the token is built here, at run time, from pieces: this file holds no credential-shaped literal
+    $tok = "gh" + "p_" + ('a' * 36)
+    $mk = { param($word) "# Login`nUnit: T1.1`n`n1. open /login`n2. click `"#user`"`n3. type `"#password`" `"$word`"`n4. key Enter`n" }
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try {
+      git init -q; git config core.autocrlf false
+      [System.IO.File]::WriteAllText("$p\docs\ux\login.ftux.md", (& $mk $tok), (New-Object System.Text.UTF8Encoding($false)))
+      git add -A
+      $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Staged | Out-String); $codeStaged = $LASTEXITCODE
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $p -Quiet | Out-Null; $codeTree = $LASTEXITCODE
+      [System.IO.File]::WriteAllText("$p\docs\ux\login.ftux.md", (& $mk "hunter"), (New-Object System.Text.UTF8Encoding($false)))
+      git add -A
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Staged -Quiet | Out-Null; $plainStaged = $LASTEXITCODE
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $p -Quiet | Out-Null; $plainTree = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prev; Pop-Location }
+    Assert ($codeStaged -eq 1 -and $o -match 'login\.ftux\.md:6') "the staged scenario with a token was not flagged at login.ftux.md:6, the step 3 line (exit $codeStaged):`n$o"
+    Assert ($o -notmatch [regex]::Escape($tok)) "the scanner printed the token"
+    Assert ($codeTree -eq 1) "a tree scan did not flag the scenario (exit $codeTree)"
+    Assert ($plainStaged -eq 0 -and $plainTree -eq 0) "the same file with a plain word was flagged (staged $plainStaged, tree $plainTree)"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
