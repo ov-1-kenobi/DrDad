@@ -486,6 +486,13 @@ owner's fixture capture of `ollama ps` and real `/api/*` answers on the measurin
 T78.3), the model row, the verdict and exit codes, the record through `dad model-probe` (the [e2e] task), the optional `minOllama` doctor
 WARNING, the owner-run live measurement, the `/change` proposal (drafted, not applied), the documents and the S78 CHANGELOG paragraph.
 T78.1, T78.3-T78.6 and T78.9 add cases to `test-kit.ps1`, so they run one after the other and never beside another task that edits it.)
+T79.1 (needs T78.9) -> T79.2 [human] -> T79.3 (needs T79.1, T79.2) -> T79.4 (needs T79.3) -> T79.5 (needs T79.4) -> T79.6 (needs T79.5) -> T79.7 [human] (needs T79.6) -> T79.8 [human] (needs T79.7) -> T79.9 (needs T79.8)
+(added 2026-12-13; Story S79 - R67 (a), R65 (f), (g), (h), change runtime-and-harness-reach: the `-EndpointKind` switch on S78's probe,
+the owner's capture of Basalt's `/health`, `/v1/messages` and doctor output on the measuring machine (T79.2 needs no code and may run any
+time before T79.3), the anthropic row, the WORKS / WORKS-WITH-LIMITS / NO verdict, the record through `dad model-probe` (the [e2e] task),
+the written procedure, the owner-run spike, the `/change` proposal (drafted, not applied), the AC6 guard case and the S79 CHANGELOG
+paragraph. Installing Basalt, packs, `TdrDelay` and firewall rules are the owner's. T79.1, T79.3-T79.6 and T79.9 add cases to
+`test-kit.ps1`, so they run one after the other and never beside another task that edits it.)
 (added 2026-11-26; Stories S59-S65 - release 0.64.0, motion and feel: DESIGN R53-R57, the amended playtest-agent clause of R6, contracts
 C8 and C9. T59.1 opens the release and may only do so once 0.63.0 has its date - it says what to do when it has not. S62 and S63 need
 nothing of S59-S61 in code; they are chained behind them because every task adds cases to `test-kit.ps1` and S64 needs all of them.
@@ -1662,9 +1669,145 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T78.8 (the paragraph carries the measured verdict and the proposal).
 - **Context:** S78 AC10: "README, GUIDE and CHEATSHEET name the probe and say it changes no default." R65: any default or recommendation waits for the contract. Out of scope: the README model table and the manifest figure (R66 (d)). ASCII only (straight quotes), LF.
 
+### [ ] T79.1 - `dad model-probe -EndpointKind ollama|anthropic`: the switch, the anthropic default endpoint, the Basalt-half parameters, exit 2 on a bad kind; the default kind behaves exactly as S78   (Story S79)
+- **Goal:** the probe can be pointed at an Anthropic-style server without changing what it does against Ollama (S79 Behavior "The probe speaks Basalt"; AC1 default-kind part).
+- **Touches:** `model-probe.ps1` (params + dispatch only; measuring is T79.3), `dad.cmd` (the existing `model-probe` usage line gains `-EndpointKind`), `test-kit.ps1` (new cases after the last `T78.9` case).
+- **Do:**
+  1. `-EndpointKind ollama|anthropic`, default `ollama`. With `ollama` every code path is S78's, untouched. With `anthropic` the default `-Endpoint` is `http://127.0.0.1:8080` (Basalt's default [S034]); `-Endpoint` still overrides. Names are S79's proposals - CONFIRM them in this task's report (they bind T79.3-T79.9).
+  2. Basalt-half parameters for what the probe cannot read (S79 Behavior): `-ServerVersion` (the Basalt version), `-Pack` (the pack / quant named in the record), `-MemoryAtCtx` (memory at `numCtx`, as the owner read it), `-TokenNeeded yes|no`, `-DoctorResult` (`basalt doctor` summary), `-Embeddings yes|no`; plus S78's Claude Code half (`-ClaudeCodeVersion`, `-Subagent`, `-SubagentResult`, `-SubagentSeconds`). Each not given becomes `NOT-RUN` (T79.4 writes it).
+  3. Exit 2, one-line reason, NO record: an `-EndpointKind` value other than the two; a Basalt-half parameter given with `-EndpointKind ollama`.
+  4. Cases:
+     a. `T79.1 S79 AC1 (bad kind): -EndpointKind foo exits 2 and writes no record`.
+     b. `T79.1 S79 AC1 (default kind): with no -EndpointKind the probe takes the ollama path` - drive the dispatch function the script exposes for tests and assert the kind and the default endpoint (the Ollama one) - and the existing `T78\.` cases pass unchanged.
+  5. SEEDS, each shown FAILING and then restored: accept any `-EndpointKind` value (a. fails); default the kind to `anthropic` (b. fails).
+  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.|T79\.1|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** both `T79.1` cases PASS, each failed against its seed, and every `T78.` case still passes (AC1: "the default kind behaves as S78 (its cases pass)").
+- **Depends on:** T78.9 (S78 closed: the probe, the record shape and the Ollama row exist; edits `test-kit.ps1` after it).
+- **Context:** R67 (a); S79 Behavior: "`dad model-probe` (S78) gains an endpoint kind switch (proposed `-EndpointKind ollama|anthropic`) ... takes what it cannot read (memory, sub-agent result, Basalt version) as parameters or writes `NOT-RUN`." Basalt defaults `127.0.0.1:8080`, no key unless `api-key` is set [S034]. The script still holds no model name (S78 AC5 case keeps passing). No suite case calls a real server. PowerShell 5.1, ASCII only, LF.
+
+### [ ] T79.2 - [human] capture the Basalt fixtures on the measuring machine: `/health` while loading and once loaded, `/v1/messages` answers (plain, a `tool_use` answer, the final answer after the `tool_result`), `/v1/embeddings` status, the Basalt version and `basalt doctor` output   (Story S79)
+- **Goal:** the anthropic-kind parsers are pinned on real output, not guessed (S79 Dev notes: "no captured source gives the shape of a `/v1/messages` usage block from Basalt or the `/health` JSON beyond `loaded` and `load.gib`: pin the parser on output captured on the measuring machine, stored as a fixture").
+- **Touches:** `_tmp/basalt-capture/` (raw captures for T79.3; nothing tracked here). Swept only at a STORY close, so it survives until T79.3 embeds it.
+- **Do (the OWNER at a console, on the `## Measured on` machine; installing Basalt, fetching a pack, `TdrDelay`, any security setting and any firewall rule are the owner's acts - an agent does none of them):**
+  1. With Basalt started on a named release and pack, `--max-context` at the kit's `numCtx`: the Basalt version -> `basalt-version.txt`; `basalt doctor` -> `basalt-doctor.txt`.
+  2. `GET /health` during load -> `health-loading.json`; once ready -> `health-loaded.json` [S032, S033].
+  3. `POST /v1/messages` non-streamed with S78's fixed prompt file -> `messages-plain.json` (note the `usage` block and whether any timing field exists).
+  4. `POST /v1/messages` with one tool defined -> `messages-tool-use.json`; the `tool_result` sent back -> `messages-tool-final.json`.
+  5. `POST /v1/embeddings` -> `embeddings-status.txt` (status code; [S037] says 501).
+  6. Result line: does the `/v1/messages` answer carry any timing field, or only token counts? Is `loaded` a top-level boolean in `/health`? Say so plainly - an absent field is an open question, not a guess.
+- **Acceptance:** the nine files exist under `_tmp/basalt-capture/` and the Result line answers step 6; the backend of the install is Cloud before and after.
+- **Depends on:** none (needs Basalt and a pack installed by the owner; may run any time before T79.3).
+- **Context:** R67 (a), R65 (h). [S032, S036, S037] Basalt serves `/v1/messages`, `/v1/messages/count_tokens`, `/v1/chat/completions`; readiness is `/health` `loaded` [S032, S033]; `max-context` defaults to 8192 [S034, S038]; 16 GB cards run Qwen4-35B-A3B with experts in RAM or the STQ 16GB pack [S038, S042]; a setting that does not fit is refused [S033]. No credential, key or host name goes into a capture; if `api-key` is set, reference it by NAME only.
+
+### [ ] T79.3 - the anthropic row: tokens per second from the `/v1/messages` answer, one `tool_use` round trip, readiness from `/health` `loaded`, computed from recorded answers   (Story S79)
+- **Goal:** with `-EndpointKind anthropic` the probe measures one row from recorded answers (S79 Behavior "The probe speaks Basalt"; AC1).
+- **Touches:** `model-probe.ps1` (the anthropic measuring functions, dot-sourceable for tests like S78's), `test-kit.ps1` (new cases after the last `T79.1` case; the T79.2 captures embedded as here-string fixtures written to a sandbox at run time).
+- **Do:**
+  1. Readiness: `GET /health`; ready when `loaded` is true, shaped EXACTLY as T79.2 captured it.
+  2. Post S78's fixed prompt file (the same file, so the same blob id) to `/v1/messages`.
+  3. Tokens per second: if T79.2 found a timing field, from it; otherwise output tokens from the `usage` block divided by the request's measured wall-clock seconds. Round to one decimal. State which in the report (Open questions "S79 tokens per second").
+  4. Tool round trip: first answer carries a `tool_use` content block -> send the `tool_result` back -> a final text answer = `PASS`; anything else = `FAIL`.
+  5. `/v1/messages` and `/health` are reached through recorded answers in the suite - no real server.
+  6. Cases:
+     a. `T79.3 S79 AC1 (row): on recorded /v1/messages and /health answers the anthropic row holds tokens per second, tool round trip PASS and readiness from /health`.
+     b. `T79.3 S79 AC1 (tok/s): a recorded answer's usage gives the expected tokens per second` (the expected figure worked out by hand from the captured fixture and written into the case).
+  7. SEEDS, each shown FAILING and then restored: read `input_tokens` instead of the output count (b. fails); treat a text-only answer as a tool round trip PASS (a. fails).
+  8. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.|T79\.[13]|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
+- **Acceptance:** both `T79.3` cases PASS, each failed against its seed, and every `T78.` case still passes.
+- **Depends on:** T79.1 (the switch), T79.2 (the captures the parsers are pinned on).
+- **Context:** R67 (a): "records tokens per second and one tool-call round trip, reads readiness from `/health`". Basalt serves the Anthropic `/v1/messages` [S032, S036, S037]; readiness is `loaded` [S032, S033]. If the capture shows neither a timing field nor a `usage` output count, write the field as `NOT-RUN` and raise the Open question - do not invent a field.
+
+### [ ] T79.4 - `Verdict:` WORKS / WORKS-WITH-LIMITS / NO for the anthropic kind, `NO - not ready` on an unreachable or not-`loaded` server, and `NOT-RUN` for every Basalt-half parameter not given   (Story S79)
+- **Goal:** each anthropic run ends in one verdict and a complete record (S79 Behavior "The record"; AC2, AC3 NOT-RUN part).
+- **Touches:** `model-probe.ps1` (anthropic verdict + exit logic), `test-kit.ps1` (new cases after the last `T79.3` case).
+- **Do:**
+  1. Verdict: `NO - not ready` when `/health` is unreachable or `loaded` is not true; `NO - no tool call` when the answer carries no `tool_use`; `NO - no sub-agent` on `-SubagentResult FAIL`; otherwise `WORKS`, or `WORKS-WITH-LIMITS <limits>` when the run passed with limits stated by a parameter (proposal `-Limits "<text>"`, e.g. experts in RAM, embeddings no).
+  2. Unlike S78's Ollama kind (unreachable endpoint = exit 2, no record), an unreachable anthropic server is a RESULT here: a complete record with `NO - not ready` (AC2). State this in the report.
+  3. Every Basalt-half and Claude Code half parameter not given -> `NOT-RUN`. Exit codes as S78: 0 complete and passing, 1 a `NO` verdict (record written), 3 a `NOT-RUN` field (1 wins when both apply, as T78.4).
+  4. Cases:
+     a. `T79.4 S79 AC2 (no tool call): a stub answer with no tool_use gives Verdict: NO - no tool call and a complete record`.
+     b. `T79.4 S79 AC2 (not ready): an unreachable stub and a stub whose /health is not loaded each give NO - not ready and a complete record`.
+     c. `T79.4 S79 AC3 (NOT-RUN): a Basalt-half parameter not given is NOT-RUN in the record and the run exits 3`.
+  5. SEEDS, each shown FAILING and then restored: exit 2 with no record on an unreachable anthropic endpoint (b. fails); treat `loaded: false` as ready (b. fails); write an empty field instead of `NOT-RUN` (c. fails).
+  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.|T79\.[134]|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
+- **Acceptance:** the three `T79.4` cases PASS, each failed against its seed, and every `T78.` / earlier `T79.` case still passes.
+- **Depends on:** T79.3.
+- **Context:** R67 (a), R65 (g): "`Verdict:` - `WORKS`, `WORKS-WITH-LIMITS <limits>`, or `NO - <reason>`. A `NO` is a complete result." S79 AC2 verbatim: "a stub answer with no tool use gives `Verdict: NO - no tool call`; an unreachable or not-`loaded` stub gives `NO - not ready`; each writes a complete record." AC3: "a parameter not given is `NOT-RUN`".
+
+### [ ] T79.5 - [e2e] `dad model-probe -EndpointKind anthropic` on a stub `/v1/messages` + `/health` writes `docs/measurements/basalt-<yyyymmdd>.md`: ASCII, LF, no BOM, the machine, the Basalt version, the prompt blob id, the Ollama row beside it   (Story S79)
+- **Goal:** the real entry point produces the record the owner's `/change` cites (S79 Behavior "The record"; AC1 and AC3 end to end).
+- **Touches:** `model-probe.ps1` (the anthropic record writer; default path proposal `docs/measurements/basalt-<yyyymmdd>.md`, `-Out` overrides; a parameter naming the S78 Ollama record to read the Ollama row from, proposal `-CompareWith <record>`), `test-kit.ps1` (new cases after the last `T79.4` case).
+- **Do:**
+  1. S78's record shape, with S79's fields: the machine (from `docs/SOURCES.md` `## Measured on`), Basalt version and pack, Claude Code version, base URL and path, token needed yes/no, `doctor` and `/health` result, memory at `numCtx`, tokens per second, tool round trip, sub-agent, embeddings yes/no, the prompt blob id, `Verdict:`.
+  2. The Ollama row: copied from the S78 record named by `-CompareWith`, beside the Basalt row; both rows carry their prompt blob id, and a differing blob id is stated in the record, not hidden. The record names both packs (Basalt NVFP4 / STQ vs Ollama q4_K_M).
+  3. Written UTF-8 without BOM, LF, ASCII only.
+  4. Cases:
+     a. `T79.5 S79 AC3 (record): dad model-probe -EndpointKind anthropic on a stub /v1/messages and /health writes an ASCII, LF, no-BOM record naming the machine and the Basalt version, with the prompt blob id` - run through `dad.cmd model-probe ...` in a sandbox (fixture manifest, a stub endpoint replaying the T79.2 captures, using the same stub pattern T78.5 used), all parameters given, assert exit 0.
+     b. `T79.5 S79 AC1 (beside Ollama): the record holds the Ollama row from a fixture S78 record on the same prompt blob id`.
+  5. SEEDS, each shown FAILING and then restored: write with a BOM (a. fails); drop the Basalt version line (a. fails); leave out the Ollama row (b. fails).
+  6. E2E: paste the sandbox record the case produced into the report.
+  7. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.|T79\.[1345]|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** both `T79.5` cases PASS, each failed against its seed, and the report shows the record `dad model-probe -EndpointKind anthropic` wrote in the sandbox.
+- **Depends on:** T79.4.
+- **Context:** R67 (a), R65 (g), (h). S79 Behavior "The record" lists the fields above verbatim. S79 Dev notes: "R67 (a)'s 'the same model' is the same model in another pack (Basalt NVFP4 / STQ [S038], Ollama q4_K_M [S015]) - the record names both." CLAUDE.md: text written without BOM. No suite case calls a real server.
+
+### [ ] T79.6 - the written procedure `docs/measurements/basalt-spike.md`: named release, `uv sync`, `basalt doctor`, start with `--max-context` at `numCtx`, `/health`, one Local session's `ANTHROPIC_BASE_URL`, the fixed prompt and the named sub-agent unit, stop; the owner's acts marked as the owner's   (Story S79)
+- **Goal:** the spike is repeatable from a written procedure (S79 Behavior "The procedure"; R67 (a); AC4 procedure part).
+- **Touches:** `docs/measurements/basalt-spike.md` (new), `test-kit.ps1` (new case after the last `T79.5` case).
+- **Do:**
+  1. Steps in order: download a NAMED release; `uv sync`; `basalt doctor` (checks sm_120 x64, R580+ driver, cuBLAS 13, Python 3.12+ [S039, S040]); start with `--max-context` at the kit's `numCtx` (Basalt's default is 8192 [S034, S038]); read `/health` until `loaded`; point ONE Local-mode Claude Code session's `ANTHROPIC_BASE_URL` at it; run S78's fixed prompt and the named sub-agent unit; run `dad model-probe -EndpointKind anthropic ...` with the parameters; stop Basalt; restore the Cloud backend (`dad doctor` shows it).
+  2. A marked list of the OWNER's acts an agent never does: installing Basalt, fetching a pack, `TdrDelay` or any security setting, any firewall rule.
+  3. The known risks, cited: versions are 0.x and a patch may rename a flag [S041, S043]; on Windows quality is not measured, GPU memory counts against the commit charge, a display GPU can hit TDR [S039].
+  4. No key value anywhere; if `api-key` is used, it is referenced by NAME only.
+  5. Case: `T79.6 S79 AC4 (procedure): docs/measurements/basalt-spike.md names basalt doctor, --max-context, /health, ANTHROPIC_BASE_URL and the owner's acts (installing Basalt, the pack, TdrDelay, the firewall)`.
+  6. SEED, shown FAILING and then restored: delete the owner's-acts list.
+  7. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T79\.6|ASCII-only|line endings are consistent|prose never"` prints `0 failed`.
+- **Acceptance:** the procedure file exists, the `T79.6` case PASSES and failed against its seed.
+- **Depends on:** T79.5 (the probe command line the procedure names is final; one `test-kit.ps1` editor at a time).
+- **Context:** R67 (a), R65, R65 (h). S79 Behavior "The procedure" verbatim lists the steps and "Installing Basalt, fetching a pack, `TdrDelay` or any security setting and any firewall rule are the OWNER's acts at a console; an agent does none of them. The install's backend is Cloud before and after (R65)." docs/ is indexed - no secrets, no host names. ASCII only, LF.
+
+### [ ] T79.7 - [human] the live spike: the owner follows `docs/measurements/basalt-spike.md` on the `## Measured on` machine and `dad model-probe -EndpointKind anthropic` writes `docs/measurements/basalt-<date>.md` beside the S78 Ollama row; the commands that worked go to RECIPES.md   (Story S79)
+- **Goal:** Basalt's figures exist as a complete record beside the Ollama figures (S79 AC4).
+- **Touches:** `docs/measurements/basalt-<yyyymmdd>.md` (written by the probe, committed), `docs/measurements/basalt-spike.md` (corrected where a step differed), `docs/RECIPES.md` (entries for the commands that worked).
+- **Do (the OWNER at a console; never the suite):**
+  1. Follow the procedure; the installs, the pack, `TdrDelay` and firewall acts are the owner's.
+  2. Run `dad model-probe -EndpointKind anthropic -CompareWith <the T78.7 record> -ServerVersion <v> -Pack <pack> -MemoryAtCtx <...> -TokenNeeded <yes|no> -DoctorResult <...> -Embeddings <yes|no> -ClaudeCodeVersion <v> -Subagent <name> -SubagentResult <PASS|FAIL> -SubagentSeconds <n>` (names as confirmed in T79.1).
+  3. Restore the Cloud backend (`dad doctor` shows it) - the install's backend is Cloud before and after (R65).
+  4. Correct the procedure file where a step differed; append a RECIPES.md entry (Command / Does / When / Gotcha / Verified date+model) for each command that worked; commit; reindex (`index_datasheets`) so `/change` can cite the record.
+- **Acceptance:** `docs/measurements/basalt-<date>.md` exists with every field filled (no `NOT-RUN`), names the machine and the Basalt version, has the Ollama row on the same prompt blob, and carries a `Verdict:` line; the procedure file is beside it; the backend is Cloud again.
+- **Depends on:** T79.6 (the probe and the procedure complete).
+- **Context:** R67 (a), R65 (f), (g), (h). S79 AC4 verbatim: "`docs/measurements/basalt-<date>.md` exists with every field filled, names the machine and the Basalt version, has the Ollama row on the same prompt blob, and carries a `Verdict:` line; the procedure file exists beside it." The spike establishes what no source does (SOURCES.md Q4, Q5): the version, an RTX 5080 run, the NVFP4 pack's size and RAM need on 16 GB, a Windows driver minimum, the per-token KV cost. A `NO` is a complete result. CLAUDE.md: never record secrets in RECIPES.md.
+
+### [ ] T79.8 - [human] `/change` drafts one proposal from the Basalt record under `docs/changes/<name>/`; `dad change-impact` exits 0; not applied   (Story S79)
+- **Goal:** the spike's result reaches the owner as a contract proposal (S79 Behavior "The hand-off"; R65 (f), (g); AC5).
+- **Touches:** `docs/changes/<name>/` (drafted by `/change`). Nothing edits `docs/DESIGN.md` or `models.json`.
+- **Do (the orchestrator or the owner, through `/change`):**
+  1. Run `/change` with the T79.7 record as its evidence: on `WORKS` / `WORKS-WITH-LIMITS`, a contract pinning the record's figures and the Basalt version; on `NO`, the finding for `## Out of scope` with the record cited.
+  2. `dad change-impact` on the proposal; it must exit 0.
+  3. Do NOT run `dad change-apply` - the owner applies it at a console, outside this story.
+- **Acceptance:** a proposal under `docs/changes/<name>/` cites the T79.7 record by path, `dad change-impact` exits 0 on it, and `docs/DESIGN.md` and `models.json` are unchanged.
+- **Depends on:** T79.7.
+- **Context:** R65 (f): the result enters the design as a contract through its own `/change` before any story builds on it. S79 AC5 verbatim: "a proposal under `docs/changes/<name>/` cites that record and `dad change-impact` exits 0 on it; it is not applied by this story." Out of scope (waits for the contract): R67 (b)-(f).
+
+### [ ] T79.9 - a guard case that no S79 commit touches `models.json`, `use-model`, `install.ps1`, `uninstall.ps1` or `dad-doctor.ps1`, and the S79 CHANGELOG paragraph with its measured numbers   (Story S79)
+- **Goal:** the spike wired nothing (S79 AC6; R65: no default moves), and 0.66.0 records S79 (CLAUDE.md CHANGELOG rule).
+- **Touches:** `test-kit.ps1` (new case after the last `T79.6` case), `CHANGELOG.md` (an S79 paragraph in `## 0.66.0 - in progress`). `VERSION` is NOT touched.
+- **Do:**
+  1. The check: `git log --format=%H --grep "^T79\." -- models.json use-model.ps1 use-model.cmd install.ps1 uninstall.ps1 dad-doctor.ps1` prints nothing (close-unit commits as `<Id>: <title>`, close-unit.ps1 near line 1413). Written as a function taking a repo path and a story id so a fixture can drive it.
+  2. Case: `T79.9 S79 AC6 (unchanged): no commit of S79 touches models.json, use-model, install.ps1, uninstall.ps1 or dad-doctor.ps1; on a fixture repo with a 'T79.x: ...' commit editing models.json the check reports it`.
+  3. CHANGELOG: the S79 paragraph - the switch, the record path, cases added, the T79.7 verdict and figures beside the Ollama row, the T79.8 proposal name, the Story test's count and time - before the story-level close. It states that no default moved.
+  4. SEED, shown FAILING and then restored: make the check ignore `models.json` (the fixture half fails).
+  5. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T79\.|prose never|ASCII-only|line endings are consistent|VERSION is semver|version banner matches"` prints `0 failed`; the story-level close then runs the Story test (`S79\b|T79\.` plus the Fast test pattern).
+- **Acceptance:** the `T79.9` case PASSES on the kit and failed against its seed, every `T79.` case passes, and the S79 CHANGELOG paragraph is in `## 0.66.0 - in progress`.
+- **Depends on:** T79.8 (the paragraph carries the measured verdict and the proposal).
+- **Context:** S79 AC6 verbatim: "`models.json`, `use-model`, `install.ps1`, `uninstall.ps1` and `dad-doctor.ps1` are unchanged by this story (git diff)." Out of scope (R65 (f)): R67 (b) the local-servers section in `models.json`, (c) `install.ps1 -Local` and `use-model`, (e) doctor / install refusal, (f) teardown in `uninstall.ps1`. ASCII only (straight quotes), LF.
+
 ## Open questions
 - **[design] S78 loaded context (added 2026-12-13, taskmap).** S78 AC1/AC8 need "the context the loaded model runs at against `numCtx`", but no captured source says which output reports the loaded context (S78 Dev notes). T78.2 captures `ollama ps` on the measuring machine; if it shows no context figure, the source of that field needs a decision (and a source) before T78.3 can fill it - T78.3 writes `NOT-RUN` meanwhile, which would leave AC8 unmet.
 - **[human] S78 proposals to confirm (added 2026-12-13, taskmap).** The script name and switches, exit codes 0/1/2/3, the prompt file name and the record path `docs/measurements/<model>-<yyyymmdd>.md` are S78's proposals; T78.1 confirms them in its report. T78.4 picks exit 1 over 3 when a `NO` verdict and a `NOT-RUN` field both apply - the owner may reverse that.
+- **[design] S79 tokens per second (added 2026-12-13, taskmap).** No source gives the shape of Basalt's `/v1/messages` usage block or says whether it carries a timing field (S79 Dev notes). T79.3 uses a timing field if T79.2 captures one, else output tokens over the request's wall-clock seconds - a different measure from S78's eval tok/s (server durations [S023]), so the two rows are not like for like. The owner confirms the measure, or the record states the difference; if the capture has no output count either, T79.3 writes `NOT-RUN`, which would leave AC4 unmet.
+- **[design] S79 `/health` shape (added 2026-12-13, taskmap).** Sources give only `loaded` and `load.gib` [S032, S033]; T79.3 pins readiness on the T79.2 capture. Whether `load.gib` is the record's "memory at `numCtx`" is not stated - T79.1 takes memory as the owner-read `-MemoryAtCtx` parameter meanwhile.
+- **[human] S79 proposals to confirm (added 2026-12-13, taskmap).** `-EndpointKind ollama|anthropic`, the Basalt-half parameter names (`-ServerVersion`, `-Pack`, `-MemoryAtCtx`, `-TokenNeeded`, `-DoctorResult`, `-Embeddings`, `-Limits`, `-CompareWith`), the record path `docs/measurements/basalt-<yyyymmdd>.md` and the procedure path `docs/measurements/basalt-spike.md` are proposals; T79.1 confirms them in its report. T79.4 makes an unreachable anthropic server a written `NO - not ready` record (AC2), unlike S78's exit 2 for an unreachable Ollama endpoint. If Basalt is started with `api-key`, how the probe gets the key (an environment variable referenced by NAME) is not settled - the procedure starts it without a key (the default [S034]).
 - **[human] S73 VERSION placeholder (added 2026-12-07, taskmap).** S73 assumes `/scaffold` writes `VERSION` as `0.0.0`, a neutral placeholder `/design` replaces once the owner chooses the scheme (R63 says "the scheme's starting value", which is unknown at scaffold time). The owner confirms `0.0.0` or names another value. T73.1 builds `0.0.0` until answered. ANSWERED 2026-12-07 (owner): `0.1.0`, not `0.0.0`; S73 and T73.1 now say `0.1.0`.
 - **[human] S73 release number (added 2026-12-07, taskmap).** S73 is the first story of the next release unless the owner sequences another first; S73's Dev notes say 0.65.0, owner to confirm. T73.1 opens `## <version> - in progress` if no release is in progress when it closes. ANSWERED 2026-12-07 (owner): yes, 0.65.0. Release 0.65.0 was then opened by T46.44 (e27a793): S73 is NOT the first unit of the release and does not bump `VERSION` again; it only adds its paragraph to the open entry.
 - **[design] S73 against R63 (d) (added 2026-12-07, taskmap).** R63 (d) says `doc-stats` WARNs "for a feature story under E0 or a foundation story under E1 onward"; S73 puts that check out of scope (a story's kind is not a field). The map follows S73 (T73.5 builds no such check). Options: (a) keep, and a `/change` aligns R63 (d) with S73; (b) a later story adds a kind field and the check. Owner's call. ANSWERED 2026-12-07 (owner): yes - a `/change` brings R63 (d) into line with S73 (the proposal is still to be written and applied; the map keeps following S73).
