@@ -652,6 +652,10 @@ Test-Case "a MISTYPED parameter is an error, not a silent default" {
     # "S60 AC4 (exit 2)" (browser) and "S60 AC4 (unknown argument, no browser needed)" (never skips), not by this
     # attribute check. Remove this exemption only together with those two cases.
     if ($f.Name -eq "motion-check.ps1") { continue }
+    # ux-run.ps1 (C11, S76) and site-check.ps1 (S75): the same way - an unknown argument is left in $args and exits 2
+    # with "unknown argument '<text>'", held by the cases "T76.2 S76 (unknown argument)" and "T75.1 S75 (unknown
+    # argument)". Remove either exemption only together with its case.
+    if ($f.Name -in @("ux-run.ps1","site-check.ps1")) { continue }
     if ($t -notmatch '(?m)^\s*param\s*\(') { continue }
     # [Parameter(...)] on any parameter also makes a script advanced, which is equally sufficient
     if ($t -match '(?m)^\s*\[CmdletBinding' -or $t -match '\[Parameter\(') { continue }
@@ -10617,6 +10621,19 @@ Test-Case "T75.1 S75 AC2 (file rules): each broken fixture fails exactly its rul
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T75.1 S75 (unknown argument): dad site-check with a mistyped parameter exits 2 naming it and prints no rule line - the protection the MISTYPED case defers to" {
+  # The 'a MISTYPED parameter is an error' case exempts site-check.ps1 (a plain param() block: exit 1 already means
+  # 'a rule FAILs', and a binding error under -File is PowerShell's own 1). Found by the full suite of 2026-12-13.
+  $sb = New-Sandbox
+  try {
+    $dadCmd = Join-Path $kit "dad.cmd"
+    $f = New-SiteFixture $sb "clean.html" "clean"
+    $o = (& cmd /c "`"$dadCmd`" site-check `"$f`" -Strictt 5 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 2) "dad site-check <file> -Strictt 5 exited $code, want 2:`n$o"
+    Assert ($o.Contains("unknown argument '-Strictt'")) "no `"unknown argument '-Strictt'`":`n$o"
+    Assert ($o -notmatch '(?m)^(PASS|FAIL) ') "a rule line on a bad call:`n$o"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "T75.1 S75: dad with no arguments prints one line for dad site-check" {
   $dadCmd = Join-Path $kit "dad.cmd"
   $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)
@@ -11126,6 +11143,19 @@ Test-Case "T76.2 S76 (parser): quoted arguments keep their spaces, a selector is
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T76.2 S76 (unknown argument): dad ux-run with a mistyped parameter exits 2 naming it, starts no browser and writes no folder - the protection the MISTYPED case defers to" {
+  # The 'a MISTYPED parameter is an error' case exempts ux-run.ps1 (plain string parameters on purpose, as
+  # motion-check.ps1). -List would exit 0 without a browser, so a silent default here would read as a clean run.
+  $sb = New-Sandbox
+  try {
+    $fx = New-UxScenarioFixture $sb
+    $proj = Join-Path $sb 'proj'
+    $o = (& cmd /c "`"$kit\dad.cmd`" ux-run landing -ProjectDir `"$proj`" -Listt 5 < NUL 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 2) "exit $code, want 2. Output: $o"
+    Assert ($o.Contains("unknown argument '-Listt'")) "no `"unknown argument '-Listt'`": $o"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $proj 'grades\ux'))) "an evidence folder appeared on an exit 2 run"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "T76.2 S76: dad with no arguments prints one line for dad ux-run" {
   $dadCmd = Join-Path $kit 'dad.cmd'
   $u = (& cmd /c "`"$dadCmd`" 2>&1" | Out-String)

@@ -1273,3 +1273,5 @@
 {"v":1,"ts":"2026-12-13T05:25:46.433Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"S76 INCOMPLETE: story S76 : grade card cites ux-run.ps1:1056 but the file has 1055 lines - run /grade S76","session":""}
 {"v":1,"ts":"2026-12-13T05:28:54.701Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 984, stories 72, tasks 303)","session":""}
 {"v":1,"ts":"2026-12-13T05:28:58.861Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S76","session":""}
+{"v":1,"ts":"2026-12-13T06:12:02.014Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"eaa56b2b-0de4-4d7a-a6a1-74ad2dc127fa"}
+{"v":1,"ts":"2026-12-13T06:57:49.303Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"eaa56b2b-0de4-4d7a-a6a1-74ad2dc127fa"}

@@ -12,11 +12,17 @@
     8. motion control (the motion-off class and a MOTION control)
   The last line is always printed after the rules. A missing file prints one line saying so and exits 2
   (no rules ran, so no closing line).
-  Exit 0 every rule PASSes, 1 a rule FAILs, 2 no file.
+  Exit 0 every rule PASSes, 1 a rule FAILs, 2 no file or a bad call (an unknown argument).
+  A plain param() block and no [CmdletBinding()] ON PURPOSE (as motion-check.ps1 and ux-run.ps1): a mistyped
+  parameter is left in $args and is exit 2 with a message, not PowerShell's own exit 1, which here means a rule FAILed.
 #>
 param([string]$Path = 'site/index.html')
 
 $ErrorActionPreference = 'Stop'
+if ($args.Count -gt 0) {
+  Write-Host ("site-check: unknown argument '" + $args[0] + "'. Usage: dad site-check [path]")
+  exit 2
+}
 $full = $Path
 if (-not [System.IO.Path]::IsPathRooted($full)) { $full = Join-Path (Get-Location).Path $Path }
 if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
