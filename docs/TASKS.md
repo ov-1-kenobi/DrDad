@@ -480,6 +480,12 @@ T77.1 -> T77.2 (needs T77.1) -> T77.3 (needs T77.2) -> T77.4 (needs T77.3) -> T7
 (`## 0.65.0` dated - it read `2026-12-13` at sharding), then the typeable `source-tier` hint, `## Measured on`, the Phase 0 ledger case,
 the doc-stats `[reach]` WARN (the [e2e] task), the documents and the S77 CHANGELOG paragraph. T77.2-T77.6 add cases to `test-kit.ps1`, so
 they run strictly one after the other and never beside another task that edits it. S78-S82 depend on S77 and are sharded separately.)
+T78.1 (needs T77.6) -> T78.2 [human] -> T78.3 (needs T78.1, T78.2) -> T78.4 (needs T78.3) -> T78.5 (needs T78.4) -> T78.6 (needs T78.5) -> T78.7 [human] (needs T78.6) -> T78.8 [human] (needs T78.7) -> T78.9 (needs T78.8)
+(added 2026-12-13; Story S78 - R66 (a)-(e), R65 (f), (g), (h), change runtime-and-harness-reach: the probe skeleton and inventory, the
+owner's fixture capture of `ollama ps` and real `/api/*` answers on the measuring machine (T78.2 needs no code and may run any time before
+T78.3), the model row, the verdict and exit codes, the record through `dad model-probe` (the [e2e] task), the optional `minOllama` doctor
+WARNING, the owner-run live measurement, the `/change` proposal (drafted, not applied), the documents and the S78 CHANGELOG paragraph.
+T78.1, T78.3-T78.6 and T78.9 add cases to `test-kit.ps1`, so they run one after the other and never beside another task that edits it.)
 (added 2026-11-26; Stories S59-S65 - release 0.64.0, motion and feel: DESIGN R53-R57, the amended playtest-agent clause of R6, contracts
 C8 and C9. T59.1 opens the release and may only do so once 0.63.0 has its date - it says what to do when it has not. S62 and S63 need
 nothing of S59-S61 in code; they are chained behind them because every task adds cases to `test-kit.ps1` and S64 needs all of them.
@@ -1516,7 +1522,149 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T77.5 (documents what T77.1-T77.5 shipped; edits `test-kit.ps1`).
 - **Context:** S77 AC6: "README, GUIDE and CHEATSHEET each hold the 0.66.0 paragraph - five phases, opt-in, no default moves, a phase may end in 'no' - and none of them states that Basalt or OpenCode works." R65 (g): a phase may end in a recorded "no". CLAUDE.md: the CHANGELOG entry is written as the release is built, never assembled in a scratch file. ASCII only (straight quotes).
 
+### [ ] T78.1 - `model-probe.ps1` + `.cmd` skeleton: switches, `-Model` resolved through the manifest, exit 2 on a bad call, the tracked prompt file and its blob id, the `dad` usage line and the inventory   (Story S78)
+- **Goal:** `dad model-probe` exists, takes its switches, resolves models only through `models.json`, refuses a bad call with exit 2 and no record (S78 Behavior "The probe"; AC4 exit 2, AC5, AC10 inventory part).
+- **Touches:** `model-probe.ps1` (new), `model-probe.cmd` (new, same shape as the other wrappers), the prompt file beside the script (new; proposal `model-probe.prompt.txt`), `dad.cmd` (usage block, beside `motion-check` / `source-tier` near lines 91-96), `uninstall.ps1` (wherever the `uninstall.ps1 lists every` case expects a kit script to be listed), `test-kit.ps1` (new cases after the last `T77.6` case).
+- **Do:**
+  1. Params (names are S78's proposal - CONFIRM them, the exit codes and the record path in this task's report; they bind T78.3-T78.9): `-Model <alias|-cc name>[,...]`, `-Think <level>`, `-Out <file>`, `-Endpoint <url>` (default the local Ollama), and the Claude Code half `-ClaudeCodeVersion`, `-Subagent <name>`, `-SubagentResult PASS|FAIL`, `-SubagentSeconds`, `-ThinkRoute`. A test-only manifest path (e.g. `-Manifest <path>`, default the kit's `models.json`) so a case can point at a fixture manifest.
+  2. `-Model` resolution: each value matches an entry's `alias` or `name` in the manifest; the row then uses `name` (the `-cc` model) and `from` (the base tag). The script text holds NO model name or tag (R66 (b)).
+  3. The prompt file is tracked; the script reads it and computes its git blob id (`git hash-object <file>`) for the record.
+  4. Exit 2 with a one-line reason and NO record for: unknown argument, missing `-Model`, a model not in the manifest, the endpoint unreachable (probe it before measuring). The measuring itself is a stub here (T78.3-T78.5 fill it).
+  5. `dad.cmd` usage gains one `dad model-probe` line in the existing style: what it does and `exit 0 complete, 1 a probe failed, 2 bad call, 3 NOT-RUN field`.
+  6. Cases:
+     a. `T78.1 S78 AC5 (no model name): model-probe.ps1 holds no model name or tag from models.json` - read every entry's `alias`, `name`, `from` from the kit manifest and assert none appears in the script text (aliases as word-bounded matches; `name` / `from` as literal substrings).
+     b. `T78.1 S78 AC5 (resolves): -Model coder resolves through a fixture manifest to its -cc name` (sandbox manifest with a `coder` entry under an invented name; assert the resolved name, not the kit's).
+     c. `T78.1 S78 AC4 (exit 2): unknown argument, a model not in the manifest, and an unreachable endpoint each exit 2 and write no record` (unreachable = a closed localhost port).
+     d. `T78.1 S78 AC10 (usage): dad usage lists model-probe`.
+  7. SEEDS, each shown FAILING and then restored: put a literal `coder` into the script (a. fails); hard-code the kit manifest path ignoring `-Manifest` (b. fails); make an unknown model exit 0 (c. fails); remove the usage line (d. fails).
+  8. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.1|uninstall\.ps1 lists every|every \.ps1 has a \.cmd wrapper|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** the four `T78.1` cases PASS, each failed against its seed, and the inventory cases (`.cmd` wrapper, uninstall lists) pass with `model-probe` present.
+- **Depends on:** T77.6 (S77 closed: 0.66.0 open, `## Measured on` in `docs/SOURCES.md`; edits `test-kit.ps1` after it).
+- **Context:** R66 (a), (b), (c); S78 AC4 "exit 0 complete and passing; 1 a probe failed (record written); 2 bad call, unknown argument, model not in the manifest or endpoint unreachable (no record); 3 record written with a `NOT-RUN` field"; AC5 "a case reading `model-probe.ps1` finds no model name; `-Model coder` resolves through a fixture manifest". The manifest entries carry `alias`, `name` (the `-cc` model), `from` (base tag), e.g. `quality` -> `qwen4-35b-a3b-cc` from `qwen4:35b-a3b-q4_K_M`. No suite case calls a real model. PowerShell 5.1, ASCII only, LF.
+
+### [ ] T78.2 - [human] capture the probe's fixtures on the measuring machine: `ollama ps` with the official tag loaded, `ollama --version`, and real `/api/show` and `/api/chat` answers (plain with thinking, a `tool_calls` answer, the final answer after the tool result)   (Story S78)
+- **Goal:** the parser is pinned on real output, not guessed (S78 Dev notes: "No captured source gives the `ollama ps` format or the field that reports the loaded context: pin the parser on output captured on the measuring machine, stored as a fixture").
+- **Touches:** `_tmp/model-probe-capture/` (raw captures for T78.3; nothing tracked here). Swept only at a STORY close, so it survives until T78.3 embeds it.
+- **Do (a person or the orchestrator at a console, on the `## Measured on` machine, with `qwen4:35b-a3b-q4_K_M` pulled and its `-cc` built by `sync-models`):**
+  1. `ollama --version` -> `ollama-version.txt`.
+  2. `/api/show` for the `-cc` model -> `api-show.json` (the thinking levels it lists, S022).
+  3. `/api/chat` non-streamed with `think` set to a level (or `true`) and the fixed prompt from T78.1 -> `api-chat-think.json` (expect `message.thinking`, durations, counts; S023).
+  4. `/api/chat` with one tool defined (S024) -> `api-chat-tool-call.json` (a `tool_calls` answer), then the tool result sent back -> `api-chat-tool-final.json`.
+  5. While the model is still loaded: `ollama ps` -> `ollama-ps.txt`, verbatim. Repeat for `coder` (`qwen3.8-27b-cc`) -> `ollama-ps-coder.txt` (expected 100% GPU, the other a split - both shapes are needed for AC3).
+  6. Note in the task's Result line which `ollama ps` column (if any) shows the loaded context, and whether the GPU / CPU split shows as a percentage. If no column reports the context, say so - that is an open question, not a guess.
+- **Acceptance:** the eight files exist under `_tmp/model-probe-capture/` and the Result line answers step 6.
+- **Depends on:** none (needs only the official tag pulled; may run any time before T78.3).
+- **Context:** R66 (a). [S023] durations are in nanoseconds (`load_duration`, `prompt_eval_duration`, `eval_duration`) with `prompt_eval_count`, `eval_count`; [S022] `think` is a bool or a model-defined level listed by `/api/show`, the answer carries `message.thinking`; [S024] `tool_calls`. The card's levels are off / low / high / xhigh [S026]. No credential or host name goes into a capture.
+
+### [ ] T78.3 - the model row: load seconds, prompt and eval tokens per second, context against `numCtx`, GPU / CPU split, thinking yes/no and tool round trip PASS, computed from recorded responses   (Story S78)
+- **Goal:** one model row from recorded `/api/chat`, `/api/show` and `ollama ps` answers (S78 Behavior "The probe"; AC1).
+- **Touches:** `model-probe.ps1` (the measuring functions, dot-sourceable for tests like `source-tier.ps1`'s), `test-kit.ps1` (new cases after the last `T78.1` case, the T78.2 captures embedded as here-string fixtures written to a sandbox at run time).
+- **Do:**
+  1. Load seconds = `load_duration` / 1e9; prompt tok/s = `prompt_eval_count` / (`prompt_eval_duration` / 1e9); eval tok/s = `eval_count` / (`eval_duration` / 1e9) [S023]. Round to one decimal.
+  2. Thinking returned = `yes` when `message.thinking` is a non-empty string, else `no` [S022].
+  3. Tool round trip: first answer has `tool_calls` -> send the tool result back -> a final answer with content = `PASS`; anything else = `FAIL` [S024].
+  4. GPU / CPU split and loaded context: parsed from `ollama ps` text EXACTLY as T78.2 captured it (column layout pinned by that capture). The context is printed as `<loaded> / <numCtx>` (numCtx from the manifest, 65536 today).
+  5. `ollama` is reached through a fake `ollama.cmd` on PATH in the sandbox (printing the captured text), `/api/*` through recorded answers - no real model.
+  6. Cases:
+     a. `T78.3 S78 AC1 (row): on recorded responses the model row holds load seconds, prompt and eval tok/s, context against numCtx, the GPU/CPU split, thinking yes and tool round trip PASS`.
+     b. `T78.3 S78 AC1 (arithmetic): S023's example durations give load 0.1 s, prompt 841.3 tok/s, eval 343.0 tok/s`.
+  7. SEEDS, each shown FAILING and then restored: divide durations by 1e6 instead of 1e9 (b. fails); read thinking from `message.content` (a. fails).
+  8. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.[13]|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
+- **Acceptance:** both `T78.3` cases PASS and each failed against its seed. Worked example ([S023] example response): `load_duration` 101397084, `prompt_eval_count` 11, `prompt_eval_duration` 13074791, `eval_count` 18, `eval_duration` 52479709 -> load 0.1 s, prompt 841.3 tok/s, eval 343.0 tok/s.
+- **Depends on:** T78.1 (the script), T78.2 (the captures the `ollama ps` parser is pinned on).
+- **Context:** R66 (a): load, prompt and eval tok/s, context vs `numCtx` ([S018]: the default context is set by video memory, so `numCtx` matters), the memory split as `ollama ps` reports it, `message.thinking`, one tool round trip. If T78.2 found no context column, write the context field as `NOT-RUN` and raise the Open question - do not invent a field.
+
+### [ ] T78.4 - `Verdict:` FITS / PARTIAL-OFFLOAD / NO and the `NOT-RUN` fields, with exit 1 and exit 3   (Story S78)
+- **Goal:** each run ends in one verdict and a complete record, and the exit code says which (S78 Behavior "The record", "The Claude Code half"; AC2, AC3, AC4 exits 1 and 3).
+- **Touches:** `model-probe.ps1` (verdict + exit logic), `test-kit.ps1` (new cases after the last `T78.3` case).
+- **Do:**
+  1. Verdict per S78: `NO - load failure` (the load errors), `NO - no tool call` (no `tool_calls` in the answer), `NO - no sub-agent` (`-SubagentResult FAIL`); otherwise `FITS` when the split is 100% GPU, `PARTIAL-OFFLOAD <gpu%>/<cpu%> at <eval tok/s>` when split.
+  2. Any Claude Code half parameter not given (`-ClaudeCodeVersion`, `-Subagent`, `-SubagentResult`, `-SubagentSeconds`, `-ThinkRoute`) is written as `NOT-RUN`.
+  3. Exit 0 complete and passing; 1 a probe failed (`NO` verdict, record written); 3 record written with a `NOT-RUN` field (when both apply, 1 wins - state the choice in the report).
+  4. Cases:
+     a. `T78.4 S78 AC2 (no tool call): an answer with no tool_calls gives Verdict: NO - no tool call and a complete record`.
+     b. `T78.4 S78 AC2 (load failure): a load error gives NO - load failure and a complete record`.
+     c. `T78.4 S78 AC2 (no sub-agent): -SubagentResult FAIL gives NO - no sub-agent`.
+     d. `T78.4 S78 AC3 (fits): a 100% GPU split gives FITS; a split one gives PARTIAL-OFFLOAD with the measured eval tok/s`.
+     e. `T78.4 S78 AC4 (exit 1 and 3): a NO verdict exits 1 with the record written; a missing Claude Code parameter exits 3 with NOT-RUN in the record`.
+  5. SEEDS, each shown FAILING and then restored: treat a missing `tool_calls` as PASS (a. fails); swap the FITS / PARTIAL test (d. fails); exit 0 on NOT-RUN (e. fails).
+  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.[134]|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
+- **Acceptance:** the five `T78.4` cases PASS, each seeded one failed against its seed, and the T78.1 / T78.3 cases still pass.
+- **Depends on:** T78.3.
+- **Context:** R66 (d), R65 (g): a `NO` record is a complete result. S78: the NAMED sub-agent unit and the thinking route are run by a person at a console; the probe takes them as parameters and writes `NOT-RUN` for any not given. Split shapes come from the T78.2 `ollama ps` captures (`coder` 100% GPU, the Qwen4 tag split).
+
+### [ ] T78.5 - [e2e] `dad model-probe -Model quality,coder` writes the fixed-format record: ASCII, LF, no BOM, the machine, versions, date, `numCtx`, think level, prompt blob id on every row, the R34 (b) line   (Story S78)
+- **Goal:** the real entry point produces the record a later `/change` cites (S78 Behavior "The record", "The comparison"; AC6, AC4 end to end).
+- **Touches:** `model-probe.ps1` (the record writer; default path `docs/measurements/<model>-<yyyymmdd>.md`, `-Out` overrides), `test-kit.ps1` (new cases after the last `T78.4` case).
+- **Do:**
+  1. One file per run: header lines - machine (read from `docs/SOURCES.md` `## Measured on`, not typed in the script), Ollama version, Claude Code version, date, `numCtx`, think level, prompt blob id; one row per model (both models in one run, same prompt blob id on each row); the Claude Code half fields; `Verdict:`; and one line saying R34 (b) stands and the record claims no unrepaired local `/design -> /build -> close`.
+  2. Written UTF-8 without BOM, LF, ASCII only.
+  3. Cases:
+     a. `T78.5 S78 AC6 (record): dad model-probe -Model quality,coder on a stub endpoint and fake ollama writes an ASCII, LF, no-BOM record naming the machine, with the prompt blob id on every row and the R34 (b) line` - run through `dad.cmd model-probe ...` in a sandbox (fixture manifest, fake `ollama.cmd`, a stub endpoint replaying the T78.2 captures - an in-process HttpListener or the suite's existing stub pattern if one exists), all Claude Code parameters given, assert exit 0.
+     b. `T78.5 S78 AC6 (blob id): the record's prompt blob id equals git hash-object of the tracked prompt file`.
+  4. SEEDS, each shown FAILING and then restored: write the record with a BOM (a. fails); print the blob id on the first row only (a. fails); hash the file with a different algorithm (b. fails).
+  5. E2E: paste the sandbox record the case produced into the report.
+  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.[1345]|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|line endings are consistent"` prints `0 failed`.
+- **Acceptance:** both `T78.5` cases PASS, each failed against its seed, and the report shows the record `dad model-probe` wrote in the sandbox.
+- **Depends on:** T78.4.
+- **Context:** R66 (d), (e), R65 (g), (h): one fixed-format ASCII, LF file per run; `Verdict:` `FITS`, `PARTIAL-OFFLOAD <gpu%>/<cpu%> at <eval tok/s>`, or `NO - load failure | no tool call | no sub-agent`; "The record says R34 (b) stands and claims no unrepaired local `/design -> /build -> close`." Comparison: `qwen4-35b-a3b-cc` and `coder` (`qwen3.8-27b-cc`) on the same prompt blob. CLAUDE.md: JSON / text written without BOM. No suite case calls a real model.
+
+### [ ] T78.6 - optional manifest field `minOllama`: `dad doctor` warns on an older installed Ollama naming both versions and still passes; no entry gets a value   (Story S78)
+- **Goal:** the minimum server version has a home and a check, without setting it (S78 Behavior "The minimum server version"; R66 (b); AC7).
+- **Touches:** `models.json` (`_comment` line for the optional field ONLY - no entry gets `minOllama`), `dad-doctor.ps1` (the version check), `test-kit.ps1` (new cases after the last `T78.5` case).
+- **Do:**
+  1. `_comment`: one line describing `minOllama` (optional, per entry, an Ollama version; `dad doctor` warns if the installed one is older).
+  2. `dad-doctor.ps1`: for each entry with `minOllama`, compare against the installed `ollama --version`; older -> one `WARNING` line naming both versions; the check does NOT fail. No field, or a newer / equal server -> nothing.
+  3. `install.ps1` is NOT changed: it does not update Ollama without asking (R40).
+  4. Cases (fixture manifest + fake `ollama.cmd` printing a version, in a sandbox):
+     a. `T78.6 S78 AC7 (older): a fixture entry with minOllama 0.40.21 and a fake Ollama 0.40.9 prints one WARNING naming both versions and the doctor check still passes`.
+     b. `T78.6 S78 AC7 (silent): no field, or a fake Ollama 0.40.22, prints nothing`.
+  5. SEEDS, each shown FAILING and then restored: compare the versions as strings (then `0.40.9` sorts above `0.40.21` and a. fails); make the warning a failure (a. fails).
+  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.6|dad-doctor|doctor|models\.json is valid|Modelfiles remain|default model matches the manifest|config JSON parses|ASCII-only"` prints `0 failed`.
+- **Acceptance:** both `T78.6` cases PASS, each failed against its seed, existing doctor and manifest cases pass, and `models.json` has no `minOllama` value on any entry.
+- **Depends on:** T78.5 (one test-kit editor at a time).
+- **Context:** R66 (b); S78 AC7 verbatim: "on a fixture manifest with the field and an older fake Ollama, `dad doctor` prints one WARNING naming both versions and the check still passes; no field or a newer server prints nothing." v0.40.21 is the first release naming the model [S016] - a minimum INFERRED, not stated (SOURCES.md Q1), which is why no value is set here (Out of scope: a `minOllama` value waits for the contract). CLAUDE.md: models live in `models.json`; no hard-coded model list.
+
+### [ ] T78.7 - [human] the live measurement: `dad model-probe -Model quality,coder` on the `## Measured on` machine with the Claude Code half run in a Local session, record committed under `docs/measurements/`   (Story S78)
+- **Goal:** the official tag's figures exist as a complete record (S78 AC8).
+- **Touches:** `docs/measurements/<model>-<yyyymmdd>.md` (written by the probe, committed).
+- **Do (a person or the orchestrator at a console; never the suite):**
+  1. `qwen4:35b-a3b-q4_K_M` pulled, its `-cc` and `coder`'s built by `sync-models`.
+  2. In a Local-mode Claude Code session (for that session only): launch the NAMED sub-agent unit with the Task tool on the `-cc` model; note PASS / FAIL and seconds; find how a thinking level reaches the model through Claude Code (request field, Modelfile parameter, or not at all); note the Claude Code version.
+  3. Run `dad model-probe -Model quality,coder -Think <level> -ClaudeCodeVersion <v> -Subagent <name> -SubagentResult <PASS|FAIL> -SubagentSeconds <n> -ThinkRoute <route>`.
+  4. RESTORE the Cloud backend (`dad doctor` shows it) - the install's backend is Cloud before and after (R65).
+  5. Commit the record; reindex (`index_datasheets`) so `/change` can cite it.
+- **Acceptance:** the record for `qwen4:35b-a3b-q4_K_M` exists under `docs/measurements/`, every field filled (no `NOT-RUN`), names the machine, has the `coder` row on the same prompt blob; the probe exited 0 or 1 (a `NO` verdict is a complete result); the backend is Cloud again.
+- **Depends on:** T78.6 (the probe complete and its cases green).
+- **Context:** R66 (a), R65 (f), (g), (h). S78 Dev notes: "the live run (AC8) is done by a person or the orchestrator at a console with the model pulled, not by the suite; restore the Cloud backend after it." Out of scope: measuring `rebel`; acting on the figures (no manifest, README table or default change here).
+
+### [ ] T78.8 - [human] `/change` drafts one proposal from the record under `docs/changes/<name>/`; `dad change-impact` exits 0; not applied   (Story S78)
+- **Goal:** the result reaches the owner as a contract proposal (S78 Behavior "The hand-off"; R65 (f), (g); AC9).
+- **Touches:** `docs/changes/<name>/` (drafted by `/change`). Nothing edits `docs/DESIGN.md`.
+- **Do (the orchestrator or the owner, through `/change`):**
+  1. Run `/change` with the T78.7 record as its evidence: on `FITS` / `PARTIAL-OFFLOAD`, a contract pinning the figures, the Ollama version and the thinking route; on `NO`, the finding for `## Out of scope` with the record cited.
+  2. `dad change-impact` on the proposal; it must exit 0.
+  3. Do NOT run `dad change-apply` - the owner applies it at a console, outside this story.
+- **Acceptance:** a proposal under `docs/changes/<name>/` cites the T78.7 record by path, `dad change-impact` exits 0 on it, and `docs/DESIGN.md` is unchanged.
+- **Depends on:** T78.7.
+- **Context:** R65 (f): the result enters the design as a contract through its own `/change` before any story builds on it - S78 measures and proposes; it does not act on the figures. CLAUDE.md: a LOCKED design changes only through `/change`; `dad change-apply` is the owner's.
+
+### [ ] T78.9 - README, GUIDE and CHEATSHEET name `dad model-probe` and say it changes no default; the S78 CHANGELOG paragraph with its measured numbers   (Story S78)
+- **Goal:** the probe is documented without promising anything, and 0.66.0 records S78 (S78 AC10 documents part; CLAUDE.md CHANGELOG rule).
+- **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (an S78 paragraph in `## 0.66.0 - in progress`), `test-kit.ps1` (new case after the last `T78.6` case). `VERSION` is NOT touched.
+- **Do:**
+  1. In each of the three documents, where commands are listed: `dad model-probe` - what it measures, where the record goes, and that it changes no default (no manifest, README model table or recommendation moves; that waits for the owner's `/change`).
+  2. CHANGELOG: the S78 paragraph - the probe, the record path, cases added, the T78.7 verdict and figures and the T78.8 proposal name, the Story test's count and time - before the story-level close.
+  3. Case: `T78.9 S78 AC10 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name dad model-probe and say it changes no default`.
+  4. SEED, shown FAILING and then restored: remove the "changes no default" sentence from GUIDE.
+  5. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.|prose never|ASCII-only|line endings are consistent|VERSION is semver|version banner matches"` prints `0 failed`; the story-level close then runs the Story test (`S78\b|T78\.` plus the Fast test pattern).
+- **Acceptance:** the `T78.9` case PASSES and failed against its seed, and every `T78.` case passes.
+- **Depends on:** T78.8 (the paragraph carries the measured verdict and the proposal).
+- **Context:** S78 AC10: "README, GUIDE and CHEATSHEET name the probe and say it changes no default." R65: any default or recommendation waits for the contract. Out of scope: the README model table and the manifest figure (R66 (d)). ASCII only (straight quotes), LF.
+
 ## Open questions
+- **[design] S78 loaded context (added 2026-12-13, taskmap).** S78 AC1/AC8 need "the context the loaded model runs at against `numCtx`", but no captured source says which output reports the loaded context (S78 Dev notes). T78.2 captures `ollama ps` on the measuring machine; if it shows no context figure, the source of that field needs a decision (and a source) before T78.3 can fill it - T78.3 writes `NOT-RUN` meanwhile, which would leave AC8 unmet.
+- **[human] S78 proposals to confirm (added 2026-12-13, taskmap).** The script name and switches, exit codes 0/1/2/3, the prompt file name and the record path `docs/measurements/<model>-<yyyymmdd>.md` are S78's proposals; T78.1 confirms them in its report. T78.4 picks exit 1 over 3 when a `NO` verdict and a `NOT-RUN` field both apply - the owner may reverse that.
 - **[human] S73 VERSION placeholder (added 2026-12-07, taskmap).** S73 assumes `/scaffold` writes `VERSION` as `0.0.0`, a neutral placeholder `/design` replaces once the owner chooses the scheme (R63 says "the scheme's starting value", which is unknown at scaffold time). The owner confirms `0.0.0` or names another value. T73.1 builds `0.0.0` until answered. ANSWERED 2026-12-07 (owner): `0.1.0`, not `0.0.0`; S73 and T73.1 now say `0.1.0`.
 - **[human] S73 release number (added 2026-12-07, taskmap).** S73 is the first story of the next release unless the owner sequences another first; S73's Dev notes say 0.65.0, owner to confirm. T73.1 opens `## <version> - in progress` if no release is in progress when it closes. ANSWERED 2026-12-07 (owner): yes, 0.65.0. Release 0.65.0 was then opened by T46.44 (e27a793): S73 is NOT the first unit of the release and does not bump `VERSION` again; it only adds its paragraph to the open entry.
 - **[design] S73 against R63 (d) (added 2026-12-07, taskmap).** R63 (d) says `doc-stats` WARNs "for a feature story under E0 or a foundation story under E1 onward"; S73 puts that check out of scope (a story's kind is not a field). The map follows S73 (T73.5 builds no such check). Options: (a) keep, and a `/change` aligns R63 (d) with S73; (b) a later story adds a kind field and the check. Owner's call. ANSWERED 2026-12-07 (owner): yes - a `/change` brings R63 (d) into line with S73 (the proposal is still to be written and applied; the map keeps following S73).
