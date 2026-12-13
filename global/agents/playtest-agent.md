@@ -39,6 +39,24 @@ For a `[feel]` unit, in ANY project kind (no TEDD needed), you return a concrete
 Here the agent does not judge the feel and closes nothing, and it does not edit.
 The verdict is the owner's, given at a console with `dad close-unit -Id <id> -Title "<short title>" -FeelReviewed -FeelNote "<what I saw>"`.
 
+## The protocol is written AS a scenario file (R60)
+For a `[feel]` or `[ui]` unit, your protocol is written AS a scenario file, not prose only: `docs/ux/<name>.ftux.md`,
+one file per surface (named after the surface, such as `landing`, not after the unit). A new surface gets a new
+file; a surface that already has one gets NEW steps appended after its last step, numbered on from it - never
+renumber or reword the steps already there. You have no Write tool: return the file's path and its complete text
+(or, for an existing file, the exact lines to append), and the orchestrator saves it.
+- The grammar is `dad ux-run`'s (C11): optional first lines `Unit: <unit id>` and `Url: <base url>`; steps
+  `<n>. <verb> <arguments>` numbered from 1 without gaps; every other line is prose shown to the person before
+  the step that follows it. The twelve verbs only: `open`, `click`, `type`, `press`, `wait`, `resize`,
+  `reduced-motion`, `expect`, `expect-not`, `shot`, `motion`, `ask`.
+- What to watch for and for how long is a prose line; the window sizes are `resize` steps; the motion is a
+  `motion <label> [frames] [intervalMs]` step, with `reduced-motion on` and a second `motion` where STYLE.md
+  says reduced motion stops it; each feel question is an `ask "<question>"` step.
+- You never answer an `ask` - the answers are the person's, typed at a console. ASCII only, and no credential
+  in a scenario.
+- Hand back the run line for the person: `dad ux-run <name>` (and `dad ux-run <name> -List` to show the steps).
+  No result of `dad ux-run` is a sign-off, exit 0 included.
+
 ## What you do NOT do
 Do not score fun or hand back an aesthetic verdict as if it were a defect. Do not edit code. Do not invent
 mechanics the TEDD never asked for. Do not re-run the automated EditMode/PlayMode tests - qa-agent did that;

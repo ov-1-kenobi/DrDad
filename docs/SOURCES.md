@@ -165,3 +165,50 @@ human mode only, never blocking).
   released 2026-11-24) but their own last-commit dates were not fetched, because the GitHub commits
   API returns committer names and e-mail addresses that would land in the docs corpus. Would be
   settled by: a human reading the file history on github.com.
+
+### Topic of 2026-12-12 - reach of the kit: Qwen4-35B-A3B on Ollama and on Basalt, and OpenCode as a second harness
+
+Proposed question set, waiting for the owner's confirmation; nothing has been fetched for these yet.
+What the quick round of 2026-12-11 found is NOT in the corpus (it was read with the session's web
+tools, and no source was captured), so every claim below still needs its source.
+
+- **Q1 - Ollama and `qwen4:35b-a3b`.** From Ollama's own library page and release notes: the exact
+  tags and quantisations, the size of each, the capabilities listed (tools, vision, thinking), the
+  default context, and the minimum Ollama version that runs it. Settled by: the ollama.com library
+  page for the model and the Ollama release notes on GitHub.
+- **Q2 - Ollama behind Claude Code, as of now.** What Ollama documents for its Anthropic-compatible
+  endpoint and for coding agents: the endpoint path, the context setting it recommends, how a
+  thinking level is passed, and any stated limits (tool calls while streaming, images). Settled by:
+  docs.ollama.com.
+- **Q3 - the Qwen4-35B-A3B model card.** From the publisher: the licence, the tool-call format, the
+  thinking levels and the guidance for each, the recommended sampling settings, the context length,
+  and the memory figures it states. Settled by: the model card on Hugging Face or ModelScope and the
+  Qwen repository.
+- **Q4 - Basalt's server.** From Basalt's own documentation or source: the exact paths of its
+  Anthropic-compatible and OpenAI-compatible endpoints, whether a key is required, the default
+  host and port, whether it lists models, whether it serves embeddings, how the context limit is
+  set and what it costs in memory, and how a tool call is constrained. Settled by: the Basalt
+  repository (README, docs folder, the server source).
+- **Q5 - Basalt on this machine.** Which cards and drivers Basalt supports, whether a 16 GB card
+  runs a Qwen4-35B-A3B pack and at which quantisation, what happens to the part that does not fit
+  (system memory or refusal), the Windows install steps, what its `doctor` checks, and what its
+  changelog says about stability between 0.7 releases. Settled by: the Basalt repository
+  (requirements, release notes, issues the maintainers answered).
+- **Q6 - OpenCode's files on Windows.** The names, the locations and the precedence of its
+  configuration, of its command files and of its agent files; which rules files it reads
+  (`AGENTS.md`, and whether it reads `CLAUDE.md`, `.claude\commands` or `.mcp.json`); how an MCP
+  server over stdio is declared and how its tools are named. Settled by: the OpenCode documentation
+  site and the repository's configuration schema.
+- **Q7 - OpenCode's sub-agents and permissions.** How a primary agent hands work to a named
+  sub-agent, whether sub-agents nest, what limits apply, how a model and an effort are chosen per
+  agent, and the permission model (which actions, shell patterns, per agent or global). Settled by:
+  the OpenCode documentation on agents and permissions, and the source where the two disagree.
+- **Q8 - OpenCode's hooks.** Which events a plugin receives, whether a plugin can refuse a tool
+  call before it runs and can act when a turn ends, whether it can start an external process (the
+  kit's gates are PowerShell scripts), which runtime a plugin needs, and whether there is a run
+  mode with no person at the keyboard that a test suite can drive. Settled by: the OpenCode plugin
+  documentation and the plugin type definitions in the repository.
+- **Q9 - OpenCode's stability and licence.** The licence, the current version, the release
+  cadence, and what the maintainers say about breaking changes to the configuration schema (the
+  "V2" naming seen on 2026-12-11). Settled by: the repository's LICENSE, releases and any
+  migration document.

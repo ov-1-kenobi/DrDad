@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">71/72</span> done <span class="bar done"><span style="width:98%"></span></span> 71/72</li>
-<li>Tasks: <span id="tasks">301/303</span> done <span class="bar done"><span style="width:99%"></span></span> 301/303</li>
+<li>Tasks: <span id="tasks">302/303</span> done <span class="bar done"><span style="width:99%"></span></span> 302/303</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T76.8 (Story S76)</p></section>
+<p id="next-unit">T76.9 (Story S76)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:77%"></span></span> 7/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="bar in-progress"><span style="width:88%"></span></span> 8/9</li>
 </ul>
 </section>
 <section id="grades"><h2>Grades</h2>
@@ -122,13 +122,12 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </ul>
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
-<ul>
-<li><span class="badge blocked">BLOCKED</span> T76.9 needs T76.8</li>
-</ul>
+<p class="muted">none</p>
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T76.7</strong> `dad tidy` and a story close leave `grades\ux\` untouched, and `scan-secrets.ps1` flags a credential typed into a scenario's `type` step <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T76.8</strong> [e2e] `global/commands/ftux.md` (`/ftux &lt;unit id&gt;`), the playtest-agent / ux-agent scenario protocol, `build.md` steps 2b and 3b relay `dad ux-run`, the inventory rows (uninstall `$commands`, install's command echo, the command count), and an installed kit plus a scaffolded project run it end to end <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T76.7</strong> `dad tidy` and a story close leave `grades\ux\` untouched, and `scan-secrets.ps1` flags a credential typed into a scenario's `type` step <span class="muted">2713553 2026-12-12</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.6</strong> `doc-stats -Findings` prints `[ux-evidence]` (WARN) for a closed `[feel]` task whose sign-off commit names no `grades/ux/` folder while a scenario exists for the surface, and nothing otherwise <span class="muted">28e52c2 2026-12-12</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.5</strong> the console half: the step prompt (`3,5-7`, `a` / Enter = all, `q` = quit), headed at a console unless `-Headless`, an answered `ask` recorded verbatim (`(no answer)` when empty), and the printed sign-off line that `ux-run` never runs <span class="muted">9ab54e8 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.4</strong> the `shot` and `motion` verbs: `NN-&lt;label&gt;.png`, and a `NN-&lt;label&gt;\` folder of C8 frames, `contact-sheet.png` and `summary.json` from the SAME page load; MOVING / STATIC / UNVERIFIED never change the exit code <span class="muted">57db93a 2026-12-11</span></li>
@@ -137,16 +136,20 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T76.1</strong> `motion-check.ps1` becomes dot-sourceable: the browser start, the CDP connect, the frame capture and the pair scorer move into functions, a dot-source guard stops before the main body, and `dad motion-check` behaves exactly as before <span class="muted">3373e4b 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>S75</strong> `/site` - a project generates its own what / why / how page from its documents, and `dad site-check` holds the page's invariants   (R62) <span class="muted">f0afa4a 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T75.7</strong> README, GUIDE and CHEATSHEET name `/site` and `dad site-check` and say the look is the owner's and no check scores it; the CHANGELOG paragraph for S75 <span class="muted">4fb127a 2026-12-11</span></li>
-<li><span class="badge done">DONE</span> <strong>T75.6</strong> [e2e] `global/commands/site.md` (`/site` and `/site check`) with its inventory rows (uninstall `$commands`, install's command echo, the prose command count 18 -&gt; 19), and an installed kit plus a scaffolded project carry it end to end <span class="muted">275b559 2026-12-11</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
-<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 6 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-12 (human; auth-keyword hits: 151)</li>
-<li>[design] DESIGN.md has grown to 278 KB (36 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
+<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 9 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-12 (human; auth-keyword hits: 154)</li>
+<li>[design] DESIGN.md has grown to 293 KB (36 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-12-07 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 <li>[change] change 'web-search-rework' was applied and R61 (added) has no story - run: /change follow-up web-search-rework</li>
+<li>[change] change 'runtime-and-harness-reach' was applied and R65 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
+<li>[change] change 'runtime-and-harness-reach' was applied and R66 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
+<li>[change] change 'runtime-and-harness-reach' was applied and R67 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
+<li>[change] change 'runtime-and-harness-reach' was applied and R68 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
+<li>[change] change 'runtime-and-harness-reach' was applied and R69 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>

@@ -11847,6 +11847,107 @@ Test-Case "T76.7 S76 AC10 (secrets): scan-secrets.ps1 flags a docs\ux\login.ftux
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- S76: /ftux, the agents' scenario protocol, /build's relay (T76.8)
+# The lines of $Text from the first line matching $From up to (not including) the next line matching $To; '' when $From is absent.
+function Get-T768Section([string]$Text, [string]$From, [string]$To) {
+  $lines = @($Text -split "\r?\n")
+  $start = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($start -lt 0) { if ($lines[$i] -match $From) { $start = $i } }
+    elseif ($lines[$i] -match $To) { return (($lines[$start..($i - 1)]) -join "`n") }
+  }
+  if ($start -lt 0) { return '' }
+  return (($lines[$start..($lines.Count - 1)]) -join "`n")
+}
+
+Test-Case "T76.8 S76 AC9 (text): ftux.md has description frontmatter and says it never answers an ask and never signs off; playtest-agent.md and ux-agent.md say the protocol is written as a scenario file; build.md steps 2b and 3b name dad ux-run" {
+  $f = Join-Path $kit "global\commands\ftux.md"
+  Assert (Test-Path -LiteralPath $f -PathType Leaf) "global\commands\ftux.md does not exist"
+  $t = [System.IO.File]::ReadAllText($f)
+  $fm = [regex]::Match($t, '(?s)\A---\r?\n(.*?)\r?\n---\r?\n')
+  Assert ($fm.Success -and $fm.Groups[1].Value -match '(?m)^description:\s*\S') "ftux.md has no description: frontmatter"
+  # the body (after the frontmatter) states each rule - the description alone does not count
+  $body = $t.Substring($fm.Length)
+  $need = [ordered]@{
+    'it never answers an ask'                      = 'NEVER answers an `ask`'
+    'it never runs or signs the -FeelReviewed line' = 'NEVER runs or signs the `dad close-unit ... -FeelReviewed` line'
+    'it never writes grades/feel-exempt.txt'       = 'never writes `grades/feel-exempt.txt`'
+    'it never removes a [feel] tag'                = 'never removes a `[feel]` tag'
+    'it shows the scenario with -List'             = 'dad ux-run <name> -List'
+    'it hands the run line to the person'          = 'dad ux-run <name>'
+    'the scenario lives in docs/ux'                = 'docs/ux/<name>.ftux.md'
+    'no credential in a scenario'                  = 'No credential in a scenario'
+  }
+  $miss = @($need.Keys | Where-Object { -not $body.Contains($need[$_]) })
+  Assert ($miss.Count -eq 0) ("ftux.md does not say: " + ($miss -join ' | '))
+  foreach ($a in @('playtest-agent', 'ux-agent')) {
+    $at = [System.IO.File]::ReadAllText((Join-Path $kit "global\agents\$a.md"))
+    Assert ($at -match '(?i)protocol is written AS a scenario file') "$a.md does not say the protocol is written as a scenario file"
+    Assert ($at.Contains('docs/ux/<name>.ftux.md')) "$a.md does not name the scenario file docs/ux/<name>.ftux.md"
+    Assert ($at.Contains('never answer an `ask`')) "$a.md does not say the agent never answers an ask"
+    Assert ($at.Contains('`[feel]` or `[ui]` unit')) "$a.md does not scope the scenario protocol to a [feel] or [ui] unit"
+  }
+  $b = [System.IO.File]::ReadAllText((Join-Path $kit "global\commands\build.md"))
+  $s2b = Get-T768Section $b '^2b\.' '^3\.'
+  $s3b = Get-T768Section $b '^3b\.' '^4\.'
+  Assert ($s2b.Length -gt 0 -and $s3b.Length -gt 0) "build.md steps 2b and 3b were not both found"
+  foreach ($s in @(@('2b', $s2b), @('3b', $s3b))) {
+    Assert ($s[1].Contains('`dad ux-run <name>` line')) "build.md step $($s[0]) does not relay the dad ux-run <name> line"
+    Assert ($s[1].Contains('dad ux-run <name> -List')) "build.md step $($s[0]) does not check the scenario with dad ux-run <name> -List"
+  }
+}
+
+Test-Case "T76.8 S76 [e2e]: a sandboxed install puts commands\ftux.md into the profile; in a sandbox scaffolded by new-project.ps1, a docs\ux\landing.ftux.md (the T76.4 shape against a sandbox page) lists through dad.cmd ux-run landing -List from the project folder, and a run with input not a console exits 0 and leaves grades\ux\<unit>\<stamp>\summary.md in the project" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $o = Invoke-SandboxInstall $h $m @("-Cloud")
+    Assert ($script:LastInstallExit -eq 0) "sandboxed install exited $($script:LastInstallExit): $o"
+    $inst = Join-Path $h ".claude\commands\ftux.md"
+    Assert (Test-Path -LiteralPath $inst -PathType Leaf) "the install put no commands\ftux.md into the sandbox profile"
+    $text = [System.IO.File]::ReadAllText($inst)
+    Assert ($text.Contains('NEVER answers an `ask`') -and $text.Contains('dad ux-run <name> -List')) "the installed ftux.md is not the command text"
+    $p = Join-Path $sb "proj"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+    Assert (Test-Path -LiteralPath (Join-Path $p "CLAUDE.md")) "new-project.ps1 did not scaffold $p"
+    $site = Join-Path $sb "site"; New-Item -ItemType Directory -Force $site, (Join-Path $p "docs\ux") | Out-Null
+    Add-UxMotionPages $site
+    $url = ([System.Uri]($site + '\')).AbsoluteUri
+    $null = Write-UxScenario $p 'landing' @(
+      'Unit: T5.4', ('Url: ' + $url),
+      'The first thing a new visitor sees: the drifting background behind a still panel.',
+      '1. resize 1280x800', '2. open drift.html', '3. expect "main .panel"', '4. shot home', '5. motion drift 4 1500',
+      'Watch the shapes for ten seconds before answering.',
+      '6. ask "Does the background drift slowly behind a panel that stays still?"',
+      '7. reduced-motion on', '8. motion drift-reduced 2 1500', '9. ask "With reduced motion on, does the background stop?"')
+    $dadCmd = Join-Path $kit "dad.cmd"
+    # the bare name, from the project folder, with no -ProjectDir: resolved to <cwd>\docs\ux\landing.ftux.md
+    $o = (& cmd /c "cd /d `"$p`" && `"$dadCmd`" ux-run landing -List < NUL 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 0) "dad.cmd ux-run landing -List from the project folder exited $code, want 0:`n$o"
+    $want = @('1. resize 1280x800', '2. open drift.html', '3. expect "main .panel"', '4. shot home', '5. motion drift 4 1500',
+      '6. ask "Does the background drift slowly behind a panel that stays still?"', '7. reduced-motion on', '8. motion drift-reduced 2 1500',
+      '9. ask "With reduced motion on, does the background stop?"')
+    $got = @($o -split "\r?\n" | Where-Object { $_ -match '^\d+\. ' })
+    Assert (($got -join '|') -ceq ($want -join '|')) "dad.cmd ux-run landing -List printed:`n$o"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p "grades\ux"))) "-List wrote a grades\ux folder"
+    if (-not (Get-MotionTestBrowser)) { Skip-Case ("-List half passed; the run half needs a browser: " + $script:MotionNeedBrowser) }
+    $before = Get-UxDadMotionPids
+    $o = (& cmd /c "cd /d `"$p`" && `"$dadCmd`" ux-run landing < NUL 2>&1" | Out-String); $code = $LASTEXITCODE
+    Assert ($code -eq 0) "dad.cmd ux-run landing (input not a console) from the project folder exited $code, want 0:`n$o"
+    $dirs = @(Get-UxRunDirs (Join-Path $p 'grades\ux'))
+    Assert ($dirs.Count -eq 1 -and $dirs[0].Parent.Name -ceq 'T5.4' -and $dirs[0].Name -match '^\d{8}-\d{6}$') "want one folder grades\ux\T5.4\<yyyymmdd-hhmmss> in the project, found: $($dirs | ForEach-Object { $_.FullName })`n$o"
+    $sum = Join-Path $dirs[0].FullName 'summary.md'
+    $fault = Get-UxTextFault $sum; Assert (-not $fault) $fault
+    $st = [System.IO.File]::ReadAllText($sum)
+    Assert ($st.Contains('-FeelReviewed') -and $st.Contains('T5.4')) "summary.md does not hold the sign-off line for T5.4:`n$st"
+    $rows = Read-UxRunRows $dirs[0].FullName
+    Assert ($rows.Count -eq 9 -and @($rows | Where-Object { $_.result -ceq 'UNANSWERED' }).Count -eq 2) "run.jsonl does not hold 9 steps with both ask steps UNANSWERED:`n$o"
+    $new = @(Get-UxDadMotionPids | Where-Object { $before -notcontains $_ })
+    Assert ($new.Count -eq 0) "the run left $($new.Count) process(es) holding 'dad-motion-'"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

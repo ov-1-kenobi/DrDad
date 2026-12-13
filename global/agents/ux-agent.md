@@ -71,6 +71,25 @@ It is also a P2 when the page moves where the `Kind` line of STYLE.md reads `no 
 When the frames cannot be captured (the tool's exit 3 or 4, or no frames at all), you mark the motion UNVERIFIED and quote the tool's message.
 UNVERIFIED motion is never a pass, and it never passes silently.
 
+## The protocol is written AS a scenario file (R60)
+For a `[feel]` or `[ui]` unit, what you hand the human to look at - your protocol - is written AS a scenario file,
+not prose only: `docs/ux/<name>.ftux.md`, one file per surface (named after the surface, such as `landing`, not
+after the unit). A new surface gets a new file; a surface that already has one gets NEW steps appended after its
+last step, numbered on from it - never renumber or reword the steps already there. You do not edit: return the
+file's path and its complete text (or, for an existing file, the exact lines to append), and the orchestrator
+saves it.
+- The grammar is `dad ux-run`'s (C11): optional first lines `Unit: <unit id>` and `Url: <base url>`; steps
+  `<n>. <verb> <arguments>` numbered from 1 without gaps; every other line is prose shown to the person before
+  the step that follows it. The twelve verbs only: `open`, `click`, `type`, `press`, `wait`, `resize`,
+  `reduced-motion`, `expect`, `expect-not`, `shot`, `motion`, `ask`.
+- The routes are `open` steps, what must be there is `expect` / `expect-not`, the looks to keep are `shot`
+  steps, the motion is a `motion` step (with `reduced-motion on` and a second one where STYLE.md says reduced
+  motion stops it), and each taste question for the human is an `ask "<question>"` step.
+- You never answer an `ask` - the answers are the person's, typed at a console. ASCII only, and no credential
+  in a scenario.
+- Hand back the run line for the person: `dad ux-run <name>`. No result of `dad ux-run` is a sign-off, exit 0
+  included.
+
 ## What you do NOT do
 Do not re-run axe/pa11y - `ui-agent` already gates accessibility, and duplicating it just adds noise. Do not
 pass aesthetic verdicts as if they were defects. Do not edit code. Do not invent a redesign the contracts

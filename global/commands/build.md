@@ -107,6 +107,8 @@ its dependencies satisfied, STOP and report the blocked tasks.
    In short: no exit code of the tool closes or waives a feel gate, `0` included.
    On a `[feel]` unit you pass the word UNVERIFIED and the tool's message to me with the protocol, and the unit stays open until the console sign-off.
    When ux-agent reports the motion UNVERIFIED on a unit that is not tagged, `/build` ITSELF writes `[feel]` into that task's heading in `docs/TASKS.md` (after `T<id> - `, before the title), and says in its output that it did and why; from then on the unit is a `[feel]` unit in every respect.
+   For a **`[feel]` or `[ui]` unit**, ux-agent writes its protocol AS a scenario file (`docs/ux/<name>.ftux.md`, the grammar of `dad ux-run`) and returns its text, because it has no Write tool: you save it (a new file, or the new steps appended to the surface's existing file), check it with `dad ux-run <name> -List` (exit 2 is a parse error - back to ux-agent with the message), and relay the `dad ux-run <name>` line to me WITH the protocol.
+   I run that line at a console: it asks me the `ask` questions and writes the evidence folder `grades/ux/<unit>/<stamp>/`. You never run the scenario for me and never answer an `ask`; the human gate itself is unchanged, and no result of `dad ux-run` signs it off.
    - If it reports a file got MANGLED: spawn **librarian-agent** in RECOVER mode, restore on my OK, retry
      with a smaller edit. Never let it hand-reconstruct a broken file.
    - **If `close-unit` reports the verification surface SHRANK, that is a recovery, not a retry.** A file
@@ -150,6 +152,8 @@ its dependencies satisfied, STOP and report the blocked tasks.
    an experience whose history shows no playtest.
    BESIDE that case, for a **`[feel]` unit** spawn **playtest-agent** (Task tool) in ANY project kind - `docs/TEDD.md` is not required - and relay the look-and-feel protocol it draws from STYLE.md `## Motion`: what to watch for, for how long, at what window sizes.
    The limit to experience projects above stays for a unit that is not `[feel]`.
+   For a `[feel]` or `[ui]` unit the playtest protocol is written AS a scenario file too: playtest-agent returns the scenario text (a new `docs/ux/<name>.ftux.md`, or new steps for the surface's existing one), you save it, check it with `dad ux-run <name> -List`, and relay the `dad ux-run <name>` line to me with the protocol.
+   I run it at a console; you never answer its `ask` steps, and the sign-off stays mine as above.
 4. **Close it out by RUNNING the script** - do not perform these steps by hand:
    ```
    dad close-unit -Id <unit id> -Title "<short title>"
