@@ -856,6 +856,42 @@ if ($Findings) {
       }
     } catch { }
   }
+  # [ux-evidence] T76.6 / S76 AC8 (WARN): a closed, non-exempt [feel] task whose sign-off commit names no
+  # grades/ux/<id>/ folder (either slash) while a docs/ux/*.ftux.md names the task id as a whole token.
+  # SILENT with no docs/ux/, no git, no TASKS.md, no closed [feel] task, or on any error. An exempt task has no
+  # sign-off commit and is skipped (feel-lib's Test-FeelReviewRecorded is false for it).
+  try {
+    $uxDir = Join-Path $proj "docs\ux"
+    if ((Test-Path -LiteralPath $uxDir -PathType Container) -and (Test-Path -LiteralPath $tasksFile -PathType Leaf) -and (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $proj ".git"))) {
+      $uxScn = @(Get-ChildItem -LiteralPath $uxDir -Filter "*.ftux.md" -File -ErrorAction SilentlyContinue | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) })
+      if ($uxScn.Count -gt 0) {
+        $uxIds = New-Object System.Collections.Generic.List[string]
+        foreach ($uxL in [System.IO.File]::ReadAllLines($tasksFile)) {
+          $uxM = [regex]::Match([string]$uxL, '^###\s*\[x\]\s*(\S+)')
+          if ($uxM.Success -and (Test-FeelTag $uxL) -and -not $feelExempt.Contains($uxM.Groups[1].Value) -and -not $uxIds.Contains($uxM.Groups[1].Value)) { [void]$uxIds.Add($uxM.Groups[1].Value) }
+        }
+        $uxLog = $null
+        if ($uxIds.Count -gt 0) { $uxLog = Get-FeelCommitLog $proj }
+        if ($null -ne $uxLog) {
+          foreach ($uxId in $uxIds) {
+            if (-not (Test-FeelReviewRecorded $uxLog $uxId)) { continue }
+            $uxIdRx = '(?<![A-Za-z0-9.])' + [regex]::Escape($uxId) + '(?![A-Za-z0-9]|\.[A-Za-z0-9])'
+            if (-not @($uxScn | Where-Object { $_ -match $uxIdRx }).Count) { continue }
+            # the sign-off commit: the newest one whose subject starts '<id>: ' and whose body has Feel-reviewed:
+            $uxSign = $null
+            foreach ($uxC in $uxLog) {
+              if ($uxC.Subject.StartsWith($uxId + ': ', [System.StringComparison]::OrdinalIgnoreCase) -and $uxC.Body -match '(?im)^\s*Feel-reviewed:') { $uxSign = $uxC; break }
+            }
+            if ($null -eq $uxSign) { continue }
+            $uxNamed = ($uxSign.Subject + "`n" + $uxSign.Body) -match ('(?i)grades[/\\]ux[/\\]' + [regex]::Escape($uxId) + '[/\\]')
+            if (-not $uxNamed) {
+              $f.Add("[ux-evidence] the feel sign-off of $uxId (commit $($uxSign.Hash)) names no grades/ux/ folder, and docs/ux has a scenario naming $uxId - run: dad ux-run (it writes grades/ux/$uxId/<stamp> and prints the sign-off line with the evidence path) (WARN).")
+            }
+          }
+        }
+      }
+    }
+  } catch { }
   foreach ($m in $missing) { $f.Add("[grade] $m") }
   foreach ($o in $orphanTests) { $f.Add("[dev] test project not in the solution (dotnet test silently skips it): $o") }
 

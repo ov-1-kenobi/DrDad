@@ -1255,3 +1255,7 @@
 {"v":1,"ts":"2026-12-11T16:10:13.110Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T76.5 not closed: fast tests failed (exit 1)","session":""}
 {"v":1,"ts":"2026-12-11T16:11:16.463Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 977, stories 72, tasks 303)","session":""}
 {"v":1,"ts":"2026-12-11T16:11:18.338Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T76.5","session":""}
+{"v":1,"ts":"2026-12-11T16:32:59.616Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T76.6 not closed: feel gate - a [feel] task closes only on the owner\u0027s console sign-off (-FeelReviewed -FeelNote)","session":""}
+{"v":1,"ts":"2026-12-11T16:33:06.212Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T76.6 not closed: feel gate - a [feel] task closes only on the owner\u0027s console sign-off (-FeelReviewed -FeelNote)","session":""}
+{"v":1,"ts":"2026-12-13T04:23:22.219Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 979, stories 72, tasks 303)","session":""}
+{"v":1,"ts":"2026-12-13T04:23:25.252Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T76.6","session":""}

@@ -11695,6 +11695,71 @@ Test-Case "T76.5 S76 AC5 (static): ux-run.ps1 never invokes close-unit and never
   Assert ($extra.Count -eq 0) "ux-run.ps1 calls feel-lib functions beyond Get-FeelHostLine and Get-FeelSignOffLine: $($extra -join ', ')"
 }
 
+function New-UxEvFixture([string]$sb, [string]$name, [string]$heading, [string]$scenario, [string]$body, [string]$exempt, [string]$body2 = "") {
+  $p = Join-Path $sb $name; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+  [System.IO.File]::WriteAllText("$p\docs\TASKS.md", "# Tasks`n`n$heading`n- Goal: x`n", (New-Object System.Text.UTF8Encoding($false)))
+  if ($scenario) { New-Item -ItemType Directory -Force "$p\docs\ux" | Out-Null; [System.IO.File]::WriteAllText("$p\docs\ux\a.ftux.md", $scenario, (New-Object System.Text.UTF8Encoding($false))) }
+  if ($exempt) { New-Item -ItemType Directory -Force "$p\grades" | Out-Null; [System.IO.File]::WriteAllText("$p\grades\feel-exempt.txt", $exempt, (New-Object System.Text.UTF8Encoding($false))) }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  git -C $p init -q 2>&1 | Out-Null
+  git -C $p add -A 2>&1 | Out-Null
+  git -C $p -c user.name=t -c user.email=t@t commit -q -m "base" 2>&1 | Out-Null
+  if ($body) {
+    $msgFile = Join-Path $sb ($name + ".msg"); [System.IO.File]::WriteAllText($msgFile, $body, (New-Object System.Text.UTF8Encoding($false)))
+    git -C $p -c user.name=t -c user.email=t@t commit -q --allow-empty -F $msgFile 2>&1 | Out-Null
+  }
+  if ($body2) {
+    $msgFile2 = Join-Path $sb ($name + ".msg2"); [System.IO.File]::WriteAllText($msgFile2, $body2, (New-Object System.Text.UTF8Encoding($false)))
+    git -C $p -c user.name=t -c user.email=t@t commit -q --allow-empty -F $msgFile2 2>&1 | Out-Null
+  }
+  $ErrorActionPreference = $prev
+  return $p
+}
+function Get-UxEvLines([string]$p) {
+  $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>&1 | Out-String)
+  return ,@($o -split "`r?`n" | Where-Object { $_ -match '\[ux-evidence\]' })
+}
+
+Test-Case "T76.6 S76 AC8 (warn): a closed [feel] task T1.1 whose sign-off commit names no grades/ux/ folder, with docs/ux/a.ftux.md naming T1.1, prints exactly one [ux-evidence] line naming T1.1" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $scn = "# Scenario`nUnit: T1.1`n- step: open the page`n"
+    $p = New-UxEvFixture $sb "w" "### [x] T1.1 - photo wall drift [feel]" $scn "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nFeel-host: window=visible`nsee grades/T1.1_GRADE.md`n" ""
+    $l = Get-UxEvLines $p
+    Assert ($l.Count -eq 1) "expected exactly one [ux-evidence] line, got $($l.Count):`n$($l -join "`n")"
+    Assert ($l[0] -match 'T1\.1' -and $l[0] -match 'grades/ux/' -and $l[0] -match 'dad ux-run') "the line does not name T1.1, grades/ux/ and dad ux-run:`n$($l[0])"
+    $p2 = New-UxEvFixture $sb "w2" "### [x] T1.1 - photo wall drift [feel]" $scn "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`n(evidence: grades/ux/T2.2/20261205-153000)`n" ""
+    $l2 = Get-UxEvLines $p2
+    Assert ($l2.Count -eq 1) "a sign-off naming ANOTHER unit's grades/ux/T2.2/ folder should still warn for T1.1, got $($l2.Count) line(s)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T76.6 S76 AC8 (quiet): the sign-off commit names grades/ux/T1.1/20261205-153000 (either slash); no scenario names it or docs/ux is absent; the task is not [feel]; the scenario names only T1.10; the task is exempt - each prints no [ux-evidence] line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $scn = "# Scenario`nUnit: T1.1`n- step: open the page`n"
+    $signed = "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nFeel-host: window=visible`n(evidence: grades/ux/T1.1/20261205-153000)`n"
+    $feelH = "### [x] T1.1 - photo wall drift [feel]"
+    $fx = [ordered]@{
+      'names the folder'     = (New-UxEvFixture $sb "q1" $feelH $scn $signed "")
+      'backslash folder'     = (New-UxEvFixture $sb "q2" $feelH $scn ($signed.Replace('grades/ux/T1.1/', 'grades\ux\T1.1\')) "")
+      'no scenario for it'   = (New-UxEvFixture $sb "q3" $feelH "# S`nUnit: T9.9`n" "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nsee grades/T1.1_GRADE.md`n" "")
+      'no docs/ux folder'    = (New-UxEvFixture $sb "q7" $feelH "" "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nsee grades/T1.1_GRADE.md`n" "")
+      'not feel'             = (New-UxEvFixture $sb "q4" "### [x] T1.1 - photo wall drift" $scn "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nsee grades/T1.1_GRADE.md`n" "")
+      'scenario names T1.10' = (New-UxEvFixture $sb "q5" $feelH "# S`nUnit: T1.10`nand T11.1 and T1.1x`n" "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nsee grades/T1.1_GRADE.md`n" "")
+      'exempt'               = (New-UxEvFixture $sb "q6" $feelH $scn "T1.1: photo wall drift`n`nFeel-reviewed: no UI yet`nsee grades/T1.1_GRADE.md`n" "T1.1   # owner: no UI yet`n")
+      'open [feel] task'     = (New-UxEvFixture $sb "q8" "### [ ] T1.1 - photo wall drift [feel]" $scn "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nsee grades/T1.1_GRADE.md`n" "")
+      'newest sign-off has it' = (New-UxEvFixture $sb "q9" $feelH $scn "T1.1: photo wall drift`n`nFeel-reviewed: it drifts`nsee grades/T1.1_GRADE.md`n" "" $signed)
+    }
+    foreach ($k in $fx.Keys) {
+      $l = Get-UxEvLines $fx[$k]
+      Assert ($l.Count -eq 0) "fixture '$k' printed a [ux-evidence] line:`n$($l -join "`n")"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
