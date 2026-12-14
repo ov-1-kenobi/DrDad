@@ -12062,6 +12062,51 @@ Test-Case "T76.9 S76 AC11 (documents): README.md, docs/GUIDE.md and CHEATSHEET.m
   Assert ($m.Groups[1].Value -match '(?m)^### Added - .*\(S76\b') "the 0.65.0 CHANGELOG entry holds no S76 paragraph"
 }
 
+Test-Case "T77.2 S77 AC5 (hint): dad source-tier -List on a fixture ledger with an untiered row prints 'dad source-tier S012,S015,S020-S031 secondary' and no square bracket on the hint line" {
+  $sb = New-Sandbox
+  try {
+    New-Item -ItemType Directory -Path (Join-Path $sb "docs") -Force | Out-Null
+    $led = @(
+      '| id | tier | fetched | title | url | published | tiered |',
+      '|----|------|---------|-------|-----|-----------|--------|',
+      '| S001 | unknown | 2026-01-01 | A | http://a | 2025 | |')
+    [System.IO.File]::WriteAllText((Join-Path $sb "docs\SOURCES.md"), ($led -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "source-tier.ps1") -List -ProjectDir $sb 2>&1 | Out-String)
+    $hint = @($out -split "`r?`n" | Where-Object { $_ -match 'Tier them:' })
+    Assert ($hint.Count -eq 1) "no 'Tier them:' hint line in the -List output:`n$out"
+    Assert ($hint[0].Contains('dad source-tier S012,S015,S020-S031 secondary')) "the hint is not the typeable example: $($hint[0])"
+    Assert ($hint[0] -notmatch '[\[\]]') "the hint line carries a square bracket: $($hint[0])"
+  } finally { Remove-Item -Recurse -Force $sb -ErrorAction SilentlyContinue }
+}
+
+Test-Case "T77.2 S77 AC5 (example form): the id list form of the printed example (comma list plus a range) tiers those rows on a fixture ledger" {
+  $src = Join-Path $kit "source-tier.ps1"
+  $tokens = $null; $errs = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($src, [ref]$tokens, [ref]$errs)
+  $fns = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
+  foreach ($want in @('Split-Row', 'Set-LedgerTier', 'Resolve-IdList')) {
+    $fn = @($fns | Where-Object { $_.Name -eq $want } | Select-Object -First 1)
+    Assert ($fn.Count -eq 1) "source-tier.ps1 has no function $want"
+    Invoke-Expression $fn[0].Extent.Text
+  }
+  $ids = @('S012', 'S015', 'S020', 'S025', 'S031', 'S040')
+  $lines = @('| id | tier | fetched | title | url | published | tiered |', '|----|------|---------|-------|-----|-----------|--------|')
+  $ix = @{}
+  foreach ($id in $ids) { $ix[$id] = $lines.Count; $lines += "| $id | unknown | 2026-01-01 | T$id | http://x | 2025 | |" }
+  $res = Resolve-IdList 'S012,S015,S020-S031' $ix
+  Assert (-not $res.Bad) "the example form was refused at '$($res.Bad)'"
+  $named = @($res.Want | Sort-Object)
+  Assert (($named -join ',') -ceq 'S012,S015,S020,S025,S031') "the example form named: $($named -join ',')"
+  $new = @(Set-LedgerTier $lines $ix $named 'secondary' 'human 2026-12-14')
+  foreach ($id in @('S012', 'S015', 'S020', 'S025', 'S031')) {
+    Assert ($new[$ix[$id]] -ceq "| $id | secondary | 2026-01-01 | T$id | http://x | 2025 | human 2026-12-14 |") "$id was not tiered and stamped: $($new[$ix[$id]])"
+  }
+  Assert ($new[$ix['S040']] -ceq $lines[$ix['S040']]) "S040 (outside the range) was changed"
+  # the bracket notation the owner typed on 2026-12-13 is still not an id
+  $bad = Resolve-IdList '[S014-S029]' $ix
+  Assert ($bad.Bad -ceq '[S014-S029]') "the bracket notation was not refused"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

@@ -1504,7 +1504,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** none (0.65.0 released - the precondition).
 - **Context:** CLAUDE.md "The CHANGELOG is written as the release is built": the FIRST story of a release bumps `VERSION` and the README banner and opens `## <version> - in progress`. S77 AC1. ASCII only, LF.
 
-### [ ] T77.2 - `dad source-tier -List` prints the typeable hint `dad source-tier S012,S015,S020-S031 secondary` instead of the bracket notation   (Story S77)
+### [x] T77.2 - `dad source-tier -List` prints the typeable hint `dad source-tier S012,S015,S020-S031 secondary` instead of the bracket notation   (Story S77)
 - **Goal:** the hint the owner copies is a command that works (S77 Behavior "The `source-tier` hint is typeable"; AC5).
 - **Touches:** `source-tier.ps1` (the hint line, about line 82), `test-kit.ps1` (new cases after the last `T76.9` case).
 - **Do:**

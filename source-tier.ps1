@@ -60,6 +60,21 @@ function Set-LedgerTier([string[]]$Lines, [hashtable]$RowIx, [string[]]$Want, [s
   }
   return $out
 }
+# The id-list parser, apart from the console (T77.2, S77): "S012,S015,S020-S031" -> the ledger rows it names.
+# Returns @{ Want = <list of ids present in the ledger>; Bad = <first id with no ledger row, or $null> }.
+function Resolve-IdList([string]$IdList, [hashtable]$RowIx) {
+  $w = New-Object System.Collections.Generic.List[string]
+  foreach ($part in ($IdList -split ',')) {
+    $p = $part.Trim(); if (-not $p) { continue }
+    $rm = [regex]::Match($p, '^S(\d+)\s*-\s*S?(\d+)$')
+    if ($rm.Success) {
+      $a = [int]$rm.Groups[1].Value; $b = [int]$rm.Groups[2].Value
+      foreach ($id in $RowIx.Keys) { $v = [int]($id -replace '\D', ''); if ($v -ge $a -and $v -le $b -and -not $w.Contains($id)) { $w.Add($id) } }
+    } elseif ($RowIx.ContainsKey($p)) { if (-not $w.Contains($p)) { $w.Add($p) } }
+    else { return @{ Want = $w; Bad = $p } }
+  }
+  return @{ Want = $w; Bad = $null }
+}
 $rowIx = @{}
 for ($i = 0; $i -lt $lines.Count; $i++) {
   if ($lines[$i] -match '^\s*\|\s*(S\d+)\s*\|') { if (-not $rowIx.ContainsKey($Matches[1])) { $rowIx[$Matches[1]] = $i } }
@@ -79,21 +94,14 @@ if ($List -or -not $Ids) {
     if ($why) { $n++; Write-Host ("  {0,-6} {1,-34} {2}" -f $id, $why, $(if ($c.Count -gt 3) { $c[3] } else { "" })) }
   }
   if ($n -eq 0) { Write-Host "  none - every source carries a tier a human stamped." -ForegroundColor Green }
-  else { Write-Host "`n  $n source(s). Tier them:  dad source-tier <id[,id,S10-S20]> primary|secondary" -ForegroundColor Yellow }
+  else { Write-Host "`n  $n source(s). Tier them:  dad source-tier S012,S015,S020-S031 secondary" -ForegroundColor Yellow }
   exit 0
 }
 
 if ($Tier -notmatch '^(primary|secondary)$') { Write-Host "tier must be 'primary' or 'secondary' (got '$Tier')" -ForegroundColor Red; exit 2 }
-$want = New-Object System.Collections.Generic.List[string]
-foreach ($part in ($Ids -split ',')) {
-  $p = $part.Trim(); if (-not $p) { continue }
-  $rm = [regex]::Match($p, '^S(\d+)\s*-\s*S?(\d+)$')
-  if ($rm.Success) {
-    $a = [int]$rm.Groups[1].Value; $b = [int]$rm.Groups[2].Value
-    foreach ($id in $rowIx.Keys) { $v = [int]($id -replace '\D', ''); if ($v -ge $a -and $v -le $b -and -not $want.Contains($id)) { $want.Add($id) } }
-  } elseif ($rowIx.ContainsKey($p)) { if (-not $want.Contains($p)) { $want.Add($p) } }
-  else { Write-Host "no ledger row for '$p'" -ForegroundColor Red; exit 2 }
-}
+$res = Resolve-IdList $Ids $rowIx
+if ($res.Bad) { Write-Host "no ledger row for '$($res.Bad)'" -ForegroundColor Red; exit 2 }
+$want = $res.Want
 if ($want.Count -eq 0) { Write-Host "no matching sources." -ForegroundColor Yellow; exit 2 }
 $want = @($want | Sort-Object { [int]($_ -replace '\D', '') })
 
