@@ -12107,6 +12107,20 @@ Test-Case "T77.2 S77 AC5 (example form): the id list form of the printed example
   Assert ($bad.Bad -ceq '[S014-S029]') "the bracket notation was not refused"
 }
 
+Test-Case "T77.3 S77 AC4 (measured on): docs/SOURCES.md has a '## Measured on' section naming RTX 5080, 16 GB, 62 GB system memory and Windows 11" {
+  $lines = @(Get-Content -LiteralPath (Join-Path $kit "docs\SOURCES.md"))
+  $start = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -ceq '## Measured on') { $start = $i; break } }
+  Assert ($start -ge 0) "docs/SOURCES.md has no '## Measured on' heading"
+  $body = @()
+  for ($j = $start + 1; $j -lt $lines.Count; $j++) { if ($lines[$j] -match '^## ') { break }; $body += $lines[$j] }
+  $text = $body -join "`n"
+  Assert ($text -match 'RTX 5080') "the section does not name the RTX 5080"
+  Assert ($text -match '16 GB') "the section does not name 16 GB"
+  Assert ($text -match '62 GB system memory') "the section does not name 62 GB system memory"
+  Assert ($text -match 'Windows 11') "the section does not name Windows 11"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

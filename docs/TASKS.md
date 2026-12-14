@@ -1518,7 +1518,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T77.1 (edits `test-kit.ps1` after it; one test-kit editor at a time).
 - **Context:** S77: the owner typed the bracket notation literally on 2026-12-13 and got "no ledger row for '[S014-S029]'". `-List` refuses nothing at a non-console (only the tiering prompt does) - if it does refuse, drive the fixture through the function, not the console. Fixtures go in a sandbox at run time, never in `docs/`.
 
-### [ ] T77.3 - `docs/SOURCES.md` gains a `## Measured on` section naming the one measuring machine, and a case holds it   (Story S77)
+### [x] T77.3 - `docs/SOURCES.md` gains a `## Measured on` section naming the one measuring machine, and a case holds it   (Story S77)
 - **Goal:** every later measured figure cites one named machine (S77 Behavior "The measuring machine is named once"; R65 (h); AC4).
 - **Touches:** `docs/SOURCES.md` (new short section, placed before `## Open questions`, not inside the ledger table), `test-kit.ps1` (new case after the last `T77.2` case).
 - **Do:**

@@ -347,6 +347,12 @@ was not captured.
   checkpoint, and the GGUF route through `--gguf` plus `--sections-from`. Captured as the project's own documentation.
 - **S075** - The generic `convert.py --gguf` command, its inputs, and that the engine reads format version 2 only.
 
+## Measured on
+
+One NVIDIA RTX 5080 16 GB, 62 GB system memory, Windows 11.
+
+Every measured figure in 0.66.0 names this machine, and later stories cite this section.
+
 ## Open questions
 
 <!-- Questions research has NOT answered yet. These are the next /research targets, and they belong here
