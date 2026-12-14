@@ -88,6 +88,14 @@
 | S065 | primary | 2026-12-13 | OpenCode docs - Migrate from V1 (complement to S054): the three breaking areas, V1 config "remains supported" and read from the same locations, V1/V2 mixing rules, cli.json migration, server API, verify | https://opencode.ai/docs/migrate-v1/ | undated | human 2026-12-13 |
 | S066 | primary | 2026-12-13 | OpenCode docs - CLI Settings (excerpt): ~/.config/opencode/cli.json, $XDG_CONFIG_HOME/opencode/cli.json when set, legacy tui.json migration | https://opencode.ai/docs/cli/config/ | undated | human 2026-12-13 |
 | S067 | primary | 2026-12-13 | CodeGraph issue #535 (third party, excerpt, user names removed): OpenCode on Windows reads C:\Users\<user>\.config\opencode, XDG_CONFIG_HOME honoured, never %APPDATA% (tested with opencode 1.17.4) | https://github.com/colbymchenry/codegraph/issues/535 | 2026-06-12 | human 2026-12-13 |
+| S068 | unknown | 2026-12-14 | Quat3rnion/Qwen4-35B-A3B-abliterated-Basalt model card with its Hub record (excerpt): five text-only NVFP4 packs for Basalt v0.7.0 from an abliterated BF16 edit, file sizes, own quality sample, 16 GB host-memory note | https://huggingface.co/Quat3rnion/Qwen4-35B-A3B-abliterated-Basalt | 2026-12-07 | |
+| S069 | unknown | 2026-12-14 | Le-Labs/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt model card with its Hub record (excerpt): official NVFP4 pack with 70 dense matrices edited, 34,384,266,513 bytes, Basalt 0.7.0+, own refusal and capability results | https://huggingface.co/Le-Labs/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt | 2026-12-10 | |
+| S070 | unknown | 2026-12-14 | SC117/Qwen4-35B-A3B-abliterated-Basalt README with its Hub record (excerpt): NVFP4 pack (Basalt >= 0.7.1) and experimental MXFP8 pack, delta patches from the official packs, own refusal checks on an RTX 5070 Ti | https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt/raw/main/README.md | 2026-12-14 | |
+| S071 | unknown | 2026-12-14 | Shockem/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt README with its Hub record (excerpt): Heretic 2 abliteration of the BF16 checkpoint as a format-2 NVFP4 pack, 34,384,266,047 bytes, sections and sizes | https://huggingface.co/Shockem/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt/raw/main/README.md | 2026-12-08 | |
+| S072 | unknown | 2026-12-14 | nokeepai/Qwen4-35B-A3B-Unbound-Basalt README with its Hub record (excerpt): two NVFP4 packs of the uncensored Unbound 1.4 fine-tune, verified on Basalt 0.7.3 (RTX PRO 6000, Linux) | https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt/raw/main/README.md | 2026-12-13 | |
+| S073 | unknown | 2026-12-14 | florian862-art/Qwen4-35B-A3B-STQ-Basalt README (excerpt) with the publisher's model listing: STQ packs need Basalt v0.7.3+, made with a custom converter, official NVFP4 spills 6.0 GiB of experts on 16 GB; no abliterated pack listed | https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/raw/main/README.md | 2026-12-13 | |
+| S074 | unknown | 2026-12-14 | Basalt docs/model-file/qwen4-35b-a3b.md (excerpt) - the five-step convert.py recipe from the BF16 checkpoint, the 8-bit pack, the GGUF/EXL3 route | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/model-file/qwen4-35b-a3b.md | undated | |
+| S075 | unknown | 2026-12-14 | Basalt docs/model-file.md (excerpt) - .basalt layout and format version 2, building a pack from a GGUF with convert.py --gguf | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/model-file.md | undated | |
 
 ## Why each source was captured
 
@@ -312,6 +320,33 @@ came from where.
   `~/.config` on every platform (on Windows `C:\Users\<user>\.config\opencode`), never
   `%APPDATA%`; tested with OpenCode 1.17.4 (V1). Captured only because no OpenCode page says it.
 
+S068 to S075 were captured on 2026-12-14 for one question: "Is there a published `.basalt` pack of an ABLITERATED
+Qwen4-35B-A3B that Basalt v0.7.3 can serve on one 16 GB Blackwell card (RTX 5080), what exactly is it, and can a user
+convert one themselves?" - asked so that one Basalt server can swap between the standard STQ pack and an abliterated one.
+S068 to S073 are third-party Hugging Face repositories (each capture header says so); each `published` is the Hub record's
+`lastModified`, because no card carries a date. The Hub's own search
+(`https://huggingface.co/api/models?library=basalt&search=Qwen4-35B-A3B&limit=100`) was used only to find candidates and
+was not captured.
+
+- **S068** - Candidate 1 (Quat3rnion): text-only NVFP4 packs of 32.9-44.5 GB built with Basalt v0.7.0 from an abliterated
+  BF16 edit (method: "Model Brewery", not described); one variant needs a patched reader; its own 16 GB test ran out of
+  host memory with MTP.
+- **S069** - Candidate 2 (Le-Labs, the lead seen on a mirror site; the original exists on huggingface.co): the official
+  NVFP4 pack with only 70 dense matrices edited, 32.02 GiB, "Basalt 0.7.0 or later", experts that do not fit stay in RAM
+  on 16 GB.
+- **S070** - Candidate 3 (SC117, the most downloaded): NVFP4 32.02 GiB for Basalt >= 0.7.1, refusal checks run on a 16 GB
+  RTX 5070 Ti, delta patches from the official packs. TECHNICAL.md (the method) not read.
+- **S071** - Candidate 4 (Shockem): Heretic 2 abliteration of the BF16 checkpoint, uncalibrated NVFP4, format version 2,
+  32.02 GiB; no Basalt version or card stated.
+- **S072** - Candidate 5 (nokeepai): an uncensored fine-tune (Unbound 1.4), not a plain abliteration, NVFP4 32.02 GiB or
+  41.6 GiB; the only candidate verified on Basalt 0.7.3, but on a 96 GB card.
+- **S073** - Whether the STQ publisher offers an abliterated pack (it does not), that STQ packs come from a custom
+  converter outside Basalt's documented tools and need v0.7.3+, and a measured figure for the official NVFP4 pack on a
+  16 GB card (6.0 GiB of experts in RAM).
+- **S074** - Basalt's own recipe for building a Qwen4 pack with `tools/convert/convert.py --checkpoint` from a BF16
+  checkpoint, and the GGUF route through `--gguf` plus `--sections-from`. Captured as the project's own documentation.
+- **S075** - The generic `convert.py --gguf` command, its inputs, and that the engine reads format version 2 only.
+
 ## Open questions
 
 <!-- Questions research has NOT answered yet. These are the next /research targets, and they belong here
@@ -485,3 +520,26 @@ tools, and no source was captured), so every claim below still needs its source.
     (S066). NOT established: any V1-key removal date or semver/stability policy (none published);
     the Windows `~` = `%USERPROFILE%` only from a third party on V1 (S067). Would settle: a stated
     policy, OpenCode's config-path source, or a run on Windows.
+
+### Left open by the abliterated Basalt pack question of 2026-12-14 (S068 to S075)
+
+- **2026-12-14 - no abliterated pack sized for a 16 GB card was found.** Every abliterated or uncensored Qwen4-35B-A3B
+  `.basalt` file found is NVFP4 at about 32 GiB or larger (S068 to S072). None is an STQ pack, and the STQ publisher lists
+  none (S073). Not established: whether one exists outside the Hub's top-100 search for "Qwen4-35B-A3B" (S068 and S069 did
+  not appear in it). Would settle: a fuller Hub search (more pages, tags `abliterated` plus library `basalt`).
+- **2026-12-14 - does any abliterated NVFP4 pack run on Basalt v0.7.3 on an RTX 5080 under Windows, and with what RAM?**
+  Stated versions: 0.7.0 (S068, S069), 0.7.1 (S070), 0.7.3 on Linux on a 96 GB card (S072), none (S071). Only S068 and S070
+  ran on a 16 GB card (RTX 5070 Ti; S068 hit a host-memory limit). The RAM figure for the official NVFP4 pack on 16 GB
+  (6.0 GiB of experts spilled, S073) is third-party and from Linux. Would settle: a run on this machine, like the
+  2026-12-14 Basalt spike.
+- **2026-12-14 - can an abliterated STQ pack be built?** Basalt's documented converter builds NVFP4, MXFP8, Q8_0 and EXL3
+  packs (S074, S075). The STQ packs come from "a custom ... STQ quantization pipeline" (S073) that is not shown as
+  published. Would settle: the STQ publisher publishing the converter, or a Basalt page documenting STQ conversion.
+- **2026-12-14 - is the converter in the Windows release zip?** S039 says the archive's `tools/` holds "what the server
+  imports", and the owner's v0.7.3 zip has no `tools\convert`. No Basalt page says outright that the converter is left out,
+  or how to run it on Windows (every command is `python3 tools/convert/...`, Linux-style; `--expert-device cuda` needs
+  PyTorch with CUDA beyond `uv.lock`, S074). Would settle: a Basalt page on converting from a source checkout on Windows,
+  or a try from a checkout of the v0.7.3 tag.
+- **2026-12-14 - abliteration methods and quality are self-reported.** S070's methods file (TECHNICAL.md), S072's upstream
+  Unbound card and S068's BF16 source repository were not read. Every refusal and capability figure comes from the
+  publisher, on small samples. Would settle: those files, or an independent evaluation.
