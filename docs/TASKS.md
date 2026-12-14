@@ -1548,15 +1548,15 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Goal:** the owner reads what 0.66.0 is for, and promises nothing (S77 Behavior "The documents"; AC6), and the release entry records S77.
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (the S77 paragraph in `## 0.66.0 - in progress`), `test-kit.ps1` (new case after the last `T77.5` case). `VERSION` is NOT touched (T77.1 opened 0.66.0).
 - **Do:**
-  1. In each of the three documents one short paragraph, in R65's own words: 0.66.0 runs in five phases, each opt-in, no default moves, a phase may end in a recorded "no". Do NOT say Basalt or OpenCode works (or will work).
+  1. In each of the three documents one short paragraph, in R65's own words: 0.66.0 is measured first and wired second, Basalt only by name, no default moves, a phase may end in a recorded "no". Do NOT say OpenCode works, or more about Basalt than the record of 2026-12-14 measured (or will work).
   2. Mention `dad source-tier`'s typeable hint, the `## Measured on` section and the `[reach]` WARN only where the documents already list those commands / findings.
   3. Complete the S77 CHANGELOG paragraph with measured numbers: cases added, the `[reach]` lines on the kit (from T77.5), the Story test's count and time - before the story-level close.
-  4. Case: `T77.6 S77 AC6 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each hold the 0.66.0 paragraph - five phases, opt-in, no default moves, a phase may end in no - and none states that Basalt or OpenCode works`.
+  4. Case: `T77.6 S77 AC6 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each hold the 0.66.0 paragraph - measured first and wired second, Basalt only by name, no default moves, a phase may end in no - and none states that OpenCode works, or more about Basalt than the record of 2026-12-14 measured`.
   5. SEED, shown FAILING and then restored: remove "opt-in" from the CHEATSHEET paragraph.
   6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T77\.|prose never|ASCII-only|line endings are consistent|VERSION is semver|version banner matches"` prints `0 failed`; the story-level close then runs the Story test (`S77\b|T77\.` plus the Fast test pattern).
 - **Acceptance:** the `T77.6` case PASSES and failed against its seed, and every `T77.` case passes.
 - **Depends on:** T77.5 (documents what T77.1-T77.5 shipped; edits `test-kit.ps1`).
-- **Context:** S77 AC6: "README, GUIDE and CHEATSHEET each hold the 0.66.0 paragraph - five phases, opt-in, no default moves, a phase may end in 'no' - and none of them states that Basalt or OpenCode works." R65 (g): a phase may end in a recorded "no". CLAUDE.md: the CHANGELOG entry is written as the release is built, never assembled in a scratch file. ASCII only (straight quotes).
+- **Context:** S77 AC6: "README, GUIDE and CHEATSHEET each hold the 0.66.0 paragraph - measured first and wired second, Basalt only by name, no default moves, a phase may end in 'no' - and none of them states that OpenCode works, or more about Basalt than the record of 2026-12-14 measured." R65 (g): a phase may end in a recorded "no". CLAUDE.md: the CHANGELOG entry is written as the release is built, never assembled in a scratch file. ASCII only (straight quotes).
 
 ### [ ] T78.1 - `model-probe.ps1` + `.cmd` skeleton: switches, `-Model` resolved through the manifest, exit 2 on a bad call, the tracked prompt file and its blob id, the `dad` usage line and the inventory   (Story S78)
 - **Goal:** `dad model-probe` exists, takes its switches, resolves models only through `models.json`, refuses a bad call with exit 2 and no record (S78 Behavior "The probe"; AC4 exit 2, AC5, AC10 inventory part).

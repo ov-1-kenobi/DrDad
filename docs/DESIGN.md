@@ -3475,7 +3475,8 @@ story that needs one must first get it measured and amended into C5 via `/design
 - **Idempotence:** a second install with the same selection changes no byte of the generated config or
   of the env values.
 - **Teardown (R67 (f), R37 (e)):** `uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`,
-  `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL` and the generated config (the kit path, or
+  `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the `LOCALTOOLS_DRAFT_MODEL` value the install wrote for
+  Basalt, and the generated config (the kit path, or
   `<dir>\drdad_basalt_config.json` if the fallback was used - that one file only). It never removes the
   Basalt folder, its `.venv`, a pack, CUDA or anything else the owner installed. Tested against a sandbox.
 - **Worked example:** the `servers` section added to `models.json`:
@@ -3504,7 +3505,8 @@ story that needs one must first get it measured and amended into C5 via `/design
   sets `ANTHROPIC_BASE_URL=http://127.0.0.1:8080`, the model and `ANTHROPIC_SMALL_FAST_MODEL` to `qwen4`,
   `DRDAD_LOCAL_SERVER=basalt`, `DRDAD_BASALT_DIR=D:\Basalt`, exits 0 and prints:
   `mode: Local (Basalt) - Basalt v0.7.3 at http://127.0.0.1:8080, model qwen4 [quality]. Start it: Set-Location "D:\Basalt"; .\bin\basalt.exe serve --config "C:\Users\<you>\.claude\drdad\basalt_config.json" --fit-max-tokens. Context 65536: Claude Code assumes 1M and will not compact before it.`
-  Then `install.ps1 -Hybrid -Server Basalt` (the folder is kept) prints:
+  Then `install.ps1 -Hybrid -Server Basalt` (the folder is kept; on a machine where Basalt was never
+  named, `-BasaltDir` is required here too) writes the SAME config bytes and prints:
   `mode: Hybrid (Basalt) - local_generate answered by Basalt v0.7.3 at http://127.0.0.1:8080/v1/chat/completions, model qwen4. Start it: <the same command>`
   On a fresh machine, `install.ps1 -Local` prints `mode: Local (Ollama) - model devstral-cc [dev].` and
   writes no `DRDAD_*` value.
