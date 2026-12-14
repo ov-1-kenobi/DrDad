@@ -3385,7 +3385,9 @@ story that needs one must first get it measured and amended into C5 via `/design
   `[feel]` gate of T5.4 stays open either way until the person types the sign-off at a console.
 
 ### C12: R65-R67 Basalt as a named local server - the servers manifest, selection, the readiness check, the generated config, teardown
-- **Status: DECIDED 2026-12-14 (human, `/design`).** Not yet implemented.
+- Amended 2026-12-14 (human), change basalt-ollama-models-switch.
+- **Status: DECIDED 2026-12-14 (human, `/design`; `-WithOllamaModels` by change
+  `basalt-ollama-models-switch`).** Not yet implemented.
 - **Evidence:** `docs/measurements/basalt-20261214.md` (the owner's verdict WORKS, 2026-12-14). Measured
   versions: Basalt v0.7.3 (`basalt-v0.7.3-windows-x64.zip`), Ollama 0.40.22, Claude Code 2.1.335, NVIDIA
   driver 610.88, CUDA toolkit 13.5 (cuBLAS 13), uv 0.11.6, CPython 3.12.13; RTX 5080 16 GB, 62 GB system
@@ -3403,7 +3405,16 @@ story that needs one must first get it measured and amended into C5 via `/design
     `-Server Ollama` switches back).
   - Usage errors (non-zero exit, nothing changed): `-Server` or `-LocalBasalt` with `-Cloud`;
     `-LocalBasalt` with `-Hybrid` or with `-Server Ollama`. A Cloud install does not change the recorded
-    server.
+    server. `-WithOllamaModels` with `-Cloud` is a usage error too.
+  - `-WithOllamaModels` (the owner, 2026-12-14) is an optional install switch for a comprehensive
+    install: on a Basalt selection (`-LocalBasalt`, `-Local -Server Basalt`, `-Hybrid -Server Basalt`,
+    or a recorded Basalt with no server named) the install ALSO pulls and builds the Ollama chat models,
+    as a Local or Hybrid install on Ollama does today. Without it, a Basalt selection pulls and builds NO
+    Ollama chat model; the embedding and vision models are pulled in every selection. It changes what is
+    pulled, never what is selected: the server, the env values and the generated config are the same
+    bytes with it or without it. It is NOT recorded: each install does what was typed, and an install
+    without it removes no model an earlier install pulled. On an Ollama selection it changes nothing and
+    one NOTE line says so.
   - `-Server` is install-time only. `use-model` does not take it; it switches among the models the
     recorded server serves and names the server it talks to. An alias that server does not serve is an
     error naming the aliases it does serve.
@@ -3457,6 +3468,14 @@ story that needs one must first get it measured and amended into C5 via `/design
     curl. `local_generate` against Basalt is NOT measured: the first Hybrid wiring story measures it as an
     acceptance item, and the fence of R34 (c) is unchanged.
   - Ollama keeps embeddings and vision in every selection (`/v1/embeddings` on Basalt: HTTP 501).
+  - What is pulled from Ollama on a Basalt selection: the embedding and vision models always; the chat
+    models (the `-cc` builds, and for Hybrid the draft model) only with `-WithOllamaModels`. The install
+    prints one line saying which was done, after the mode line:
+    `ollama: embedding and vision models only - chat models not pulled (-WithOllamaModels pulls them).`
+    or `ollama: embedding, vision and chat models pulled (-WithOllamaModels).` With the switch on a
+    Hybrid (Basalt) install the draft model is pulled and still not used: `local_generate` stays on
+    Basalt (R67 (g)). On an Ollama selection:
+    `NOTE: -WithOllamaModels changes nothing on an Ollama selection - the chat models are pulled already.`
 - **The same aliases on every server, and a second Basalt model (the owner, 2026-12-14).** A model
   keeps ONE alias whichever server serves it: `quality` is Qwen4-35B-A3B on Ollama (a `-cc` model) and
   on Basalt (a pack); `rebel` is the abliterated Qwen4 on Ollama today and MAY be a second entry of
