@@ -3467,6 +3467,14 @@ story that needs one must first get it measured and amended into C5 via `/design
   names another [S035], so no second server and no re-install is involved. The generated config lists
   every Basalt entry whose pack file exists; an entry whose pack is absent is left out and `use-model`
   names it as `not downloaded`.
+  The listing's exact lines (shown to the owner 2026-12-14): `server: Basalt (http://127.0.0.1:8080)`,
+  then per alias two spaces, the alias, ` -> `, the served name, two spaces, the entry's `label` (a new
+  short manifest field per server model; on Ollama the `-cc` name stands as the served name and the
+  first clause of `role` up to ` - ` as the label), and ` [default]` after the server's default model;
+  an absent pack prints ` [not downloaded]` in the same place; last, when the other server serves
+  aliases this one does not, `not served here (Ollama only): dev, coder, ...` in manifest order - the
+  line is omitted when that list is empty, and on an install where Basalt was never named the listing
+  is today's output with the `server: Ollama (<baseUrl>)` line added first.
   The `rebel` entry on Basalt is NOT listed until a pack is MEASURED on the owner's machine (R65 (f)):
   no abliterated pack sized for a 16 GB card is published - the five found are NVFP4 packs of about
   32 GiB or more whose experts partly stay in system RAM [S068-S072], and the STQ method of pack A is
