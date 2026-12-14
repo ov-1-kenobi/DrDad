@@ -11,8 +11,13 @@ curiosity's sake".
 
 Owner's reading (2026-12-14, of step 6): "both worked fine, the second one had some quirks, and the
 image format chosen was small.. the first one seemed more cohesive, and have some movement and dance to
-it, bright and cheerful while still foggy". The pack to list as Basalt's `rebel` entry is the owner's
-choice (T79.12); this record does not make it.
+it, bright and cheerful while still foggy".
+
+The owner's pick (2026-12-14): `rebel-a`, the Shockem pack - "I liked rebel-a a little better, it's
+result was closer to on track with the details I gave". It is the pack for Basalt's `rebel` entry
+(T79.12): file `Qwen4-35B-A3B-Abliterated-NVFP4.basalt`, 34,384,266,047 bytes, `max-context` 65536,
+`kv` nvfp4, `gpu` 0, started with `--fit-max-tokens`. `rebel-a` was this run's test alias only; the
+served name the kit writes is not set by this record.
 
 ## Machine, versions, packs
 
