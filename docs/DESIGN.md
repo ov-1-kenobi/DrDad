@@ -63,7 +63,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       `dad-doctor` reports the mode, and in hybrid it sets the flag and PROBES the running server to confirm
       `local_generate` is actually exposed (not merely that the marker is set), warning if it leaks into a
       non-hybrid install. Draft model defaults to `models.json`'s default (`devstral`); override with
-      `LOCALTOOLS_DRAFT_MODEL`.
+      `LOCALTOOLS_DRAFT_MODEL`. Which local model server answers the Local loop and `local_generate` -
+      Ollama, as described here, or Basalt - is R67's choice (R67 (c), (g)); Ollama wherever none is selected.
 - [x] R2: One C# MCP server (`local-tools`, stdio, `net8.0` + `RollForward=LatestMajor`) exposing
       `index_datasheets`, `search_datasheets`, `list_datasheets`, `ingest_url`, `web_search`,
       `describe_image` (local vision model via Ollama, default `gemma3:4b`, override `LOCALTOOLS_VISION_MODEL`),
@@ -1098,52 +1099,66 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       `ux-run`. `doc-stats -Findings` reports `[ux-evidence]` (WARN) for a closed `[feel]` task whose
       sign-off commit names no `grades/ux/` folder while the project has a scenario for that surface.
       Added 2026-12-07 (human), change ux-gate-harness.
-- [ ] R65: **Reach for 0.66.0 - a newer local model, a second local model server and a third harness - is
-      built in FIVE PHASES, each gated on the one before, and none of them moves a default.** This
-      requirement is the frame the four after it (R66 to R69) hang from; together they are the body of
-      work of release 0.66.0, the equivalent of an epic. Three things stay exactly as they are whatever
-      the phases find: Cloud is the default backend (R34), Claude Code is the default and reference
-      harness (R1, R37), and Ollama is the default local model server and the one `local-tools` uses for
-      embeddings and vision (R34). Everything below is OPT-IN and ADDITIVE, and `uninstall.ps1` removes
-      whatever a phase installs (R37 (e)).
-      (a) **Phase 0 - the sources.** The nine questions recorded in `docs/SOURCES.md` on 2026-12-12 (Q1 to
-          Q9: Ollama and the model, Ollama behind Claude Code, the model card, Basalt's server, Basalt on
-          this machine, OpenCode's files, its sub-agents and permissions, its hooks, its stability and
-          licence) are worked through `/research`: one question per research-agent run, every source
-          captured under `docs/sources/` with its ledger row, every source tiered by the owner with
-          `dad source-tier`. What no source settles stays in `## Open questions`. Phase 0 ends when
-          `dad source-stats` exits 0 and the owner has tiered every source.
-      (b) **Phase 1 - the model on Ollama (R66).** The smallest step, on the model server the kit already
-          has.
-      (c) **Phase 2 - Basalt, tried by hand and then wired (R67).** A measurement first; the wiring only
-          when the measurement passes.
-      (d) **Phase 3 - OpenCode admitted or refused (R68).** The admission test of R37 (d), on the real
-          binary.
-      (e) **Phase 4 - OpenCode parity (R69).** Only when phase 3 admitted it.
-      (f) **The order and the gates.** Phase 0 comes first. Phases 1, 2 and 3 do not depend on each other
-          and are taken in that order unless the owner names another; phase 4 needs phase 3. A story of
-          R66 to R69 states a fact about Ollama, the model, Basalt or OpenCode only when the fact is a
-          captured source cited as `[Snnn]` or a measurement pinned in `## Contracts` with the version
-          measured and the evidence; vendor documentation is a starting hypothesis, not a source of truth
-          (R37 (c)). Each measurement's result enters the design as a contract through its own `/change`
-          proposal, applied by the owner, before the stories that build on it are written.
-      (g) **A phase may end in "no".** When a measurement shows that a model, a server or a harness cannot
-          carry what its phase needs, the phase ends there: the finding goes into `## Out of scope` with
-          the evidence, through a `/change`, and the later phases that needed it are not started. A
-          recorded "no" is a result of the release, not a failure of it.
+- [ ] R65: **Reach for 0.66.0 - a newer local model and a second local model server - is MEASURED FIRST on
+      the owner's machine in one session, wired second, and either makes Local and Hybrid work faster or
+      is recorded as a "no".** This requirement is the frame R66 and R67 hang from; together they are
+      the body of work of release 0.66.0, the equivalent of an epic. Two things stay exactly as they are
+      whatever is found: Cloud is the default backend (R34, C6) and Claude Code is the default and
+      reference harness (R1, R37). Ollama stays the server `local-tools` uses for embeddings and vision
+      (R34); whether it stays the default server for the AGENT LOOP in Local mode and for
+      `local_generate` in Hybrid is decided by the rule in (d) and by nothing else. Everything below is
+      ADDITIVE, and `uninstall.ps1` removes whatever the kit writes for it (R37 (e)).
+      (a) **Phase 0 - the sources (done 2026-12-13).** The nine questions recorded in `docs/SOURCES.md`
+          on 2026-12-12 (Q1 to Q9) were worked through `/research`: one question per research-agent
+          run, every source captured under `docs/sources/` with its ledger row, every source tiered by
+          the owner with `dad source-tier`. What no source settles stays in `## Open questions`. Phase
+          0 ends when `dad source-stats` exits 0 and the owner has tiered every source.
+      (b) **The measurement - one session, by hand, before any kit file changes.** The owner runs the
+          written procedure `docs/measurements/basalt-spike.md` at a console: the model on Ollama
+          (R66 (a)), the same model on Basalt (R67 (a)), Claude Code driving each, and both servers on
+          one card. An agent installs nothing, downloads no model pack and changes no driver or
+          registry setting. The result is one record under `docs/measurements/` that names the machine
+          (h), the versions and the packs, and carries the owner's verdict.
+      (c) **The contract, then the wiring.** The record is pinned in `## Contracts` with the versions
+          measured and the record as evidence; the stories that wire a server or list a model are
+          written only after that contract exists.
+      (d) **The default rule (the owner, 2026-12-13).** Basalt becomes the DEFAULT local model server -
+          for the Local agent loop and for Hybrid's `local_generate` - when the record shows both:
+          Claude Code completes the tool round trip and the named sub-agent unit on it, and its warm
+          tokens per second on the fixed prompt are higher than Ollama's serving the same model on the
+          same machine (each server in the pack it runs; the record names both packs). There is no
+          margin: higher is enough. When either fails, Ollama stays the default and Basalt is opt-in,
+          if it works at all. Whatever the rule finds: the default applies only where Basalt is present
+          and its own `doctor` passes, and everywhere else the kit uses Ollama and SAYS SO in a line,
+          never silently; Ollama always serves embeddings and vision; and Cloud stays the install's
+          default mode (C6 is not changed by this rule).
+      (e) **OpenCode is deferred out of 0.66.0 (the owner, 2026-12-13).** R68 and R69 keep their text
+          and their sources (S044 to S067) and are not built in this release; they do not serve the
+          speed of Local or Hybrid work, which is what this release is for.
+      (f) **What a story may state.** A story of R66 or R67 states a fact about Ollama, the model or
+          Basalt only when the fact is a captured source cited as `[Snnn]` or a measurement pinned in
+          `## Contracts` with the version measured and the evidence; vendor documentation is a starting
+          hypothesis, not a source of truth (R37 (c)). A measurement enters the design as a contract -
+          in `/design` with the owner while the design is DRAFT, through a `/change` proposal when it
+          is LOCKED - before the stories that build on it are written.
+      (g) **The work may end in "no".** When the measurement shows that the model or the server cannot
+          carry what is needed, that part ends there: the finding goes into `## Out of scope` with the
+          record as evidence, and what depended on it is not started. A recorded "no" is a result of
+          the release, not a failure of it.
       (h) **The machine the measurements are made on** is the owner's: one NVIDIA RTX 5080 with 16 GB of
           video memory and 62 GB of system memory, Windows 11. Every measured figure is recorded with
           that machine named, and no figure is presented as holding for another card.
-      Added 2026-12-12 (human), change runtime-and-harness-reach.
-- [ ] R66: **Phase 1 - Qwen4-35B-A3B is offered as a manifest model on Ollama, after it has been MEASURED
-      carrying the agent loop on this machine, and it is never made the default by this requirement.**
-      (a) **Measured before it is listed.** With the Ollama version the model needs installed, a probe
-          run through Claude Code in Local mode (R1) records: that the model loads at the kit's context
-          size (`numCtx` in `models.json`); how much of it sits in video memory and how much in system
-          memory; tokens per second on a fixed prompt; that a tool call round-trips; and that a NAMED
-          sub-agent of the kit, launched with the Task tool, completes one small unit. The same fixed
-          prompt is run on the kit's current `quality` and `coder` models, so the figures compare like
-          with like. The result is pinned in a contract (R65 (f)).
+      Added 2026-12-12 (human), change runtime-and-harness-reach. Reworked 2026-12-13 (human, `/design`):
+      five gated phases became one measured session; the default rule (d); OpenCode deferred (e).
+- [ ] R66: **Qwen4-35B-A3B is offered as a manifest model after it has been MEASURED on this machine, and
+      it is the default model only on a server whose default it is.**
+      (a) **Measured before it is listed.** In the session of R65 (b), with the Ollama version the model
+          needs installed, the record holds: that the model loads at the kit's context size (`numCtx`
+          in `models.json`); how much of it sits in video memory and how much in system memory; tokens
+          per second on the fixed prompt; and, through Claude Code pointed at Ollama (R1), that a tool
+          call round-trips and that a NAMED sub-agent of the kit, launched with the Task tool,
+          completes one small unit. The same fixed prompt is run on Basalt serving the same model
+          (R67 (a)), so the figures compare like with like. The record names the exact tag measured.
       (b) **One manifest entry, nothing hand-written.** The model enters `models.json` as one entry
           (alias, `-cc` name, base tag, role, memory figure) and `sync-models.ps1` generates its
           Modelfile; no script gains a model name. Where the model needs a newer Ollama than the one
@@ -1151,53 +1166,74 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           `dad-doctor.ps1` reports an older server as a WARNING that names both versions - it does not
           fail the check, and `install.ps1` does not update Ollama without asking (R40).
       (c) **The thinking level is set where the measurement says it works.** How a thinking level
-          reaches the model through Claude Code (a Modelfile parameter, a request field, or not at all)
-          is one of the things (a) measures; the kit sets it in ONE place, generated from the manifest,
-          and the documents state the level the measurement was made at.
+          reaches the model through Claude Code (a Modelfile parameter, a request field, a server
+          setting, or not at all) is recorded per server; the kit sets it in ONE place per server,
+          generated from the manifest, and the documents state the level the measurement was made at.
       (d) **An honest listing.** If the model does not fit the card and runs partly from system memory,
           the manifest's memory figure and the README's model table say so with the measured speed. If
-          the probe of (a) fails - no tool call, no sub-agent, or a load failure - the model is NOT
-          added, and the finding is recorded as R65 (g) says.
-      (e) **The same gates.** A local model gets no exception: R34 (b)'s statement that Local is the
+          the measurement fails on a server - no tool call, no sub-agent, or a load failure - the model
+          is NOT listed for that server, and the finding is recorded as R65 (g) says.
+      (e) **Which default.** On Ollama the default model stays the one the manifest marks today. The
+          model is the default only where the selected server's own default model (R67 (b)) is this
+          one - which is how it becomes the default when R65 (d) makes Basalt the default server.
+      (f) **The same gates.** A local model gets no exception: R34 (b)'s statement that Local is the
           weakest backend stands until a full `/design -> /build -> close` has been completed on a
           local model without human repair, and this requirement does not claim one.
-      Added 2026-12-12 (human), change runtime-and-harness-reach.
-- [ ] R67: **Phase 2 - Basalt is a second LOCAL MODEL SERVER behind the Local mode, opt-in beside Ollama -
-      tried by hand first, wired only when Claude Code is MEASURED driving it, and never a replacement
-      for the Ollama that `local-tools` needs.** R34's modes say where the agent loop runs; this is a
-      narrower choice inside Local mode (R34 (b)): which server on this machine answers
-      `ANTHROPIC_BASE_URL`.
-      (a) **The spike, by hand.** Before any kit file changes, one session records, against a named
-          Basalt version: that it installs and starts on the owner's machine and what its own readiness
-          check reports; the exact base URL and path at which Claude Code reaches its
-          Anthropic-compatible endpoint, and whether a token is needed; that a tool call round-trips and
-          a NAMED sub-agent completes one small unit (the probe of R66 (a)); the memory it uses at the
-          kit's context size; tokens per second on R66 (a)'s fixed prompt, against Ollama serving the
-          same model; and whether it serves embeddings. The result is pinned in a contract (R65 (f)).
-          If Claude Code cannot drive it, the phase ends as R65 (g) says.
+      Added 2026-12-12 (human), change runtime-and-harness-reach. Reworked 2026-12-13 (human, `/design`).
+- [ ] R67: **Basalt is a second LOCAL MODEL SERVER - for the Local agent loop and for Hybrid's
+      `local_generate` - measured by hand first, wired only when Claude Code is MEASURED driving it, the
+      default by the rule of R65 (d) and opt-in otherwise, and never a replacement for the Ollama that
+      `local-tools` needs.** R34's modes say where the agent loop runs; this is a narrower choice
+      inside Local and Hybrid: which server on this machine answers `ANTHROPIC_BASE_URL` (Local) and
+      which answers `local_generate` (Hybrid).
+      (a) **The spike, by hand.** In the session of R65 (b), before any kit file changes, the record
+          holds, against a named Basalt version: that it installs and starts on the owner's machine and
+          what its own readiness check reports; the exact base URL and path at which Claude Code
+          reaches its Anthropic-compatible endpoint, and whether a token is needed; that a tool call
+          round-trips and a NAMED sub-agent completes one small unit; the memory it uses at the kit's
+          context size; tokens per second on the fixed prompt, against Ollama serving the same model;
+          how a later turn of one session compares with its first (whether the server reuses the
+          session's state); what happens when a sub-agent's request arrives beside its parent's (one
+          request at a time, or more, and at what memory); the video memory when Ollama holds its
+          embedding model beside it; and whether it serves embeddings. The result is pinned in a
+          contract (R65 (c)). If Claude Code cannot drive it, this requirement ends as R65 (g) says.
       (b) **The servers are a manifest, not a list in a script.** `models.json` gains a section naming
           the local model servers the kit knows (Ollama, and Basalt once measured): for each, its base
-          URL, how its presence and version are read, and which models it serves under which name.
-          `use-model`, `install.ps1`, `uninstall.ps1` and `dad-doctor.ps1` read that section. Ollama is
-          the default wherever no server is named, so an existing install behaves as it does today.
-      (c) **Selecting it.** `install.ps1 -Local` gains one optional parameter that names the server; with
-          it absent the install is today's. `use-model` switches the model on the selected server and
-          says which server it is talking to. A re-install keeps the selected server unless told
-          otherwise, as C6 keeps the mode.
+          URL, how its presence and version are read, which models it serves under which name, which
+          of them is its default model, and the settings the kit generates for it. `use-model`,
+          `install.ps1`, `uninstall.ps1`, `dad-doctor.ps1` and `local-tools` (for `local_generate`)
+          read that section. An existing install with no server recorded behaves as it does today.
+      (c) **Selecting it.** `install.ps1 -Local` and `install.ps1 -Hybrid` take one optional parameter
+          that names the server. With it absent the server is the default of R65 (d): Basalt where
+          the rule passed, Basalt is present and its `doctor` passes; Ollama everywhere else, and the
+          install prints which it chose and why in one line. `use-model` switches the model on the
+          selected server and says which server it is talking to. A re-install keeps the selected
+          server unless told otherwise, as C6 keeps the mode.
       (d) **Ollama stays.** `local-tools` reaches Ollama for embeddings and for `describe_image`
           independent of the agent loop (R34). Unless the spike measures Basalt serving embeddings AND a
           later change says to use them, selecting Basalt does not remove the need for Ollama and its
           embedding and vision models, and `dad-doctor.ps1` goes on checking them. Two servers holding
           models on one card at once is the case the documents warn about, with the measured memory.
-      (e) **What the kit does not do.** It does not download a model pack without asking (the packs are
-          tens of gigabytes); it does not generate a Modelfile for Basalt (the context size is the
-          server's own setting, written in ONE place from the manifest); and on a card Basalt does not
-          support, `dad-doctor.ps1` says so in a line and the install refuses the selection rather than
-          falling back silently.
+      (e) **What the kit does not do.** It does not install Basalt or download a model pack (the packs
+          are tens of gigabytes; both are the owner's acts); it does not generate a Modelfile for
+          Basalt (the context size and the slots are the server's own settings, written in ONE place
+          from the manifest); and when the owner NAMED Basalt and the card or its `doctor` does not
+          support it, `dad-doctor.ps1` says so in a line and the install refuses the selection rather
+          than falling back. Only the unnamed default falls back to Ollama, and it says so (c).
       (f) **Teardown symmetry (R37 (e)).** Whatever the selection writes - an env value, a start-up
           helper, a config file - `uninstall.ps1` removes, tested against a sandbox. The kit never
           uninstalls Basalt itself or deletes a model pack.
-      Added 2026-12-12 (human), change runtime-and-harness-reach.
+      (g) **Hybrid.** With Basalt selected, `local_generate` is answered by Basalt: its draft model is
+          the server's default model unless `LOCALTOOLS_DRAFT_MODEL` names another the server serves.
+          The fence of R34 (c) does not move: the tool is still registered only in Hybrid, its output
+          is still a draft prefixed `[LOCAL DRAFT - verify before use]`, and the cloud model still
+          verifies it. One 16 GB card does not hold Basalt's model and an Ollama draft model together,
+          so with Basalt selected Hybrid loads no draft model on Ollama.
+      (h) **Who starts it.** Whether the kit starts Basalt, or expects it running and says so when it
+          is not, is decided in the contract from what the spike shows; until then no kit file starts
+          a server.
+      Added 2026-12-12 (human), change runtime-and-harness-reach. Reworked 2026-12-13 (human, `/design`):
+      Hybrid (g), the default of R65 (d) in (c), who starts it (h).
 - [ ] R68: **Phase 3 - OpenCode is ADMITTED as a harness, or refused, by the admission test of R37 on the
       real binary; nothing is wired on the strength of its documentation.** R37 (a), (c), (d) and (e)
       apply unchanged: one guard and no fork, contracts measured and never assumed, sub-agent tool-call
@@ -1233,6 +1269,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           `harness-versions.ps1` and `dad-doctor.ps1` read, and the version report of R40 lists
           OpenCode from it.
       Added 2026-12-12 (human), change runtime-and-harness-reach.
+      DEFERRED 2026-12-13 (human, `/design`): out of release 0.66.0 by R65 (e); not built until the
+      owner takes it up again. "Phase 3" and the R65 clauses cited above name the frame as it was added.
 - [ ] R69: **Phase 4 - OpenCode PARITY: the DrDad loop, not only its two gates, runs under OpenCode -
       GENERATED from the Claude-side single source, never a second hand-kept copy.** It starts only when
       R68 admitted OpenCode, and R39's rules for Copilot CLI parity hold here word for word: measure
@@ -1267,6 +1305,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           tested against a sandbox; README, GUIDE and CHEATSHEET name the OpenCode switch, the version
           its contract was measured against, and what is and is not at parity.
       Added 2026-12-12 (human), change runtime-and-harness-reach.
+      DEFERRED 2026-12-13 (human, `/design`): out of release 0.66.0 by R65 (e), with R68.
 
 ## Contracts (pin BEFORE locking - architect-agent writes these)
 ### C1: R36 planning-cost ratchet - thresholds, pricing message shape, worked examples

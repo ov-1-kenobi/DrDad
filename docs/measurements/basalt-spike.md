@@ -146,6 +146,18 @@ entry, restart, repeat step 2, and RECORD the start log's memory lines again.
 
 Close the terminal when done: the variables die with it and the install is still Cloud.
 
+### 5b. The same three prompts against Ollama (10 min) - the like-with-like half (R66 (a), R65 (d))
+
+Stop Basalt, then in another NEW terminal and the same scratch folder (DESIGN R1; [S020]):
+```powershell
+$env:ANTHROPIC_BASE_URL = 'http://localhost:11434'
+$env:ANTHROPIC_AUTH_TOKEN = 'ollama'
+$env:ANTHROPIC_SMALL_FAST_MODEL = '<your qwen4 -cc name>'
+claude --model <your qwen4 -cc name>
+```
+Run prompts 1 to 3 again and RECORD the same things (PASS / FAIL, seconds, and `ollama ps` once the
+model is loaded). The default rule compares these two halves.
+
 ## 6. Both servers on one card (5 min)
 
 `local-tools` uses Ollama for embeddings and vision whatever serves the loop (R34, R67 (d)). With Basalt
@@ -176,6 +188,7 @@ Claude Code -> Basalt: connected yes/no               what it took, if not the c
   2 named sub-agent (<which>): PASS | FAIL            seconds:
   3 turn 1 vs turns 2-3 timing lines: <paste>
   max-running 2 tried: yes/no                         result:
+Claude Code -> Ollama (5b): 1 tool: PASS | FAIL   s:      2 sub-agent: PASS | FAIL   s:      3 turns: <paste>
 Both servers: VRAM with embed loaded =                Basalt warnings:
 Anything that surprised you:
 Your verdict: WORKS | WORKS-WITH-LIMITS <which> | NO - <reason>
