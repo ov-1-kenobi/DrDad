@@ -1105,8 +1105,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       the body of work of release 0.66.0, the equivalent of an epic. Two things stay exactly as they are
       whatever is found: Cloud is the default backend (R34, C6) and Claude Code is the default and
       reference harness (R1, R37). Ollama stays the server `local-tools` uses for embeddings and vision
-      (R34); whether it stays the default server for the AGENT LOOP in Local mode and for
-      `local_generate` in Hybrid is decided by the rule in (d) and by nothing else. Everything below is
+      (R34) and the server of plain Local and plain Hybrid; Basalt answers the AGENT LOOP in Local mode
+      or `local_generate` in Hybrid only where the owner NAMED it at install (d). Everything below is
       ADDITIVE, and `uninstall.ps1` removes whatever the kit writes for it (R37 (e)).
       (a) **Phase 0 - the sources (done 2026-12-13).** The nine questions recorded in `docs/SOURCES.md`
           on 2026-12-12 (Q1 to Q9) were worked through `/research`: one question per research-agent
@@ -1122,16 +1122,18 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
       (c) **The contract, then the wiring.** The record is pinned in `## Contracts` with the versions
           measured and the record as evidence; the stories that wire a server or list a model are
           written only after that contract exists.
-      (d) **The default rule (the owner, 2026-12-13).** Basalt becomes the DEFAULT local model server -
-          for the Local agent loop and for Hybrid's `local_generate` - when the record shows both:
-          Claude Code completes the tool round trip and the named sub-agent unit on it, and its warm
-          tokens per second on the fixed prompt are higher than Ollama's serving the same model on the
-          same machine (each server in the pack it runs; the record names both packs). There is no
-          margin: higher is enough. When either fails, Ollama stays the default and Basalt is opt-in,
-          if it works at all. Whatever the rule finds: the default applies only where Basalt is present
-          and its own `doctor` passes, and everywhere else the kit uses Ollama and SAYS SO in a line,
-          never silently; Ollama always serves embeddings and vision; and Cloud stays the install's
-          default mode (C6 is not changed by this rule).
+      (d) **Basalt is offered by NAME, never chosen automatically (the owner, 2026-12-14).** The bar for
+          offering it at all is the owner's rule of 2026-12-13: Claude Code completes the tool round
+          trip and the named sub-agent unit on it, and its warm tokens per second on the fixed prompt
+          are higher than Ollama's serving the same model on the same machine (each server in the pack
+          it runs; the record names both packs), with no margin. The record of 2026-12-14
+          (`docs/measurements/basalt-20261214.md`, verdict WORKS) shows both. The automatic default
+          that rule first carried is WITHDRAWN: plain `-Local` and plain `-Hybrid` are Ollama (more
+          models, memory left for other work), and Basalt is selected only by name - `-LocalBasalt`,
+          or `-Server Basalt` with `-Local` or `-Hybrid` (R67 (c), C12). A named Basalt must pass the
+          kit's readiness check of C12 (Basalt v0.7.3 has no `doctor` of its own); when it fails, the
+          install is refused with the reason and nothing falls back. Ollama always serves embeddings
+          and vision, and Cloud stays the install's default mode (C6 is not changed).
       (e) **OpenCode is deferred out of 0.66.0 (the owner, 2026-12-13).** R68 and R69 keep their text
           and their sources (S044 to S067) and are not built in this release; they do not serve the
           speed of Local or Hybrid work, which is what this release is for.
@@ -1150,6 +1152,7 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           that machine named, and no figure is presented as holding for another card.
       Added 2026-12-12 (human), change runtime-and-harness-reach. Reworked 2026-12-13 (human, `/design`):
       five gated phases became one measured session; the default rule (d); OpenCode deferred (e).
+      Reworked 2026-12-14 (human, `/design`): the automatic default withdrawn, Basalt by name only (d).
 - [ ] R66: **Qwen4-35B-A3B is offered as a manifest model after it has been MEASURED on this machine, and
       it is the default model only on a server whose default it is.**
       (a) **Measured before it is listed.** In the session of R65 (b), with the Ollama version the model
@@ -1175,14 +1178,14 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           is NOT listed for that server, and the finding is recorded as R65 (g) says.
       (e) **Which default.** On Ollama the default model stays the one the manifest marks today. The
           model is the default only where the selected server's own default model (R67 (b)) is this
-          one - which is how it becomes the default when R65 (d) makes Basalt the default server.
+          one - which is how it is the model of an install that names Basalt (R65 (d)).
       (f) **The same gates.** A local model gets no exception: R34 (b)'s statement that Local is the
           weakest backend stands until a full `/design -> /build -> close` has been completed on a
           local model without human repair, and this requirement does not claim one.
       Added 2026-12-12 (human), change runtime-and-harness-reach. Reworked 2026-12-13 (human, `/design`).
 - [ ] R67: **Basalt is a second LOCAL MODEL SERVER - for the Local agent loop and for Hybrid's
-      `local_generate` - measured by hand first, wired only when Claude Code is MEASURED driving it, the
-      default by the rule of R65 (d) and opt-in otherwise, and never a replacement for the Ollama that
+      `local_generate` - measured by hand first, wired only when Claude Code is MEASURED driving it,
+      selected only by name (R65 (d), C12), and never a replacement for the Ollama that
       `local-tools` needs.** R34's modes say where the agent loop runs; this is a narrower choice
       inside Local and Hybrid: which server on this machine answers `ANTHROPIC_BASE_URL` (Local) and
       which answers `local_generate` (Hybrid).
@@ -1204,22 +1207,24 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           `install.ps1`, `uninstall.ps1`, `dad-doctor.ps1` and `local-tools` (for `local_generate`)
           read that section. An existing install with no server recorded behaves as it does today.
       (c) **Selecting it.** `install.ps1 -Local` and `install.ps1 -Hybrid` take one optional parameter
-          that names the server. With it absent the server is the default of R65 (d): Basalt where
-          the rule passed, Basalt is present and its `doctor` passes; Ollama everywhere else, and the
-          install prints which it chose and why in one line. `use-model` switches the model on the
-          selected server and says which server it is talking to. A re-install keeps the selected
-          server unless told otherwise, as C6 keeps the mode.
+          that names the server (`-Server Ollama|Basalt`), and `-LocalBasalt` is a shortcut for
+          `-Local -Server Basalt` - not a fourth mode. Basalt is never chosen automatically: where it
+          was never named the server is Ollama. The install prints the mode and the server in one
+          line. `use-model` switches the model on the selected server and says which server it is
+          talking to; it does not change the server. A re-install keeps the recorded server unless
+          told otherwise, as C6 keeps the mode. The forms, the usage errors and what is recorded are
+          pinned in C12.
       (d) **Ollama stays.** `local-tools` reaches Ollama for embeddings and for `describe_image`
-          independent of the agent loop (R34). Unless the spike measures Basalt serving embeddings AND a
-          later change says to use them, selecting Basalt does not remove the need for Ollama and its
+          independent of the agent loop (R34). Basalt v0.7.3 does not serve embeddings (`POST
+          /v1/embeddings` answers HTTP 501, the record of 2026-12-14), so selecting Basalt does not remove the need for Ollama and its
           embedding and vision models, and `dad-doctor.ps1` goes on checking them. Two servers holding
           models on one card at once is the case the documents warn about, with the measured memory.
       (e) **What the kit does not do.** It does not install Basalt or download a model pack (the packs
           are tens of gigabytes; both are the owner's acts); it does not generate a Modelfile for
           Basalt (the context size and the slots are the server's own settings, written in ONE place
-          from the manifest); and when the owner NAMED Basalt and the card or its `doctor` does not
-          support it, `dad-doctor.ps1` says so in a line and the install refuses the selection rather
-          than falling back. Only the unnamed default falls back to Ollama, and it says so (c).
+          from the manifest); it does not start or stop a server (h); and when the owner NAMED Basalt
+          and C12's readiness check fails, the install refuses the selection with the reason in a
+          line rather than falling back to Ollama.
       (f) **Teardown symmetry (R37 (e)).** Whatever the selection writes - an env value, a start-up
           helper, a config file - `uninstall.ps1` removes, tested against a sandbox. The kit never
           uninstalls Basalt itself or deletes a model pack.
@@ -1229,11 +1234,11 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           is still a draft prefixed `[LOCAL DRAFT - verify before use]`, and the cloud model still
           verifies it. One 16 GB card does not hold Basalt's model and an Ollama draft model together,
           so with Basalt selected Hybrid loads no draft model on Ollama.
-      (h) **Who starts it.** Whether the kit starts Basalt, or expects it running and says so when it
-          is not, is decided in the contract from what the spike shows; until then no kit file starts
-          a server.
+      (h) **Who starts it.** The owner (C12): the kit expects Basalt running, never starts a server,
+          and prints the exact start command when it is not answering.
       Added 2026-12-12 (human), change runtime-and-harness-reach. Reworked 2026-12-13 (human, `/design`):
-      Hybrid (g), the default of R65 (d) in (c), who starts it (h).
+      Hybrid (g), the default of R65 (d) in (c), who starts it (h). Reworked 2026-12-14 (human,
+      `/design`): by name only (c), (e); embeddings measured (d); the owner starts it (h).
 - [ ] R68: **Phase 3 - OpenCode is ADMITTED as a harness, or refused, by the admission test of R37 on the
       real binary; nothing is wired on the strength of its documentation.** R37 (a), (c), (d) and (e)
       apply unchanged: one guard and no fork, contracts measured and never assumed, sub-agent tool-call
@@ -3378,6 +3383,146 @@ story that needs one must first get it measured and amended into C5 via `/design
   `dad close-unit -Id T5.4 -Title "<short title>" -FeelReviewed -FeelNote "<what I saw> (evidence: grades/ux/T5.4/20261205-153000)"`.
   The same call with redirected input runs steps 1-5, records step 5 as UNANSWERED, and exits 0; the
   `[feel]` gate of T5.4 stays open either way until the person types the sign-off at a console.
+
+### C12: R65-R67 Basalt as a named local server - the servers manifest, selection, the readiness check, the generated config, teardown
+- **Status: DECIDED 2026-12-14 (human, `/design`).** Not yet implemented.
+- **Evidence:** `docs/measurements/basalt-20261214.md` (the owner's verdict WORKS, 2026-12-14). Measured
+  versions: Basalt v0.7.3 (`basalt-v0.7.3-windows-x64.zip`), Ollama 0.40.22, Claude Code 2.1.335, NVIDIA
+  driver 610.88, CUDA toolkit 13.5 (cuBLAS 13), uv 0.11.6, CPython 3.12.13; RTX 5080 16 GB, 62 GB system
+  memory, Windows 11 (R65 (h)). Pack A `Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt` served as `qwen4`.
+  Nothing here holds for another card or another Basalt version until measured.
+- **Decision - Basalt is NEVER chosen automatically.** The owner withdrew the automatic default of R65 (d):
+  Basalt answers only where it was NAMED. C6's three modes do not change; the server is a choice INSIDE
+  Local and Hybrid.
+  - `install.ps1 -Local -Server Basalt` and its shortcut `install.ps1 -LocalBasalt` (exactly equal; NOT a
+    fourth mode - the mode is Local). `install.ps1 -Hybrid -Server Basalt` makes Basalt answer
+    `local_generate`. `-Server Ollama` names Ollama.
+  - No server named: the RECORDED server if one is recorded, else Ollama. A machine where Basalt was never
+    named never gets it. A re-install with no server named keeps the recorded server, as C6 keeps the mode
+    (so `-Local` typed after an earlier `-LocalBasalt` stays on Basalt and the install line says so;
+    `-Server Ollama` switches back).
+  - Usage errors (non-zero exit, nothing changed): `-Server` or `-LocalBasalt` with `-Cloud`;
+    `-LocalBasalt` with `-Hybrid` or with `-Server Ollama`. A Cloud install does not change the recorded
+    server.
+  - `-Server` is install-time only. `use-model` does not take it; it switches among the models the
+    recorded server serves and names the server it talks to. An alias that server does not serve is an
+    error naming the aliases it does serve.
+- **Where it is recorded** (installed `settings.json` `env`, as C6 reads the mode back from there):
+  `DRDAD_LOCAL_SERVER` = `basalt` (absent = Ollama, so an existing install behaves as today, R67 (b));
+  `DRDAD_BASALT_DIR` = the folder given by `-BasaltDir <folder>` (kept on re-install; `-BasaltDir` is
+  required the first time Basalt is named); `DRDAD_BASALT_PACK` only when `-BasaltPack <file>` overrides
+  the manifest's pack (a path relative to `DRDAD_BASALT_DIR`, or absolute).
+- **The readiness check (the stand-in for `doctor`; v0.7.3 has none).** Two stages; every check is from the
+  record.
+  - INSTALL-TIME (static; the server need not be running), in this order, the first failure is the
+    reason: (1) `DRDAD_BASALT_DIR` is set and the folder exists; (2) `<dir>\bin\basalt.exe` exists;
+    (3) `<dir>\bin\basalt.exe --version` exits 0 and prints `v<major>.<minor>.<patch>` that is >= the
+    manifest's `minVersion` (0.7.3) - a failure here names cuBLAS 13 on `PATH` as the likely cause (record
+    step 1); (4) `<dir>\.venv\Scripts\python.exe` exists; (5) the pack file exists. A version newer than
+    `measuredVersion` passes with one INFO line. The card is not checked separately.
+  - RUN-TIME (`dad doctor`, `use-model`): `GET <baseUrl>/health` answers within 5 s with `loaded` true,
+    `model` equal to the configured served name, and `max_context` >= the configured `maxContext`. The
+    exact JSON shape of `/health` is taken from the record's reading and is verified in the first wiring
+    story.
+  - A NAMED Basalt (on this install or recorded from an earlier one) that fails the install-time check is
+    REFUSED: one line with the reason, a non-zero exit, nothing written. There is NO fallback to Ollama;
+    the refusal line says `-Server Ollama` switches.
+- **Who starts it (R67 (h)):** the owner. The kit expects Basalt running and never starts a server. The
+  install line, `use-model` and `dad doctor` print the exact start command when needed:
+  `Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config>" --fit-max-tokens` (the measured form;
+  load about 7 s).
+- **The generated config (R67 (e): ONE place, from the manifest).** The install writes
+  `%USERPROFILE%\.claude\drdad\basalt_config.json` (UTF-8, no BOM) from the selected server's manifest
+  entry: the absolute pack path, `alias` = the served name, `gpu`, `kv`, `max-context`,
+  `"fit-max-tokens": true`, and `server.port` taken from `baseUrl`. The kit never writes Basalt's own
+  `basalt_config.json`. If the first wiring story shows that a config outside the Basalt folder or an
+  absolute pack path does not work, the kit writes `<dir>\drdad_basalt_config.json` instead and the
+  install line SAYS so; that is the only file the kit ever writes into the owner's folder.
+- **The output cap:** Basalt refuses prompt + max_tokens > context and never truncates (record step 5;
+  the kit's own `CLAUDE_CODE_MAX_OUTPUT_TOKENS` is 64000). The generated config sets `fit-max-tokens` AND the
+  start command passes `--fit-max-tokens`; the kit does not lower `CLAUDE_CODE_MAX_OUTPUT_TOKENS`.
+- **The context:** Claude Code assumes 1M for the unknown name `qwen4` and will not compact before the
+  server's 65536 (record). The kit STATES this in the install line and the README; it sets no Claude Code
+  context setting (none is known from a source - a to-measure item).
+- **What install writes, per selection** (beside what C6 and C10 already write; C10's pins are unchanged -
+  Local writes none):
+  - Local + Basalt: `ANTHROPIC_BASE_URL` = Basalt's `baseUrl`; the conversation model (where Local writes
+    it today) AND `ANTHROPIC_SMALL_FAST_MODEL` = the served name of the server's `defaultModel`; the same
+    dummy auth token Local writes today; `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`.
+  - Hybrid + Basalt: the agent loop stays Cloud; `LOCALTOOLS_DRAFT_URL` = `<baseUrl>/v1/chat/completions`
+    and `LOCALTOOLS_DRAFT_MODEL` = the served name (where Hybrid writes `LOCALTOOLS_HYBRID` today);
+    `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`. No Ollama draft model is loaded (R67 (g)).
+  - `local-tools`: `LOCALTOOLS_DRAFT_URL` absent = today's `OLLAMA_HOST` + `/api/chat`. Present =
+    OpenAI-style POST with `reasoning_effort: "none"` (thinking off), the shape the record measured with
+    curl. `local_generate` against Basalt is NOT measured: the first Hybrid wiring story measures it as an
+    acceptance item, and the fence of R34 (c) is unchanged.
+  - Ollama keeps embeddings and vision in every selection (`/v1/embeddings` on Basalt: HTTP 501).
+- **Thinking level (R66 (c)):** through Claude Code, the server's default; the kit sets none. For
+  `local_generate`, off (`reasoning_effort: "none"`).
+- **Agent model pins:** the kit relies on no INFERRED behaviour (the record infers that Basalt answered a
+  Cloud-pinned name with its loaded model). Every model name the kit writes for a Basalt selection is a
+  name the server serves.
+- **Invariants (`dad doctor` checks them):** (I1) the mode line is `Cloud`, `Local (Ollama)`,
+  `Local (Basalt)`, `Hybrid (Ollama)` or `Hybrid (Basalt)`, read from the installed env; (I2) Local (Basalt):
+  `ANTHROPIC_BASE_URL` equals Basalt's `baseUrl`, and the conversation model and
+  `ANTHROPIC_SMALL_FAST_MODEL` are served names of that server; Hybrid (Basalt): `LOCALTOOLS_DRAFT_URL`
+  equals `<baseUrl>/v1/chat/completions`; (I3) the generated config exists and regenerating it from the
+  manifest and env gives the same bytes; (I4) when Basalt is recorded, the install-time check passes and
+  the run-time check runs - if `/health` does not answer, the start command is printed (a WARNING, not
+  a failure); (I5) Ollama's embedding and vision models are checked as before. Crash rule: an install
+  writes the generated config first and the env values last, so an interrupted install is repaired by
+  re-running it; a refused install writes nothing.
+- **Idempotence:** a second install with the same selection changes no byte of the generated config or
+  of the env values.
+- **Teardown (R67 (f), R37 (e)):** `uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`,
+  `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL` and the generated config (the kit path, or
+  `<dir>\drdad_basalt_config.json` if the fallback was used - that one file only). It never removes the
+  Basalt folder, its `.venv`, a pack, CUDA or anything else the owner installed. Tested against a sandbox.
+- **Worked example:** the `servers` section added to `models.json`:
+  ```json
+  "_serversComment": "Local model servers. Ollama serves the 'models' list above; Basalt is used only when named at install (C12).",
+  "servers": [
+    {"id": "ollama", "baseUrl": "http://localhost:11434", "baseUrlEnv": "OLLAMA_HOST",
+     "models": "models", "draftPath": "/api/chat"},
+    {"id": "basalt", "baseUrl": "http://127.0.0.1:8080", "homeEnv": "DRDAD_BASALT_DIR",
+     "exe": "bin\\basalt.exe", "python": ".venv\\Scripts\\python.exe",
+     "minVersion": "0.7.3", "measuredVersion": "0.7.3", "health": "/health",
+     "draftPath": "/v1/chat/completions", "configFile": "basalt_config.json",
+     "startArgs": "serve --config {config} --fit-max-tokens",
+     "measured": {"date": "2026-12-14", "record": "docs/measurements/basalt-20261214.md"},
+     "defaultModel": "quality",
+     "models": [{"alias": "quality", "serverName": "qwen4",
+       "pack": "models\\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt",
+       "maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}
+  ]
+  ```
+  Ollama's default model stays the `models` entry marked `"default": true`; `measured` is an evidence
+  pointer and nothing branches on it.
+  `install.ps1 -LocalBasalt -BasaltDir D:\Basalt` (Basalt v0.7.3 with its `.venv` and pack A in place)
+  writes `C:\Users\<you>\.claude\drdad\basalt_config.json`, exactly:
+  `{"version":2,"models":[{"model":"D:\\Basalt\\models\\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt","alias":"qwen4","gpu":0,"kv":"nvfp4","max-context":65536,"fit-max-tokens":true}],"server":{"port":8080}}`
+  sets `ANTHROPIC_BASE_URL=http://127.0.0.1:8080`, the model and `ANTHROPIC_SMALL_FAST_MODEL` to `qwen4`,
+  `DRDAD_LOCAL_SERVER=basalt`, `DRDAD_BASALT_DIR=D:\Basalt`, exits 0 and prints:
+  `mode: Local (Basalt) - Basalt v0.7.3 at http://127.0.0.1:8080, model qwen4 [quality]. Start it: Set-Location "D:\Basalt"; .\bin\basalt.exe serve --config "C:\Users\<you>\.claude\drdad\basalt_config.json" --fit-max-tokens. Context 65536: Claude Code assumes 1M and will not compact before it.`
+  Then `install.ps1 -Hybrid -Server Basalt` (the folder is kept) prints:
+  `mode: Hybrid (Basalt) - local_generate answered by Basalt v0.7.3 at http://127.0.0.1:8080/v1/chat/completions, model qwen4. Start it: <the same command>`
+  On a fresh machine, `install.ps1 -Local` prints `mode: Local (Ollama) - model devstral-cc [dev].` and
+  writes no `DRDAD_*` value.
+  Refused: `install.ps1 -LocalBasalt -BasaltDir D:\Basalt` without cuBLAS 13 on `PATH` prints
+  `install refused: Basalt not ready - D:\Basalt\bin\basalt.exe --version failed (cuBLAS 13 DLLs on PATH?). Nothing was changed; -Server Ollama selects Ollama.`
+  and exits non-zero; the settings and the generated config are as they were.
+  Newer version: `INFO: Basalt v0.7.4 is newer than the measured v0.7.3 (docs/measurements/basalt-20261214.md).`
+  Run time, `dad doctor` with Basalt recorded and not started: `mode: Local (Basalt)` then
+  `WARNING: Basalt not answering at http://127.0.0.1:8080/health - start it: Set-Location "D:\Basalt"; .\bin\basalt.exe serve --config "C:\Users\<you>\.claude\drdad\basalt_config.json" --fit-max-tokens`.
+- **UNMEASURED (stated as such wherever the documents mention them):** `local_generate` against Basalt;
+  the config-file `fit-max-tokens` switch alone (the CLI flag is measured); a config outside the Basalt
+  folder and an absolute pack path; a Claude Code setting that declares the model's context; the thinking
+  level through Claude Code (pinned as "the server's default; the kit sets none"); quality between pack A
+  and Ollama's q4_K_M; a long session near 65536 tokens; vision on Basalt (`images=off`); pack B (the
+  official NVFP4); `max-running` above 1; Basalt beside an Ollama draft model; any Basalt version but
+  v0.7.3; any card but the RTX 5080 16 GB.
+- **Out of scope:** the kit installs Basalt, CUDA, Python or a pack, or starts or stops a server; an
+  automatic choice of Basalt; Basalt in Cloud mode; embeddings or vision on Basalt; OpenCode (R68, R69).
 
 ## Components
 ### local-tools (C# MCP server)

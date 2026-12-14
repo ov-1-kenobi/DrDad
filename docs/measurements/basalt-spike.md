@@ -1,7 +1,8 @@
 # Basalt spike - the owner's procedure (one session, by hand)
 
-Status: PROCEDURE, not yet run. Written 2026-12-13 in `/design` (DESIGN is DRAFT). The numbers this
-produces are pinned into `docs/DESIGN.md` `## Contracts`; nothing in the kit is wired before that.
+Status: RUN 2026-12-13 / 2026-12-14. The record is `docs/measurements/basalt-20261214.md` (it lists where
+v0.7.3 differed from this procedure: no `doctor`, no `uv sync`, `--fit-max-tokens` needed); the contract
+is C12 in `docs/DESIGN.md`. Written 2026-12-13 in `/design`; kept as written below.
 
 Machine: one NVIDIA RTX 5080 16 GB, 62 GB system memory, Windows 11 (R65 (h)).
 
