@@ -12121,6 +12121,51 @@ Test-Case "T77.3 S77 AC4 (measured on): docs/SOURCES.md has a '## Measured on' s
   Assert ($text -match 'Windows 11') "the section does not name Windows 11"
 }
 
+# T77.4: ledger rows S014-S067 that lack a tier (primary/secondary) or a 'human YYYY-MM-DD' stamp.
+# Returns @{ Found = <rows seen in the range>; Bad = <ids failing> }. Cells: id, tier, fetched, title, url, published, tiered.
+function Get-LedgerTierGaps([string[]]$Lines) {
+  $found = 0; $bad = @()
+  foreach ($l in $Lines) {
+    if ($l -notmatch '^\|\s*S(\d{3})\s*\|') { continue }
+    $n = [int]$Matches[1]
+    if ($n -lt 14 -or $n -gt 67) { continue }
+    $found++
+    $c = @(($l.Trim().Trim('|') -split '\|') | ForEach-Object { $_.Trim() })
+    $tier = if ($c.Count -gt 1) { $c[1] } else { '' }
+    $stamp = if ($c.Count -gt 6) { $c[6] } else { '' }
+    if ($tier -notmatch '^(primary|secondary)$' -or $stamp -notmatch '^human \d{4}-\d{2}-\d{2}$') { $bad += $c[0] }
+  }
+  return @{ Found = $found; Bad = $bad }
+}
+
+Test-Case "T77.4 S77 AC2 (kit ledger): every ledger row S014-S067 in docs/SOURCES.md has a tier and a 'human <date>' stamp, and dad source-stats exits 0 on the kit" {
+  $r = Get-LedgerTierGaps @(Get-Content -LiteralPath (Join-Path $kit "docs\SOURCES.md"))
+  Assert ($r.Found -gt 0) "no ledger rows found in S014-S067"
+  Assert ($r.Bad.Count -eq 0) "rows without a tier or a human stamp: $($r.Bad -join ', ')"
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "source-stats.ps1") -ProjectDir $kit | Out-Null
+  Assert ($LASTEXITCODE -eq 0) "source-stats exited $LASTEXITCODE on the kit"
+}
+
+Test-Case "T77.4 S77 AC2 (fixture): the same check reports a fixture ledger with one row untiered, and one with a row missing the stamp" {
+  $sb = New-Sandbox
+  try {
+    $ok = @("| S014 | primary | 2026-12-13 | A | http://a | 2026-12-12 | human 2026-12-14 |",
+            "| S015 | secondary | 2026-12-13 | B | http://b | 2026-12-12 | human 2026-12-14 |")
+    $g = Get-LedgerTierGaps $ok
+    Assert ($g.Found -eq 2 -and $g.Bad.Count -eq 0) "a good fixture was reported: $($g.Bad -join ', ')"
+    $untiered = @($ok[0], "| S015 | unknown | 2026-12-13 | B | http://b | 2026-12-12 | human 2026-12-14 |")
+    $u = Get-LedgerTierGaps $untiered
+    Assert (($u.Bad -join ',') -ceq 'S015') "the untiered row was not reported: $($u.Bad -join ',')"
+    $nostamp = @($ok[0], "| S015 | secondary | 2026-12-13 | B | http://b | 2026-12-12 | |")
+    $s = Get-LedgerTierGaps $nostamp
+    Assert (($s.Bad -join ',') -ceq 'S015') "the unstamped row was not reported: $($s.Bad -join ',')"
+    $short = Get-LedgerTierGaps @("| S015 | secondary | 2026-12-13 | B | http://b |")
+    Assert (($short.Bad -join ',') -ceq 'S015') "a row with no tiered cell was not reported"
+    $out = Get-LedgerTierGaps @("| S013 | unknown | x | y | z | | |", "| S068 | unknown | x | y | z | | |")
+    Assert ($out.Found -eq 0) "rows outside S014-S067 were counted"
+  } finally { Remove-Item -Recurse -Force $sb -ErrorAction SilentlyContinue }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

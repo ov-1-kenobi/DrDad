@@ -1530,7 +1530,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T77.2 (one test-kit editor at a time).
 - **Context:** R65 (h); S77 AC4 text: "`docs/SOURCES.md` has a `## Measured on` section naming the RTX 5080 16 GB, 62 GB system memory and Windows 11." S78/S79 depend on this section. ASCII only, LF; docs/ is indexed - no secrets, no host names.
 
-### [ ] T77.4 - Phase 0 is pinned: a case holds that every ledger row S014-S067 carries a tier and a `human <date>` stamp and that `source-stats` exits 0 on the kit; the same check fails on a fixture ledger   (Story S77)
+### [x] T77.4 - Phase 0 is pinned: a case holds that every ledger row S014-S067 carries a tier and a `human <date>` stamp and that `source-stats` exits 0 on the kit; the same check fails on a fixture ledger   (Story S77)
 - **Goal:** Phase 0's end is recorded by the suite, not trusted (S77 Behavior "Phase 0 is pinned"; R65 (a); AC2).
 - **Touches:** `test-kit.ps1` (a small check helper plus new cases after the last `T77.3` case). No kit script changes.
 - **Do:**
