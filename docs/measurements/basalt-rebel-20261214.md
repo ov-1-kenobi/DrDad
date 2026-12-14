@@ -16,8 +16,9 @@ it, bright and cheerful while still foggy".
 The owner's pick (2026-12-14): `rebel-a`, the Shockem pack - "I liked rebel-a a little better, it's
 result was closer to on track with the details I gave". It is the pack for Basalt's `rebel` entry
 (T79.12): file `Qwen4-35B-A3B-Abliterated-NVFP4.basalt`, 34,384,266,047 bytes, `max-context` 65536,
-`kv` nvfp4, `gpu` 0, started with `--fit-max-tokens`. `rebel-a` was this run's test alias only; the
-served name the kit writes is not set by this record.
+`kv` nvfp4, `gpu` 0, started with `--fit-max-tokens`. `rebel-a` was this run's test alias only. The
+owner's answers, same day: served name `qwen4-rebel`; pack path in the manifest
+`models\Qwen4-35B-A3B-Abliterated-NVFP4.basalt`.
 
 ## Machine, versions, packs
 

@@ -366,6 +366,20 @@ budget. The output is always a DRAFT the cloud model verifies; it is never banke
 labor: cloud = the brain, the local GPU = senses (embeddings, vision) and drudge-work. `dad doctor` reports
 the mode and confirms `local_generate` is actually exposed.
 
+**Basalt, a second local model server (measured and designed, NOT built yet).** On 2026-12-13 and 14 the
+owner ran [Basalt](https://github.com/jesdga95/basalt) v0.7.3 by hand on the same RTX 5080 16 GB: Qwen4-35B-A3B
+at 328-367 tokens/s warm against Ollama's 68-74 on the same model (different quantisations; quality not
+compared), 12 GiB on the card, loaded in about 7 s, and Claude Code's tool loop and later turns working
+against it. The owner's verdict was WORKS; the records are `docs/measurements/basalt-20261214.md` and
+`docs/measurements/basalt-rebel-20261214.md`, and the design is contract C12 in `docs/DESIGN.md`. What is
+planned, none of which exists in this release: Basalt only when you NAME it - `install.ps1 -LocalBasalt`
+(Local on Basalt) or `-Hybrid -Server Basalt` (`local_generate` on Basalt) - never chosen automatically;
+Ollama stays the default and keeps embeddings and vision; the kit never installs Basalt, downloads a pack
+or starts the server. The same aliases on both servers: `quality` is the standard model (`qwen4` on
+Basalt), `rebel` the unlocked one (`qwen4-rebel`, the Shockem abliterated pack the owner picked after a
+head-to-head), opt-in, for offline work on the owner's own lab hardware - old PCs and drives whose
+passwords are lost. Switching between them costs 11-13 s.
+
 **The `settings.json` at the root of this repository** is the Local-shaped install template, not a record of
 your install: it carries `ANTHROPIC_BASE_URL` = `http://localhost:11434` and the model `devstral-cc`.
 `install.ps1` reads it, rewrites the hook paths, and writes the result to

@@ -10,6 +10,8 @@
 
   Content comes from README.md, CHEATSHEET.md, docs/GUIDE.md, CLAUDE.md and CHANGELOG.md (0.64.3; first written at 0.64.0);
   refusal lines are the first lines close-unit.ps1 prints. Nothing here is a source of truth - those files are.
+  #basalt (added 2026-12-14 on the owner's request) comes from docs/measurements/basalt-20261214.md,
+  docs/measurements/basalt-rebel-20261214.md and C12 in docs/DESIGN.md; Dr. Fubbs is the owner's character.
 
   Verified 2026-12-02 (the commands and the numbers are in site/README.md):
     dad motion-check site/index.html -ProjectDir .   ->  exit 0, RESULT: MOVING, reduced motion: 0% - stops.
@@ -331,6 +333,8 @@ footer p{max-width:96ch}
 @keyframes mark2{0%,76%{opacity:0}78%,99%{opacity:1}100%{opacity:0}}
 @keyframes head{from{transform:translateX(0)}to{transform:translateX(980px)}}
 @keyframes cap{0%{stroke-width:3.2}10%,100%{stroke-width:1.3}}
+@keyframes fubbs{0%,100%{transform:rotate(-2deg) translateY(0)}50%{transform:rotate(2deg) translateY(-4px)}}
+@keyframes shout{0%,60%,100%{transform:scale(1)}66%{transform:scale(1.06)}72%{transform:scale(.98)}}
 @media (prefers-reduced-motion:no-preference){
   html:not(.motion-off) .mer{animation:spin 14s cubic-bezier(.37,0,.63,1) infinite alternate;animation-delay:calc(var(--p) * -14s)}
   html:not(.motion-off) .floor svg{animation:drift 5s linear infinite}
@@ -351,6 +355,8 @@ footer p{max-width:96ch}
   html:not(.motion-off) .mark2{animation:mark2 24s linear infinite}
   html:not(.motion-off) .head{animation:head 12s linear infinite}
   html:not(.motion-off) .fr{animation:cap 12s linear infinite;animation-delay:var(--d)}
+  html:not(.motion-off) .fubbs{transform-box:fill-box;transform-origin:50% 100%;animation:fubbs 3.2s ease-in-out infinite}
+  html:not(.motion-off) .shout{transform-box:fill-box;transform-origin:0% 100%;animation:shout 3.2s ease-in-out infinite}
   html:not(.motion-off) .tick.on{animation:readin 1.4s ease-out both}
   html:not(.motion-off) .fx-live .pc.new:not(.alt) .sh{stroke-dasharray:1;animation:draw .8s ease-out both}
   html:not(.motion-off) .fx-live .pc.new text,html:not(.motion-off) .fx-live .pc.new .x,html:not(.motion-off) .fx-live .pc.new.alt .sh{animation:fadein .5s ease-out .3s both}
@@ -425,8 +431,9 @@ footer p{max-width:96ch}
       <a href="#how"><span class="n">03</span>How</a>
       <a href="#flow"><span class="n">04</span>Flow</a>
       <a href="#new"><span class="n">05</span>New in 0.64</a>
-      <a href="#road"><span class="n">06</span>Roadmap</a>
-      <a href="#sheet"><span class="n">07</span>Cheat sheet</a>
+      <a href="#basalt"><span class="n">06</span>Basalt!</a>
+      <a href="#road"><span class="n">07</span>Roadmap</a>
+      <a href="#sheet"><span class="n">08</span>Cheat sheet</a>
     </nav>
     <button class="btn" id="motion-toggle" type="button" aria-pressed="false" hidden>Motion: on</button>
   </div>
@@ -1145,10 +1152,112 @@ footer p{max-width:96ch}
   </div>
 </section>
 
-<!-- ====================== 06 CHEAT SHEET ====================== -->
+<!-- ====================== 06 BASALT ====================== -->
+<section id="basalt" class="reveal" aria-labelledby="h-basalt">
+  <div class="wrap">
+    <h2 id="h-basalt"><span class="n">06</span>And wait, there's more... BASALT! <span class="sub">the local card, maybe pretty good now - we'll see</span></h2>
+    <p class="lead">Local models on one 16 GB card used to mean patience. On 2026-12-13 and 14 the owner put a second local model server, Basalt v0.7.3, on the same RTX 5080 and measured it against Ollama, one pasted console line at a time. It ran the same Qwen4-35B-A3B about four and a half times faster. Measured, decided, locked into the design - and not shipped yet.</p>
+
+    <div class="diagram" id="fubbs" role="region" aria-label="Dr. Fubbs cartoon, scrolls sideways on a narrow screen" tabindex="0">
+      <svg viewBox="0 0 1100 346" role="img" aria-labelledby="fb-t fb-d">
+        <title id="fb-t">Dr. Fubbs presents Basalt</title>
+        <desc id="fb-d">A cartoon doctor with wild hair, round glasses, a head mirror, a moustache, a lab coat and a stethoscope points at a graphics card with a chunk of basalt rock on it. His speech bubble says: Basalt, biznatch! Beside the card, two bars compare the measured speed: Ollama 68 to 74 tokens per second, Basalt 328 to 367 tokens per second.</desc>
+
+        <!-- Dr. Fubbs -->
+        <g class="fubbs glow-a">
+          <!-- coat and body -->
+          <path class="s-amber f-panel draw" pathLength="1" d="M120 318 L128 222 Q160 196 200 196 Q240 196 272 222 L280 318 Z"/>
+          <path class="s-amber" d="M200 198 L184 252 L200 318 M200 198 L216 252 L200 318"/>
+          <path class="s-dim" d="M168 206 L200 262 L232 206"/>
+          <path class="s-amber" d="M150 268 H178 V284 H150 Z"/>
+          <!-- stethoscope -->
+          <path class="s-cyan" d="M176 204 Q168 246 196 262 Q224 246 222 204"/>
+          <circle class="s-cyan" cx="196" cy="270" r="7"/>
+          <!-- pointing arm -->
+          <path class="s-amber f-panel" d="M262 220 Q312 196 356 168 L364 180 Q318 214 270 244 Z"/>
+          <circle class="s-amber f-panel" cx="366" cy="170" r="9"/>
+          <path class="s-amber" d="M372 166 L392 156"/>
+          <!-- head -->
+          <circle class="s-amber f-panel" cx="200" cy="140" r="54"/>
+          <path class="s-amber" d="M152 112 Q140 78 166 92 Q166 62 192 82 Q204 52 220 80 Q244 60 242 94 Q268 86 252 116"/>
+          <!-- head mirror -->
+          <path class="s-dim" d="M150 118 Q200 96 250 118"/>
+          <circle class="s-cyan f-panel" cx="200" cy="100" r="13"/>
+          <circle class="s-cyan" cx="200" cy="100" r="4"/>
+          <!-- glasses and eyes -->
+          <circle class="s-amber" cx="180" cy="136" r="13"/><circle class="s-amber" cx="222" cy="136" r="13"/>
+          <path class="s-amber" d="M193 136 H209 M167 134 L148 130 M235 134 L254 130"/>
+          <circle class="t-amber" cx="183" cy="138" r="3"/><circle class="t-amber" cx="225" cy="138" r="3"/>
+          <path class="s-amber" d="M168 118 L190 122 M212 122 L236 116"/>
+          <!-- nose, moustache, grin -->
+          <path class="s-amber" d="M200 142 Q194 156 202 158"/>
+          <path class="s-amber" d="M200 164 Q186 158 172 170 Q186 168 200 168 Q214 168 228 170 Q214 158 200 164"/>
+          <path class="s-amber" d="M182 176 Q200 190 218 176"/>
+          <text class="t-muted" x="200" y="338" text-anchor="middle">DR. FUBBS</text>
+        </g>
+
+        <!-- speech bubble -->
+        <g class="shout glow-c">
+          <path class="s-cyan f-panel" d="M290 30 H640 Q656 30 656 46 V104 Q656 120 640 120 H352 L300 150 L318 120 H290 Q274 120 274 104 V46 Q274 30 290 30 Z"/>
+          <text class="t-cyan" x="465" y="86" text-anchor="middle" style="font-size:30px;font-weight:700;letter-spacing:.08em">BASALT, BIZNATCH!</text>
+        </g>
+
+        <!-- the card with its rock -->
+        <g class="glow-a">
+          <rect class="s-amber f-panel draw d2" pathLength="1" x="420" y="200" width="250" height="92" rx="4"/>
+          <path class="s-dim" d="M436 292 V308 M456 292 V308 M476 292 V308 M496 292 V308 M516 292 V308 M536 292 V308 M556 292 V308"/>
+          <circle class="s-amber" cx="490" cy="246" r="28"/><circle class="s-amber" cx="600" cy="246" r="28"/>
+          <path class="s-dim" d="M490 218 V274 M462 246 H518 M600 218 V274 M572 246 H628"/>
+          <text class="t-muted" x="545" y="322" text-anchor="middle">RTX 5080 16 GB</text>
+          <path class="s-amber f-panel" d="M500 200 L512 168 L540 156 L572 164 L590 184 L586 200 Z"/>
+          <path class="s-dim" d="M512 168 L524 200 M540 156 L548 200 M572 164 L566 200"/>
+        </g>
+
+        <!-- the measured bars -->
+        <g>
+          <text class="t-cyan hd" x="720" y="186">WARM TOKENS PER SECOND, SAME MODEL</text>
+          <text class="t" x="720" y="220">Ollama</text>
+          <rect class="s-dim" x="800" y="208" width="54" height="16"/>
+          <text class="t-muted" x="862" y="221">68-74</text>
+          <text class="t-green" x="720" y="256">Basalt</text>
+          <rect class="s-green draw d3" pathLength="1" x="800" y="244" width="270" height="16"/>
+          <text class="t-green nm" x="1070" y="282" text-anchor="end">328-367</text>
+          <text class="t-muted" x="720" y="312">RTX 5080 16 GB, 65,536 context, thinking off</text>
+        </g>
+      </svg>
+    </div>
+    <p class="hint">The cartoon scrolls sideways.</p>
+
+    <ul class="new">
+      <li class="panel">
+        <h3><span class="tag green">what we saw</span> The numbers</h3>
+        <p>Qwen4-35B-A3B on one RTX 5080: Basalt 328-367 tokens per second warm, Ollama 68-74 on the same model (different quantisations, so quality is not compared). Basalt loads it in about 7 seconds and keeps 12 GiB on the card; Ollama ran it 65% on the CPU.</p>
+        <p>Claude Code's first turn read 17,105 prompt tokens in 2.5 seconds; every later turn came from the cache in well under a second.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">tests</span> What was run</h3>
+        <p>The owner's own console, step by step: install and start, one fixed prompt three times on each server, Claude Code writing and reading a file, a named sub-agent, follow-up turns, both servers on one card, then two unlocked packs head to head on speed, swaps, three temperature-0 questions and a real build: a foggy, dancing photo gallery in ASP.NET Core.</p>
+        <p>Records: <code>docs/measurements/basalt-20261214.md</code> and <code>basalt-rebel-20261214.md</code>.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">outcomes</span> What was decided</h3>
+        <p>The owner's verdict: WORKS. Basalt is offered only by name, never chosen for you: <code>install.ps1 -LocalBasalt</code>, or <code>-Hybrid -Server Basalt</code> so <code>local_generate</code> runs on it. Ollama stays the default and keeps embeddings and vision. The kit never installs Basalt, downloads a pack or starts a server.</p>
+        <p>The same aliases on both servers: <code>quality</code> is the standard model, <code>rebel</code> the unlocked one for the owner's lab hardware (the Shockem pack, served as <code>qwen4-rebel</code>; it beat its rival on exact arithmetic and on the build). Switching costs 11-13 seconds.</p>
+      </li>
+      <li class="panel c">
+        <h3><span class="tag">prophecies</span> What we think happens next</h3>
+        <p>Hybrid on Basalt goes first: a cloud agent loop handing bounded drafts to a 330 token-per-second local co-processor sounds like a lot of cheap delegation. Then Local on Basalt, with <code>use-model</code> switching between the standard and the unlocked model.</p>
+        <p>Guesses, not promises. Not measured yet: <code>local_generate</code> against Basalt, a long session near the 65,536 context, and any card or Basalt version but these. We'll see.</p>
+      </li>
+    </ul>
+    <p class="note">Status: the design (C12, S78, S79, S83) is LOCKED and the stories are mapped; nothing of it is built. The numbers are one machine on one evening, not a benchmark suite.</p>
+  </div>
+</section>
+
+<!-- ====================== 07 ROADMAP ====================== -->
 <section id="road" class="reveal" aria-labelledby="h-road">
   <div class="wrap">
-    <h2 id="h-road"><span class="n">06</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
+    <h2 id="h-road"><span class="n">07</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
     <p class="lead">Current release: <strong>0.64.3</strong>, dated 2026-12-06. All 68 stories are done; the kit's own CI run on that tag was green: 728 passed, 0 failed, 3 skipped. Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
 
     <h3>Being worked on</h3>
@@ -1192,7 +1301,7 @@ footer p{max-width:96ch}
 
 <section id="sheet" aria-labelledby="h-sheet">
   <div class="wrap">
-    <h2 id="h-sheet"><span class="n">07</span>Cheat sheet <span class="sub">which command when</span></h2>
+    <h2 id="h-sheet"><span class="n">08</span>Cheat sheet <span class="sub">which command when</span></h2>
     <p class="note">Commands that start with <code>/</code> are typed inside Claude Code. Commands that start with <code>dad</code> or end in <code>.cmd</code> are typed in a shell; <code>dad</code> with no arguments lists every subcommand. Angle brackets mark a value you supply; square brackets mark an optional part.</p>
     <ul class="cs-nav" aria-label="Cheat sheet groups">
       <li><a class="btn" href="#cs-start">Starting</a></li>
