@@ -3457,6 +3457,27 @@ story that needs one must first get it measured and amended into C5 via `/design
     curl. `local_generate` against Basalt is NOT measured: the first Hybrid wiring story measures it as an
     acceptance item, and the fence of R34 (c) is unchanged.
   - Ollama keeps embeddings and vision in every selection (`/v1/embeddings` on Basalt: HTTP 501).
+- **The same aliases on every server, and a second Basalt model (the owner, 2026-12-14).** A model
+  keeps ONE alias whichever server serves it: `quality` is Qwen4-35B-A3B on Ollama (a `-cc` model) and
+  on Basalt (a pack); `rebel` is the abliterated Qwen4 on Ollama today and MAY be a second entry of
+  Basalt's `models` list. `use-model` with no argument prints the recorded server, then one line per
+  alias it serves - `<alias> -> <served name>  <what it is>`, the default marked - then one line
+  `not served here (<other server> only): <aliases>`. `use-model <alias>` on Basalt writes the served
+  name where Local writes the model today; Basalt loads ONE model at a time and swaps when a request
+  names another [S035], so no second server and no re-install is involved. The generated config lists
+  every Basalt entry whose pack file exists; an entry whose pack is absent is left out and `use-model`
+  names it as `not downloaded`.
+  The `rebel` entry on Basalt is NOT listed until a pack is MEASURED on the owner's machine (R65 (f)):
+  no abliterated pack sized for a 16 GB card is published - the five found are NVFP4 packs of about
+  32 GiB or more whose experts partly stay in system RAM [S068-S072], and the STQ method of pack A is
+  not a published converter [S073]; none is reported on v0.7.3 with Windows and this card. The owner
+  downloads the pack (the kit never does); the record names it, its publisher and its speed beside
+  pack A's; the entry's role text says what the manifest's Ollama `rebel` entry says today - a
+  third-party upload with refusal behaviour reduced, opt-in, never a default, no agent mapped to it -
+  and the documents give its purpose in the owner's words: offline work on the owner's own lab
+  hardware. A swap's cost (load seconds, and whether Windows can keep the other model parked in
+  RAM [S035] - the v0.7.3 zip's own configuration page says `model-cache-mib` is Linux only, which no
+  captured source holds yet) is a to-measure item of that record.
 - **Thinking level (R66 (c)):** through Claude Code, the server's default; the kit sets none. For
   `local_generate`, off (`reasoning_effort: "none"`).
 - **Agent model pins:** the kit relies on no INFERRED behaviour (the record infers that Basalt answered a
