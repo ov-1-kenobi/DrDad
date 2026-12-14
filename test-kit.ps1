@@ -12166,6 +12166,44 @@ Test-Case "T77.4 S77 AC2 (fixture): the same check reports a fixture ledger with
   } finally { Remove-Item -Recurse -Force $sb -ErrorAction SilentlyContinue }
 }
 
+# T77.5: build a fixture project (DESIGN with or without R65, the given STORIES body), run doc-stats -Findings, return the [reach] lines.
+function Get-ReachLines([string]$StoriesBody, [bool]$HasR65) {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "reach"; New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+    $d = "# Design`n`nStatus: LOCKED`n`n"
+    if ($HasR65) { $d += "R65: sourced claims`n`n" }
+    $d += "## Contracts`n### C1: x`nx`n### C3: y`ny"
+    $d | Set-Content "$p\docs\DESIGN.md" -Encoding UTF8
+    "# Stories`n`n$StoriesBody" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+    "# Tasks`n`n## Build order`n" | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "doc-stats.ps1") -ProjectDir $p -Findings 2>&1 | Out-String
+    return @($out -split "`r?`n" | Where-Object { $_ -match '\[reach\]' })
+  } finally { Remove-Item -Recurse -Force $sb -ErrorAction SilentlyContinue }
+}
+
+Test-Case "T77.5 S77 AC3 (warns): one [reach] WARN for a fixture story naming R67 with no [Snnn] and no contract id" {
+  $r = @(Get-ReachLines "### Story S90: reach a server   <!-- Status: DOING -->`nServes R67 and R67 again.`n`n### Story S91: other`nNothing here." $true)
+  Assert ($r.Count -eq 1) "expected exactly one [reach] line, got $($r.Count): $($r -join ' | ')"
+  Assert ($r[0] -match '\[reach\] S90 names R67 ') "the line does not name S90 and R67: $($r[0])"
+  Assert ($r[0] -match '\(WARN\)') "the line is not a WARN"
+}
+
+Test-Case "T77.5 S77 AC3 (cites): nothing for a story naming R67 that cites [S020], nothing for one that cites C3" {
+  $r = @(Get-ReachLines "### Story S90: a`nServes R67 per [S020].`n`n### Story S91: b`nServes R68 per C3.`n`n### Story S92: c`nServes R69 per C4a." $true)
+  Assert ($r.Count -eq 0) "expected no [reach] line, got: $($r -join ' | ')"
+}
+
+Test-Case "T77.5 S77 AC3 (not reach): nothing for a story naming no R66-R69" {
+  $r = @(Get-ReachLines "### Story S90: a`nServes R65 and R660 and R70 only." $true)
+  Assert ($r.Count -eq 0) "expected no [reach] line, got: $($r -join ' | ')"
+}
+
+Test-Case "T77.5 S77 AC3 (no R65): nothing when the fixture design has no R65" {
+  $r = @(Get-ReachLines "### Story S90: reach a server`nServes R67 with no source." $false)
+  Assert ($r.Count -eq 0) "expected no [reach] line without R65, got: $($r -join ' | ')"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

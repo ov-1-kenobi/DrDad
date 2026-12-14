@@ -892,6 +892,25 @@ if ($Findings) {
       }
     }
   } catch { }
+  # [reach] T77.5 / S77 AC3 (WARN): only when the design has R65, a story block naming R66-R69 that cites no
+  # source id ([Snnn]) and no contract id (C<n>, optional letter suffix) gets ONE line (R65 (f)).
+  # SILENT with no design, no R65, no STORIES.md, or on any error.
+  try {
+    if ($designName -and (Test-Path -LiteralPath $storiesFile -PathType Leaf)) {
+      $reachDesign = [System.IO.File]::ReadAllText((Join-Path $docs $designName))
+      if ($reachDesign -match '\bR65\b') {
+        $reachBlocks = [regex]::Split([System.IO.File]::ReadAllText($storiesFile), '(?m)^(?=#{1,6}\s*Story\s+S\d+\b)')
+        foreach ($reachB in $reachBlocks) {
+          $reachH = [regex]::Match($reachB, '^#{1,6}\s*Story\s+(S\d+)\b')
+          if (-not $reachH.Success) { continue }
+          $reachR = [regex]::Match($reachB, '\bR(?:66|67|68|69)\b')
+          if (-not $reachR.Success) { continue }
+          if ($reachB -match '\[S\d{3}\]' -or $reachB -match '\bC\d+[a-z]?\b') { continue }
+          $f.Add("[reach] $($reachH.Groups[1].Value) names $($reachR.Value) but cites no source ([Snnn]) and no contract (C<n>) - cite the source or contract behind each claim (R65 (f)) (WARN).")
+        }
+      }
+    }
+  } catch { }
   foreach ($m in $missing) { $f.Add("[grade] $m") }
   foreach ($o in $orphanTests) { $f.Add("[dev] test project not in the solution (dotnet test silently skips it): $o") }
 

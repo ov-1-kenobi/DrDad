@@ -1544,7 +1544,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T77.3 (one test-kit editor at a time; the `## Measured on` section is in place when the kit ledger is read).
 - **Context:** S77 Context: sources S014-S067 (50) captured under `docs/sources/`, the owner tiered every one on 2026-12-13 with `dad source-tier`, `dad source-stats` exits 0. This story records Phase 0; it never re-tiers or re-captures (Out of scope). An agent never writes a tier or a `human` stamp into the real ledger.
 
-### [ ] T77.5 - [e2e] `doc-stats -Findings` prints one `[reach]` WARN per story naming R66-R69 that cites no `[Snnn]` and no contract id, only when the design has R65; fixture cases and a run on the kit   (Story S77)
+### [x] T77.5 - [e2e] `doc-stats -Findings` prints one `[reach]` WARN per story naming R66-R69 that cites no `[Snnn]` and no contract id, only when the design has R65; fixture cases and a run on the kit   (Story S77)
 - **Goal:** a reach story cannot state a vendor claim without a source (S77 Behavior "A reach story must cite"; R65 (f); AC3).
 - **Touches:** `doc-stats.ps1` (a new `[reach]` block in the findings, beside the `[site]` / `[ux-evidence]` blocks near lines 840-890), `test-kit.ps1` (new cases after the last `T77.4` case).
 - **Do:**
