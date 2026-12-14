@@ -2,6 +2,11 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.66.0 - in progress
+
+### Added - the reach release of R65: a newer local model, a second local model server (Basalt) and a third harness (S77)
+0.66.0 is the reach release of R65: a newer local model, a second local model server - Basalt - and a third harness, each measured first and wired second, opt-in, with no default moving. Phase 0 is closed: the sources S014-S067 were captured and tiered by the owner on 2026-12-13. The measured numbers and the rest of this paragraph are completed by T77.6.
+
 ## 0.65.0 - 2026-12-13
 
 ### Added - the owner can acknowledge a removed `[feel]` tag (T46.44)

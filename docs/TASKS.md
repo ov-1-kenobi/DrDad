@@ -1490,7 +1490,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T76.9 - README, GUIDE and CHEATSHEET name `dad ux-run`, `/ftux` and the scenario file and say no result of `ux-run` is a feel sign-off; the CHANGELOG paragraph for S76   (Story S76)
 - archived: docs/archive/TASKS-S76.md (commit fbe1ed6)
 
-### [ ] T77.1 - release 0.66.0 opens: the precondition check, `VERSION` 0.66.0, the README banner, and `## 0.66.0 - in progress` at the top of `CHANGELOG.md` with the S77 paragraph opened   (Story S77)
+### [x] T77.1 - release 0.66.0 opens: the precondition check, `VERSION` 0.66.0, the README banner, and `## 0.66.0 - in progress` at the top of `CHANGELOG.md` with the S77 paragraph opened   (Story S77)
 - **Goal:** 0.66.0 is open on top of a dated 0.65.0 (S77 Behavior "The release opens"; AC1).
 - **Touches:** `VERSION`, `README.md` (the version banner only), `CHANGELOG.md` (new top entry).
 - **Do:**

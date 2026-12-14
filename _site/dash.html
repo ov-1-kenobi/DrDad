@@ -35,13 +35,21 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="design"><h2>Design status</h2>
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
-<li>Stories: <span id="stories">72/72</span> done <span class="bar done"><span style="width:100%"></span></span> 72/72</li>
-<li>Tasks: <span id="tasks">303/303</span> done <span class="bar done"><span style="width:100%"></span></span> 303/303</li>
+<li>Stories: <span id="stories">72/79</span> done <span class="bar done"><span style="width:91%"></span></span> 72/79</li>
+<li>Tasks: <span id="tasks">304/367</span> done <span class="bar done"><span style="width:82%"></span></span> 304/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">none</p></section>
+<p id="next-unit">T77.2 (Story S77)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
-<p class="muted">none</p>
+<ul>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S77</strong> Release 0.66.0 opens and Phase 0 of the reach work closes - the sources are pinned, a reach story must cite, the measuring machine is named   (R65) <span class="bar in-progress"><span style="width:16%"></span></span> 1/6</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/11</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/13</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/5</li>
+</ul>
 </section>
 <section id="grades"><h2>Grades</h2>
 <ul>
@@ -121,11 +129,74 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </ul>
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
-<p class="muted">none</p>
+<ul>
+<li><span class="badge blocked">BLOCKED</span> T77.3 needs T77.2</li>
+<li><span class="badge blocked">BLOCKED</span> T77.4 needs T77.3</li>
+<li><span class="badge blocked">BLOCKED</span> T77.5 needs T77.4</li>
+<li><span class="badge blocked">BLOCKED</span> T77.6 needs T77.5</li>
+<li><span class="badge blocked">BLOCKED</span> T78.1 needs T77.6</li>
+<li><span class="badge blocked">BLOCKED</span> T78.2 needs T78.1</li>
+<li><span class="badge blocked">BLOCKED</span> T78.3 needs T78.2</li>
+<li><span class="badge blocked">BLOCKED</span> T78.4 needs T78.3</li>
+<li><span class="badge blocked">BLOCKED</span> T78.5 needs T78.4</li>
+<li><span class="badge blocked">BLOCKED</span> T78.6 needs T78.5, T78.1</li>
+<li><span class="badge blocked">BLOCKED</span> T78.7 needs T78.6</li>
+<li><span class="badge blocked">BLOCKED</span> T78.8 needs T78.7, T78.5</li>
+<li><span class="badge blocked">BLOCKED</span> T78.9 needs T78.8, T78.10</li>
+<li><span class="badge blocked">BLOCKED</span> T78.10 needs T78.8, T78.9</li>
+<li><span class="badge blocked">BLOCKED</span> T78.11 needs T78.9, T78.10</li>
+<li><span class="badge blocked">BLOCKED</span> T79.1 needs T78.11</li>
+<li><span class="badge blocked">BLOCKED</span> T79.2 needs T79.1</li>
+<li><span class="badge blocked">BLOCKED</span> T79.3 needs T79.2</li>
+<li><span class="badge blocked">BLOCKED</span> T79.4 needs T79.3</li>
+<li><span class="badge blocked">BLOCKED</span> T79.5 needs T79.4</li>
+<li><span class="badge blocked">BLOCKED</span> T79.6 needs T79.5</li>
+<li><span class="badge blocked">BLOCKED</span> T79.7 needs T79.6</li>
+<li><span class="badge blocked">BLOCKED</span> T79.8 needs T79.7</li>
+<li><span class="badge blocked">BLOCKED</span> T79.9 needs T79.10</li>
+<li><span class="badge blocked">BLOCKED</span> T79.10 needs T79.8, T79.9</li>
+<li><span class="badge blocked">BLOCKED</span> T79.11 needs T79.8</li>
+<li><span class="badge blocked">BLOCKED</span> T79.12 needs T79.11, T79.7, T79.5</li>
+<li><span class="badge blocked">BLOCKED</span> T79.13 needs T79.8, T79.10, T79.12</li>
+<li><span class="badge blocked">BLOCKED</span> T80.1 needs T78.11, T78.9</li>
+<li><span class="badge blocked">BLOCKED</span> T80.2 needs T80.1</li>
+<li><span class="badge blocked">BLOCKED</span> T80.3 needs T80.1, T80.2</li>
+<li><span class="badge blocked">BLOCKED</span> T80.4 needs T80.3</li>
+<li><span class="badge blocked">BLOCKED</span> T80.5 needs T80.4</li>
+<li><span class="badge blocked">BLOCKED</span> T80.6 needs T80.5</li>
+<li><span class="badge blocked">BLOCKED</span> T80.7 needs T80.6</li>
+<li><span class="badge blocked">BLOCKED</span> T80.8 needs T80.7</li>
+<li><span class="badge blocked">BLOCKED</span> T80.9 needs T80.8</li>
+<li><span class="badge blocked">BLOCKED</span> T81.2 needs T81.1</li>
+<li><span class="badge blocked">BLOCKED</span> T81.3 needs T81.2</li>
+<li><span class="badge blocked">BLOCKED</span> T81.4 needs T81.3</li>
+<li><span class="badge blocked">BLOCKED</span> T81.5 needs T81.4</li>
+<li><span class="badge blocked">BLOCKED</span> T81.6 needs T81.5</li>
+<li><span class="badge blocked">BLOCKED</span> T81.7 needs T81.6</li>
+<li><span class="badge blocked">BLOCKED</span> T81.8 needs T81.7</li>
+<li><span class="badge blocked">BLOCKED</span> T81.9 needs T81.8</li>
+<li><span class="badge blocked">BLOCKED</span> T81.10 needs T81.9</li>
+<li><span class="badge blocked">BLOCKED</span> T82.1 needs T80.9, T80.8</li>
+<li><span class="badge blocked">BLOCKED</span> T82.2 needs T82.1, T80.9</li>
+<li><span class="badge blocked">BLOCKED</span> T82.3 needs T82.2</li>
+<li><span class="badge blocked">BLOCKED</span> T82.4 needs T82.3</li>
+<li><span class="badge blocked">BLOCKED</span> T82.5 needs T82.4</li>
+<li><span class="badge blocked">BLOCKED</span> T82.6 needs T82.5</li>
+<li><span class="badge blocked">BLOCKED</span> T82.7 needs T82.6</li>
+<li><span class="badge blocked">BLOCKED</span> T82.8 needs T82.7</li>
+<li><span class="badge blocked">BLOCKED</span> T82.9 needs T82.8</li>
+<li><span class="badge blocked">BLOCKED</span> T82.10 needs T82.9</li>
+<li><span class="badge blocked">BLOCKED</span> T83.1 needs T83.2</li>
+<li><span class="badge blocked">BLOCKED</span> T83.2 needs T83.1, T77.6</li>
+<li><span class="badge blocked">BLOCKED</span> T83.3 needs T83.2</li>
+<li><span class="badge blocked">BLOCKED</span> T83.4 needs T83.3, T83.2</li>
+<li><span class="badge blocked">BLOCKED</span> T83.5 needs T83.4</li>
+</ul>
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T77.1</strong> release 0.66.0 opens: the precondition check, `VERSION` 0.66.0, the README banner, and `## 0.66.0 - in progress` at the top of `CHANGELOG.md` with the S77 paragraph opened <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="muted">bd7d2ab 2026-12-13</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.9</strong> README, GUIDE and CHEATSHEET name `dad ux-run`, `/ftux` and the scenario file and say no result of `ux-run` is a feel sign-off; the CHANGELOG paragraph for S76 <span class="muted">fbe1ed6 2026-12-13</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.8</strong> [e2e] `global/commands/ftux.md` (`/ftux &lt;unit id&gt;`), the playtest-agent / ux-agent scenario protocol, `build.md` steps 2b and 3b relay `dad ux-run`, the inventory rows (uninstall `$commands`, install's command echo, the command count), and an installed kit plus a scaffolded project run it end to end <span class="muted">aa420ea 2026-12-12</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.7</strong> `dad tidy` and a story close leave `grades\ux\` untouched, and `scan-secrets.ps1` flags a credential typed into a scenario's `type` step <span class="muted">2713553 2026-12-12</span></li>
@@ -134,93 +205,90 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T76.4</strong> the `shot` and `motion` verbs: `NN-&lt;label&gt;.png`, and a `NN-&lt;label&gt;\` folder of C8 frames, `contact-sheet.png` and `summary.json` from the SAME page load; MOVING / STATIC / UNVERIFIED never change the exit code <span class="muted">57db93a 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.3</strong> `ux-run` runs the non-capture verbs in ONE browser session and writes the evidence folder: `run.jsonl`, `answers.md` (non-console `ask` = UNANSWERED), `summary.md` with the blob id, browser version and `Ux-host:` line; exit 0 / 1 / 3 / 4 <span class="muted">51e64eb 2026-12-11</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.2</strong> `ux-run.ps1` + `ux-run.cmd`: the command line, the scenario parser (Unit:/Url:, numbered steps, prose, quoting, the twelve verbs), the `-Steps` list parser, `-List`, and exit 2 on a parse error or bad call; `dad` usage line <span class="muted">0b09203 2026-12-11</span></li>
-<li><span class="badge done">DONE</span> <strong>T76.1</strong> `motion-check.ps1` becomes dot-sourceable: the browser start, the CDP connect, the frame capture and the pair scorer move into functions, a dot-source guard stops before the main body, and `dad motion-check` behaves exactly as before <span class="muted">3373e4b 2026-12-11</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
-<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 9 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-13 (human; auth-keyword hits: 154)</li>
-<li>[design] DESIGN.md has grown to 293 KB (36 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-12-07 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>
+<li>[design] DESIGN.md is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.</li>
+<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 33 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-14 (human; auth-keyword hits: 178)</li>
+<li>[design] DESIGN.md has grown to 314 KB (37 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
+<li>[taskmap] TASKS.md is 430 KB with 72 stor(y/ies) DONE - the bodies of finished tasks can move out: 'dad archive-tasks -AllDone -DryRun' shows what would go (headings and counts stay), then run it without -DryRun and commit.</li>
+<li>[site] the site page was written against 0.64.3, the project is at 0.66.0 - run /site</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
-<li>[change] change 'web-search-rework' was applied and R61 (added) has no story - run: /change follow-up web-search-rework</li>
-<li>[change] change 'runtime-and-harness-reach' was applied and R65 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
-<li>[change] change 'runtime-and-harness-reach' was applied and R66 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
-<li>[change] change 'runtime-and-harness-reach' was applied and R67 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
-<li>[change] change 'runtime-and-harness-reach' was applied and R68 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
-<li>[change] change 'runtime-and-harness-reach' was applied and R69 (added) has no story - run: /change follow-up runtime-and-harness-reach</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-07 ce1c5bc Story S74 (R64, deploy-agent and the release review) closed by close-unit,
-  grade A (grades/S74_GRADE.md); task bodies archived to docs/archive/TASKS-S74.md. 9 new cases;
-  Story test 35 passed, 0 failed (about 56 s).
-- 2026-12-07 467fb2f T74.6: README, GUIDE, CHEATSHEET name deploy-agent, step 2d and the
-  `Release review:` header (warns, never blocks /build); S74 paragraph in 0.65.0.
-- 2026-12-07 2a5cd59 T74.5: /design step 2d suggests the review by project kind, waits for the
-  owner, asks the deploy target, spawns deploy-agent; step 4 passes its boilerplate list on.
-- 2026-12-07 32fdc8c T74.4: deploy-agent joins the roster as the 19th agent (agentModels
-  `quality`, uninstall.ps1, the suite's 18 -&gt; 19 cases; README suite floor &quot;more than 750&quot;).
-- 2026-12-07 53797a3, d5d6465, 9040273 T74.1-T74.3: templates carry `Release review: REQUIRED`
-  and `## Release decisions`; doc-stats [design] WARNs on REQUIRED and on DONE uncited; the
-  no-gate pin (build.md names no Release review).
-- 2026-12-07 2a5c3ff Story S73 (R63, versioning and E0 / E1) closed, grade A- (T73.1-T73.9,
-  822e162..ba2634b); Story test 46 passed, 0 failed.
-- Earlier: T46.44 (e27a793, opened 0.65.0), changes roster-and-epic-checks / ux-gate-harness
-  applied, S76 written, release 0.64.3 (33c3bb5) - see CHANGELOG.md and grades/.</pre>
+<pre>- 2026-12-13 4f7b8ef fix: `dad site-check` exits 2 on an unknown argument; cases added for
+  site-check and ux-run. Full suite after it: 804 passed, 0 failed, 2 skipped.
+- 2026-12-13 bd7d2ab Story S76 (R60, C11: `dad ux-run`, `/ftux`, evidence in grades/ux/) closed,
+  grade B (capped: one blocked close at T76.5, T76.6 in grades/feel-exempt.txt);
+  grades/S76_GRADE.md; tasks archived to docs/archive/TASKS-S76.md.
+- 2026-12-12 35ed264 change runtime-and-harness-reach applied: R65-R69 ADDED (the 0.66.0 reach
+  work in five phases). No story yet, by intent: R65 (f) wants sources first.
+- 2026-12-11 f0afa4a Story S75 (R62: `/site`, `dad site-check`, the `[site]` line) closed, grade A;
+  grades/S75_GRADE.md; tasks archived to docs/archive/TASKS-S75.md.
+- Earlier: S74 (A), S73 (A-), T46.44 (opened 0.65.0) - see CHANGELOG.md and grades/.</pre>
 <h3>In progress / next ready</h3>
-<pre>- Release 0.65.0 in progress (opened by T46.44); T46.44, S73 and S74 paragraphs are in.
-  No story bumps VERSION.
-- Next: T75.1 (Story S75, `dad site-check` file rules). Then T75.2-T75.7, then S76.
-- Scoped: S75, S76 - open tasks T75.1-T75.7, T76.1-T76.9 (Tasks 287/303, Stories 70/72 per
-  doc-stats).
-- R61 (web grounding) has no story: its decisions await /design, then
-  `/change follow-up web-search-rework`.</pre>
+<pre>- No open task or story. Release 0.65.0 is open in CHANGELOG.md: the T46.44, S73, S74, S75 and
+  S76 paragraphs are in. It is not released or deployed; D:\Tools stays on 0.64.3 on purpose.
+- Next, the owner's choice: release 0.65.0, `/retro`, or the follow-ups below.
+- Requirements with no story: R61 (`/change follow-up web-search-rework`, after its /design
+  decisions) and R65-R69 (`/change follow-up runtime-and-harness-reach`, now that sources for
+  Q1-Q9 are captured: S014-S067, 50 sources, 2026-12-13, every one waiting for the owner's tier
+  through `dad source-tier`; what no source settled is listed under each question in docs/SOURCES.md
+  `## Open questions`).</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- 2026-12-07 /retro is due: 10 grader suggestions recur on 3+ cards; close-unit holds the story
-  close after 5 closes without one.
-- 2026-12-07 Owner must redeploy to D:\Tools (clean worktree of the tag) and re-run install.cmd
-  from the installed copy: `dad` runs the installed copy, so the S73 / S74 agent and command text
-  (deploy-agent, design step 2d / 4 / 4c, stories REFUSE FIRST) and the new doc-stats checks are
-  not live yet.
-- 2026-12-07 Stale doc lines awaiting the owner's OK (librarian audit): TASKS Open questions
-  that are answered or shipped (S73 VERSION placeholder, S73 release number, S74 roster change,
-  S74 DONE with no section, S74 Release decisions placement); the S73 / S74 build-order notes and
-  T75.1 step 7 (&quot;S73 or S74 opened it&quot;; T46.44 did). STORIES S74 Dependencies &quot;can land first&quot;
-  is now history.
-- 2026-12-07 site/index.html:491 says 18 sub-agents (now 19); :489 says &gt;550 checks (README
-  says more than 750). Owner's page.
-- 2026-12-07 DESIGN C11 header still reads &quot;Status: PROPOSED 2026-12-05&quot; though applied; fix at
-  the next /design unlock or a /change.
-- 2026-12-07 /design step 2d has never run live against an online agent (the [e2e] case covers a
-  sandboxed install + scaffold + doc-stats only).
-- 2026-12-05 /design step 2c has never run live; TASKS Open questions &quot;NEXT VERIFICATION RUN&quot;.</pre>
+<pre>- 2026-12-13 /retro is due: 5 story closes since the last one, so close-unit holds the next story
+  close. 10 grader suggestions recur on 3+ cards.
+- 2026-12-13 0.65.0 release is the owner's call: date the CHANGELOG entry, tag, package from a clean
+  worktree of the tag, deploy to D:\Tools, re-run install.cmd from the installed copy. Until then
+  S73-S76 (deploy-agent, /site, site-check, ux-run, /ftux) are not live in `dad`.
+- 2026-12-13 Manual console checks never done: a headed `dad ux-run` with typed answers (T76.5) and
+  the `/ftux` hand-over in a scratch project (T76.8); TASKS Open questions &quot;S76 manual checks&quot;.
+- 2026-12-13 DESIGN as-built drift (LOCKED, so one /change): C7, C8, C9 and C11 still say &quot;Not yet
+  implemented&quot;; R15, R39, R53-R57, R59, R60, R62, R63 and R64 are unticked although their stories are
+  DONE; site-check (S75) has no contract (a C12). Also pending: R63 (d) aligned with S73, and a
+  `## Versioning` section for the kit's DESIGN.
+- 2026-12-13 Stale page lines (owner's pages): site/index.html:491-492 states command and agent
+  counts two releases old and `Written against: 0.64.3` (the `[site]` finding);
+  overview/video-series.html:319 states an older command count still; the &quot;OUTSIDE the design contract&quot; line in templates/_common/site/PROMPT.md:7 (shipped to
+  every project) and site/index.html:7.
+- 2026-12-13 doc-stats asks to re-confirm the security waiver (new auth-keyword hits) and to slim
+  DESIGN (293 KB) at the next unlock.
+- 2026-12-05 /design steps 2c and 2d have never run live (&quot;NEXT VERIFICATION RUN&quot;).</pre>
 <h3>Notes for the next session</h3>
-<pre>- Owner decisions, S74: bare `Release review: NOT-REQUIRED` and unknown values (TBD) are silent
-  (the security header warns on a missing reason) - keep or WARN (&quot;S74 bare NOT-REQUIRED&quot;);
-  &quot;S74 kind templates&quot; (/change R64 (e) or a later task); &quot;S74 build.md obeys doc-stats&quot;
-  (shipped default, T74.3 pin; /change optional).
-- Owner decisions, S73: forward-only adoption WARNs &quot;E0 is not finished&quot; at once while older DONE
-  stories exist; confirm the shipped defaults (placeholder skip, never overwrite VERSION /
-  CHANGELOG, E1-equivalent in /stories, finding tags); &quot;S73 being locked&quot;.
-- Owner decisions, standing: should upgrade-project.ps1 add VERSION / CHANGELOG stubs and the
-  Release review header (out of S74's scope); the ACK-REMOVED syntax (T46.44 default);
-  &quot;S75 kit page version&quot; ([site] WILL fire on the kit: VERSION is 0.65.0, the page says 0.64.3);
-  &quot;S76 command count&quot;; &quot;S76 manual checks&quot;.
-- /change proposals to write: R63 (d) alignment with S73; `## Versioning` for the kit's DESIGN.
-- [dev] follow-ups: doc-stats DONE-uncited release WARN does not say it does not block /build;
-  architect-agent.md description names only the Contracts job; the Versioning check passes a
-  partly filled line; test-kit &quot;every agent referenced by a command exists&quot; (near line 1668)
-  matches only `*-agent` tokens and never reads `subagent_type: &quot;...&quot;`, so a misspelled spawn
-  target or doc-researcher goes unchecked.
-- QA notes, S74: a `Security review:` line inside an HTML comment in the header is read as the
-  real one (the release check strips comments); a `[S001]` inside a comment in
-  `## Release decisions` counts as a citation; with two `Release review:` lines the first wins.
-- QA notes, S73: a fresh project gets three [epics] lines; lower-case and second epic tags are
-  ignored; stories.md REFUSE FIRST does not define a &quot;real&quot; E0 block.
-- doc-stats asks to re-confirm the security waiver and to slim DESIGN (278 KB) at the next unlock.
+<pre>- Owner decisions from this scope (TASKS Open questions, build, 2026-12-11/12):
+  - S75 site-check defaults (ws/wss, `none` passes, what a MOTION control is).
+  - S75 [site] line defaults (the `--&gt;` strip, the first line wins, case-sensitive, a `v` prefix).
+  - S75 /site in the kit (stops; there is no site/PROMPT.md in the kit).
+  - S75 prose-count case (skips archive, changes, STORIES and TASKS).
+  - S76 a JavaScript dialog breaks the rest of a run (options a/b/c; not fixed).
+  - S76 shot and motion defaults (UNVERIFIED leaves the exit code alone; a C11 clarification).
+  - S76 [ux-evidence] defaults and the grade cap (keep, exempt the tag, or drop the id).
+  - S76 console defaults (redirected output means not a console; `q` exits 0).
+  - S76 parser and runner defaults (prose `N. `, quotes, case, limits).
+  - S76 who writes the scenario file (the agent returns the text and /build saves it; or give
+    the agents Write).
+- Still open from the 2026-12-07 map: S73 being locked, placeholder epic, existing
+  VERSION/CHANGELOG, E1-equivalent, finding tags; S74 kind templates, bare NOT-REQUIRED, DONE
+  with no section, Release decisions placement, build.md obeys doc-stats; S75 exit codes, MOTION
+  control, version file, page comment, prompt text, the kit's own prompt; S76 argument errors,
+  quit, re-run, motion details, scenario for a surface, git blob without git.
+- Housekeeping for taskmap: mark the answered or shipped Open questions RESOLVED.
+- Local models (owner's request of 2026-12-13, not started): Ollama is at 0.40.22; the owner pulled
+  the stock `qwen4` and is pulling `robit/qwen4-35b-a3b-obliterated`. Agreed plan: add both to
+  models.json, build the -cc variants, run the R66 (a) probe on each, then repoint `quality` and
+  `oss`; `dev` stays on devstral. The machine stays in Cloud mode.
+- grades/feel-exempt.txt lists T76.6 (the source of S76's grade cap); the file is the owner's.
+- [dev] follow-ups, S76: the sign-off line prints a `-Title` placeholder (ux-run.ps1:962); a JS
+  dialog breaks the rest of a run; a relative `-Out` resolves against the cwd (ux-run.ps1:915); the
+  C8 motion-minimum rule is copied into ux-run.ps1:643-667.
+- [dev] follow-ups carried: the doc-stats DONE-uncited release WARN does not say it does not block;
+  architect-agent.md description; the Versioning check passes a partly filled line; test-kit's
+  &quot;every agent referenced by a command exists&quot; never reads `subagent_type: &quot;...&quot;`; the S75 heading
+  in CHANGELOG.md does not name R62; docs/STORIES.md:2140 says `dad upgrade` for `dad upgrade-project`.
 - Deploy to D:\Tools only from a clean worktree of the tag, never from the repo tree.</pre>
 </section>
 </main>
