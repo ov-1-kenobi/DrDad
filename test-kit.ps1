@@ -12730,6 +12730,172 @@ Test-Case "T79.3 S79 AC3 (switch back): -Local -Server Ollama after -LocalBasalt
     Assert (-not (Test-Path $e.Cfg)) "the generated config was not removed"
   } finally { Remove-Sandbox $sb }
 }
+
+# T79.4 (S79 AC6, switch part): use-model on the recorded server. A scratch copy of the kit's use-model.ps1 + install-mode.ps1 +
+# models.json (baseUrl pointed at a free port, never 8080) runs against a sandbox USERPROFILE written by a real -LocalBasalt install.
+function Get-T794FreePort { foreach ($i in 1..40) { $p = Get-Random -Minimum 20000 -Maximum 60000; $l = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $p); try { $l.Start(); $l.Stop(); return $p } catch { } }; throw "no free port" }
+function New-T794Kit([string]$sb, [string]$BaseUrl) {
+  $k = Join-Path $sb "kit"; New-Item -ItemType Directory -Force $k | Out-Null
+  foreach ($f in @('use-model.ps1', 'install-mode.ps1')) { Copy-Item -LiteralPath (Join-Path $kit $f) -Destination (Join-Path $k $f) }
+  $mf = [System.IO.File]::ReadAllText((Join-Path $kit "models.json"))
+  Assert ($mf.Contains('"baseUrl": "http://127.0.0.1:8080"')) "fixture: models.json baseUrl text not found"
+  [System.IO.File]::WriteAllText((Join-Path $k "models.json"), $mf.Replace('"baseUrl": "http://127.0.0.1:8080"', '"baseUrl": "' + $BaseUrl + '"'), (New-Object System.Text.UTF8Encoding($false)))
+  $k
+}
+# Runs the scratch use-model.ps1 with USERPROFILE = $Home1; with -HealthJson a job-hosted HttpListener answers ONE /health on the port of $BaseUrl.
+function Invoke-T794UseModel([string]$K, [string]$Home1, [string]$BaseUrl, [string[]]$UseArgs, [string]$HealthJson = "") {
+  $job = $null; $origU = $env:USERPROFILE; $origH = $env:HOME
+  try {
+    if ($HealthJson) {
+      $job = Start-Job -ArgumentList ([uri]$BaseUrl).Port, $HealthJson -ScriptBlock {
+        param($port, $body)
+        $l = New-Object System.Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$port/"); $l.Start(); "ready"
+        $t = $l.GetContextAsync()
+        if ($t.Wait(60000)) {
+          $c = $t.Result; $b = [Text.Encoding]::UTF8.GetBytes($body)
+          $c.Response.ContentType = 'application/json'; $c.Response.ContentLength64 = $b.Length
+          $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
+        }
+        $l.Close()
+      }
+      $dl = [DateTime]::Now.AddSeconds(30)
+      while ([DateTime]::Now -lt $dl -and -not (@(Receive-Job $job -Keep) -contains 'ready')) { Start-Sleep -Milliseconds 100 }
+    }
+    $env:USERPROFILE = $Home1; $env:HOME = $Home1
+    $o = ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $K "use-model.ps1") @UseArgs 2>&1 | Out-String)
+    $script:LastUseModelExit = $LASTEXITCODE
+    $o
+  } finally {
+    $env:USERPROFILE = $origU; $env:HOME = $origH
+    if ($job) { Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue }
+  }
+}
+$script:T794Health = '{"status":"ok","max_context":65536,"model":"qwen4","images":false,"api_key":false,"loaded":true}'
+
+Test-Case "T79.4 S79 AC6 (switch on Basalt): sandbox use-model quality with Basalt recorded names Basalt and writes ANTHROPIC_MODEL qwen4 and no non-served name" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    # a non-served value in place, so the switch has something to overwrite
+    $j = Get-Content -LiteralPath $e.Set -Raw | ConvertFrom-Json; $j.env.ANTHROPIC_MODEL = 'devstral-cc'
+    [System.IO.File]::WriteAllText($e.Set, ($j | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+    $o = Invoke-T794UseModel $k $e.H $base @('quality') $script:T794Health
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    Assert ($o -match 'Basalt') "the output does not name Basalt: $o"
+    $v = Get-T785Env $e.Set
+    Assert ($v.ANTHROPIC_MODEL -ceq 'qwen4') "ANTHROPIC_MODEL is '$($v.ANTHROPIC_MODEL)', expected qwen4"
+    $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+    $nonServed = @($mf.models | ForEach-Object { $_.name; $_.alias }) | Where-Object { $_ }
+    foreach ($n in $nonServed) { Assert ($v.ANTHROPIC_MODEL -cne $n) "ANTHROPIC_MODEL is a non-served name: $n" }
+    Assert ($v.DRDAD_LOCAL_SERVER -ceq 'basalt' -and $v.ANTHROPIC_BASE_URL -ceq 'http://127.0.0.1:8080') "the Basalt record changed"
+    Assert ($o -notmatch 'not answering') "a healthy stub was reported as not answering: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.4 S79 AC6 (not served): use-model <an Ollama-only alias> with Basalt recorded exits non-zero, names quality, and leaves settings.json hash-equal" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $o = Invoke-T794UseModel $k $e.H $base @('dev') ""
+    Assert ($script:LastUseModelExit -ne 0) "use-model dev with Basalt recorded exited 0: $o"
+    Assert ($o -match 'quality') "the output does not name quality: $o"
+    Assert ($o -match 'not served by Basalt') "the output does not say Basalt does not serve it: $o"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "settings.json changed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.4 S79 AC6 (no -Server): use-model -Server Basalt quality exits non-zero and changes nothing" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $j = Get-Content -LiteralPath $e.Set -Raw | ConvertFrom-Json; $j.env.ANTHROPIC_MODEL = 'devstral-cc'
+    [System.IO.File]::WriteAllText($e.Set, ($j | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $o = Invoke-T794UseModel $k $e.H $base @('-Server', 'Basalt', 'quality') ""
+    Assert ($script:LastUseModelExit -ne 0) "use-model -Server Basalt quality exited 0: $o"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "settings.json changed: $o"
+    Assert ((Get-T785Env $e.Set).ANTHROPIC_MODEL -ceq 'devstral-cc') "ANTHROPIC_MODEL changed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.4 S79 AC6 (not answering): with no stub listening, use-model quality prints C12's start command" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $o = Invoke-T794UseModel $k $e.H $base @('quality') ""
+    $start = 'Set-Location "' + $e.Stub + '"; .\bin\basalt.exe serve --config "' + $e.Cfg + '" --fit-max-tokens'
+    Assert ($o.Contains($start)) "C12's start command is missing: $o"
+    Assert ($o.Contains("Basalt not answering at $base/health")) "the not-answering line is missing: $o"
+    # the Open-questions DEFAULT: the switch is still written
+    Assert ((Get-T785Env $e.Set).ANTHROPIC_MODEL -ceq 'qwen4') "the switch was not written when /health was silent"
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.4 S79 AC6 (health off): /health answering with another model or a smaller max_context still writes the switch, exits 0 and prints ONE WARNING naming the field and the start command" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $j = Get-Content -LiteralPath $e.Set -Raw | ConvertFrom-Json; $j.env.ANTHROPIC_MODEL = 'devstral-cc'
+    [System.IO.File]::WriteAllText($e.Set, ($j | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+    $o = Invoke-T794UseModel $k $e.H $base @('quality') '{"status":"ok","max_context":1024,"model":"other","loaded":false}'
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    Assert ((Get-T785Env $e.Set).ANTHROPIC_MODEL -ceq 'qwen4') "the switch was not written"
+    Assert (@([regex]::Matches($o, 'WARNING')).Count -eq 1) "expected exactly one WARNING: $o"
+    Assert ($o -match 'loaded is' -and $o -match "model is 'other'" -and $o -match 'max_context is') "the WARNING does not name the off fields: $o"
+    Assert ($o.Contains('.\bin\basalt.exe serve --config')) "the start command is missing: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.4 S79 AC6 (Cloud leaves it): with Basalt recorded but no ANTHROPIC_BASE_URL (-Cloud), use-model is the cloud path, not Basalt" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $o1 = Invoke-SandboxInstall $e.H $e.M @('-Cloud')
+    Assert ($script:LastInstallExit -eq 0) "-Cloud exit $script:LastInstallExit : $o1"
+    $v = Get-T785Env $e.Set
+    Assert (($v.PSObject.Properties.Name -contains 'DRDAD_LOCAL_SERVER') -and -not $v.ANTHROPIC_BASE_URL) "fixture: expected the Basalt record kept and no base URL"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $o = Invoke-T794UseModel $k $e.H $base @('dev') ""
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    Assert ($o -notmatch 'Basalt') "Basalt is named on a Cloud-mode switch: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.4 S79 AC6 (Ollama as today): with no DRDAD_LOCAL_SERVER, use-model switching behaves as today" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $o0 = Invoke-SandboxInstall $e.H $e.M @('-Local')
+    Assert ($script:LastInstallExit -eq 0) "-Local exit $script:LastInstallExit : $o0"
+    Assert (-not ((Get-T785Env $e.Set).PSObject.Properties.Name -contains 'DRDAD_LOCAL_SERVER')) "fixture: DRDAD_LOCAL_SERVER recorded"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $want = (Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json).models | Where-Object { $_.alias -eq 'coder' } | Select-Object -First 1
+    $o = Invoke-T794UseModel $k $e.H $base @('coder') ""
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    Assert ((Get-T785Env $e.Set).ANTHROPIC_MODEL -ceq $want.name) "ANTHROPIC_MODEL is '$((Get-T785Env $e.Set).ANTHROPIC_MODEL)', expected $($want.name)"
+    Assert ($o.Contains("ANTHROPIC_MODEL = $($want.name)  (local mode)")) "today's output line is missing: $o"
+    Assert ($o -notmatch 'Basalt') "Basalt is named on an Ollama switch: $o"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {
   $sb = New-Sandbox
   try {
