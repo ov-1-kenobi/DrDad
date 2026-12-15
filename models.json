@@ -21,6 +21,21 @@
   "smallFastModel": "gemma3:4b",
   "_cloudComment": "install.ps1 -Cloud wires Claude Code at Anthropic's API instead of Ollama: each alias resolves to its 'cloud' id below, ANTHROPIC_SMALL_FAST_MODEL becomes cloudSmallFast, and the base-URL redirect is dropped (its absence IS the mode - use-model and dad-doctor read it back).",
   "cloudSmallFast": "claude-haiku-5-5",
+  "_serversComment": "Local model servers. Ollama serves the 'models' list above; Basalt is used only when named at install (C12).",
+  "servers": [
+    {"id": "ollama", "baseUrl": "http://localhost:11434", "baseUrlEnv": "OLLAMA_HOST",
+     "models": "models", "draftPath": "/api/chat"},
+    {"id": "basalt", "baseUrl": "http://127.0.0.1:8080", "homeEnv": "DRDAD_BASALT_DIR",
+     "exe": "bin\\basalt.exe", "python": ".venv\\Scripts\\python.exe",
+     "minVersion": "0.7.3", "measuredVersion": "0.7.3", "health": "/health",
+     "draftPath": "/v1/chat/completions", "configFile": "basalt_config.json",
+     "startArgs": "serve --config {config} --fit-max-tokens",
+     "measured": {"date": "2026-12-14", "record": "docs/measurements/basalt-20261214.md"},
+     "defaultModel": "quality",
+     "models": [{"alias": "quality", "serverName": "qwen4",
+       "pack": "models\\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt",
+       "maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}
+  ],
   "_agentModelsComment": "Which model each agent runs on, by ALIAS of a 'models' entry below (never a model id). install.ps1 -Cloud / -Hybrid writes one 'model: <cloud id>' line into each INSTALLED agent copy (none for -Local, and never into global\\agents\\ itself); dad doctor compares the installed copies with this table. use-model and sync-models do not read it.",
   "agentModels": {
     "architect-agent": "quality",

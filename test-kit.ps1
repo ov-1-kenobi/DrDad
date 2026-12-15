@@ -12218,6 +12218,43 @@ Test-Case "T77.6 S77 AC6 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md
   }
 }
 
+Test-Case "T78.1 S78 AC1 (servers): models.json parses, has no BOM, and its servers section holds C12's ollama and basalt entries" {
+  $mp = Join-Path $kit "models.json"
+  $bytes = [System.IO.File]::ReadAllBytes($mp)
+  Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "models.json has a BOM"
+  $mf = Get-Content -LiteralPath $mp -Raw | ConvertFrom-Json
+  Assert ($mf._serversComment -eq "Local model servers. Ollama serves the 'models' list above; Basalt is used only when named at install (C12).") "_serversComment differs from C12: $($mf._serversComment)"
+  $srv = @($mf.servers)
+  Assert ($srv.Count -eq 2 -and $srv[0].id -eq 'ollama' -and $srv[1].id -eq 'basalt') "servers must be exactly ollama, basalt (no rebel yet): $(@($srv | ForEach-Object { $_.id }) -join ', ')"
+  $o = $srv[0]
+  Assert ($o.baseUrl -eq 'http://localhost:11434' -and $o.baseUrlEnv -eq 'OLLAMA_HOST' -and $o.models -eq 'models' -and $o.draftPath -eq '/api/chat') "ollama entry differs from C12"
+  $b = $srv[1]
+  $want = [ordered]@{ baseUrl='http://127.0.0.1:8080'; homeEnv='DRDAD_BASALT_DIR'; exe='bin\basalt.exe'; python='.venv\Scripts\python.exe'
+    minVersion='0.7.3'; measuredVersion='0.7.3'; health='/health'; draftPath='/v1/chat/completions'; configFile='basalt_config.json'
+    startArgs='serve --config {config} --fit-max-tokens'; defaultModel='quality' }
+  foreach ($k in $want.Keys) { Assert ("$($b.$k)" -eq $want[$k]) "basalt.$k is '$($b.$k)', C12 says '$($want[$k])'" }
+  Assert ($b.measured.date -eq '2026-12-14' -and $b.measured.record -eq 'docs/measurements/basalt-20261214.md') "basalt.measured differs from C12"
+  $bm = @($b.models)
+  Assert ($bm.Count -eq 1) "basalt must have exactly one model, has $($bm.Count)"
+  $m = $bm[0]
+  Assert ($m.alias -eq 'quality' -and $m.serverName -eq 'qwen4' -and $m.pack -eq 'models\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt' -and $m.maxContext -eq 65536 -and $m.kv -eq 'nvfp4' -and $m.gpu -eq 0 -and $m.fitMaxTokens -eq $true) "basalt quality model differs from C12"
+}
+
+Test-Case "T78.1 S78 AC1 (Ollama default unchanged): the Ollama default is still the models entry marked default true, and no basalt models alias is read as an Ollama model by Get-FullRemovalModelNames" {
+  $mfPath = Join-Path $kit "models.json"
+  $mf = Get-Content -LiteralPath $mfPath -Raw | ConvertFrom-Json
+  $defs = @($mf.models | Where-Object { $_.default -eq $true })
+  Assert ($defs.Count -eq 1 -and $defs[0].alias -eq 'dev') "the Ollama default must be the one models entry marked default true (dev); found: $(@($defs | ForEach-Object { $_.alias }) -join ', ')"
+  $tok = $null; $perr = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kit "uninstall.ps1"), [ref]$tok, [ref]$perr)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-FullRemovalModelNames' }, $true)
+  Assert ($fn) "uninstall.ps1 has no Get-FullRemovalModelNames"
+  . ([scriptblock]::Create($fn.Extent.Text))
+  $names = @(Get-FullRemovalModelNames $mfPath)
+  Assert (-not ($names -contains 'qwen4')) "the Basalt served name qwen4 is in the -Full removal list: $($names -join ', ')"
+  Assert ($names -contains 'devstral-cc') "devstral-cc missing from the -Full removal list"
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

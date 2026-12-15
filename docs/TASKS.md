@@ -1508,7 +1508,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T77.6 - README, GUIDE and CHEATSHEET say in one paragraph what 0.66.0 is for (R65 (g)), and the S77 CHANGELOG paragraph is completed with its measured numbers   (Story S77)
 - archived: docs/archive/TASKS-S77.md (commit 214608c)
 
-### [ ] T78.1 - `models.json` gains C12's `_serversComment` and `servers` section (Ollama + Basalt), and the names C12 leaves open are settled by reading `install.ps1`   (Story S78)
+### [x] T78.1 - `models.json` gains C12's `_serversComment` and `servers` section (Ollama + Basalt), and the names C12 leaves open are settled by reading `install.ps1`   (Story S78)
 - **Goal:** the manifest holds the one place every Basalt literal comes from, and nothing reads it yet (S78 Behavior "The manifest"; AC1 manifest part; Dev notes "names C12 does not pin ... are confirmed in the first task by reading `install.ps1`").
 - **Touches:** `models.json` (new top-level `_serversComment` and `servers`, placed after `cloudSmallFast` / before `_agentModelsComment` or at the end - any place; no existing key changes), `test-kit.ps1` (new cases after the last `T77.6` case). No script changes.
 - **Do:**

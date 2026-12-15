@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">73/79</span> done <span class="bar done"><span style="width:92%"></span></span> 73/79</li>
-<li>Tasks: <span id="tasks">309/367</span> done <span class="bar done"><span style="width:84%"></span></span> 309/367</li>
+<li>Tasks: <span id="tasks">310/367</span> done <span class="bar done"><span style="width:84%"></span></span> 310/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T78.1 (Story S78)</p></section>
+<p id="next-unit">T78.2 (Story S78)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/11</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar in-progress"><span style="width:9%"></span></span> 1/11</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/13</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
@@ -130,11 +130,10 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T78.2 needs T78.1</li>
 <li><span class="badge blocked">BLOCKED</span> T78.3 needs T78.2</li>
 <li><span class="badge blocked">BLOCKED</span> T78.4 needs T78.3</li>
 <li><span class="badge blocked">BLOCKED</span> T78.5 needs T78.4</li>
-<li><span class="badge blocked">BLOCKED</span> T78.6 needs T78.5, T78.1</li>
+<li><span class="badge blocked">BLOCKED</span> T78.6 needs T78.5</li>
 <li><span class="badge blocked">BLOCKED</span> T78.7 needs T78.6</li>
 <li><span class="badge blocked">BLOCKED</span> T78.8 needs T78.7, T78.5</li>
 <li><span class="badge blocked">BLOCKED</span> T78.9 needs T78.8, T78.10</li>
@@ -190,7 +189,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>S77</strong> Release 0.66.0 opens and Phase 0 of the reach work closes - the sources are pinned, a reach story must cite, the measuring machine is named   (R65) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.1</strong> `models.json` gains C12's `_serversComment` and `servers` section (Ollama + Basalt), and the names C12 leaves open are settled by reading `install.ps1` <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S77</strong> Release 0.66.0 opens and Phase 0 of the reach work closes - the sources are pinned, a reach story must cite, the measuring machine is named   (R65) <span class="muted">8618253 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T77.6</strong> README, GUIDE and CHEATSHEET say in one paragraph what 0.66.0 is for (R65 (g)), and the S77 CHANGELOG paragraph is completed with its measured numbers <span class="muted">214608c 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T77.5</strong> [e2e] `doc-stats -Findings` prints one `[reach]` WARN per story naming R66-R69 that cites no `[Snnn]` and no contract id, only when the design has R65; fixture cases and a run on the kit <span class="muted">dbbf1c0 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T77.4</strong> Phase 0 is pinned: a case holds that every ledger row S014-S067 carries a tier and a `human &lt;date&gt;` stamp and that `source-stats` exits 0 on the kit; the same check fails on a fixture ledger <span class="muted">5c3788b 2026-12-14</span></li>
@@ -199,7 +199,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T77.1</strong> release 0.66.0 opens: the precondition check, `VERSION` 0.66.0, the README banner, and `## 0.66.0 - in progress` at the top of `CHANGELOG.md` with the S77 paragraph opened <span class="muted">c143d4d 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>S76</strong> `dad ux-run` and `/ftux` - a visible surface's human gate runs from a scripted FTUX scenario, and the run leaves evidence in `grades/ux/`   (R60, C11) <span class="muted">bd7d2ab 2026-12-13</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.9</strong> README, GUIDE and CHEATSHEET name `dad ux-run`, `/ftux` and the scenario file and say no result of `ux-run` is a feel sign-off; the CHANGELOG paragraph for S76 <span class="muted">fbe1ed6 2026-12-13</span></li>
-<li><span class="badge done">DONE</span> <strong>T76.8</strong> [e2e] `global/commands/ftux.md` (`/ftux &lt;unit id&gt;`), the playtest-agent / ux-agent scenario protocol, `build.md` steps 2b and 3b relay `dad ux-run`, the inventory rows (uninstall `$commands`, install's command echo, the command count), and an installed kit plus a scaffolded project run it end to end <span class="muted">aa420ea 2026-12-12</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
