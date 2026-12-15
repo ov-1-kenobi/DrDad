@@ -3695,74 +3695,109 @@ story that needs one must first get it measured and amended into C5 via `/design
   line and the one retry; no answer or log carries the key's value; `ingest_url` writes ONE file with the two
   header lines, and a PDF its sidecar; a repeat overwrites; the answer line says `sources/`; no `web/` write;
   the advertised tool list names `web_search` and `ingest_url` and no built-in web tool.
-### C14: spend journal - `grades/spend-log.jsonl`, one line per measured message or local call, counts only, append-only
-- Added 2026-12-15 (human), change spend-log-journal.
-- **Status: PROPOSED 2026-12-15 (change `spend-log-journal`).** Not yet implemented.
-- **Owner's request (2026-12-15):** a read-only journal of where each token came from and went, kept in
-  `grades/spend-log.jsonl`, so a report can be queried and built from it later. **Only the journal and its
-  writers are pinned here; the report (a query verb) is a LATER story and is out of this contract.**
-- **PROPOSED, not decided by the owner:** every name, field and rule marked **[P]**; the owner approves or
-  edits each when applying.
+### C14: spend journal - raw lines in `_tmp/spend/`, a committed summary in `grades/spend-summary.jsonl`, estimated cost from a price file; counts only, append-only
+- Amended 2026-12-15 (human), change spend-log-tmp-summary.
+- **Status: PROPOSED 2026-12-15 (change `spend-log-journal`, amended by change `spend-log-tmp-summary`).** Not yet implemented (S85).
+- **Owner's request (2026-12-15):** record where each token came from and went, keep the raw detail in scratch
+  and purge it like `_tmp`, and keep a SUMMARY at each close - tokens in and out by model and backend, plus an
+  estimated dollar cost ("as close as we can get; trends matter more than exact values"). **Only the files, their
+  line formats and their writers are pinned here; the report / query verb is a LATER story.**
+- **PROPOSED, not decided by the owner:** every name, field and rule marked **[P]**.
 - **Evidence:** C4a (the transcript's `message.usage` fields and the per-`message.id` MAX counting rule,
   MEASURED 2026-09-30); `local-tools\Rag.cs` `LocalGenerateAsync` (the one place a local call is made; the
   Basalt/OpenAI-compatible answer is expected to carry `usage.prompt_tokens` / `completion_tokens` - UNMEASURED
-  here, the first task measures it). Nothing in this contract changes C4: `dad run-summary` stays read-only
-  and keeps printing its one total.
+  here, the first task measures it); `close-unit.ps1`'s `_tmp` sweep (a story close deletes `_tmp` files
+  untouched for an hour, never anything git tracks) and `.gitignore` (`_tmp/` is ignored). Nothing in this
+  contract changes C4: `dad run-summary` stays read-only and keeps printing its one total.
 
-- **(a) The journal.** One file per project, `grades/spend-log.jsonl`, UTF-8 without BOM, LF, ASCII only,
-  ONE JSON object per line, appended, never rewritten, never sorted, never truncated by a kit script
-  **[P]**. It is COMMITTED with the project (not ignored) **[P]**, so a project's history travels with it.
-  It holds COUNTS and NAMES only: never a prompt, a reply, a file path from a prompt, a command line or any
-  credential value (the secret rules of CLAUDE.md apply; `scan-secrets.ps1` covers it).
-- **(b) The two line shapes [P]** (key order as shown; a reader ignores keys it does not know):
+- **(a) Three files, three jobs [P].**
+  1. **Raw journal** - `_tmp/spend/spend-raw.jsonl`: one JSON line per measured cloud message or local call,
+     APPENDED only. It is scratch: gitignored, swept with `_tmp`, and nothing may depend on it surviving. A
+     missing file is an empty journal.
+  2. **Summary** - `grades/spend-summary.jsonl`: one line per CLOSED UNIT and, at a story-level close, one
+     line for the STORY. COMMITTED with the project, appended by `close-unit` BEFORE its commit so each unit's
+     line lands in that unit's own commit (no dirty tree after a close). Append-only, never rewritten.
+  3. **Prices** - `grades/spend-prices.json`: the owner's own price table (USD per million tokens), committed.
+     The kit ships it with every price `null` and never invents one (see (e)).
+  All three hold COUNTS and NAMES only: never a prompt, a reply, a file path from a prompt, a command line or
+  any credential value (CLAUDE.md's secret rules apply; `scan-secrets.ps1` covers `grades\`). UTF-8 without
+  BOM, LF, ASCII only.
+- **(b) Raw line shapes [P]** (key order as shown; a reader ignores keys it does not know):
   ```
-  {"v":1,"ts":"2026-12-15T10:42:07Z","kind":"cloud","session":"<id>","msg":"<message.id>","model":"claude-sonnet-5-5","agent":"main","unit":"T81.3","in":1200,"out":340,"cache_read":98000,"cache_create":0}
-  {"v":1,"ts":"2026-12-15T10:43:11Z","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":210,"out":488,"ms":1730,"unit":"T81.3"}
+  {"v":1,"ts":"2026-12-15T10:42:07Z","kind":"cloud","session":"<id>","msg":"<message.id>","model":"claude-sonnet-5-5","agent":"main","in":1200,"out":340,"cache_read":98000,"cache_create":0}
+  {"v":1,"ts":"2026-12-15T10:43:11Z","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":210,"out":488,"ms":1730}
   ```
-  - `ts` is UTC, `Z`, whole seconds. `kind` is `cloud` or `local`. `v` is 1.
-  - `cloud`: one line per DEDUPED message (C4a's per-`message.id` MAX rule), `msg` is that id, `model` the
-    transcript's model id, `in`/`out`/`cache_read`/`cache_create` its `usage` numbers (0 when absent).
+  - `ts` is UTC, `Z`, whole seconds. `cloud`: one line per DEDUPED message (C4a's per-`message.id` MAX rule),
     `agent` is the subagent's name when the transcript says which one made the message, `main` for the
-    orchestrating session, and `unknown` when it cannot be told **[P]** - whether the transcript carries the
-    subagent name is UNMEASURED; until measured every line says `unknown` or `main`, never a guess.
+    orchestrating session and `unknown` when it cannot be told - whether the transcript carries the subagent
+    name is UNMEASURED, so until measured every line says `main` or `unknown`, never a guess.
   - `local`: one line per `local_generate` call, written by the server. `in`/`out` are the answer's token
-    counts when it reports them and `null` when it does not (never an estimate from text length). `ms` is
-    the elapsed milliseconds. `ok` is false when the call failed (then `out` is `null`). `server` is `basalt`
-    or `ollama`, taken from `DRDAD_LOCAL_SERVER` (`ollama` when unset).
-  - `unit` is the task id the line is attributed to, `""` when none **[P]**. A cloud line is attributed to
-    the unit a `close-unit` closes: every not-yet-logged message since the previous journal line belongs to
-    that unit. A local line carries the unit only if the caller says so; else `""`.
-- **(c) The writers [P].**
-  1. `dad spend-log` (new, `spend-log.ps1`): reads the session transcript the way `dad run-summary` finds it
-     (C4b/C4c), and appends one `cloud` line for every message whose `msg` id is not already in the journal.
-     Running it twice appends nothing the second time (idempotent by `msg`). It never edits an existing
-     line. A missing transcript or a non-Claude-Code harness appends nothing and says why on one line (C4a's
-     wording), exit 0.
-  2. `close-unit` calls it after a successful close, with the unit id, and its failure NEVER fails the close
-     (a journal gap is a warning, not a gate).
-  3. `local-tools` `local_generate` appends the `local` line itself, to `<project>\grades\spend-log.jsonl`
-     where `<project>` is the parent of the first docs root, and ONLY when that `grades` folder already
-     exists (so the server never creates folders in a project that is not a kit project). Its write failing
-     is silent to the caller: the draft is still returned.
-  No other script or tool writes the journal. No hook, gate or finding reads it to block anything.
-- **(d) Read-only means.** Writers only APPEND the lines above. `dad run-summary` stays read-only and
-  unchanged. The journal changes no state that any gate, grade or finding reads; deleting it loses history,
-  not function.
-- **(e) What the later report may rely on.** `kind`, `model`, `server`, `agent`, `unit` and `ts` are enough to
-  total by model, by backend (cloud vs Basalt vs Ollama), by agent, by task, and (via `docs/TASKS.md`
-  headings) by story. The report is a later story and may add a query verb; it must not need a field that
-  is not listed here without a `/change`.
-- **(f) Worked example.** Closing T81.3 writes, for the 40 new cloud messages since the previous line, 40
-  `cloud` lines with `"unit":"T81.3"`; two `local_generate` calls made during the unit (each already
-  journaled by the server, with `"unit":""`) stay as they are. Running `dad spend-log` again appends nothing.
-  With no `grades` folder (a corpus root), `local_generate` appends nothing and still answers. With
-  Ollama and an answer carrying no usage, the line is `...,"server":"ollama","ok":true,"in":null,"out":null,"ms":2100,...`.
-- **(g) Cases the story must hold:** idempotence by `msg`; the MAX-per-`message.id` rule gives the same
-  numbers `dad run-summary` prints for the same window; a stub server answering with and without `usage`;
-  no `grades` folder means no write and no new folder; a failed append does not change `local_generate`'s
-  answer or a close's exit code; no line contains prompt or reply text (seed: a prompt string, then search
-  the journal for it); the file is ASCII, LF, no BOM; `close-unit` still closes when `spend-log.ps1` is
-  missing or throws.
+    counts when it reports them and `null` when it does not (never an estimate from text length). `ok` is
+    false when the call failed (then `out` is `null`). `server` is `basalt` or `ollama` from
+    `DRDAD_LOCAL_SERVER` (`ollama` when unset).
+  - There is NO `unit` in a raw line: attribution is done by the roll-up in (c), from the timestamps.
+- **(c) The summary line, and who writes what [P].**
+  1. `dad spend-log` (new, `spend-log.ps1`) reads the session transcript the way `dad run-summary` finds it
+     (C4b/C4c) and appends one raw `cloud` line for every message whose `msg` id is not already in the raw
+     journal. Idempotent by `msg`; never edits a line. A missing transcript or non-Claude-Code harness appends
+     nothing and says why on one line (C4a's wording), exit 0. It creates `_tmp/spend/` when `_tmp` exists, and
+     does nothing when the project has no `_tmp` folder (a corpus root, a non-kit project).
+  2. The `local-tools` server appends the raw `local` line itself, to `<project>\_tmp\spend\spend-raw.jsonl`
+     (`<project>` = the parent of the first docs root) ONLY when `<project>\_tmp` already exists; it never
+     creates `_tmp`. A failed write is silent to the caller: the draft is still returned.
+  3. `close-unit`, for every unit it closes, calls `dad spend-log`, then ROLLS UP: it totals every raw line
+     with `ts` later than the previous summary line's `ts` (or all of them, for the first), and appends ONE
+     summary line to `grades/spend-summary.jsonl` before its commit. At a story-level close it also appends
+     one `"kind":"story"` line summing the story's unit lines. Any failure of this step is a WARN and NEVER
+     fails or blocks the close (a journal gap is a warning, not a gate).
+  4. The summary line [P]:
+     ```
+     {"v":1,"ts":"2026-12-15T11:00:00Z","kind":"unit","id":"T81.3","story":"S81","cloud":{"claude-sonnet-5-5":{"msgs":40,"in":48000,"out":13600,"cache_read":3920000,"cache_create":0}},"local":{"basalt/qwen4":{"calls":2,"ok":2,"in":420,"out":900,"ms":3400}},"usd":{"cloud_est":1.23,"local_would_have_cost_est":0.01,"prices_as_of":"2026-12-15"}}
+     ```
+     `cloud` is keyed by the transcript's model id; `local` by `<server>/<model>`. `in`/`out` of a local entry
+     are sums of the non-null values, with `"unknown_calls":<n>` added when any call had `null`. `kind` is
+     `unit` or `story`; a `story` line carries `"id":"S81"` and no `story` key.
+  No other script or tool writes these files. No hook, gate or finding reads the raw journal to block
+  anything; `dad-guard` never counts `_tmp\spend\` or `grades\spend-summary.jsonl` as unverified work.
+- **(d) The purge.** The raw journal is scratch: `_tmp` sweeps (an hour, at a story close; `dad tidy`) may
+  delete it at any time, and deleting it loses detail, not function. Because the roll-up reads the raw lines
+  at EVERY unit close, the summary has already been written for every closed unit before any sweep can reach
+  the lines. Only the not-yet-closed unit's raw lines can be lost to a sweep, and then that unit's summary
+  line says `"partial":true`.
+- **(e) The estimated cost [P].** `grades/spend-prices.json`:
+  ```
+  {"v":1,"as_of":null,"note":"ESTIMATES - trends matter more than exact values; fill from your own price list","reference_model":null,"models":{"claude-sonnet-5-5":{"in":null,"out":null,"cache_read":null,"cache_create":null}}}
+  ```
+  Each price is USD per million tokens, or `null` = unknown. The kit ships every price `null` and NEVER fills
+  one from memory; the owner enters them. `usd.cloud_est` is the sum over cloud models of tokens x price / 1e6;
+  when any needed price is `null` the field is `null` (never a partial sum presented as a total), and a
+  `"missing_prices":["<model>", ...]` key names which. `usd.local_would_have_cost_est` prices the LOCAL
+  tokens at `reference_model`'s prices - what the cloud would have charged - and is `null` when
+  `reference_model` or its prices are `null`. Local compute is counted as $0 (no electricity estimate).
+  `prices_as_of` copies `as_of`. A summary line's number is only as good as the owner's table; the file says so.
+- **(f) The close documentation [P].** At a story-level close, `close-unit` adds one line to
+  `grades/<story>_EVIDENCE.md`: `Spend (estimate, <prices_as_of or "no prices">): cloud in/out <n>/<n> tokens,
+  ~$<x or n/a>; local in/out <n>/<n> tokens (<k> calls), would-have-cost ~$<y or n/a>.` taken from the
+  story's `grades/spend-summary.jsonl` line.
+- **(g) What the later report may rely on.** `kind`, `id`, `story`, the `cloud` and `local` maps and `usd`
+  are enough to total by model, by backend (cloud vs Basalt vs Ollama), by task and by story, and to compare
+  projects by their `grades/spend-summary.jsonl`. The report is a later story; it must not need a field not
+  listed here without a `/change`.
+- **(h) Worked example.** Closing T81.3 after 40 new cloud messages and two `local_generate` calls: the raw
+  journal holds 42 lines (written as they happened), `close-unit` appends the one unit line above to
+  `grades/spend-summary.jsonl` before its commit, so `git status` is clean afterwards. With every price `null`
+  the `usd` entry reads `{"cloud_est":null,"local_would_have_cost_est":null,"prices_as_of":null,"missing_prices":["claude-sonnet-5-5"]}`.
+  After the owner fills the table the next close shows numbers; earlier lines are not rewritten. With no
+  `_tmp` folder, nothing is written raw and the unit line carries empty maps. A raw journal swept to nothing
+  between two closes gives a unit line with `"partial":true` and empty maps.
+- **(i) Cases the story must hold:** idempotence of `dad spend-log` by `msg`; the MAX-per-`message.id` rule
+  gives the same totals `dad run-summary` prints for the same window; the roll-up writes ONE unit line per
+  close and none twice; the summary lands in the unit's own commit and the tree is clean after a close; a stub
+  server answering with and without `usage`; no `_tmp` means no raw write and no new folder; a failed append
+  or roll-up changes neither `local_generate`'s answer nor a close's exit code; no line contains prompt or
+  reply text (seed: a prompt string, then search all three files for it); all `null` prices give `null` costs
+  and name the missing models; a filled table gives the pinned arithmetic on a fixture; the story-level close
+  writes the story line and the EVIDENCE line; files are ASCII, LF, no BOM.
 
 ## Components
 ### local-tools (C# MCP server)
