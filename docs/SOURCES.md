@@ -96,6 +96,8 @@
 | S073 | primary | 2026-12-14 | florian862-art/Qwen4-35B-A3B-STQ-Basalt README (excerpt) with the publisher's model listing: STQ packs need Basalt v0.7.3+, made with a custom converter, official NVFP4 spills 6.0 GiB of experts on 16 GB; no abliterated pack listed | https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/raw/main/README.md | 2026-12-13 | human 2026-12-14 |
 | S074 | primary | 2026-12-14 | Basalt docs/model-file/qwen4-35b-a3b.md (excerpt) - the five-step convert.py recipe from the BF16 checkpoint, the 8-bit pack, the GGUF/EXL3 route | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/model-file/qwen4-35b-a3b.md | undated | human 2026-12-14 |
 | S075 | primary | 2026-12-14 | Basalt docs/model-file.md (excerpt) - .basalt layout and format version 2, building a pack from a GGUF with convert.py --gguf | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/model-file.md | undated | human 2026-12-14 |
+| S076 | unknown | 2026-12-15 | Claude Code docs - Model configuration (excerpt): auto-compact window, defaults for unrecognized IDs, Correct the window for a gateway or custom model ID, which IDs CLAUDE_CODE_MAX_CONTEXT_TOKENS applies to | https://code.claude.com/docs/en/model-config | undated | |
+| S077 | unknown | 2026-12-15 | Claude Code docs - Environment variables (excerpt): CLAUDE_CODE_MAX_CONTEXT_TOKENS, CLAUDE_CODE_AUTO_COMPACT_WINDOW, CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT, DISABLE_AUTO_COMPACT, CLAUDE_CODE_MAX_OUTPUT_TOKENS, ANTHROPIC_CUSTOM_MODEL_OPTION* | https://code.claude.com/docs/en/env-vars | undated | |
 
 ## Why each source was captured
 
@@ -347,6 +349,25 @@ was not captured.
   checkpoint, and the GGUF route through `--gguf` plus `--sections-from`. Captured as the project's own documentation.
 - **S075** - The generic `convert.py --gguf` command, its inputs, and that the engine reads format version 2 only.
 
+S076 and S077 were captured on 2026-12-15 for T79.9: "Does Claude Code 2.1.335 (or later) read a setting or environment
+variable that declares an UNKNOWN model's context window, or makes it auto-compact before a given size?" - asked because
+Claude Code prints `Model "qwen4" isn't recognized - context assumed to be 1m tokens` while Basalt serves `qwen4` at
+65536. Both are Anthropic's own documentation pages, read on 2026-12-15 (undated; they name versions up to v2.1.340).
+Searched: `web_search` for "Claude Code CLAUDE_CODE_AUTO_COMPACT_WINDOW environment variable", for the warning text, and
+for "CLAUDE_CODE_MAX_CONTEXT_TOKENS" changelog. Third-party explainers and one GitHub issue were found but not captured.
+
+- **S076** - The answer: the page's "Correct the window for a gateway or custom model ID" section quotes the same
+  warning and says, for "any other window", set `CLAUDE_CODE_MAX_CONTEXT_TOKENS` to the window in tokens; for an
+  unrecognized ID that does not start with `claude-` and has no `[1m]`, it "takes effect on its own" and "proactive
+  compaction continues at the declared window". Also: `CLAUDE_CODE_AUTO_COMPACT_WINDOW` / `autoCompactWindow` /
+  `--autocompact` accept 100K or more and are capped at the model's window (so none of them alone can go to 65536), and
+  before v2.1.323 an unknown ID was assumed 200K.
+- **S077** - The variable table's own rows for every candidate the caller named: `CLAUDE_CODE_MAX_CONTEXT_TOKENS`
+  ("Override the context window size Claude Code assumes for the active model", behaviour as of v2.1.193),
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (100000 or more), `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (percentage of the window),
+  `CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT`, `DISABLE_AUTO_COMPACT`, `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
+  (unknown ID: default 32000, cap 128000) and `ANTHROPIC_CUSTOM_MODEL_OPTION*` (no context-window row).
+
 ## Measured on
 
 One NVIDIA RTX 5080 16 GB, 62 GB system memory, Windows 11.
@@ -549,3 +570,12 @@ tools, and no source was captured), so every claim below still needs its source.
 - **2026-12-14 - abliteration methods and quality are self-reported.** S070's methods file (TECHNICAL.md), S072's upstream
   Unbound card and S068's BF16 source repository were not read. Every refusal and capability figure comes from the
   publisher, on small samples. Would settle: those files, or an independent evaluation.
+
+### Left open by T79.9 (S076, S077)
+
+- **2026-12-15 - does `CLAUDE_CODE_MAX_CONTEXT_TOKENS=65536` behave as documented on Claude Code 2.1.335 with `qwen4`
+  on Basalt?** The docs (S076, S077) are undated and describe the current release (they name v2.1.337 and v2.1.340), not
+  2.1.335 specifically; the variable's per-ID behaviour is stated "as of v2.1.193". Not established from a source: the
+  exact token count at which compaction fires inside a declared 65536 window, and whether the startup warning then
+  disappears for `qwen4`. Would settle: the T79.10 long session run a second time with the variable set (a labelled
+  result), or the Claude Code changelog entry that introduced the unknown-ID behaviour.
