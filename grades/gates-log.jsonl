@@ -1312,3 +1312,5 @@
 {"v":1,"ts":"2026-12-15T00:54:22.969Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T78.6 not closed: fast tests failed (exit 1)","session":""}
 {"v":1,"ts":"2026-12-15T00:55:36.329Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1019, stories 79, tasks 367)","session":""}
 {"v":1,"ts":"2026-12-15T00:55:37.624Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.6","session":""}
+{"v":1,"ts":"2026-12-15T01:06:13.438Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1022, stories 79, tasks 367)","session":""}
+{"v":1,"ts":"2026-12-15T01:06:14.832Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.7","session":""}

@@ -1626,7 +1626,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12: "`local-tools`: `LOCALTOOLS_DRAFT_URL` absent = today's `OLLAMA_HOST` + `/api/chat`. Present = OpenAI-style POST with `reasoning_effort: "none"` (thinking off), the shape the record measured with curl." Record: Basalt answered `/v1/chat/completions` with `reasoning_effort: none` (record "Raw speed"). R34 (c) fence unchanged: registered only in Hybrid, the output prefixed as a draft. `local_generate` against a real Basalt is measured by the owner in T78.9, never here. One C# server only (CLAUDE.md). ASCII only.
 - **Refs:** C12; S78 AC6; `local-tools\Rag.cs:148-161`, `:811-836`; `local-tools\Program.cs:81`.
 
-### [ ] T78.7 - `dad doctor`: the mode line `Hybrid (Basalt)` / `Hybrid (Ollama)`; with Basalt recorded, the install-time check, the I2 draft-URL check and the run-time `/health` check (5 s), and C12's `WARNING: Basalt not answering ...` with the start command   (Story S78)
+### [x] T78.7 - `dad doctor`: the mode line `Hybrid (Basalt)` / `Hybrid (Ollama)`; with Basalt recorded, the install-time check, the I2 draft-URL check and the run-time `/health` check (5 s), and C12's `WARNING: Basalt not answering ...` with the start command   (Story S78)
 - **Goal:** the owner sees which server answers `local_generate` and how to start it (S78 Behavior "`dad doctor`"; C12 I1, I2, I4; AC7).
 - **Touches:** `dad-doctor.ps1` (the mode read at :108-118; a Basalt block after the `models.json` checks near :189-250, dot-sourcing `install-mode.ps1` for `Test-BasaltReady` / `Get-BasaltConfigPath`), `test-kit.ps1` (new cases after the last `T78.6` case).
 - **Do:**

@@ -2220,7 +2220,7 @@ Test-Case "S29 AC1/AC2: dad-doctor reads Cloud and Local back from settings.json
       }
     } finally { Pop-Location; $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP }
     Assert ($outs["cloud"] -match 'mode: CLOUD') "Cloud fixture (no base-URL): dad-doctor did not print 'mode: CLOUD'"
-    Assert ($outs["local"] -notmatch 'mode: CLOUD|mode: HYBRID') "Local fixture (Ollama base-URL): dad-doctor printed a CLOUD/HYBRID mode line"
+    Assert ($outs["local"] -notmatch 'mode: CLOUD|mode: Hybrid') "Local fixture (Ollama base-URL): dad-doctor printed a CLOUD/HYBRID mode line"
     Assert ($outs["local"] -match '== DrDad doctor ==') "Local fixture: dad-doctor printed no banner (crashed or empty output): $($outs['local'])"
     Assert ($outs["local"] -match 'ANTHROPIC_BASE_URL\s+http://localhost:11434') "Local fixture: dad-doctor did not read the Ollama base-URL back from settings.json"
     $src = Get-Content $doctor -Raw
@@ -13993,6 +13993,107 @@ if (-not $SkipBuild) {
       Assert ($roslyn.Count -eq 0) "examples\cms3 contains Roslyn DLLs - the RuntimeCompilation bloat fix (S21) regressed, or this was republished from an unfixed cms3"
     }
   }
+}
+
+# T78.7 / S78 AC7 / C12 I1, I2, I4: dad doctor with Basalt recorded. A sandbox USERPROFILE (never the real one), the T78.2 stub
+# folder, DAD_BASALT_BASEURL pointing at a stub /health (a job-hosted HttpListener) or at a port nobody listens on.
+function Get-T787FreePort { foreach ($i in 1..40) { $p = Get-Random -Minimum 20000 -Maximum 60000; $l = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $p); try { $l.Start(); $l.Stop(); return $p } catch { } }; throw "no free port" }
+function Invoke-T787Doctor([string]$Json, [string]$Home1, [string]$BaseUrl, [string]$HealthJson) {
+  $doctor = Join-Path $kit "dad-doctor.ps1"
+  $job = $null
+  $origU = $env:USERPROFILE; $origH = $env:HOME; $origP = $env:PATH; $origB = $env:DAD_BASALT_BASEURL
+  try {
+    if ($HealthJson) {
+      $port = ([uri]$BaseUrl).Port
+      $job = Start-Job -ArgumentList $port, $HealthJson -ScriptBlock {
+        param($port, $body)
+        $l = New-Object System.Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$port/"); $l.Start(); "ready"
+        $t = $l.GetContextAsync()
+        if ($t.Wait(90000)) {
+          $c = $t.Result; $b = [Text.Encoding]::UTF8.GetBytes($body)
+          $c.Response.ContentType = 'application/json'; $c.Response.ContentLength64 = $b.Length
+          $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close(); "served $($c.Request.Url.AbsolutePath)"
+        }
+        $l.Close()
+      }
+      $dl = [DateTime]::Now.AddSeconds(30)
+      while ([DateTime]::Now -lt $dl -and -not (@(Receive-Job $job -Keep) -contains 'ready')) { Start-Sleep -Milliseconds 100 }
+    }
+    New-Item -ItemType Directory -Force "$Home1\.claude" | Out-Null
+    [System.IO.File]::WriteAllText("$Home1\.claude\settings.json", $Json, (New-Object System.Text.UTF8Encoding($false)))
+    $env:USERPROFILE = $Home1; $env:HOME = $Home1; $env:PATH = "$env:SystemRoot\System32;$PSHOME"; $env:DAD_BASALT_BASEURL = $BaseUrl
+    Push-Location $Home1
+    try { return ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $doctor 2>&1 | Out-String) }
+    finally { Pop-Location }
+  } finally {
+    $env:USERPROFILE = $origU; $env:HOME = $origH; $env:PATH = $origP
+    if ($null -ne $origB) { $env:DAD_BASALT_BASEURL = $origB } else { Remove-Item Env:\DAD_BASALT_BASEURL -ErrorAction SilentlyContinue }
+    if ($job) { Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue }
+  }
+}
+function Get-T787SettingsJson([string]$StubDir, [string]$BaseUrl, [bool]$Server = $true, [string]$DraftUrl = "") {
+  $envh = [ordered]@{ LOCALTOOLS_HYBRID = '1' }
+  if ($DraftUrl -eq "") { $DraftUrl = "$BaseUrl/v1/chat/completions" }
+  $envh.LOCALTOOLS_DRAFT_URL = $DraftUrl
+  $envh.LOCALTOOLS_DRAFT_MODEL = 'qwen4'
+  if ($Server) { $envh.DRDAD_LOCAL_SERVER = 'basalt' }
+  $envh.DRDAD_BASALT_DIR = $StubDir
+  return (@{ env = $envh } | ConvertTo-Json -Depth 4)
+}
+
+Test-Case "T78.7 S78 AC7 (mode line): sandbox dad doctor prints Hybrid (Basalt) with Basalt recorded and Hybrid (Ollama) without" {
+  $sb = New-Sandbox
+  try {
+    $stub = Join-Path $sb "Basalt"; New-BasaltStubFolder $stub
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $h1 = Join-Path $sb "h1"
+    $o1 = Invoke-T787Doctor (Get-T787SettingsJson $stub $base) $h1 $base ""
+    Assert ($o1 -match 'mode: Hybrid \(Basalt\)') "Basalt recorded: no 'mode: Hybrid (Basalt)' line: $o1"
+    $h2 = Join-Path $sb "h2"
+    $o2 = Invoke-T787Doctor '{ "env": { "LOCALTOOLS_HYBRID": "1" } }' $h2 $base ""
+    Assert ($o2 -match 'mode: Hybrid \(Ollama\)') "no server recorded: no 'mode: Hybrid (Ollama)' line: $o2"
+    Assert ($o2 -notmatch 'Basalt\)|basalt /health') "no server recorded: doctor printed Basalt output: $o2"
+    # the mode comes from DRDAD_LOCAL_SERVER, not from a Basalt-looking draft URL
+    $h3 = Join-Path $sb "h3"
+    $o3 = Invoke-T787Doctor (Get-T787SettingsJson $stub $base $false) $h3 $base ""
+    Assert ($o3 -match 'mode: Hybrid \(Ollama\)') "draft URL without DRDAD_LOCAL_SERVER: not Hybrid (Ollama): $o3"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.7 S78 AC7 (not answering): with no stub listening, doctor prints C12's WARNING line with the start command and the check does not fail" {
+  $sb = New-Sandbox
+  try {
+    $stub = Join-Path $sb "Basalt"; New-BasaltStubFolder $stub
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $h = Join-Path $sb "h"
+    $o = Invoke-T787Doctor (Get-T787SettingsJson $stub $base) $h $base ""
+    $cfg = "$h\.claude\drdad\basalt_config.json"
+    $want = "WARNING: Basalt not answering at $base/health - start it: Set-Location `"$stub`"; .\bin\basalt.exe serve --config `"$cfg`" --fit-max-tokens"
+    Assert ($o.Contains($want)) "the WARNING line is not in the output. want: $want`n got: $o"
+    Assert ($o -match '\[WARN\] basalt /health') "the /health check is not a WARN: $o"
+    Assert ($o -notmatch '\[FAIL\] basalt') "a Basalt check FAILED: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.7 S78 AC7 (answering): with the stub answering loaded true and model qwen4, no Basalt WARNING is printed" {
+  $sb = New-Sandbox
+  try {
+    $stub = Join-Path $sb "Basalt"; New-BasaltStubFolder $stub
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $h = Join-Path $sb "h"
+    $good = '{"status":"ok","max_context":65536,"model":"qwen4","images":false,"api_key":false,"loaded":true}'
+    $o = Invoke-T787Doctor (Get-T787SettingsJson $stub $base) $h $base $good
+    Assert ($o -notmatch 'Basalt not answering') "the not-answering WARNING printed although the stub answered: $o"
+    Assert ($o -match '\[OK\s*\] basalt /health') "no OK /health line: $o"
+    Assert ($o -match '\[OK\s*\] basalt install' -and $o -match '\[OK\s*\] basalt draft URL') "install or draft-URL line is not OK: $o"
+    # the other fields: a smaller max_context is a WARN naming the field, an I2 mismatch is a FAIL
+    $h2 = Join-Path $sb "h2"; $base2 = "http://127.0.0.1:$(Get-T787FreePort)"
+    $o2 = Invoke-T787Doctor (Get-T787SettingsJson $stub $base2) $h2 $base2 ($good.Replace('65536', '4096'))
+    Assert ($o2 -match '\[WARN\] basalt /health.*max_context') "smaller max_context is not a WARN naming max_context: $o2"
+    $h3 = Join-Path $sb "h3"
+    $o3 = Invoke-T787Doctor (Get-T787SettingsJson $stub $base2 $true "http://127.0.0.1:1/v1/chat/completions") $h3 $base2 ""
+    Assert ($o3 -match '\[FAIL\] basalt draft URL') "an I2 mismatch is not a FAIL: $o3"
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)

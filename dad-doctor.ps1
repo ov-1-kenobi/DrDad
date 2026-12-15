@@ -105,6 +105,7 @@ Write-Host "kit: $kit  (version $kitVersion)"
 # settings so a cloud user is not told their (correctly) missing Ollama + local models are failures.
 $cloudMode = $false
 $hybridMode = $false
+$recordedServer = ""; $recDraftUrl = ""; $recBasaltDir = ""; $recBasaltPack = ""
 $modeSettings = Join-Path (Join-Path $env:USERPROFILE ".claude") "settings.json"
 if (Test-Path $modeSettings) {
   try {
@@ -112,9 +113,14 @@ if (Test-Path $modeSettings) {
     $bu = "$($me.ANTHROPIC_BASE_URL)"; $cloudMode = -not ($bu -match '11434|localhost')
     # HYBRID = cloud agent loop (base-URL dropped) PLUS LOCALTOOLS_HYBRID=1 (local_generate on the 5080).
     $hybridMode = $cloudMode -and ("$($me.LOCALTOOLS_HYBRID)" -match '^(1|true|yes)$')
+    $recordedServer = "$($me.DRDAD_LOCAL_SERVER)".ToLowerInvariant()
+    $recDraftUrl = "$($me.LOCALTOOLS_DRAFT_URL)"; $recBasaltDir = "$($me.DRDAD_BASALT_DIR)"; $recBasaltPack = "$($me.DRDAD_BASALT_PACK)"
   } catch { }
 }
-if ($hybridMode) { Write-Host "mode: HYBRID (Anthropic API agent loop + local 5080 tools) - the GPU runs RAG, describe_image, AND local_generate" -ForegroundColor Cyan }
+# C12 I1: the mode line names the server that answers local_generate, read from the installed env (DRDAD_LOCAL_SERVER).
+$hybridServerName = "Ollama"
+if ($recordedServer -eq "basalt") { $hybridServerName = "Basalt" }
+if ($hybridMode) { Write-Host "mode: Hybrid ($hybridServerName) (Anthropic API agent loop + local 5080 tools) - the GPU runs RAG, describe_image, AND local_generate" -ForegroundColor Cyan }
 elseif ($cloudMode) { Write-Host "mode: CLOUD (Anthropic API) - the local agent loop + chat-model checks are skipped; the GPU still runs local-tools RAG if Ollama is up" -ForegroundColor Cyan }
 
 # ---------------------------------------------------------------- prerequisites
@@ -257,6 +263,50 @@ if (-not (Test-Path $manifest)) {
   }
 }
 
+# ---------------------------------------------------------------- Basalt (S78 / C12) - Hybrid with Basalt recorded
+# I4 install-time check, I2 draft URL, then the run-time /health. The kit never starts a server (R67 (h)); a server
+# that does not answer is a WARN with the start command, never a FAIL. DAD_BASALT_BASEURL overrides the manifest
+# baseUrl (tests point it at a stub).
+if ($hybridMode -and $recordedServer -eq "basalt") {
+  Write-Host "`n-- basalt (local_generate server) --" -ForegroundColor Cyan
+  . (Join-Path $kit "install-mode.ps1")
+  $bs = $null
+  if (Test-Path $manifest) { $bs = @((Get-Content $manifest -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0] }
+  if (-not $bs) {
+    Say "FAIL" "basalt" "models.json has no 'basalt' entry under servers" "restore models.json from the kit"
+  } else {
+    $bBase = ([string]$bs.baseUrl).TrimEnd('/')
+    if ($env:DAD_BASALT_BASEURL) { $bBase = $env:DAD_BASALT_BASEURL.TrimEnd('/') }
+    $ready = Test-BasaltReady $bs $recBasaltDir $recBasaltPack
+    if ($ready.Ok) { Say "OK" "basalt install" "v$($ready.Version) at $recBasaltDir" }
+    else { Say "FAIL" "basalt install" "not ready - $($ready.Reason)" "fix the Basalt install, then re-run install -Hybrid -Server Basalt (-Server Ollama selects Ollama)" }
+    $wantUrl = $bBase + [string]$bs.draftPath
+    if ($recDraftUrl -ceq $wantUrl) { Say "OK" "basalt draft URL" $recDraftUrl }
+    else { Say "FAIL" "basalt draft URL" "LOCALTOOLS_DRAFT_URL is '$recDraftUrl', expected '$wantUrl'" "re-run install -Hybrid -Server Basalt to rewrite it" }
+    $dm = @($bs.models | Where-Object { $_.alias -eq $bs.defaultModel })[0]
+    $healthUrl = $bBase + [string]$bs.health
+    $cfgPath = Get-BasaltConfigPath
+    $dirShown = $recBasaltDir
+    $startCmd = 'Set-Location "' + $dirShown + '"; .\' + (([string]$bs.exe).Replace('/', '\')) + ' ' + ([string]$bs.startArgs).Replace('{config}', '"' + $cfgPath + '"')
+    $h = $null
+    try {
+      $resp = Invoke-WebRequest -Uri $healthUrl -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
+      $h = $resp.Content | ConvertFrom-Json
+    } catch { $h = $null }
+    if ($null -eq $h) {
+      $line = "WARNING: Basalt not answering at $healthUrl - start it: $startCmd"
+      Say "WARN" "basalt /health" $line $startCmd
+    } else {
+      $bad = @()
+      if ("$($h.loaded)" -ne 'True') { $bad += "loaded is '$($h.loaded)', expected true" }
+      if ("$($h.model)" -cne [string]$dm.serverName) { $bad += "model is '$($h.model)', expected '$($dm.serverName)'" }
+      $mc = 0; [int]::TryParse("$($h.max_context)", [ref]$mc) | Out-Null
+      if ($mc -lt [int]$dm.maxContext) { $bad += "max_context is '$($h.max_context)', expected at least $($dm.maxContext)" }
+      if ($bad.Count -eq 0) { Say "OK" "basalt /health" "$healthUrl answers: loaded, model $($h.model), max_context $($h.max_context)" }
+      else { Say "WARN" "basalt /health" "$healthUrl answers but $($bad -join '; ')" $startCmd }
+    }
+  }
+}
 # ---------------------------------------------------------------- the kit itself
 Write-Host "`n-- kit --" -ForegroundColor Cyan
 $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
