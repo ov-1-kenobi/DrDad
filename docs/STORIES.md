@@ -2356,3 +2356,18 @@
   - [ ] AC8: the CHANGELOG `## 0.66.0 - in progress` paragraph for S83 exists with the record path; the inventory and ASCII cases pass.
 - **Dev notes:** cite `docs/measurements/basalt-20261214.md` for every number and [S014]-[S017] for every statement about the tag; nothing from memory. QUESTIONS for the owner in the first task: (1) S83 re-grounds the existing `quality` entry (same tag) rather than adding a second entry for the same tag - confirm, since R66 (b) says one entry; (2) the minimum value: 0.40.21 (first release announcing the model [S016], inferred) or 0.40.22 (the version measured); (3) the memory figure: `approxVramGb` 37 [S015] or the measured 36 GB (`ollama ps`); (4) whether the role's "The Local recommendation for /build" stays - it reads as a quality claim R66 (d) does not support. Every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md, retro of 2026-11-28). Filtered run: `.\test-kit.ps1 -SkipBuild -Only "S83\b|T83\."` (no C# change); re-run `install.cmd` after. ASCII only, LF.
 - **Out of scope:** anything about Basalt (S78, S79, C12); changing the Ollama default model; turning on `autoPull`; any quality claim; the `rebel` entry; `dad model-probe` (dropped - the measurement was done by hand); OpenCode (R65 (e)).
+
+### Story S84: `dad change-view <name>` prints a change proposal to the console, read-only - the proposal and, for each MODIFIED or REMOVED item, the design text it replaces   (R51)   <!-- Status: TODO -->
+- **Goal:** the owner reads a proposal in the terminal before deciding to run `dad change-apply`, without opening an editor and without the `[y/N]` prompt (owner request 2026-12-15; BACKLOG - after S81).
+- **Behavior:**
+  - `dad change-view <name>` prints `docs/changes/<name>/proposal.md` to the console, then for each MODIFIED or REMOVED item the CURRENT design text (`now:`) beside the proposed text, reusing `change-lib.ps1`, which `dad change-apply` already uses to print them.
+  - It is READ-ONLY: it writes no file, stages nothing, asks nothing, edits no design text, and never applies. Exit 0 when it printed; a name that is not `lowercase kebab-case`, or a missing proposal, exits 1 with one line.
+  - `dad change-apply` is unchanged and remains the only writer; `dad.cmd` usage lists the new verb.
+- **Data / interfaces:** `change-view.ps1` (new), `change-lib.ps1` (reused, not changed), `dad.cmd`, `README.md` / `docs/GUIDE.md` / `CHEATSHEET.md` (one line), `CHANGELOG.md`, `test-kit.ps1`.
+- **Dependencies:** none.
+- **Acceptance (testable):** fixtures = a sandbox project with a LOCKED design and a proposal with one ADDED, one MODIFIED and one REMOVED item.
+  - [ ] AC1 (R51): `dad change-view` prints the proposal text and the `now:` text of the MODIFIED and REMOVED items, and the file hashes of `docs/DESIGN.md` and `docs/changes/` are identical before and after.
+  - [ ] AC2: a bad name and a missing proposal each exit 1 with one line and print no design text.
+  - [ ] AC3: the usage in `dad.cmd` names `change-view`, and a case finds no write call in `change-view.ps1`.
+- **Dev notes:** every new Test-Case is shown FAILING against a seeded defect (e.g. make the script write the design), then restored (CLAUDE.md, retro of 2026-11-28). ASCII only, LF. Filtered run `.\test-kit.ps1 -SkipBuild -Only "S84\b|T84\."`.
+- **Out of scope:** applying, editing or archiving a proposal; changing `change-apply`'s prompt or output; any paging.
