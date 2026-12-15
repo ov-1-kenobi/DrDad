@@ -98,6 +98,9 @@
 | S075 | primary | 2026-12-14 | Basalt docs/model-file.md (excerpt) - .basalt layout and format version 2, building a pack from a GGUF with convert.py --gguf | https://raw.githubusercontent.com/jesdga95/basalt/main/docs/model-file.md | undated | human 2026-12-14 |
 | S076 | unknown | 2026-12-15 | Claude Code docs - Model configuration (excerpt): auto-compact window, defaults for unrecognized IDs, Correct the window for a gateway or custom model ID, which IDs CLAUDE_CODE_MAX_CONTEXT_TOKENS applies to | https://code.claude.com/docs/en/model-config | undated | |
 | S077 | unknown | 2026-12-15 | Claude Code docs - Environment variables (excerpt): CLAUDE_CODE_MAX_CONTEXT_TOKENS, CLAUDE_CODE_AUTO_COMPACT_WINDOW, CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT, DISABLE_AUTO_COMPACT, CLAUDE_CODE_MAX_OUTPUT_TOKENS, ANTHROPIC_CUSTOM_MODEL_OPTION* | https://code.claude.com/docs/en/env-vars | undated | |
+| S078 | primary | 2026-12-15 | Exa API reference - Search, markdown form with the embedded OpenAPI 3.1.0 spec (excerpt): server https://api.exa.ai, POST /search, x-api-key / Bearer auth, SearchRequest (query, numResults, type, contents.text, contents.highlights), SearchResultsResponse and SearchResultOutput, ErrorResponse | https://docs.exa.ai/reference/search.md | undated | human 2026-12-15 |
+| S079 | primary | 2026-12-15 | Exa API reference - Error codes (excerpt): HTTP status table 400-504 with what to do, error envelope (requestId, error, tag), common tags | https://docs.exa.ai/reference/error-codes | undated | human 2026-12-15 |
+| S080 | unknown | 2026-12-15 | Exa docs - Rate limits (excerpt): four plans, Starter (free) $10 monthly credits, per-endpoint QPS, 402 on exhausted credits, 429 with Retry-After when present | https://docs.exa.ai/reference/rate-limits | undated | |
 
 ## Why each source was captured
 
@@ -368,6 +371,20 @@ for "CLAUDE_CODE_MAX_CONTEXT_TOKENS" changelog. Third-party explainers and one G
   `CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT`, `DISABLE_AUTO_COMPACT`, `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
   (unknown ID: default 32000, cap 128000) and `ANTHROPIC_CUSTOM_MODEL_OPTION*` (no context-window row).
 
+S078, S079 and S080 were captured on 2026-12-15 to ground R61: "What request and response shape does Exa's search API
+have, so `web_search` can call it when `EXA_API_KEY` is set?" All three are Exa's own documentation (docs.exa.ai),
+undated. `web_search` returned no results for two queries, so the official reference pages were fetched directly.
+The rendered `/reference/search` page was also fetched (it collapses the `contents` attributes) and not captured; S078
+is the same reference in its markdown form, which embeds the OpenAPI spec the page calls "the source of truth".
+
+- **S078** - Endpoint (`servers: https://api.exa.ai`, `POST /search`), auth (`x-api-key` header, or
+  `Authorization: Bearer`), the request schema (only `query` is required; `numResults` 1..100, default 10;
+  `contents.text` / `contents.highlights` as `true` or an options object), the result fields (`title`, `url`
+  required; `publishedDate`, `author`, `text`, `highlights` optional) and the error envelope.
+- **S079** - What each status code means and whether to retry (429 back off with Retry-After when present, 503 retry
+  with backoff, 400/401/402/403 do not), and the error tags.
+- **S080** - The free tier (Starter: $10 of credits each month, 10 QPS on /search), and 402 when credits run out.
+
 ## Measured on
 
 One NVIDIA RTX 5080 16 GB, 62 GB system memory, Windows 11.
@@ -579,3 +596,13 @@ tools, and no source was captured), so every claim below still needs its source.
   exact token count at which compaction fires inside a declared 65536 window, and whether the startup warning then
   disappears for `qwen4`. Would settle: the T79.10 long session run a second time with the variable set (a labelled
   result), or the Claude Code changelog entry that introduced the unknown-ID behaviour.
+
+### Left open by R61 grounding (S078, S079, S080)
+
+- **2026-12-15 - Exa base-URL override and Retry-After.** No captured page documents a supported way to change the
+  base URL (S078 lists one server, `https://api.exa.ai`); the API is a plain HTTPS JSON POST, so a client of our own
+  can target a local stub, but that is a property of our client, not something Exa states. The 429 response in the
+  spec (S078) declares no `Retry-After` header, while S079 and S080 say to honour it "when present". Also not read:
+  the full `exa-spec.yaml` (https://exa.ai/docs/exa-spec.yaml), which S078 calls the source of truth, and the pricing
+  page (cost per search on the free credits). Would settle: that spec file, the pricing page, or a recorded live
+  429 response.
