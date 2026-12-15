@@ -90,20 +90,27 @@ foreach ($p in $placeholders) { $rows.Remove($p.Id) | Out-Null }
 
 # --- files on disk -------------------------------------------------------------------------------
 $files = @{}
+$capUnnamed = 0
 if (Test-Path $sourcesDir) {
   foreach ($f in (Get-ChildItem $sourcesDir -File -Recurse)) {
     $m = [regex]::Match($f.Name, '^(S\d+)')
     if ($m.Success) {
       if (-not $files.ContainsKey($m.Groups[1].Value)) { $files[$m.Groups[1].Value] = @() }
       $files[$m.Groups[1].Value] += $f.Name
+    } elseif ($f.Name -like 'https---*') {
+      # C13 (b): ingest_url slugs start with the scheme (incl. .pdf and .pdf.source.md): ONE aggregated WARN
+      $capUnnamed++
     } else {
       $warns.Add("docs\sources\$($f.Name) is not named S<nnn>-* so it cannot be tied to the ledger")
     }
   }
 }
-# T46.7: ingest_url writes its raw fetch to docs\web\<slug>.md (Rag.cs WebDir). docs\sources\ stays the name
-# the ledger, the agents and DESIGN use, so a page named S<nnn>-* is found in EITHER folder - nothing has to
-# be moved by hand. Pages in docs\web\ with no S<nnn>- name are not ledgered captures: one aggregated WARN.
+if ($capUnnamed -gt 0) {
+  $warns.Add("$capUnnamed capture(s) in docs\sources\ (written by ingest_url) are not named S<nnn>-<slug> so they are not in the ledger - rename the ones you keep and add a row")
+}
+# LEGACY (T46.7, C13 (b)): older ingest_url runs wrote docs\web\<slug>.md; new captures go to docs\sources\.
+# Pages already in docs\web\ stay, read-only and indexed, and a page named S<nnn>-* is still found there.
+# Pages in docs\web\ with no S<nnn>- name are not ledgered captures: one aggregated WARN (rule unchanged).
 $webDir = Join-Path $docs "web"
 $webUnnamed = 0
 if (Test-Path $webDir) {

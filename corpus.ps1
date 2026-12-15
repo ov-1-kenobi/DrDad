@@ -7,7 +7,7 @@
 #   dad corpus [-Env <env>]                      list corpora in the environment (default: 'default')
 #   dad corpus new <name> [-Env <env>]           scaffold the folder + CORPUS.md manifest
 #   dad corpus build <name> [-Env <env>]         index the corpus (local-tools --reindex)
-#   dad corpus ingest <name> <url> [-Env <env>]  fetch <url> into THIS corpus's web\ + reindex (not a project)
+#   dad corpus ingest <name> <url> [-Env <env>]  fetch <url> into THIS corpus's sources\ + reindex (not a project)
 #   dad corpus refresh <name> [-Env <env>]       re-index; for the full grab-latest cycle use /corpus refresh
 #   dad corpus search <name> "<query>" [-Env <env>]   semantic search of the corpus's index
 #   dad corpus remove <name> [-Env <env>]        archive to _archive\<name>_<date>.zip, then remove
@@ -65,7 +65,7 @@ switch ($Action.ToLower()) {
     exit $LASTEXITCODE
   }
   "ingest" {
-    # Corpus-scoped web fetch: grabs <url> into THIS corpus's web\ and reindexes the corpus - NOT the running
+    # Corpus-scoped web fetch: grabs <url> into THIS corpus's sources\ and reindexes the corpus - NOT the running
     # project. The MCP ingest_url tool writes to whatever root the server started with (a project's docs), so a
     # /corpus refresh could not target its own folder; this shell door can, and is what corpus-agent uses.
     if (-not $Name -or -not (Test-Path $corpusDir)) { Write-Host "no such corpus '$Name' in '$Environment'" -ForegroundColor Yellow; exit 1 }
@@ -128,7 +128,7 @@ switch ($Action.ToLower()) {
       if ($body -eq "" -or $body -match '<[a-z][^>]{0,60}>') { $findings.Add("[corpus] '## $sec' is unfilled (still a <...> placeholder)") }
     }
     $urls = @([regex]::Matches($text, '(?m)^\s*-\s*https?://[^\s>]+')).Count   # a real URL, not the <https://...> placeholder
-    # Count material in BOTH sources\ (hand-placed) and web\ (fetched by 'dad corpus ingest') - either is indexed.
+    # Count material in sources\ (hand-placed or fetched by 'dad corpus ingest') and legacy web\ - both are indexed.
     $srcFiles = @(Get-ChildItem (Join-Path $corpusDir "sources"), (Join-Path $corpusDir "web") -File -Recurse -ErrorAction SilentlyContinue).Count
     if ($urls -eq 0) { $findings.Add("[corpus] no source URLs in '## Sources' - the agent has nothing authoritative to ingest") }
     $idx = Join-Path $corpusDir ".index"

@@ -7889,21 +7889,96 @@ Test-Case "source-stats gates citation integrity" {
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "T46.7 source-stats finds an ingest_url page in docs/web without moving it" {
-  # ingest_url writes docs\web\<slug>.md; the ledger names docs\sources\. A captured, renamed-in-place page
-  # in docs\web\ must satisfy its ledger row, and an unnamed web page is one aggregated WARN, not a FAIL.
+Test-Case "T46.7 source-stats finds an ingest_url page in docs/sources (new) and legacy docs/web without moving it" {
+  # C13 (b): ingest_url now writes docs\sources\https---<slug>.md; pages already in docs\web\ stay (legacy rule
+  # unchanged). A renamed-in-place page in docs\web\ still satisfies its ledger row, an unnamed web page is one
+  # aggregated WARN, and a renamed-in-place capture in docs\sources\ satisfies its row too.
   $sb = New-Sandbox
   try {
     $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs\web" | Out-Null
+    New-Item -ItemType Directory -Force "$p\docs\sources" | Out-Null
+    "captured" | Set-Content "$p\docs\sources\S002-b-page.md" -Encoding UTF8
     $script = Join-Path $kit "source-stats.ps1"
     ("# Sources`n`n| id | tier | fetched | title | url |`n|---|---|---|---|---|`n" +
-     "| S001 | unknown | 2026-08-01 | A page | https://example.invalid/a |`n") | Set-Content "$p\docs\SOURCES.md" -Encoding UTF8
+     "| S001 | unknown | 2026-08-01 | A page | https://example.invalid/a |`n" +
+     "| S002 | unknown | 2026-08-01 | B page | https://example.invalid/b |`n") | Set-Content "$p\docs\SOURCES.md" -Encoding UTF8
     "captured" | Set-Content "$p\docs\web\S001-a-page.md" -Encoding UTF8
     "captured" | Set-Content "$p\docs\web\example-invalid-b.md" -Encoding UTF8
     $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script -ProjectDir $p 2>&1 | Out-String)
     Assert ($LASTEXITCODE -eq 0) "a ledger row backed by a docs\web page failed:`n$out"
     Assert ($out -notmatch 'S001 is in the ledger but') "the docs\web page was not found:`n$out"
+    Assert ($out -notmatch 'S002 is in the ledger but') "the docs\sources page was not found:`n$out"
     Assert ($out -match '1 page\(s\) in docs\\web\\') "the unnamed web page was not reported once:`n$out"
+  } finally { Remove-Sandbox $sb }
+}
+
+function Invoke-T815SourceStats([string]$sb) {
+  $p = Join-Path $sb "proj"; New-Item -ItemType Directory -Force "$p\docs\sources" | Out-Null
+  ("# Sources`n`n| id | tier | fetched | title | url |`n|---|---|---|---|---|`n") | Set-Content "$p\docs\SOURCES.md" -Encoding UTF8
+  foreach ($n in @("https---example-com-a-1c56a930.md", "https---example-com-spec-pdf-0a1b2c3d.pdf", "https---example-com-spec-pdf-0a1b2c3d.pdf.source.md")) {
+    "captured" | Set-Content "$p\docs\sources\$n" -Encoding UTF8
+  }
+  "stray" | Set-Content "$p\docs\sources\stray-note.md" -Encoding UTF8
+  return (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "source-stats.ps1") -ProjectDir $p 2>&1 | Out-String)
+}
+
+Test-Case "T81.5 S81 AC4 (aggregated WARN): three https--- captures in docs/sources (md, pdf, pdf sidecar) give ONE pinned WARN, no per-file line" {
+  $sb = New-Sandbox
+  try {
+    $out = Invoke-T815SourceStats $sb
+    Assert ($out -match '3 capture\(s\) in docs\\sources\\ \(written by ingest_url\) are not named S<nnn>-<slug> so they are not in the ledger - rename the ones you keep and add a row') "the aggregated WARN is missing or not the pinned text:`n$out"
+    Assert ($out -notmatch 'https---example-com-a-1c56a930\.md is not named') "an https--- capture got a per-file WARN:`n$out"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T81.5 S81 AC4 (stray keeps per-file WARN): a docs/sources file named neither S<nnn>-* nor https--- still gets its own WARN and is not counted in the aggregate" {
+  $sb = New-Sandbox
+  try {
+    $out = Invoke-T815SourceStats $sb
+    Assert ($out -match 'docs\\sources\\stray-note\.md is not named S<nnn>-\* so it cannot be tied to the ledger') "the stray file lost its per-file WARN:`n$out"
+    Assert ($out -notmatch '4 capture\(s\)') "the stray file was folded into the aggregate:`n$out"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T81.5 S81 AC4 (one folder): no local-tools .cs, source-stats.ps1 or source-tier.ps1 writes into docs\web" {
+  $bad = @()
+  $targets = @(Get-ChildItem (Join-Path $kit "local-tools") -Filter *.cs -Recurse -File | Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' }) +
+             @(Get-Item (Join-Path $kit "source-stats.ps1")) + @(Get-Item (Join-Path $kit "source-tier.ps1"))
+  foreach ($f in $targets) {
+    $i = 0
+    foreach ($line in (Get-Content $f.FullName)) {
+      $i++
+      if ($line -match '^\s*//|^\s*#') { continue }
+      $writes = $line -match 'WriteAll|Set-Content|Out-File|Add-Content|CreateDirectory|New-Item|File\.Copy|File\.Move|Move-Item|Copy-Item'
+      $web = $line -match '"web"|docs[\\/]+web|\\\\web\\\\'
+      # Rag.cs's field is still called WebDir but must point at "sources" (T81.2); a literal web target is the defect
+      if ($web -and ($writes -or $line -match 'Combine\(')) { $bad += "$($f.Name):$i" }
+    }
+  }
+  Assert ($bad.Count -eq 0) "writes into the unchosen web folder: $($bad -join ', ')"
+}
+
+Test-Case "T81.5 S81 AC4 (gitignore): in a project made by new-project.ps1 a file in docs/sources is NOT ignored (C13 (c)), and neither .gitignore names it" {
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Skip-Case "git not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+    Assert (Test-Path (Join-Path $p ".gitignore")) "new-project.ps1 wrote no .gitignore"
+    New-Item -ItemType Directory -Force "$p\docs\sources" | Out-Null
+    "x" | Set-Content "$p\docs\sources\https---example-com-a-1c56a930.md" -Encoding UTF8
+    "x" | Set-Content "$p\docs\sources\S001-a.md" -Encoding UTF8
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try {
+      & git check-ignore -q "docs/sources/https---example-com-a-1c56a930.md"; $c1 = $LASTEXITCODE
+      & git check-ignore -q "docs/sources/S001-a.md"; $c2 = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prev; Pop-Location }
+    Assert ($c1 -eq 1) "a docs/sources capture is ignored in a new-project project (git check-ignore exit $c1)"
+    Assert ($c2 -eq 1) "a docs/sources ledgered file is ignored (exit $c2)"
+    foreach ($g in @((Join-Path $p ".gitignore"), (Join-Path $kit ".gitignore"))) {
+      Assert ((Get-Content $g -Raw) -notmatch '(?m)^\s*/?docs/(sources|\*)') "$g has a line for docs/sources"
+    }
   } finally { Remove-Sandbox $sb }
 }
 

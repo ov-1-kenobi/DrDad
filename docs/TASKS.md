@@ -1944,7 +1944,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T81.3.
 - **Context:** R61 ("the kit works offline without it, as today"), per the R61 contract (id from T81.1). S81 AC3 verbatim: "with the credential variable unset, `web_search` answers without the provider and without error text that contains a value; the secret scan passes on the repository and the docs (`scan-secrets.ps1`)." CLAUDE.md Secrets: names only, never values, in docs or output. ASCII only, LF.
 
-### [ ] T81.5 - ONE capture folder: no tool or kit script writes into the folder the R61 contract did not choose, the `.gitignore` rule follows decision (c), and the scripts and agents that name the capture folder name the chosen one   (Story S81)
+### [x] T81.5 - ONE capture folder: no tool or kit script writes into the folder the R61 contract did not choose, the `.gitignore` rule follows decision (c), and the scripts and agents that name the capture folder name the chosen one   (Story S81)
 - **Goal:** two capture folders with no stated rule become one (S81 Behavior "One folder"; AC4; the two items deferred from T46.7).
 - **Touches:** `.gitignore` (kit) and the `.gitignore` `new-project.ps1` writes, per (c); `source-stats.ps1`, `source-tier.ps1` (they read `docs\web` today), `global\agents\research-agent.md`, `global\commands\research.md` (naming the folder only - S81 Out of scope allows nothing more), `test-kit.ps1` (new cases; the "T46.7 source-stats finds an ingest_url page in docs/web" case follows the contract).
 - **Do:**
