@@ -2371,3 +2371,23 @@
   - [ ] AC3: the usage in `dad.cmd` names `change-view`, and a case finds no write call in `change-view.ps1`.
 - **Dev notes:** every new Test-Case is shown FAILING against a seeded defect (e.g. make the script write the design), then restored (CLAUDE.md, retro of 2026-11-28). ASCII only, LF. Filtered run `.\test-kit.ps1 -SkipBuild -Only "S84\b|T84\."`.
 - **Out of scope:** applying, editing or archiving a proposal; changing `change-apply`'s prompt or output; any paging.
+
+### Story S85: The spend journal - `grades/spend-log.jsonl` records where cloud and local tokens went, counts only, append-only, and a report can be built on it later   (R38, C14)   <!-- Status: TODO -->
+- **Goal:** at the end of a project the owner can total tokens by model, backend (cloud, Basalt, Ollama), agent and task, and see what the local model took off the cloud budget (owner request 2026-12-15; BACKLOG, owner picks the time). The report itself is a LATER story.
+- **Behavior:**
+  - **Gate first:** read DESIGN C14 (applied 2026-12-15, change `spend-log-journal`); every line shape, field and writer comes from it, and each **[P]** choice was approved when it was applied.
+  - **Measure first (C14 evidence):** whether a Claude Code transcript names the subagent that made a message, and whether Basalt's and Ollama's answers carry token usage. Until measured, `agent` is `main` or `unknown` and local `in`/`out` are `null`; never a guess.
+  - **`dad spend-log`:** appends one `cloud` line per not-yet-logged message (idempotent by `msg`, C4a's per-`message.id` MAX rule); a missing transcript or non-Claude-Code harness appends nothing and says why, exit 0.
+  - **`close-unit`** calls it with the unit id; a failure there never fails the close.
+  - **`local_generate`** appends one `local` line itself, only when the project's `grades` folder exists; a failed append never changes the draft returned.
+  - **Counts only:** no prompt, reply, command line or credential value in any line; ASCII, LF, no BOM.
+- **Data / interfaces:** `spend-log.ps1` (+ `.cmd`, `dad.cmd` usage), `close-unit.ps1`, `local-tools\Rag.cs` (`LocalGenerateAsync`), `docs/measurements/` (the first task's record), `README.md` / `docs/GUIDE.md` / `CHEATSHEET.md`, `CHANGELOG.md`, `test-kit.ps1`.
+- **Dependencies:** none. (A C# change: the story closes with `close-unit -Full`, retro of 2026-12-15.)
+- **Acceptance (testable):** fixtures = a sandbox project, a recorded transcript file, a stub local server answering with and without `usage`.
+  - [ ] AC1 (C14 b, c): `dad spend-log` over the fixture transcript appends one `cloud` line per deduped message with the right token numbers, equal to what `dad run-summary` prints for the same window; a second run appends nothing.
+  - [ ] AC2 (C14 c): `local_generate` against the stub appends one `local` line (`in`/`out` as reported, `null` when absent, `ms`, `server`); with no `grades` folder it appends nothing, creates no folder and still returns the draft.
+  - [ ] AC3 (C14 a, d): no line contains the prompt or reply text (seeded: a prompt string, then search the journal for it); the file is ASCII, LF, no BOM; a failed append changes neither `local_generate`'s answer nor a close's exit code.
+  - [ ] AC4 (C14 c): `close-unit` closes with the unit id attributed when `spend-log.ps1` works, and still closes when it is missing or throws.
+  - [ ] AC5: README, GUIDE and CHEATSHEET name the journal and its single writer verb; the secret scan and the inventory cases pass.
+- **Dev notes:** every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md, retro of 2026-11-28). A `local-tools` change needs `dotnet build` and `install.cmd` afterwards. ASCII only, LF.
+- **Out of scope:** the report / query verb; reading the journal in any gate, finding or grade; changing `dad run-summary`; estimating tokens from text length.
