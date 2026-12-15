@@ -37,6 +37,16 @@ no API key, no internet after first setup. The loop is
    ```
    On a machine with no earlier install, no flag installs Cloud (the default); add `-Hybrid` or `-Local` for
    the other modes. A no-flag re-run keeps an installed Hybrid or Local mode; `-Cloud` switches back.
+   **Hybrid on Basalt:** `-Hybrid -Server Basalt -BasaltDir <folder>` points `local_generate` at Basalt. It is never
+   chosen automatically; the agent loop stays Cloud and Ollama keeps embeddings and vision. The owner starts Basalt,
+   not the kit: run the printed command (`Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config>"
+   --fit-max-tokens`). Loaded and idle it holds about 12 GiB of the card (record: `cuda0=12.0GiB`).
+   The draft is still a draft: a reply is prefixed `[LOCAL DRAFT ...]` and is read and verified before use. Measured only on
+   Basalt v0.7.3 and the RTX 5080 16 GB (`docs/measurements/basalt-hybrid-20261214.md`): 275.6 tokens/s on one
+   short reply; the config file's `fit-max-tokens` alone and a config outside the Basalt folder with an absolute
+   pack path worked. UNMEASURED: the key set to false for contrast, a long session near 65536 tokens, vision on
+   Basalt, the official NVFP4 pack, `max-running` above 1, the thinking level through Claude Code, any other
+   version or card.
    It detects its own location, so the folder can live anywhere. It does everything: builds the
    C# server, installs the Claude Code engine + VS Code extension, installs
    the global commands/agents and `settings.json` (**paths auto-fixed** to wherever the folder is),

@@ -22,6 +22,15 @@ writes it as a `model:` line into the installed agent files in Cloud and Hybrid.
 agent runs on the conversation's model. `dad doctor` reports them, `use-model` does not change them, and
 after editing the table re-run `install.cmd`.
 
+**Hybrid on Basalt.** `install.ps1 -Hybrid -Server Basalt -BasaltDir <folder>`; never chosen automatically; the agent
+loop stays Cloud and Ollama keeps embeddings and vision. The owner starts Basalt (the kit never does) with the printed
+command: `Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config>" --fit-max-tokens`. It holds about 12 GiB of
+the card while loaded and idle. The draft is still a draft (`[LOCAL DRAFT ...]`, verified before use). Measured only on
+Basalt v0.7.3 and the RTX 5080 16 GB: 275.6 tokens/s on one short reply; the config-file `fit-max-tokens` alone and an
+outside-folder config with an absolute pack path worked. UNMEASURED: the key set to false, a long session near 65536
+tokens, vision, pack B, `max-running` above 1, the thinking level through Claude Code, other versions and cards.
+Details: README.md "Hybrid on Basalt".
+
 **What 0.66.0 is for (R65).** 0.66.0 is measured first and wired second: a newer local model, a second local model server (Basalt) and a third harness are each measured on the owner's machine before any of them is wired in. Basalt is opt-in and used only by name; no default moves in this release; and a phase may end in a recorded "no", which is a result, not a failure. The Basalt record is `docs/measurements/basalt-20261214.md`.
 
 ## Modes / commands

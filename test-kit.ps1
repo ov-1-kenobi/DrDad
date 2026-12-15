@@ -14151,6 +14151,16 @@ Test-Case "T78.8 S78 AC8 (fallback file only): a drdad_basalt_config.json in the
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T78.11 S78 AC9 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name -Server Basalt, say the owner starts Basalt, name about 12 GiB, and say the draft is still a draft" {
+  foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
+    $t = Get-Content -LiteralPath (Join-Path $PSScriptRoot $f) -Raw
+    Assert ($t -match '-Server Basalt') "$f does not name -Server Basalt"
+    Assert ($t -match 'owner starts Basalt') "$f does not say the owner starts Basalt"
+    Assert ($t -match 'about 12 GiB') "$f does not name about 12 GiB"
+    Assert ($t -match 'draft is still a draft') "$f does not say the draft is still a draft"
+  }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 

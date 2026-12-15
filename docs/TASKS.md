@@ -1691,7 +1691,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 UNMEASURED: "the config-file `fit-max-tokens` switch alone (the CLI flag is measured); a config outside the Basalt folder and an absolute pack path"; C12 run-time check: "The exact JSON shape of `/health` is taken from the record's reading and is verified in the first wiring story." Record step 5 and "Pack and config" (the config that ran was inside the folder with a relative pack path). The kit never starts Basalt (R67 (h)) - the owner does.
 - **Refs:** C12; S78 AC11; `docs/measurements/basalt-20261214.md`.
 
-### [ ] T78.11 - README, GUIDE and CHEATSHEET say the owner starts Basalt, it holds about 12 GiB of the card while loaded and idle, the draft is still a draft, and C12's UNMEASURED items are stated as such; the S78 CHANGELOG paragraph with its measured numbers   (Story S78)
+### [x] T78.11 - README, GUIDE and CHEATSHEET say the owner starts Basalt, it holds about 12 GiB of the card while loaded and idle, the draft is still a draft, and C12's UNMEASURED items are stated as such; the S78 CHANGELOG paragraph with its measured numbers   (Story S78)
 - **Goal:** Hybrid on Basalt is documented without promising more than was measured, and 0.66.0 records S78 (S78 Behavior "The documents"; AC9).
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (an S78 paragraph in `## 0.66.0 - in progress`), `test-kit.ps1` (new case after the last `T78.8` case). `VERSION` is NOT touched.
 - **Do:**

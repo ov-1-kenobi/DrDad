@@ -35,16 +35,15 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="design"><h2>Design status</h2>
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
-<li>Stories: <span id="stories">73/79</span> done <span class="bar done"><span style="width:92%"></span></span> 73/79</li>
-<li>Tasks: <span id="tasks">319/367</span> done <span class="bar done"><span style="width:86%"></span></span> 319/367</li>
+<li>Stories: <span id="stories">74/79</span> done <span class="bar done"><span style="width:93%"></span></span> 74/79</li>
+<li>Tasks: <span id="tasks">320/367</span> done <span class="bar done"><span style="width:87%"></span></span> 320/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T78.11 (Story S78)</p></section>
+<p id="next-unit">T79.1 (Story S79)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar in-progress"><span style="width:90%"></span></span> 10/11</li>
-<li><span class="badge blocked">BLOCKED</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/13</li>
-<li><span class="badge blocked">BLOCKED</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/13</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/5</li>
@@ -130,7 +129,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T79.1 needs T78.11</li>
 <li><span class="badge blocked">BLOCKED</span> T79.2 needs T79.1</li>
 <li><span class="badge blocked">BLOCKED</span> T79.3 needs T79.2</li>
 <li><span class="badge blocked">BLOCKED</span> T79.4 needs T79.3</li>
@@ -143,7 +141,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T79.11 needs T79.8</li>
 <li><span class="badge blocked">BLOCKED</span> T79.12 needs T79.11, T79.7, T79.5</li>
 <li><span class="badge blocked">BLOCKED</span> T79.13 needs T79.8, T79.10, T79.12</li>
-<li><span class="badge blocked">BLOCKED</span> T80.1 needs T78.11</li>
 <li><span class="badge blocked">BLOCKED</span> T80.2 needs T80.1</li>
 <li><span class="badge blocked">BLOCKED</span> T80.3 needs T80.1, T80.2</li>
 <li><span class="badge blocked">BLOCKED</span> T80.4 needs T80.3</li>
@@ -180,7 +177,9 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T78.10</strong> [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.11</strong> README, GUIDE and CHEATSHEET say the owner starts Basalt, it holds about 12 GiB of the card while loaded and idle, the draft is still a draft, and C12's UNMEASURED items are stated as such; the S78 CHANGELOG paragraph with its measured numbers <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.10</strong> [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON <span class="muted">e728889 2026-12-15</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.10</strong> [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON <span class="muted">2f8a525 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.9</strong> [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/` <span class="muted">1f72a21 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.9</strong> [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/` <span class="muted">0600719 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.8</strong> `uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the Basalt `LOCALTOOLS_DRAFT_MODEL` and the generated config; never the Basalt folder, `.venv` or a pack <span class="muted">448e887 2026-12-14</span></li>
@@ -188,8 +187,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T78.6</strong> `local-tools`: `LOCALTOOLS_DRAFT_URL` set -&gt; `local_generate` POSTs the OpenAI-style request with `reasoning_effort: &quot;none&quot;` to it; absent -&gt; today's `OLLAMA_HOST` + `/api/chat` unchanged <span class="muted">ec6c1e5 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.5</strong> [e2e] `install.ps1 -Hybrid -Server Basalt -BasaltDir &lt;folder&gt;` writes the generated config FIRST, then `LOCALTOOLS_DRAFT_URL`, `LOCALTOOLS_DRAFT_MODEL`, `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, prints C12's `mode: Hybrid (Basalt)` line; re-install keeps it, `-Server Ollama` switches back, a second run changes no byte <span class="muted">f13a4c7 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.4</strong> `install.ps1 -Server &lt;id&gt; -BasaltDir &lt;folder&gt; -BasaltPack &lt;file&gt;`: the parameters, `-Server` with `-Cloud` a usage error, and a named Basalt that fails the readiness check REFUSED before anything is written <span class="muted">0c01ebd 2026-12-14</span></li>
-<li><span class="badge done">DONE</span> <strong>T78.3</strong> the generated config: `Get-BasaltConfigJson` gives C12's exact bytes from the manifest entry and the folder, and `Write-BasaltConfig` writes `%USERPROFILE%\.claude\drdad\basalt_config.json` UTF-8 without BOM <span class="muted">a20fa59 2026-12-14</span></li>
-<li><span class="badge done">DONE</span> <strong>T78.2</strong> the shared readiness check: `Test-BasaltReady` runs C12's five install-time checks in order, the first failure is the reason, the version compare against `minVersion`, the `INFO:` line past `measuredVersion`, and the refusal line <span class="muted">af0c0b4 2026-12-14</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -197,10 +194,11 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li>[design] DESIGN.md is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.</li>
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 33 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-15 (human; auth-keyword hits: 178)</li>
 <li>[design] DESIGN.md has grown to 314 KB (37 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[taskmap] TASKS.md is 420 KB with 73 stor(y/ies) DONE - the bodies of finished tasks can move out: 'dad archive-tasks -AllDone -DryRun' shows what would go (headings and counts stay), then run it without -DryRun and commit.</li>
+<li>[taskmap] TASKS.md is 420 KB with 74 stor(y/ies) DONE - the bodies of finished tasks can move out: 'dad archive-tasks -AllDone -DryRun' shows what would go (headings and counts stay), then run it without -DryRun and commit.</li>
 <li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-12-13 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>
 <li>[site] the site page was written against 0.64.3, the project is at 0.66.1 - run /site</li>
 <li>[reach] S81 names R69 but cites no source ([Snnn]) and no contract (C&lt;n&gt;) - cite the source or contract behind each claim (R65 (f)) (WARN).</li>
+<li>[grade] S78 (no card)</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>

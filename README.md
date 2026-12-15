@@ -368,19 +368,34 @@ the mode and confirms `local_generate` is actually exposed.
 
 **What 0.66.0 is for (R65).** 0.66.0 is measured first and wired second: a newer local model, a second local model server (Basalt) and a third harness are each measured on the owner's machine before any of them is wired in. Basalt is opt-in and used only by name; no default moves in this release; and a phase may end in a recorded "no", which is a result, not a failure. The Basalt record is `docs/measurements/basalt-20261214.md`.
 
-**Basalt, a second local model server (measured and designed, NOT built yet).** On 2026-12-13 and 14 the
+**Basalt, a second local model server (measured and designed; the Hybrid half is built, the Local half is not yet).** On 2026-12-13 and 14 the
 owner ran [Basalt](https://github.com/jesdga95/basalt) v0.7.3 by hand on the same RTX 5080 16 GB: Qwen4-35B-A3B
 at 328-367 tokens/s warm against Ollama's 68-74 on the same model (different quantisations; quality not
 compared), 12 GiB on the card, loaded in about 7 s, and Claude Code's tool loop and later turns working
 against it. The owner's verdict was WORKS; the records are `docs/measurements/basalt-20261214.md` and
 `docs/measurements/basalt-rebel-20261214.md`, and the design is contract C12 in `docs/DESIGN.md`. What is
-planned, none of which exists in this release: Basalt only when you NAME it - `install.ps1 -LocalBasalt`
+planned (only the Hybrid half exists in this release, see the next paragraph): Basalt only when you NAME it - `install.ps1 -LocalBasalt`
 (Local on Basalt) or `-Hybrid -Server Basalt` (`local_generate` on Basalt) - never chosen automatically;
 Ollama stays the default and keeps embeddings and vision; the kit never installs Basalt, downloads a pack
 or starts the server. The same aliases on both servers: `quality` is the standard model (`qwen4` on
 Basalt), `rebel` the unlocked one (`qwen4-rebel`, the Shockem abliterated pack the owner picked after a
 head-to-head), opt-in, for offline work on the owner's own lab hardware - old PCs and drives whose
 passwords are lost. Switching between them costs 11-13 s.
+
+**Hybrid on Basalt (`install.ps1 -Hybrid -Server Basalt -BasaltDir <folder>`).** Basalt is never chosen
+automatically: you name it, and Ollama stays the default and keeps embeddings and vision. The agent loop stays
+Cloud; only `local_generate` goes to Basalt. The owner starts Basalt, never the kit: the installer prints the
+command (`Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config>" --fit-max-tokens`) and you run it.
+While loaded, and idle, it holds about 12 GiB of the card (record: `cuda0=12.0GiB`), so plan the rest of the
+16 GB around that. The draft is still a draft: a `local_generate` reply is prefixed `[LOCAL DRAFT ...]` and the
+cloud model reads and verifies it before use. Measured only on Basalt v0.7.3 and the RTX 5080 16 GB
+(`docs/measurements/basalt-hybrid-20261214.md`): `local_generate` through Basalt gave 275.6 tokens/s on one
+35-token reply (one sample); the config file's `fit-max-tokens` alone gave the per-request `output cap` line;
+a config outside the Basalt folder with an absolute pack path loaded. Still UNMEASURED, and not claimed: the
+config key set to false for contrast; a Claude Code setting that declares the model's context; the thinking
+level through Claude Code; quality against Ollama's q4_K_M; a long session near 65536 tokens; vision on Basalt;
+the official NVFP4 pack; `max-running` above 1; Basalt beside an Ollama draft model; any Basalt version but
+v0.7.3; any card but the RTX 5080 16 GB.
 
 **The `settings.json` at the root of this repository** is the Local-shaped install template, not a record of
 your install: it carries `ANTHROPIC_BASE_URL` = `http://localhost:11434` and the model `devstral-cc`.
