@@ -74,13 +74,48 @@ foreach ($a in $agents) {
   if (Test-Path $p) { Remove-Item $p -Force; Write-Host "  removed agents\$a.md" }
 }
 
+# T78.8 (S78, C12 Teardown): take back what a Hybrid + Basalt install wrote - the four/five env values and the
+# generated config. Never the Basalt folder, its .venv or a pack: only the one drdad_basalt_config.json file.
+function Get-BasaltRecord([string]$SettingsPath) {
+  $r = @{ Basalt = $false; Dir = "" }
+  if (-not (Test-Path -LiteralPath $SettingsPath)) { return $r }
+  try {
+    $e = (Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json).env
+    if ($e -and $e.DRDAD_LOCAL_SERVER -eq 'basalt') { $r.Basalt = $true }
+    if ($e -and $e.DRDAD_BASALT_DIR) { $r.Dir = [string]$e.DRDAD_BASALT_DIR }
+  } catch { }
+  return $r
+}
+function Remove-BasaltSettingsEnv([string]$SettingsPath, [bool]$BasaltRecorded) {
+  if (-not (Test-Path -LiteralPath $SettingsPath)) { return }
+  try {
+    $s = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
+    if (-not $s.env) { return }
+    $names = @('DRDAD_LOCAL_SERVER', 'DRDAD_BASALT_DIR', 'DRDAD_BASALT_PACK', 'LOCALTOOLS_DRAFT_URL')
+    if ($BasaltRecorded -or $s.env.DRDAD_LOCAL_SERVER -eq 'basalt') { $names += 'LOCALTOOLS_DRAFT_MODEL' }
+    $gone = @()
+    foreach ($n in $names) {
+      if ($s.env.PSObject.Properties.Name -contains $n) { $s.env.PSObject.Properties.Remove($n); $gone += $n }
+    }
+    if ($gone.Count -gt 0) {
+      [System.IO.File]::WriteAllText($SettingsPath, ($s | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+      Write-Host "  removed the Basalt env values: $($gone -join ', ')"
+    }
+  } catch { Write-Host "  could not edit settings.json - remove the DRDAD_BASALT_* / LOCALTOOLS_DRAFT_URL values by hand" -ForegroundColor Yellow }
+}
+
 Write-Host "== Restoring settings.json ==" -ForegroundColor Cyan
 $settings = Join-Path $claude "settings.json"
 $bak = "$settings.bak"
+$basaltBefore = Get-BasaltRecord $settings
+$basaltAfter = $basaltBefore
 if (Test-Path $bak) {
   Copy-Item $bak $settings -Force
   Write-Host "  restored settings.json from settings.json.bak"
+  $basaltAfter = Get-BasaltRecord $settings
+  Remove-BasaltSettingsEnv $settings ($basaltBefore.Basalt -or $basaltAfter.Basalt)
 } else {
+  Remove-BasaltSettingsEnv $settings $basaltBefore.Basalt
   Write-Host "  no settings.json.bak found - leaving settings.json as-is." -ForegroundColor Yellow
   # Mode-accurate: only a LOCAL install's settings carry the Ollama base-URL redirect (its presence is how
   # use-model and dad-doctor read the mode); a Cloud or Hybrid install's settings have no redirect.
@@ -116,6 +151,12 @@ if (Test-Path $bak) {
   }
 }
 
+Write-Host "== Removing the generated Basalt config ==" -ForegroundColor Cyan
+$basaltCfgs = @(Join-Path $claude "drdad\basalt_config.json")
+foreach ($d in @($basaltBefore.Dir, $basaltAfter.Dir)) { if ($d) { $basaltCfgs += (Join-Path $d "drdad_basalt_config.json") } }
+foreach ($c in ($basaltCfgs | Select-Object -Unique)) {
+  if (Test-Path -LiteralPath $c -PathType Leaf) { Remove-Item -LiteralPath $c -Force; Write-Host "  removed $c" }
+}
 Write-Host "== Removing GitHub Copilot CLI hooks ==" -ForegroundColor Cyan
 # install.ps1 -CopilotCli writes dad.json here. Left behind, its two hooks would fire on every Copilot
 # tool call and every stop and fail once this folder is gone - the same reason the Claude Code hooks are

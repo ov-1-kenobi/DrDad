@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">73/79</span> done <span class="bar done"><span style="width:92%"></span></span> 73/79</li>
-<li>Tasks: <span id="tasks">316/367</span> done <span class="bar done"><span style="width:86%"></span></span> 316/367</li>
+<li>Tasks: <span id="tasks">317/367</span> done <span class="bar done"><span style="width:86%"></span></span> 317/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T78.8 (Story S78)</p></section>
+<p id="next-unit">T81.1 (Story S81)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar in-progress"><span style="width:63%"></span></span> 7/11</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar blocked"><span style="width:72%"></span></span> 8/11</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/13</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
@@ -130,8 +130,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T78.9 needs T78.8, T78.10</li>
-<li><span class="badge blocked">BLOCKED</span> T78.10 needs T78.8, T78.9</li>
+<li><span class="badge blocked">BLOCKED</span> T78.9 needs T78.10</li>
+<li><span class="badge blocked">BLOCKED</span> T78.10 needs T78.9</li>
 <li><span class="badge blocked">BLOCKED</span> T78.11 needs T78.9, T78.10</li>
 <li><span class="badge blocked">BLOCKED</span> T79.1 needs T78.11</li>
 <li><span class="badge blocked">BLOCKED</span> T79.2 needs T79.1</li>
@@ -183,7 +183,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T78.7</strong> `dad doctor`: the mode line `Hybrid (Basalt)` / `Hybrid (Ollama)`; with Basalt recorded, the install-time check, the I2 draft-URL check and the run-time `/health` check (5 s), and C12's `WARNING: Basalt not answering ...` with the start command <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.8</strong> `uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the Basalt `LOCALTOOLS_DRAFT_MODEL` and the generated config; never the Basalt folder, `.venv` or a pack <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.7</strong> `dad doctor`: the mode line `Hybrid (Basalt)` / `Hybrid (Ollama)`; with Basalt recorded, the install-time check, the I2 draft-URL check and the run-time `/health` check (5 s), and C12's `WARNING: Basalt not answering ...` with the start command <span class="muted">517424a 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.6</strong> `local-tools`: `LOCALTOOLS_DRAFT_URL` set -&gt; `local_generate` POSTs the OpenAI-style request with `reasoning_effort: &quot;none&quot;` to it; absent -&gt; today's `OLLAMA_HOST` + `/api/chat` unchanged <span class="muted">ec6c1e5 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.5</strong> [e2e] `install.ps1 -Hybrid -Server Basalt -BasaltDir &lt;folder&gt;` writes the generated config FIRST, then `LOCALTOOLS_DRAFT_URL`, `LOCALTOOLS_DRAFT_MODEL`, `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, prints C12's `mode: Hybrid (Basalt)` line; re-install keeps it, `-Server Ollama` switches back, a second run changes no byte <span class="muted">f13a4c7 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.4</strong> `install.ps1 -Server &lt;id&gt; -BasaltDir &lt;folder&gt; -BasaltPack &lt;file&gt;`: the parameters, `-Server` with `-Cloud` a usage error, and a named Basalt that fails the readiness check REFUSED before anything is written <span class="muted">0c01ebd 2026-12-14</span></li>
@@ -192,7 +193,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T78.1</strong> `models.json` gains C12's `_serversComment` and `servers` section (Ollama + Basalt), and the names C12 leaves open are settled by reading `install.ps1` <span class="muted">a9edc22 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>S77</strong> Release 0.66.0 opens and Phase 0 of the reach work closes - the sources are pinned, a reach story must cite, the measuring machine is named   (R65) <span class="muted">8618253 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T77.6</strong> README, GUIDE and CHEATSHEET say in one paragraph what 0.66.0 is for (R65 (g)), and the S77 CHANGELOG paragraph is completed with its measured numbers <span class="muted">214608c 2026-12-14</span></li>
-<li><span class="badge done">DONE</span> <strong>T77.5</strong> [e2e] `doc-stats -Findings` prints one `[reach]` WARN per story naming R66-R69 that cites no `[Snnn]` and no contract id, only when the design has R65; fixture cases and a run on the kit <span class="muted">dbbf1c0 2026-12-14</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

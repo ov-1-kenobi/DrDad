@@ -14096,6 +14096,61 @@ Test-Case "T78.7 S78 AC7 (answering): with the stub answering loaded true and mo
   } finally { Remove-Sandbox $sb }
 }
 
+# T78.8 / S78 AC8 / C12 Teardown: uninstall.ps1 -ClaudeDir <sandbox> after a sandbox Hybrid + Basalt install (run TWICE, so the
+# settings.json.bak holds the Basalt values too - the restore branch must strip them as well as the no-.bak branch).
+function Invoke-T788Uninstall($e, [switch]$Twice, [string]$Pack = "") {
+  $fl = @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub)
+  if ($Pack) { $fl += @('-BasaltPack', $Pack) }
+  $o = Invoke-SandboxInstall $e.H $e.M $fl
+  Assert ($script:LastInstallExit -eq 0) "install exit $script:LastInstallExit : $o"
+  if ($Twice) { $o = Invoke-SandboxInstall $e.H $e.M $fl; Assert ($script:LastInstallExit -eq 0) "re-install exit $script:LastInstallExit : $o" }
+  $cd = Join-Path $e.H ".claude"
+  $u = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "uninstall.ps1") -ClaudeDir $cd 2>&1 | Out-String
+  Assert ($LASTEXITCODE -eq 0) "uninstall exit $LASTEXITCODE : $u"
+  $u
+}
+
+Test-Case "T78.8 S78 AC8 (removed): after a sandbox Hybrid Basalt install, uninstall.ps1 -ClaudeDir <sandbox> leaves no DRDAD_* or LOCALTOOLS_DRAFT_URL value and no generated config" {
+  foreach ($twice in @($false, $true)) {
+    $sb = New-Sandbox
+    try {
+      $e = New-T785Env $sb
+      $null = Invoke-T788Uninstall $e -Twice:$twice -Pack 'models\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt'
+      Assert (-not (Test-Path -LiteralPath $e.Cfg)) "twice=$twice : the generated config is still there"
+      $raw = if (Test-Path -LiteralPath $e.Set) { Get-Content -LiteralPath $e.Set -Raw } else { "" }
+      Assert ($raw -notmatch 'DRDAD_|LOCALTOOLS_DRAFT_URL') "twice=$twice : settings.json still holds a Basalt value: $raw"
+      if ($raw) {
+        $en = (ConvertFrom-Json $raw).env
+        if ($en) { Assert (-not ($en.PSObject.Properties.Name -contains 'LOCALTOOLS_DRAFT_MODEL')) "twice=$twice : LOCALTOOLS_DRAFT_MODEL (Basalt) is still there" }
+      }
+    } finally { Remove-Sandbox $sb }
+  }
+}
+
+Test-Case "T78.8 S78 AC8 (owner's files kept): the stub Basalt folder, its .venv and the pack are hash-equal after the uninstall (a recursive hash of the folder)" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $before = Get-TreeHash $e.Stub
+    Assert ($before -match 'python\.exe' -and $before -match 'basalt\.exe' -and $before -match '\.basalt') "the stub folder lacks basalt.exe, .venv or the pack: $before"
+    $null = Invoke-T788Uninstall $e -Twice
+    Assert ((Get-TreeHash $e.Stub) -ceq $before) "the Basalt folder changed under uninstall"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.8 S78 AC8 (fallback file only): a drdad_basalt_config.json in the stub folder is removed and a basalt_config.json beside it is not" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $fb = Join-Path $e.Stub 'drdad_basalt_config.json'; $own = Join-Path $e.Stub 'basalt_config.json'
+    Set-Content -LiteralPath $fb -Value '{}'; Set-Content -LiteralPath $own -Value '{"owner":1}'
+    $ownHash = (Get-FileHash -LiteralPath $own -Algorithm SHA1).Hash
+    $null = Invoke-T788Uninstall $e -Twice
+    Assert (-not (Test-Path -LiteralPath $fb)) "the fallback drdad_basalt_config.json is still there"
+    Assert ((Test-Path -LiteralPath $own) -and (Get-FileHash -LiteralPath $own -Algorithm SHA1).Hash -ceq $ownHash) "the owner's basalt_config.json was removed or changed"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 
