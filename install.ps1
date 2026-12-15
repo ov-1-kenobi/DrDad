@@ -63,6 +63,8 @@ if ($srvSel.Server -eq 'basalt' -and $mode -eq 'Hybrid') {
   if (-not $ready.Ok) { Write-Host (Get-BasaltRefusalLine $ready.Reason) -ForegroundColor Red; exit 1 }
   if ($ready.Info) { Write-Host "  $($ready.Info)" -ForegroundColor Yellow }
 }
+# T78.5: Basalt answers local_generate only in Hybrid; Local on Basalt arrives with S79 (Resolve-InstallServer refuses it when named).
+$basaltHybrid = [bool]($srvSel.Server -eq 'basalt' -and $mode -eq 'Hybrid')
 # S29/C6 invariant (v) test seam (R35b): env-var ONLY (no parameter, no switch). Inert unless non-empty. When set, every
 # machine-wide write below (USER Path, DAD_HOME, ~/.bashrc, Ollama tuning/pulls/builds, npm, VS Code extension) is
 # redirected under this directory or skipped, so a full run touches only the sandbox profile + this directory.
@@ -144,11 +146,17 @@ if ($cloudLoop) {
   if ($haveOllama) {
     Ensure-OllamaModel $mf1.embedModel  "semantic RAG - search_datasheets / corpus"
     Ensure-OllamaModel $mf1.visionModel "describe_image - the offline UI screenshot review"
-    if ($Hybrid -and $draftTag) { Ensure-OllamaModel $draftTag "local_generate - the 5080 drudge co-processor" }
+    if ($basaltHybrid) {
+      # C12 (change basalt-ollama-models-switch): Basalt answers local_generate (R67 (g)), so the Ollama draft model is
+      # pulled only on request; embedding and vision above are pulled in every selection.
+      if ($WithOllamaModels -and $draftTag) { Ensure-OllamaModel $draftTag "-WithOllamaModels: the Ollama draft model (local_generate stays on Basalt)" }
+      else { Write-Host "  Ollama draft model not pulled - Basalt answers local_generate (-WithOllamaModels pulls it)." -ForegroundColor Green }
+    }
+    elseif ($Hybrid -and $draftTag) { Ensure-OllamaModel $draftTag "local_generate - the 5080 drudge co-processor" }
     else { Write-Host "  aliases resolve to Anthropic ids via models.json 'cloud' (add -Hybrid to also run local_generate)." -ForegroundColor Green }
   } else {
     Write-Host "  [warn] ollama not found - the MCP search_datasheets and indexing will fail (only dad docs-find falls back to a literal keyword scan)." -ForegroundColor Yellow
-    if ($Hybrid) { Write-Host "  [warn] hybrid needs Ollama for local_generate; install Ollama.Ollama, then re-run install.cmd -Hybrid." -ForegroundColor Yellow }
+    if ($Hybrid -and -not $basaltHybrid) { Write-Host "  [warn] hybrid needs Ollama for local_generate; install Ollama.Ollama, then re-run install.cmd -Hybrid." -ForegroundColor Yellow }
   }
 } elseif ($haveOllama) {
   if ($sandbox) {
@@ -255,6 +263,12 @@ $mode7 = switch ($mode) { 'Hybrid' { "HYBRID: Anthropic API + local 5080 tools" 
 Write-Host "`n== 7) Install settings.json ($mode7) ==" -ForegroundColor Cyan
 Write-Host "  MODE: $mode - $modeReason" -ForegroundColor Cyan
 $dst = Join-Path $claude "settings.json"
+# C12 crash rule: the generated Basalt config goes first and the env values last, so an interrupted install is repaired by re-running it.
+if ($basaltHybrid) {
+  $basaltCfgPath = Get-BasaltConfigPath
+  $basaltCfgWrote = Write-BasaltConfig $basaltCfgPath (Get-BasaltConfigJson $basaltEntry $srvSel.Dir $srvSel.Pack)
+  Write-Host "  basalt config: $(if ($basaltCfgWrote) { 'wrote' } else { 'unchanged' }) $basaltCfgPath" -ForegroundColor Green
+}
 if (Test-Path $dst) { Copy-Item $dst "$dst.bak" -Force; Write-Host "  existing settings.json -> settings.json.bak (MERGE if you had custom settings)" -ForegroundColor Yellow }
 $s = Get-Content (Join-Path $root "settings.json") -Raw | ConvertFrom-Json
 # settings.json carries the dev-path placeholder too, in the Stop hook's command line. Rewrite it on the
@@ -308,6 +322,24 @@ if ($Hybrid) {
   Write-Host "  hybrid: LOCALTOOLS_HYBRID=1 (the 5080 is offered to the cloud model via the local_generate tool)" -ForegroundColor Green
 } elseif ($s.env.PSObject.Properties.Name -contains "LOCALTOOLS_HYBRID") {
   $s.env.PSObject.Properties.Remove("LOCALTOOLS_HYBRID")
+}
+# C12: the recorded local server. settings.json is rebuilt from the kit template on every install, so a value is present
+# only when written here: Hybrid on Basalt writes the five; Hybrid or Local on Ollama writes none (that IS the removal);
+# a Cloud install, or a Local one that named no server, keeps what the installed file records.
+if ($basaltHybrid) {
+  $dm5 = @($basaltEntry.models | Where-Object { $_.alias -eq $basaltEntry.defaultModel })[0]
+  $s.env | Add-Member -NotePropertyName "LOCALTOOLS_DRAFT_URL" -NotePropertyValue ("$($basaltEntry.baseUrl)$($basaltEntry.draftPath)") -Force
+  $s.env | Add-Member -NotePropertyName "LOCALTOOLS_DRAFT_MODEL" -NotePropertyValue ([string]$dm5.serverName) -Force
+  $s.env | Add-Member -NotePropertyName "DRDAD_LOCAL_SERVER" -NotePropertyValue "basalt" -Force
+  $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_DIR" -NotePropertyValue ([string]$srvSel.Dir) -Force
+  if ($srvSel.Pack) { $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_PACK" -NotePropertyValue ([string]$srvSel.Pack) -Force }
+} elseif ((-not $Hybrid) -and (-not $Server)) {
+  $rec5 = Resolve-InstallServer '' $false $false $false '' '' $dst
+  if ($rec5.Server -eq 'basalt') {
+    $s.env | Add-Member -NotePropertyName "DRDAD_LOCAL_SERVER" -NotePropertyValue "basalt" -Force
+    $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_DIR" -NotePropertyValue ([string]$rec5.Dir) -Force
+    if ($rec5.Pack) { $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_PACK" -NotePropertyValue ([string]$rec5.Pack) -Force }
+  }
 }
 # (apiKeyHelper intentionally NOT set: ANTHROPIC_AUTH_TOKEN alone skips login; setting both
 #  triggers Claude Code's "auth may not work as expected" warning every session.)
@@ -490,8 +522,16 @@ if ($CopilotCli) {
 }
 
 Write-Host "`n== DONE ==" -ForegroundColor Green
+$ollamaLineBasalt = if ($WithOllamaModels) { 'ollama: embedding, vision and chat models pulled (-WithOllamaModels).' } else { 'ollama: embedding and vision models only - chat models not pulled (-WithOllamaModels pulls them).' }
+$ollamaNote = 'NOTE: -WithOllamaModels changes nothing on an Ollama selection - the chat models are pulled already.'
+if ($basaltHybrid) {
+  $startCmd = "Set-Location `"$($srvSel.Dir)`"; .\$($basaltEntry.exe) " + ([string]$basaltEntry.startArgs).Replace('{config}', "`"$basaltCfgPath`"")
+  Write-Host "mode: Hybrid (Basalt) - local_generate answered by Basalt v$($ready.Version) at $($basaltEntry.baseUrl)$($basaltEntry.draftPath), model $($dm5.serverName). Start it: $startCmd" -ForegroundColor Green
+  Write-Host $ollamaLineBasalt -ForegroundColor Green
+}
 if ($Hybrid) {
   Write-Host "MODE = HYBRID (Anthropic API agent loop + local 5080 tools) [$modeReason]. DEFAULT = $defCloud (alias '$defAlias')." -ForegroundColor Green
+  if ($WithOllamaModels -and -not $basaltHybrid -and $srvSel.Server -ne 'basalt') { Write-Host $ollamaNote -ForegroundColor Yellow }
   Write-Host "The 5080 runs: semantic RAG (search/corpus), describe_image (UI review), AND local_generate - the" -ForegroundColor Green
   Write-Host "cloud model's drudge co-processor for implementation guesses + test data (LOCALTOOLS_HYBRID=1)." -ForegroundColor Green
   Write-Host "Switch cloud tiers with use-model: $cloudTiers." -ForegroundColor Green
@@ -520,6 +560,7 @@ if ($Hybrid) {
   $localAliases = @($mfl.models | ForEach-Object { $_.alias }) -join " / "
   $optionalPulls = @($mfl.models | Where-Object { -not $_.autoPull } | ForEach-Object { "$($_.from) ($($_.alias))" }) -join ", "
   Write-Host "MODE = LOCAL (Ollama redirect; the offline switches are set in every mode) [$modeReason]" -ForegroundColor Green
+  if ($WithOllamaModels -and $srvSel.Server -ne 'basalt') { Write-Host $ollamaNote -ForegroundColor Yellow }
   Write-Host "DEFAULT model = $defLocalName$defLocalAlias. Switch with use-model.cmd: $localAliases." -ForegroundColor Green
   Write-Host "Next: 1) RESTART Ollama (quit from tray, reopen) so tuning + the new models are live." -ForegroundColor Green
   Write-Host "      2) RESTART Claude Code - hooks (the dad-guard stop guard) load at startup." -ForegroundColor Green

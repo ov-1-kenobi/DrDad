@@ -12451,6 +12451,174 @@ Test-Case "T78.4 S78 AC4 (no dir): -Hybrid -Server Basalt with no -BasaltDir and
   } finally { Remove-Sandbox $sb }
 }
 
+# T78.5 helpers: a sandbox profile ($h), machine dir ($m) and a healthy stub Basalt folder ($stub) under one sandbox root.
+function New-T785Env([string]$sb) {
+  $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+  New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+  $stub = Join-Path $sb "B"; New-BasaltStubFolder $stub 'v0.7.3'
+  @{ H = $h; M = $m; Stub = $stub; Set = (Join-Path $h ".claude\settings.json"); Cfg = (Join-Path $h ".claude\drdad\basalt_config.json") }
+}
+function Get-T785StartLine($e, [string]$Ver = 'v0.7.3') {
+  "mode: Hybrid (Basalt) - local_generate answered by Basalt $Ver at http://127.0.0.1:8080/v1/chat/completions, model qwen4. Start it: Set-Location `"$($e.Stub)`"; .\bin\basalt.exe serve --config `"$($e.Cfg)`" --fit-max-tokens"
+}
+function Get-T785Env([string]$Settings) { (Get-Content -LiteralPath $Settings -Raw | ConvertFrom-Json).env }
+
+Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $o = Invoke-SandboxInstall $e.H $e.M @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub)
+    Assert ($script:LastInstallExit -eq 0) "exit $script:LastInstallExit : $o"
+    $pack = ($e.Stub + '\models\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt').Replace('\', '\\')
+    $want = '{"version":2,"models":[{"model":"' + $pack + '","alias":"qwen4","gpu":0,"kv":"nvfp4","max-context":65536,"fit-max-tokens":true}],"server":{"port":8080}}'
+    Assert (Test-Path $e.Cfg) "no generated config at $($e.Cfg)"
+    $got = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($e.Cfg))
+    Assert ($got -ceq $want) "config bytes differ: $got"
+    $env5 = Get-T785Env $e.Set
+    Assert ($env5.LOCALTOOLS_DRAFT_URL -ceq 'http://127.0.0.1:8080/v1/chat/completions') "DRAFT_URL: $($env5.LOCALTOOLS_DRAFT_URL)"
+    Assert ($env5.LOCALTOOLS_DRAFT_MODEL -ceq 'qwen4') "DRAFT_MODEL: $($env5.LOCALTOOLS_DRAFT_MODEL)"
+    Assert ($env5.DRDAD_LOCAL_SERVER -ceq 'basalt') "DRDAD_LOCAL_SERVER: $($env5.DRDAD_LOCAL_SERVER)"
+    Assert ($env5.DRDAD_BASALT_DIR -ceq $e.Stub) "DRDAD_BASALT_DIR: $($env5.DRDAD_BASALT_DIR)"
+    Assert ($env5.LOCALTOOLS_HYBRID -eq '1') "LOCALTOOLS_HYBRID lost"
+    Assert (-not ($env5.PSObject.Properties.Name -contains 'DRDAD_BASALT_PACK')) "DRDAD_BASALT_PACK was written without -BasaltPack"
+    Assert ($o.Contains((Get-T785StartLine $e))) "the Hybrid (Basalt) line is missing or differs: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.5 S78 AC3 (pack): with -BasaltPack <file> DRDAD_BASALT_PACK is written and the config's model path is that pack" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $other = Join-Path $e.Stub 'models\other.basalt'; Set-Content -LiteralPath $other -Value ''
+    $o = Invoke-SandboxInstall $e.H $e.M @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub, '-BasaltPack', 'models\other.basalt')
+    Assert ($script:LastInstallExit -eq 0) "exit $script:LastInstallExit : $o"
+    Assert ((Get-T785Env $e.Set).DRDAD_BASALT_PACK -ceq 'models\other.basalt') "DRDAD_BASALT_PACK: $((Get-T785Env $e.Set).DRDAD_BASALT_PACK)"
+    $cfg = Get-Content -LiteralPath $e.Cfg -Raw
+    Assert ($cfg.Contains('"model":"' + $other.Replace('\', '\\') + '"')) "config does not name the override pack: $cfg"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.5 S78 AC1 (no server): a sandbox -Hybrid install with no server writes no DRDAD_* or LOCALTOOLS_DRAFT_* value, and its settings.json is byte-identical to the Cloud install's with LOCALTOOLS_HYBRID=1 added" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $h2 = Join-Path $sb "home2"; New-Item -ItemType Directory -Force $h2 | Out-Null
+    Invoke-SandboxInstall $e.H $e.M @('-Hybrid') | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-Hybrid exit $script:LastInstallExit"
+    Invoke-SandboxInstall $h2 $e.M @('-Cloud') | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-Cloud exit $script:LastInstallExit"
+    $names = @((Get-T785Env $e.Set).PSObject.Properties.Name)
+    Assert (-not @($names | Where-Object { $_ -like 'DRDAD_*' -or $_ -like 'LOCALTOOLS_DRAFT_*' }).Count) "a Basalt value was written: $($names -join ', ')"
+    Assert (-not (Test-Path $e.Cfg)) "a generated config was written with no server named"
+    $cloud = Get-Content -LiteralPath (Join-Path $h2 ".claude\settings.json") -Raw | ConvertFrom-Json
+    $cloud.env | Add-Member -NotePropertyName "LOCALTOOLS_HYBRID" -NotePropertyValue "1" -Force
+    $expect = [System.Text.Encoding]::UTF8.GetBytes(($cloud | ConvertTo-Json -Depth 10))
+    $have = [System.IO.File]::ReadAllBytes($e.Set)
+    Assert ([System.Linq.Enumerable]::SequenceEqual([byte[]]$have, [byte[]]$expect)) "settings.json differs from the Cloud install + LOCALTOOLS_HYBRID"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.5 S78 AC5 (idempotent): a second identical -Hybrid -Server Basalt run changes no byte of settings.json or the generated config" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $f = @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub)
+    Invoke-SandboxInstall $e.H $e.M $f | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "first run exit $script:LastInstallExit"
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash; $c1 = (Get-FileHash $e.Cfg -Algorithm SHA1).Hash
+    Start-Sleep -Seconds 1
+    Invoke-SandboxInstall $e.H $e.M $f | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "second run exit $script:LastInstallExit"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "settings.json changed on the second run"
+    Assert ((Get-FileHash $e.Cfg -Algorithm SHA1).Hash -eq $c1) "the generated config changed on the second run"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.5 S78 AC5 (kept and switched): a re-install with plain -Hybrid keeps Basalt (same env, same line); -Hybrid -Server Ollama removes the Basalt values and the closing line is the Ollama one" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub) | Out-Null
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $o = Invoke-SandboxInstall $e.H $e.M @('-Hybrid')
+    Assert ($script:LastInstallExit -eq 0) "plain -Hybrid exit $script:LastInstallExit : $o"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "plain -Hybrid re-install changed settings.json (Basalt not kept)"
+    Assert ($o.Contains((Get-T785StartLine $e))) "plain -Hybrid re-install did not print the Basalt line: $o"
+    $o2 = Invoke-SandboxInstall $e.H $e.M @('-Hybrid', '-Server', 'Ollama')
+    Assert ($script:LastInstallExit -eq 0) "-Server Ollama exit $script:LastInstallExit : $o2"
+    $names = @((Get-T785Env $e.Set).PSObject.Properties.Name)
+    Assert (-not @($names | Where-Object { $_ -like 'DRDAD_*' -or $_ -like 'LOCALTOOLS_DRAFT_*' }).Count) "Basalt values remain after -Server Ollama: $($names -join ', ')"
+    Assert ($names -contains 'LOCALTOOLS_HYBRID') "LOCALTOOLS_HYBRID lost on -Server Ollama"
+    Assert (-not $o2.Contains('mode: Hybrid (Basalt)') -and $o2.Contains('MODE = HYBRID')) "the closing line is not the Ollama one: $o2"
+    # and a Cloud install keeps the record: re-name Basalt, then -Cloud
+    Invoke-SandboxInstall $e.H $e.M @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub) | Out-Null
+    Invoke-SandboxInstall $e.H $e.M @('-Cloud') | Out-Null
+    $cn = Get-T785Env $e.Set
+    Assert ($cn.DRDAD_LOCAL_SERVER -ceq 'basalt' -and $cn.DRDAD_BASALT_DIR -ceq $e.Stub) "a Cloud install dropped the recorded server"
+    Assert (-not ($cn.PSObject.Properties.Name -contains 'LOCALTOOLS_DRAFT_URL')) "a Cloud install kept LOCALTOOLS_DRAFT_URL"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.5 S78 AC5 (crash rule): with settings.json read-only the install fails AFTER the generated config is written; clearing the attribute and re-running repairs it to the first-install state" {
+  $sb = New-Sandbox
+  $e = $null
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-Hybrid') | Out-Null
+    Assert (Test-Path $e.Set) "the seed install wrote no settings.json"
+    (Get-Item -LiteralPath $e.Set).IsReadOnly = $true
+    $f = @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub)
+    $o = Invoke-SandboxInstall $e.H $e.M $f
+    Assert ($script:LastInstallExit -ne 0) "the install did not fail on a read-only settings.json: $o"
+    Assert (Test-Path $e.Cfg) "the generated config was NOT written before the env values"
+    Assert (-not ((Get-T785Env $e.Set).PSObject.Properties.Name -contains 'DRDAD_LOCAL_SERVER')) "the env was written despite read-only"
+    (Get-Item -LiteralPath $e.Set).IsReadOnly = $false
+    $o2 = Invoke-SandboxInstall $e.H $e.M $f
+    Assert ($script:LastInstallExit -eq 0) "the repair run exit $script:LastInstallExit : $o2"
+    # the repaired state equals a clean first install
+    $sb2 = New-Sandbox
+    try {
+      $e2 = New-T785Env $sb2
+      Invoke-SandboxInstall $e2.H $e2.M @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e2.Stub) | Out-Null
+      $norm = { param($p, $stub) (Get-Content -LiteralPath $p -Raw).Replace($stub.Replace('\', '\\'), '<STUB>') }
+      Assert ((& $norm $e.Set $e.Stub) -ceq (& $norm $e2.Set $e2.Stub)) "the repaired settings.json differs from a clean install's"
+      Assert ((& $norm $e.Cfg $e.Stub) -ceq (& $norm $e2.Cfg $e2.Stub)) "the repaired config differs from a clean install's"
+    } finally { Remove-Sandbox $sb2 }
+  } finally { if ($e -and (Test-Path $e.Set)) { (Get-Item -LiteralPath $e.Set).IsReadOnly = $false }; Remove-Sandbox $sb }
+}
+
+Test-Case "T78.5 S78 AC5 (ollama models): a Basalt selection pulls embedding and vision only unless -WithOllamaModels, which changes nothing else; an Ollama selection pulls the draft model and the switch only adds the NOTE" {
+  $sb = New-Sandbox
+  try {
+    $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+    $draft = @($mf.models | Where-Object { $_.default })[0].from
+    $bin = Join-Path $sb "bin"; New-Item -ItemType Directory -Force $bin | Out-Null
+    Set-Content (Join-Path $bin "ollama.cmd") "@echo off`r`necho NAME ID SIZE MODIFIED" -Encoding ASCII
+    $e = New-T785Env $sb
+    $lineOff = 'ollama: embedding and vision models only - chat models not pulled (-WithOllamaModels pulls them).'
+    $lineOn = 'ollama: embedding, vision and chat models pulled (-WithOllamaModels).'
+    $note = 'NOTE: -WithOllamaModels changes nothing on an Ollama selection - the chat models are pulled already.'
+    $b = @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $e.Stub)
+    $off = Invoke-SandboxInstall $e.H $e.M $b -ExtraPath $bin
+    Assert ($script:LastInstallExit -eq 0) "Basalt without the switch exit $script:LastInstallExit : $off"
+    $sOff = (Get-FileHash $e.Set -Algorithm SHA1).Hash; $cOff = (Get-FileHash $e.Cfg -Algorithm SHA1).Hash
+    Assert ($off.Contains($lineOff) -and -not $off.Contains($lineOn)) "Basalt without the switch: wrong ollama line: $off"
+    Assert ($off -match [regex]::Escape("ollama pull $($mf.embedModel)") -and $off -match [regex]::Escape("ollama pull $($mf.visionModel)")) "embedding or vision not pulled: $off"
+    Assert ($off -notmatch ("ollama pull " + [regex]::Escape($draft) + '\b')) "the draft model was pulled on Basalt without the switch: $off"
+    $on = Invoke-SandboxInstall $e.H $e.M ($b + '-WithOllamaModels') -ExtraPath $bin
+    Assert ($script:LastInstallExit -eq 0) "Basalt with the switch exit $script:LastInstallExit : $on"
+    Assert ($on.Contains($lineOn) -and -not $on.Contains($lineOff)) "Basalt with the switch: wrong ollama line: $on"
+    Assert ($on -match ("ollama pull " + [regex]::Escape($draft) + '\b')) "the draft model was not pulled with the switch: $on"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $sOff -and (Get-FileHash $e.Cfg -Algorithm SHA1).Hash -eq $cOff) "the switch changed settings.json or the generated config"
+    # Ollama selection
+    $h2 = Join-Path $sb "home2"; New-Item -ItemType Directory -Force $h2 | Out-Null
+    $ol = Invoke-SandboxInstall $h2 $e.M @('-Hybrid') -ExtraPath $bin
+    Assert ($ol -match ("ollama pull " + [regex]::Escape($draft) + '\b') -and -not $ol.Contains('NOTE: -WithOllamaModels') -and -not $ol.Contains('ollama: embedding')) "Ollama Hybrid: draft not pulled or stray line: $ol"
+    $ol2 = Invoke-SandboxInstall $h2 $e.M @('-Hybrid', '-WithOllamaModels') -ExtraPath $bin
+    Assert ($ol2.Contains($note) -and -not $ol2.Contains('ollama: embedding')) "Ollama Hybrid + switch: NOTE missing or stray line: $ol2"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {
