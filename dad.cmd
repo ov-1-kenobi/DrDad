@@ -98,6 +98,7 @@ echo     dad archive-tasks -AllDone    move finished task bodies out of TASKS.md
 echo     dad data-stats                dataset integrity: do the files match docs\DATASETS.md?
 echo     dad grade-trends              grade direction over time
 echo     dad run-summary               wall-clock, files touched, findings, gate interventions, tokens - each with its source
+echo     dad spend-log                 append this session's cloud token counts to _tmp\spend\spend-raw.jsonl (counts only)
 echo     dad doctor                    readiness check; prints the fix commands
 echo     dad dashboard [-ProjectDir ^<dir^>]   write _site\dash.html, the computed status page
 echo.

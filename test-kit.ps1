@@ -29424,6 +29424,123 @@ Test-Case "T85.1 S85 record: docs/measurements/spend-log-*.md exists and holds e
   Assert (@($lines | Where-Object { $_ -match '^## Decision\s*$' }).Count -eq 1) "$($rec[0].Name): no single '## Decision' section"
 }
 
+# Fixture builder for S85 (T85.2, reused by T85.3 / T85.4): writes Claude-Code-shaped JSONL, COUNTS only - no prompt
+# or reply text. Each entry is a hashtable: Id, Model (default claude-sonnet-5-5), In, Out, Cr (omitted when absent),
+# Cc (omitted when absent), Ts (ISO), Agent (attributionAgent), Side ($true -> isSidechain), NoStamp ($true -> no
+# version/sessionId), Type (default assistant), Raw (a literal line, written as is).
+function New-S85Transcript([string]$path, [object[]]$entries) {
+  $lines = @()
+  foreach ($e in $entries) {
+    if ($e.ContainsKey('Raw')) { $lines += [string]$e.Raw; continue }
+    $type = if ($e.ContainsKey('Type')) { [string]$e.Type } else { 'assistant' }
+    $usage = [ordered]@{ input_tokens = [long]$e.In; output_tokens = [long]$e.Out }
+    if ($e.ContainsKey('Cr')) { $usage['cache_read_input_tokens'] = [long]$e.Cr }
+    if ($e.ContainsKey('Cc')) { $usage['cache_creation_input_tokens'] = [long]$e.Cc }
+    $msg = [ordered]@{ model = $(if ($e.ContainsKey('Model')) { $e.Model } else { 'claude-sonnet-5-5' }) }
+    if ($e.ContainsKey('Id')) { $msg['id'] = $e.Id }
+    $msg['usage'] = $usage
+    $o = [ordered]@{ type = $type; isSidechain = [bool]$e.Side }
+    if ($e.ContainsKey('Agent')) { $o['attributionAgent'] = $e.Agent }
+    $o['message'] = $msg
+    $o['timestamp'] = $(if ($e.ContainsKey('Ts')) { $e.Ts } else { '2026-12-15T10:42:07.123Z' })
+    if (-not $e.NoStamp) { $o['sessionId'] = 'sess-85'; $o['version'] = '2.1.285' }
+    $lines += ($o | ConvertTo-Json -Compress -Depth 6)
+  }
+  $dir = [IO.Path]::GetDirectoryName($path)
+  if (-not (Test-Path -LiteralPath $dir)) { [void][IO.Directory]::CreateDirectory($dir) }
+  [IO.File]::WriteAllText($path, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+}
+function Invoke-S85SpendLog([string]$proj, [string]$transcript) {
+  $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $kit 'spend-log.ps1'), '-ProjectDir', $proj)
+  if ($transcript) { $a += @('-TranscriptPath', $transcript) }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $out = (& powershell @a 2>&1 | Out-String)
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = $prev
+  return [pscustomobject]@{ Out = $out; Code = $code }
+}
+Test-Case "T85.2 S85 (not available): spend-log with no session pointer, with a transcript_path to a missing file, with a transcript whose entries carry no version/sessionId, and in a project with no _tmp folder each exits 0 with exactly one non-empty line and leaves _tmp\spend\spend-raw.jsonl absent (creating neither _tmp nor _tmp\spend)" {
+  $sb = New-Sandbox
+  try {
+    $cases = @()
+    $p1 = Join-Path $sb 'nopointer'; New-Item -ItemType Directory -Force (Join-Path $p1 '_tmp') | Out-Null
+    $cases += @{ Name = 'no session pointer'; Proj = $p1; Tr = '' }
+    $p2 = Join-Path $sb 'missing'; New-Item -ItemType Directory -Force (Join-Path $p2 '_tmp'), (Join-Path $p2 '.claude') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $p2 '.claude\.dad-session.json'), '{"transcript_path":"' + (Join-Path $sb 'gone.jsonl').Replace('\', '\\') + '"}')
+    $cases += @{ Name = 'transcript_path to a missing file'; Proj = $p2; Tr = '' }
+    $p3 = Join-Path $sb 'foreign'; New-Item -ItemType Directory -Force (Join-Path $p3 '_tmp') | Out-Null
+    $t3 = Join-Path $sb 'foreign.jsonl'
+    New-S85Transcript $t3 @(@{ Id = 'm1'; In = 5; Out = 6; NoStamp = $true })
+    $cases += @{ Name = 'no version/sessionId'; Proj = $p3; Tr = $t3 }
+    $p4 = Join-Path $sb 'notmp'; New-Item -ItemType Directory -Force $p4 | Out-Null
+    $t4 = Join-Path $sb 'ok.jsonl'
+    New-S85Transcript $t4 @(@{ Id = 'm1'; In = 5; Out = 6 })
+    $cases += @{ Name = 'no _tmp folder'; Proj = $p4; Tr = $t4 }
+    foreach ($c in $cases) {
+      $r = Invoke-S85SpendLog $c.Proj $c.Tr
+      Assert ($r.Code -eq 0) "$($c.Name): exit $($r.Code), expected 0:`n$($r.Out)"
+      $nonEmpty = @($r.Out -split "`r?`n" | Where-Object { $_.Trim() -ne '' })
+      Assert ($nonEmpty.Count -eq 1) "$($c.Name): $($nonEmpty.Count) non-empty lines, expected 1:`n$($r.Out)"
+      Assert (-not (Test-Path -LiteralPath (Join-Path $c.Proj '_tmp\spend\spend-raw.jsonl'))) "$($c.Name): the journal exists"
+      Assert (-not (Test-Path -LiteralPath (Join-Path $c.Proj '_tmp\spend'))) "$($c.Name): _tmp\spend was created"
+    }
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p4 '_tmp'))) "no _tmp folder: _tmp was created"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.2 S85 (shape): spend-log over a two-message transcript appends two lines to _tmp\spend\spend-raw.jsonl whose keys are v, ts, kind, session, msg, model, agent, in, out, cache_read, cache_create in that order and no unit key, ts matches ^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$, cache_create is 0 when absent, and the file is ASCII, LF only, no BOM; a subagent file beside the session is read and named by attributionAgent" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb 'proj'; New-Item -ItemType Directory -Force (Join-Path $p '_tmp') | Out-Null
+    $tr = Join-Path $sb 'tr\sess-85.jsonl'
+    New-S85Transcript $tr @(
+      @{ Id = 'msg_A'; In = 1200; Out = 340; Cr = 98000; Ts = '2026-12-15T10:42:07.900Z' },
+      @{ Id = 'msg_A'; In = 1200; Out = 340; Cr = 98000; Ts = '2026-12-15T10:42:09.000Z' },
+      @{ Id = 'msg_B'; In = 10; Out = 20; Ts = '2026-12-15T10:43:00.000Z' })
+    New-S85Transcript (Join-Path $sb 'tr\sess-85\subagents\agent-x1.jsonl') @(
+      @{ Id = 'msg_S'; In = 7; Out = 8; Cr = 9; Cc = 4; Side = $true; Agent = 'dev-agent'; Ts = '2026-12-15T10:44:00.000Z' },
+      @{ Id = 'msg_U'; In = 1; Out = 2; Side = $true; Ts = '2026-12-15T10:45:00.000Z' })
+    $r = Invoke-S85SpendLog $p $tr
+    Assert ($r.Code -eq 0) "exit $($r.Code):`n$($r.Out)"
+    $j = Join-Path $p '_tmp\spend\spend-raw.jsonl'
+    Assert (Test-Path -LiteralPath $j) "no journal written:`n$($r.Out)"
+    $bytes = [IO.File]::ReadAllBytes($j)
+    Assert (-not ($bytes.Count -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB)) "journal has a BOM"
+    Assert (-not ($bytes -contains 13)) "journal has a CR byte"
+    Assert (-not ($bytes | Where-Object { $_ -ge 128 })) "journal has a non-ASCII byte"
+    Assert ($bytes[$bytes.Count - 1] -eq 10) "journal does not end in LF"
+    $lines = @([IO.File]::ReadAllText($j) -split "`n" | Where-Object { $_ })
+    Assert ($lines.Count -eq 4) "expected 4 lines (2 main + 2 subagent), got $($lines.Count)"
+    $shape = '^\{"v":1,"ts":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ","kind":"cloud","session":"[^"]*","msg":"[^"]+","model":"[^"]+","agent":"[^"]+","in":\d+,"out":\d+,"cache_read":\d+,"cache_create":\d+\}$'
+    foreach ($l in $lines) { Assert ($l -match $shape) "line has the wrong key order or shape: $l" }
+    Assert ($lines[0] -match '"ts":"2026-12-15T10:42:07Z".*"msg":"msg_A".*"agent":"main","in":1200,"out":340,"cache_read":98000,"cache_create":0\}$') "msg_A line wrong: $($lines[0])"
+    Assert ($lines[1] -match '"msg":"msg_B".*"cache_read":0,"cache_create":0\}$') "msg_B line wrong (cache_create 0 when absent): $($lines[1])"
+    Assert ($lines[2] -match '"msg":"msg_S".*"agent":"dev-agent","in":7,"out":8,"cache_read":9,"cache_create":4\}$') "msg_S line wrong: $($lines[2])"
+    Assert ($lines[3] -match '"msg":"msg_U".*"agent":"unknown"') "msg_U line wrong (sidechain without attributionAgent = unknown): $($lines[3])"
+    Assert (-not (($lines -join "`n") -match '"unit"')) "a unit key is present"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p 'grades'))) "a grades folder was created"
+    $r2 = Invoke-S85SpendLog $p $tr
+    Assert ($r2.Out -match 'appended 0 cloud') "second run appended again: $($r2.Out)"
+    Assert (@([IO.File]::ReadAllText($j) -split "`n" | Where-Object { $_ }).Count -eq 4) "second run changed the journal"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.2 S85 (append-only): dad.cmd usage names spend-log, and spend-log.ps1 has no Set-Content, Out-File, Add-Content, Clear-Content, Remove-Item, New-Item, WriteAll* or redirection token and never names grades" {
+  $usage = (& cmd /c "`"$kit\dad.cmd`" 2>&1" | Out-String)
+  Assert ($usage.Contains("dad spend-log")) "the dad.cmd usage does not name 'dad spend-log'"
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "spend-log.ps1"))
+  Assert (-not $src.Contains("grades")) "spend-log.ps1 names grades"
+  $errs = $null
+  $tokens = [System.Management.Automation.PSParser]::Tokenize($src, [ref]$errs)
+  $banned = @('Set-Content', 'Add-Content', 'Out-File', 'New-Item', 'Remove-Item', 'Move-Item', 'Copy-Item', 'Rename-Item', 'Clear-Content', 'Tee-Object')
+  $hits = @()
+  foreach ($t in $tokens) {
+    if ($t.Type -eq 'Command' -and ($banned -contains $t.Content)) { $hits += "command $($t.Content) line $($t.StartLine)" }
+    elseif ($t.Type -eq 'Member' -and $t.Content -match '^WriteAll|^Delete$|^Move$|^Copy$|^Create$') { $hits += "member $($t.Content) line $($t.StartLine)" }
+    elseif ($t.Type -eq 'Operator' -and $t.Content -match '^\d?>>?|^\*>') { $hits += "operator $($t.Content) line $($t.StartLine)" }
+  }
+  Assert ($hits.Count -eq 0) "spend-log.ps1 has a write/redirection token: $($hits -join '; ')"
+  Assert ($src.Contains("AppendAllText")) "spend-log.ps1 does not append with AppendAllText"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
