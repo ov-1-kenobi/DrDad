@@ -171,16 +171,31 @@ function ConvertTo-BasaltJsonString([string]$s) { '"' + $s.Replace('\', '\\').Re
 
 # Compact JSON, C12's key order. -Pack: absolute as given, relative under -Dir, else the default model's manifest pack.
 function Get-BasaltConfigJson($Server, [string]$Dir, [string]$Pack) {
-  $dm = @($Server.models | Where-Object { $_.alias -eq $Server.defaultModel })[0]
-  $rel = if ($Pack) { $Pack } else { [string]$dm.pack }
-  $abs = if ([System.IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $Dir $rel }
   $port = ([uri][string]$Server.baseUrl).Port
-  $fit = if ($dm.fitMaxTokens) { 'true' } else { 'false' }
-  '{"version":2,"models":[{"model":' + (ConvertTo-BasaltJsonString $abs) +
-    ',"alias":' + (ConvertTo-BasaltJsonString ([string]$dm.serverName)) +
-    ',"gpu":' + [int]$dm.gpu + ',"kv":' + (ConvertTo-BasaltJsonString ([string]$dm.kv)) +
-    ',"max-context":' + [int]$dm.maxContext + ',"fit-max-tokens":' + $fit +
-    '}],"server":{"port":' + $port + '}}'
+  $items = @()
+  foreach ($m in @(Get-BasaltEntryPacks $Server $Dir $Pack)) {
+    # C12 (T79.5): the default model is always listed (the readiness check already holds its pack); every other
+    # entry is listed only when its pack file exists - an absent pack is left out.
+    if (-not $m.IsDefault -and -not $m.Exists) { continue }
+    $dm = $m.Entry
+    $fit = if ($dm.fitMaxTokens) { 'true' } else { 'false' }
+    $items += '{"model":' + (ConvertTo-BasaltJsonString $m.PackPath) +
+      ',"alias":' + (ConvertTo-BasaltJsonString ([string]$dm.serverName)) +
+      ',"gpu":' + [int]$dm.gpu + ',"kv":' + (ConvertTo-BasaltJsonString ([string]$dm.kv)) +
+      ',"max-context":' + [int]$dm.maxContext + ',"fit-max-tokens":' + $fit + '}'
+  }
+  '{"version":2,"models":[' + ($items -join ',') + '],"server":{"port":' + $port + '}}'
+}
+
+# Every Basalt manifest entry in manifest order with its absolute pack path and whether that file exists.
+# -Pack (DRDAD_BASALT_PACK) overrides the DEFAULT model's pack only: absolute as given, relative under -Dir.
+function Get-BasaltEntryPacks($Server, [string]$Dir, [string]$Pack) {
+  foreach ($m in @($Server.models)) {
+    $isDef = ([string]$m.alias -ceq [string]$Server.defaultModel)
+    $rel = if ($isDef -and $Pack) { $Pack } else { [string]$m.pack }
+    $abs = if ([System.IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $Dir $rel }
+    [pscustomobject]@{ Entry = $m; IsDefault = $isDef; PackPath = $abs; Exists = [bool](Test-Path -LiteralPath $abs -PathType Leaf) }
+  }
 }
 
 function Get-BasaltConfigPath { Join-Path $env:USERPROFILE '.claude\drdad\basalt_config.json' }

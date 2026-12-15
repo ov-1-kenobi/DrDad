@@ -14,7 +14,7 @@
 # ANTHROPIC_MODEL gets its served name, and the run-time /health check runs. -Server is NOT a parameter: an unknown
 # parameter is an error (CmdletBinding), so the server is changed only by install.ps1.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$which)
+param([Parameter(Position = 0)][string]$which = "")
 $ErrorActionPreference = "Stop"
 
 $settings = Join-Path $env:USERPROFILE ".claude\settings.json"
@@ -29,6 +29,50 @@ if (($envNames -contains 'DRDAD_LOCAL_SERVER') -and ("$($json.env.DRDAD_LOCAL_SE
   $isBasalt = $true
   if ($envNames -contains 'DRDAD_BASALT_DIR') { $basaltDir = "$($json.env.DRDAD_BASALT_DIR)" }
 }
+
+# S79 / C12 (T79.5): no argument -> list what the recorded server serves, then what it does not (the other server only).
+# Lines: "server: <Name> (<baseUrl>)"; per alias "  <alias> -> <served name>  <label>" + " [default]" / " [not downloaded]";
+# last "not served here (<Other> only): <aliases>" - omitted when the list is empty. A prompt for the alias is gone.
+if (-not $which) {
+  $mfPath0 = Join-Path $PSScriptRoot "models.json"
+  if (-not (Test-Path $mfPath0)) { Write-Host "use-model: models.json not found - nothing to list." -ForegroundColor Red; exit 1 }
+  $mf0 = Get-Content $mfPath0 -Raw | ConvertFrom-Json
+  $bs0 = @($mf0.servers | Where-Object { $_.id -eq 'basalt' })[0]
+  $os0 = @($mf0.servers | Where-Object { $_.id -eq 'ollama' })[0]
+  $lines = @()
+  if ($isBasalt) {
+    if (-not $bs0) { Write-Host "use-model: models.json has no 'basalt' entry under servers - nothing was changed." -ForegroundColor Red; exit 1 }
+    . (Join-Path $PSScriptRoot "install-mode.ps1")
+    $pk = ""; if ($envNames -contains 'DRDAD_BASALT_PACK') { $pk = "$($json.env.DRDAD_BASALT_PACK)" }
+    $lines += "server: Basalt ($($bs0.baseUrl))"
+    foreach ($p in @(Get-BasaltEntryPacks $bs0 $basaltDir $pk)) {
+      $l = "  $($p.Entry.alias) -> $($p.Entry.serverName)  $($p.Entry.label)"
+      if ($p.IsDefault) { $l += ' [default]' }
+      if (-not $p.Exists) { $l += ' [not downloaded]' }
+      $lines += $l
+    }
+    $mine = @($bs0.models | ForEach-Object { [string]$_.alias })
+    $other = @($mf0.models | ForEach-Object { [string]$_.alias } | Where-Object { $mine -cnotcontains $_ })
+    $otherName = 'Ollama'
+  } else {
+    $ou = if ($os0) { [string]$os0.baseUrl } else { "http://localhost:11434" }
+    $lines += "server: Ollama ($ou)"
+    foreach ($m in @($mf0.models)) {
+      $role = [string]$m.role; $i = $role.IndexOf(' - ')
+      $label = if ($i -ge 0) { $role.Substring(0, $i) } else { $role }
+      $l = "  $($m.alias) -> $($m.name)  $label"
+      if ($m.default) { $l += ' [default]' }
+      $lines += $l
+    }
+    $mine = @($mf0.models | ForEach-Object { [string]$_.alias })
+    $other = @(); if ($bs0) { $other = @($bs0.models | ForEach-Object { [string]$_.alias } | Where-Object { $mine -cnotcontains $_ }) }
+    $otherName = 'Basalt'
+  }
+  if ($other.Count -gt 0) { $lines += "not served here ($otherName only): $($other -join ', ')" }
+  foreach ($l in $lines) { Write-Host $l }
+  exit 0
+}
+
 if ($isBasalt) {
   . (Join-Path $PSScriptRoot "install-mode.ps1")
   $mfPath = Join-Path $PSScriptRoot "models.json"

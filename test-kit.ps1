@@ -12896,6 +12896,90 @@ Test-Case "T79.4 S79 AC6 (Ollama as today): with no DRDAD_LOCAL_SERVER, use-mode
     Assert ($o -notmatch 'Basalt') "Basalt is named on an Ollama switch: $o"
   } finally { Remove-Sandbox $sb }
 }
+
+# T79.5 (S79 AC6 listing, AC12 absent pack): use-model with no argument lists the recorded server (C12's exact lines).
+function Get-T795Lines([string]$o) { @(($o -split "`r?`n") | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' }) }
+$script:T795QualityBasalt = '  quality -> qwen4  Qwen4-35B-A3B MoE (35B total, 3B active), STQ 3.000bpw pack [default]'
+# A fixture manifest: the kit's models.json with a SECOND Basalt entry (rebel) whose pack is absent from the stub folder.
+function Set-T795SecondEntry([string]$K) {
+  $p = Join-Path $K "models.json"; $t = [System.IO.File]::ReadAllText($p)
+  $old = '"maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}'
+  Assert ($t.Contains($old)) "fixture: the basalt models tail was not found in models.json"
+  $new = '"maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}, {"alias": "rebel", "serverName": "qwen4-rebel", "label": "Fixture second model", "pack": "models\\absent-rebel.basalt", "maxContext": 32768, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}'
+  [System.IO.File]::WriteAllText($p, $t.Replace($old, $new), (New-Object System.Text.UTF8Encoding($false)))
+}
+
+Test-Case "T79.5 S79 AC6 (listing on Basalt): use-model with no argument on a Basalt-recorded sandbox prints exactly the expected lines" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $o = Invoke-T794UseModel $k $e.H $base @() ""
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    $want = @("server: Basalt ($base)", $script:T795QualityBasalt, 'not served here (Ollama only): dev, coder, oss, gemma, rebel, fast')
+    $got = Get-T795Lines $o
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "listing differs.`nGOT:`n$($got -join "`n")`nWANT:`n$($want -join "`n")"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "the listing changed settings.json"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.5 S79 AC6 (listing on Ollama): use-model with no argument on an Ollama-recorded sandbox prints exactly the expected lines" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $o0 = Invoke-SandboxInstall $e.H $e.M @('-Local')
+    Assert ($script:LastInstallExit -eq 0) "-Local exit $script:LastInstallExit : $o0"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    $o = Invoke-T794UseModel $k $e.H $base @() ""
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    $rebel = @((Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json).models | Where-Object { $_.alias -eq 'rebel' })[0].role
+    $want = @('server: Ollama (http://localhost:11434)',
+      '  dev -> devstral-cc  Devstral Small 24B dense [default]',
+      '  coder -> qwen3.8-27b-cc  Qwen3.8 27B',
+      '  oss -> gpt-oss-20b-cc  gpt-oss-20b MoE (~A3.6B)',
+      '  gemma -> gemma4-cc  Gemma 4 ~26B DENSE generalist',
+      '  quality -> qwen4-35b-a3b-cc  Qwen4-35B-A3B MoE (35B total, 3B active)',
+      "  rebel -> qwen4-35b-a3b-rebel-cc  $rebel",
+      '  fast -> qwen3-14b-cc  Dense 14B')
+    $got = Get-T795Lines $o
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "listing differs.`nGOT:`n$($got -join "`n")`nWANT:`n$($want -join "`n")"
+    Assert ($o -notmatch 'not served here') "the empty not-served line was printed: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.5 S79 AC12 (absent pack): a fixture manifest with a second Basalt entry whose stub pack is absent gives a generated config without it and a listing naming it not downloaded" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    Set-T795SecondEntry $k
+    $o = Invoke-T794UseModel $k $e.H $base @() ""
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    $want = @("server: Basalt ($base)", $script:T795QualityBasalt,
+      '  rebel -> qwen4-rebel  Fixture second model [not downloaded]',
+      'not served here (Ollama only): dev, coder, oss, gemma, fast')
+    $got = Get-T795Lines $o
+    Assert (($got -join "`n") -ceq ($want -join "`n")) "listing differs.`nGOT:`n$($got -join "`n")`nWANT:`n$($want -join "`n")"
+    # the generated config: the absent pack's entry is left out; the one-entry bytes are unchanged
+    $srv = @((Get-Content -LiteralPath (Join-Path $k "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0]
+    . (Join-Path $k "install-mode.ps1")
+    $cfg = Get-BasaltConfigJson $srv $e.Stub ''
+    Assert (-not $cfg.Contains('qwen4-rebel') -and -not $cfg.Contains('absent-rebel')) "the absent-pack entry is in the config: $cfg"
+    Assert ($cfg.Contains('"alias":"qwen4"')) "the default entry is missing from the config: $cfg"
+    # with the pack present the entry IS listed, after the default (manifest order)
+    New-Item -ItemType Directory -Force (Join-Path $e.Stub 'models') | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $e.Stub 'models\absent-rebel.basalt'), 'stub')
+    $cfg2 = Get-BasaltConfigJson $srv $e.Stub ''
+    Assert ($cfg2.Contains('"alias":"qwen4-rebel"') -and $cfg2.IndexOf('"alias":"qwen4"') -lt $cfg2.IndexOf('"alias":"qwen4-rebel"')) "a present second pack is not listed after the default: $cfg2"
+    $o2 = Invoke-T794UseModel $k $e.H $base @() ""
+    Assert ($o2 -notmatch 'not downloaded') "a present pack is still named not downloaded: $o2"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {
   $sb = New-Sandbox
   try {
