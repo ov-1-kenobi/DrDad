@@ -12387,6 +12387,70 @@ Test-Case "T78.3 S78 AC3 (written): Write-BasaltConfig in a sandbox profile writ
   } finally { $env:USERPROFILE = $oldProfile; Remove-Sandbox $sb }
 }
 
+function Get-TreeHash([string]$Dir) {
+  if (-not (Test-Path -LiteralPath $Dir)) { return "ABSENT" }
+  (@(Get-ChildItem -LiteralPath $Dir -Recurse -File -Force | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA1).Hash)" }) -join "`n")
+}
+
+Test-Case "T78.4 S78 AC4 (refused): -Hybrid -Server Basalt -BasaltDir <stub> with a failing --version stub prints C12's refusal line, exits non-zero, and settings.json and the generated config are hash-equal to before" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $stub = Join-Path $sb "B"; New-BasaltStubFolder $stub 'v0.7.3' 1
+    Invoke-SandboxInstall $h $m @('-Hybrid') | Out-Null
+    $set = Join-Path $h ".claude\settings.json"
+    Assert (Test-Path $set) "the seed -Hybrid install wrote no settings.json"
+    $cfgPath = Join-Path $h ".claude\drdad\basalt_config.json"
+    Assert (-not (Test-Path $cfgPath)) "the config exists before the refused run"
+    $bakPath = "$set.bak"
+    if (Test-Path $bakPath) { Remove-Item $bakPath -Force }
+    $before = Get-TreeHash $h
+    $setBefore = (Get-FileHash $set -Algorithm SHA1).Hash
+    $o = Invoke-SandboxInstall $h $m @('-Hybrid', '-Server', 'Basalt', '-BasaltDir', $stub)
+    Assert ($script:LastInstallExit -ne 0) "a refused install exited $script:LastInstallExit"
+    $want = "install refused: Basalt not ready - $stub\bin\basalt.exe --version failed (cuBLAS 13 DLLs on PATH?). Nothing was changed; -Server Ollama selects Ollama."
+    Assert ($o.Contains($want)) "refusal line missing: $o"
+    Assert ((Get-FileHash $set -Algorithm SHA1).Hash -eq $setBefore) "settings.json changed"
+    Assert (-not (Test-Path $cfgPath)) "the generated config was written"
+    Assert (-not (Test-Path $bakPath)) "a settings.json.bak appeared"
+    Assert ((Get-TreeHash $h) -ceq $before) "the sandbox profile changed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.4 S78 AC4 (Cloud usage error): -Server Basalt -Cloud exits non-zero and changes no file in the sandbox profile" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $stub = Join-Path $sb "B"; New-BasaltStubFolder $stub 'v0.7.3'
+    Invoke-SandboxInstall $h $m @('-Hybrid') | Out-Null
+    $before = Get-TreeHash $h
+    $o = Invoke-SandboxInstall $h $m @('-Server', 'Basalt', '-BasaltDir', $stub, '-Cloud')
+    Assert ($script:LastInstallExit -ne 0) "the usage error exited $script:LastInstallExit"
+    Assert ($o -match 'ERROR: -Server conflicts with -Cloud') "no ERROR line: $o"
+    Assert ((Get-TreeHash $h) -ceq $before) "the sandbox profile changed"
+    $o2 = Invoke-SandboxInstall $h $m @('-WithOllamaModels', '-Cloud')
+    Assert ($script:LastInstallExit -ne 0 -and $o2 -match 'ERROR: -WithOllamaModels conflicts with -Cloud') "-WithOllamaModels -Cloud not a usage error: $o2"
+    Assert ((Get-TreeHash $h) -ceq $before) "the sandbox profile changed (-WithOllamaModels)"
+    $o3 = Invoke-SandboxInstall $h $m @('-Local', '-Server', 'Basalt', '-BasaltDir', $stub)
+    Assert ($script:LastInstallExit -ne 0 -and $o3 -match 'ERROR:') "-Local -Server Basalt not refused: $o3"
+    Assert ((Get-TreeHash $h) -ceq $before) "the sandbox profile changed (-Local -Server Basalt)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.4 S78 AC4 (no dir): -Hybrid -Server Basalt with no -BasaltDir and none recorded is refused on check 1" {
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"
+    New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+    $o = Invoke-SandboxInstall $h $m @('-Hybrid', '-Server', 'Basalt')
+    Assert ($script:LastInstallExit -ne 0) "exit was $script:LastInstallExit"
+    Assert ($o.Contains('install refused: Basalt not ready - DRDAD_BASALT_DIR is not set.')) "check 1 line missing: $o"
+    Assert (-not (Test-Path (Join-Path $h ".claude"))) "the profile was written"
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

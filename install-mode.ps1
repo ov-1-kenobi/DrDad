@@ -202,3 +202,32 @@ function Write-BasaltConfig([string]$Path, [string]$Json) {
   [System.IO.File]::WriteAllBytes($Path, $bytes)
   return $true
 }
+
+# ---- S78 / contract C12: the server selection. PURE: reads $SettingsPath (the recorded env), prints and writes nothing.
+# Returns Server ('ollama'|'basalt'), Dir, Pack (the dir/pack to check: given, else recorded), Conflict (usage error text or $null).
+function Resolve-InstallServer {
+  param([string]$Named, [bool]$CloudFlag, [bool]$LocalFlag, [bool]$WithOllamaModels, [string]$DirGiven, [string]$PackGiven, [string]$SettingsPath)
+  $bad = { param($c) [pscustomobject]@{ Server = $null; Dir = $null; Pack = $null; Conflict = $c } }
+  if ($Named -and $CloudFlag) { return (& $bad '-Server conflicts with -Cloud') }
+  if ($WithOllamaModels -and $CloudFlag) { return (& $bad '-WithOllamaModels conflicts with -Cloud') }
+  $recServer = ''; $recDir = ''; $recPack = ''
+  if ($SettingsPath -and (Test-Path -LiteralPath $SettingsPath)) {
+    try {
+      $cfg = Get-Content -LiteralPath $SettingsPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+      if ($cfg -and ($cfg.PSObject.Properties.Name -contains 'env') -and $cfg.env) {
+        $n = @($cfg.env.PSObject.Properties.Name)
+        if ($n -contains 'DRDAD_LOCAL_SERVER') { $recServer = "$($cfg.env.DRDAD_LOCAL_SERVER)".ToLowerInvariant() }
+        if ($n -contains 'DRDAD_BASALT_DIR')   { $recDir = "$($cfg.env.DRDAD_BASALT_DIR)" }
+        if ($n -contains 'DRDAD_BASALT_PACK')  { $recPack = "$($cfg.env.DRDAD_BASALT_PACK)" }
+      }
+    } catch { }
+  }
+  $server = if ($Named) { $Named.ToLowerInvariant() } elseif ($recServer -eq 'basalt') { 'basalt' } else { 'ollama' }
+  if ($server -eq 'basalt' -and $Named -and $LocalFlag) {
+    # S78 default (TASKS Open questions): Local on Basalt arrives with S79; until then it is refused, nothing changed.
+    return (& $bad '-Local -Server Basalt is not available yet - use -Hybrid -Server Basalt, or -Server Ollama')
+  }
+  $dir = if ($DirGiven) { $DirGiven } else { $recDir }
+  $pack = if ($PackGiven) { $PackGiven } else { $recPack }
+  [pscustomobject]@{ Server = $server; Dir = $dir; Pack = $pack; Conflict = $null }
+}

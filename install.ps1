@@ -7,6 +7,9 @@
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Hybrid   HYBRID: cloud agent + local 5080 tools.
 # A no-flag re-run KEEPS an already-installed Local or Hybrid mode (contract C6); -Cloud forces Cloud explicitly.
 # -Local combined with -Cloud or -Hybrid exits non-zero before anything is written.
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Hybrid -Server Basalt -BasaltDir <folder> [-BasaltPack <file>]   (contract C12)
+# -Server names the local server (Ollama or Basalt); with no -Server the recorded one is kept. A named Basalt that fails the
+# readiness check is REFUSED before anything is written (no fallback to Ollama). -Server or -WithOllamaModels with -Cloud exits non-zero.
 # Cloud (default; -Cloud forces it): same commands, agents, and gates, on Anthropic's frontier models. Each alias resolves to its
 # models.json 'cloud' id (the manifest is the ONE place the tiers are listed; the closing lines print them). The Ollama
 # base-URL redirect is dropped - and its ABSENCE is what use-model and dad-doctor read back as "cloud" mode
@@ -20,7 +23,8 @@
 # writes %USERPROFILE%\.copilot\hooks\dad.json so the SAME two guard scripts run under GitHub Copilot CLI.
 # Combine it with -Cloud/-Hybrid or use it on its own.
 [CmdletBinding()]
-param([switch]$Cloud, [switch]$Hybrid, [switch]$Local, [switch]$CopilotCli, [switch]$Yes)
+param([switch]$Cloud, [switch]$Hybrid, [switch]$Local, [switch]$CopilotCli, [switch]$Yes,
+      [ValidateSet('','Ollama','Basalt')][string]$Server, [string]$BasaltDir, [string]$BasaltPack, [switch]$WithOllamaModels)
 $ErrorActionPreference = "Stop"
 $root  = $PSScriptRoot
 $old    = 'C:\Projects\Claude\MCP\DrDad'              # dev-path placeholder baked into the config files and the markdown command files
@@ -33,6 +37,7 @@ if ($resolved.Conflict) { Write-Host "ERROR: $($resolved.Conflict)" -ForegroundC
 if ($resolved.Warn) { Write-Host "  [warn] $($resolved.Warn)" -ForegroundColor Yellow }
 $mode = $resolved.Mode
 $modeReason = $resolved.ReasonText
+$cloudFlagGiven = [bool]$Cloud   # S78: the EXPLICIT -Cloud, before the rebind below (which makes $Cloud true for Hybrid too)
 # Rebind so every downstream test of $Cloud/$Hybrid follows the RESOLVED mode.
 # $Cloud is intentionally TRUE for Hybrid as well (Hybrid runs the cloud agent loop); only $Hybrid distinguishes them.
 $Hybrid = [switch]($mode -eq 'Hybrid')
@@ -47,6 +52,16 @@ foreach ($w in $pinPlan.Warns) { Write-Host "  [warn] $w" -ForegroundColor Yello
 if ($pinPlan.Errors.Count -gt 0) {
   foreach ($e in $pinPlan.Errors) { Write-Host "ERROR: $e" -ForegroundColor Red }
   exit 1
+}
+# S78/C12: resolve the local server BEFORE anything is written. A usage error or a Basalt that is not ready ends the install
+# here: no sandbox directory, no settings .bak, no copy. There is NO fallback to Ollama.
+$srvSel = Resolve-InstallServer $Server $cloudFlagGiven ([bool]$Local) ([bool]$WithOllamaModels) $BasaltDir $BasaltPack (Join-Path $claude "settings.json")
+if ($srvSel.Conflict) { Write-Host "ERROR: $($srvSel.Conflict)" -ForegroundColor Red; exit 1 }
+if ($srvSel.Server -eq 'basalt' -and $mode -eq 'Hybrid') {
+  $basaltEntry = @((Get-Content -LiteralPath (Join-Path $root "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0]
+  $ready = Test-BasaltReady $basaltEntry $srvSel.Dir $srvSel.Pack
+  if (-not $ready.Ok) { Write-Host (Get-BasaltRefusalLine $ready.Reason) -ForegroundColor Red; exit 1 }
+  if ($ready.Info) { Write-Host "  $($ready.Info)" -ForegroundColor Yellow }
 }
 # S29/C6 invariant (v) test seam (R35b): env-var ONLY (no parameter, no switch). Inert unless non-empty. When set, every
 # machine-wide write below (USER Path, DAD_HOME, ~/.bashrc, Ollama tuning/pulls/builds, npm, VS Code extension) is
