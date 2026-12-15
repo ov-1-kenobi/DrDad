@@ -1894,7 +1894,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T80.8 (the paragraph carries the measured verdict and the proposal).
 - **Context:** S80 AC6 verbatim: "`global\`, `install.ps1`, `uninstall.ps1`, `dad-guard.ps1`, `dad-loopguard.ps1`, the hooks files, `models.json`, `harness-versions.ps1` and `dad-doctor.ps1` are unchanged by this story (git diff)." R65, R68 (d), (e). Out of scope (waits for the contract, R65 (f)): the `install.ps1` OpenCode switch, the plugin adapter for `dad-guard.ps1` / `dad-loopguard.ps1`, `dad gates-smoke` under OpenCode, `harnesses.json`, teardown in `uninstall.ps1`, any default or recommendation, R69. ASCII only (straight quotes), LF.
 
-### [ ] T81.1 - [human] `/design` pins R61's four open decisions as ONE contract in DESIGN `## Contracts`: (a) provider or none, (b) capture folder `docs/web` or `docs/sources`, (c) committed or ignored, (d) direct-link cache shape or none - with worked examples   (Story S81)
+### [x] T81.1 - [human] `/design` pins R61's four open decisions as ONE contract in DESIGN `## Contracts`: (a) provider or none, (b) capture folder `docs/web` or `docs/sources`, (c) committed or ignored, (d) direct-link cache shape or none - with worked examples   (Story S81)
 - **Goal:** the gate S81 states first: no S81 code is written on a guess (S81 Behavior "Gate first"; R61 OPEN (a)-(d); the "two devs would implement this differently" contract gate).
 - **Touches:** `docs/DESIGN.md` `## Contracts` (a new contract, the next free id - C12 if none has landed since C11) - written ONLY through the owner-approved path below. No code, no `test-kit.ps1`.
 - **Do (the orchestrator and the owner; architect-agent drafts, the owner chooses):**
