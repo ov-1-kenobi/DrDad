@@ -29823,6 +29823,156 @@ Test-Case "T85.4 S85 AC5 (counts only, guard): after case a's close none of _tmp
   } finally { Remove-Sandbox $sb }
 }
 
+# ---- T85.9: the story-level close appends ONE kind:story line and ONE Spend line to grades\<story>_EVIDENCE.md (C14 (c)3, (f)).
+# Fixture: New-S85CloseFixture closed through T1.1 and T1.2 (the roll-up writes grades\S1_EVIDENCE.md), then close-unit S1.
+function Get-S85SumProps($obj) { $r = @{}; foreach ($e in $obj.PSObject.Properties) { foreach ($f in $e.Value.PSObject.Properties) { $k = "$($e.Name)|$($f.Name)"; $r[$k] = [long]$r[$k] + [long]$f.Value } }; return $r }
+function Assert-S85MapsEqualSum($storyLine, $unitLines, [string]$which) {
+  $want = @{}
+  foreach ($u in $unitLines) { $m = Get-S85SumProps $u.$which; foreach ($k in $m.Keys) { $want[$k] = [long]$want[$k] + $m[$k] } }
+  $got = Get-S85SumProps $storyLine.$which
+  Assert ($got.Count -eq $want.Count) "$which map: $($got.Count) fields in the story line, $($want.Count) in the sum of the unit lines"
+  foreach ($k in $want.Keys) { Assert ($got[$k] -eq $want[$k]) "$which $k : story line $($got[$k]), unit lines sum to $($want[$k])" }
+}
+Test-Case "T85.9 S85 AC3 (story line): the story-level close of S1 exits 0 and appends a unit line with id S1 and then ONE story line with id S1, no story key, whose cloud and local maps equal the sum of every unit line with story S1, both in the story commit (git show --name-only HEAD) and git status --porcelain is empty" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'; Assert ($x.Code -eq 0) "T1.1 exit $($x.Code):`n$($x.Out)"
+    $x = Invoke-S85Close $p 'T1.2'; Assert ($x.Code -eq 0) "T1.2 exit $($x.Code):`n$($x.Out)"
+    # a unit line of ANOTHER story that a naive sum of the whole file would pick up
+    $other = '{"v":1,"ts":"2026-12-15T09:00:00Z","kind":"unit","id":"T9.1","story":"S9","cloud":{},"local":{"basalt/qwen4":{"calls":50,"ok":50,"in":9000,"out":9000,"ms":9000}},"usd":{"cloud_est":0,"local_would_have_cost_est":null,"prices_as_of":null}}'
+    [IO.File]::AppendAllText("$p\grades\spend-summary.jsonl", $other + "`n", (New-Object Text.UTF8Encoding($false)))
+    $x = Invoke-S85Close $p 'S1'
+    Assert ($x.Code -eq 0) "story-level close S1 exit $($x.Code):`n$($x.Out)"
+    $s = @(Get-S85Summary $p)
+    $iUnit = -1; $iStory = -1; $nStory = 0
+    for ($i = 0; $i -lt $s.Count; $i++) {
+      if ($s[$i].kind -eq 'unit' -and $s[$i].id -eq 'S1') { $iUnit = $i }
+      if ($s[$i].kind -eq 'story' -and $s[$i].id -eq 'S1') { $iStory = $i; $nStory++ }
+    }
+    Assert ($iUnit -ge 0) "no unit line with id S1:`n$($x.Out)"
+    Assert ($nStory -eq 1) "expected ONE story line for S1, got $nStory"
+    Assert ($iStory -gt $iUnit) "the story line (index $iStory) is not after the S1 unit line (index $iUnit)"
+    Assert ($null -eq $s[$iStory].PSObject.Properties['story']) "the story line carries a story key"
+    $units = @($s | Where-Object { $_.kind -eq 'unit' -and $_.story -eq 'S1' })
+    Assert ($units.Count -eq 3) "expected 3 unit lines with story S1 (T1.1, T1.2, S1), got $($units.Count)"
+    Assert-S85MapsEqualSum $s[$iStory] $units 'cloud'
+    Assert-S85MapsEqualSum $s[$iStory] $units 'local'
+    Assert (@($s[$iStory].cloud.PSObject.Properties).Count -ge 1 -and @($s[$iStory].local.PSObject.Properties).Count -ge 1) "the story line maps are empty - the sum proves nothing"
+    Assert ((Get-S85Git $p @('show', '--name-only', '--format=', 'HEAD')) -match 'grades/spend-summary\.jsonl') "the summary is not in the story commit"
+    Assert ((Get-S85Git $p @('log', '-1', '--format=%s')) -match '^S1:') "HEAD is not the story commit"
+    $st = (Get-S85Git $p @('status', '--porcelain')).Trim()
+    Assert ($st -eq '') "the tree is dirty after the story-level close:`n$st"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.9 S85 AC3 (evidence): grades\S1_EVIDENCE.md gains exactly one line, equal to Format-SpendEvidenceLine of the story line, its Evidence (close-unit line is unchanged, and re-running the story-level close adds neither a second story line nor a second Spend line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    . (Join-Path $kit "spend-lib.ps1")
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'; Assert ($x.Code -eq 0) "T1.1 exit $($x.Code):`n$($x.Out)"
+    $x = Invoke-S85Close $p 'T1.2'; Assert ($x.Code -eq 0) "T1.2 exit $($x.Code):`n$($x.Out)"
+    $ev = "$p\grades\S1_EVIDENCE.md"
+    Assert (Test-Path -LiteralPath $ev) "the roll-up wrote no grades\S1_EVIDENCE.md:`n$($x.Out)"
+    $before = [IO.File]::ReadAllBytes($ev)
+    $beforeLines = @([IO.File]::ReadAllLines($ev))
+    $x = Invoke-S85Close $p 'S1'; Assert ($x.Code -eq 0) "S1 exit $($x.Code):`n$($x.Out)"
+    $after = [IO.File]::ReadAllBytes($ev)
+    Assert ($after.Count -gt $before.Count) "the evidence file did not grow"
+    for ($i = 0; $i -lt $before.Count; $i++) { if ($after[$i] -ne $before[$i]) { throw "evidence byte $i changed - the file was rewritten, not appended to" } }
+    $afterLines = @([IO.File]::ReadAllLines($ev))
+    # (the story-level close of a story that rolled up is a late close: close-unit's own late block, T46.41, lands
+    # in the file first; the Spend line is the ONE line this task adds, and it is the last)
+    $added = @($afterLines | Select-Object -Skip $beforeLines.Count | Where-Object { $_ -match '^Spend \(estimate' })
+    Assert ($added.Count -eq 1) "expected exactly one added Spend line, got $($added.Count)"
+    Assert ($afterLines[-1] -ceq $added[0]) "the Spend line is not the last line of the file"
+    $storyLine = @(Get-S85Summary $p | Where-Object { $_.kind -eq 'story' -and $_.id -eq 'S1' })
+    Assert ($storyLine.Count -eq 1) "no single story line"
+    Assert ($added[0] -ceq (Format-SpendEvidenceLine $storyLine[0])) "the added line differs:`n got: $($added[0])`nwant: $(Format-SpendEvidenceLine $storyLine[0])"
+    Assert ($added[0] -match '^Spend \(estimate') "the added line does not start with Spend (estimate"
+    $evLine = { param($ls) @($ls | Where-Object { $_ -match '^Evidence \(close-unit' }) }
+    Assert ((@(& $evLine $beforeLines) -join "`n") -ceq (@(& $evLine $afterLines) -join "`n") -and @(& $evLine $afterLines).Count -eq 1) "the Evidence (close-unit line changed or is not unique"
+    # re-run: neither a second story line nor a second Spend line
+    $sumBefore = [IO.File]::ReadAllBytes("$p\grades\spend-summary.jsonl")
+    $x = Invoke-S85Close $p 'S1'; Assert ($x.Code -eq 0) "re-run S1 exit $($x.Code):`n$($x.Out)"
+    $sumAfter = [IO.File]::ReadAllBytes("$p\grades\spend-summary.jsonl")
+    Assert (($sumBefore.Count -eq $sumAfter.Count) -and -not (Compare-Object $sumBefore $sumAfter)) "the re-run changed the summary ($($sumBefore.Count) -> $($sumAfter.Count) bytes)"
+    Assert (@(Get-S85Summary $p | Where-Object { $_.kind -eq 'story' }).Count -eq 1) "the re-run added a second story line"
+    $n = @([IO.File]::ReadAllLines($ev) | Where-Object { $_ -match '^Spend \(estimate' }).Count
+    Assert ($n -eq 1) "the evidence file holds $n Spend lines after the re-run"
+    $afterRerun = [IO.File]::ReadAllBytes($ev)
+    Assert (($afterRerun.Count -eq $after.Count) -and -not (Compare-Object $after $afterRerun)) "the re-run changed the evidence file ($($after.Count) -> $($afterRerun.Count) bytes)"
+    # a story whose evidence file is missing: no file created, one note, the close stands
+    $sb2 = New-Sandbox
+    try {
+      $p2 = New-S85CloseFixture $sb2
+      $x = Invoke-S85Close $p2 'T1.1'; $x = Invoke-S85Close $p2 'T1.2'
+      Remove-Item -LiteralPath "$p2\grades\S1_EVIDENCE.md" -Force
+      $x = Invoke-S85Close $p2 'S1'
+      Assert ($x.Code -eq 0) "close with no evidence file exit $($x.Code):`n$($x.Out)"
+      Assert (-not (Test-Path -LiteralPath "$p2\grades\S1_EVIDENCE.md")) "a missing evidence file was created"
+      Assert ($x.Out -match 'no grades\\S1_EVIDENCE\.md - no Spend line') "no note about the missing evidence file:`n$($x.Out)"
+    } finally { Remove-Sandbox $sb2 }
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.9 S85 AC3 (partial and fail-open): when T1.2's unit line is partial the story line carries `"partial`":true; with grades\S1_EVIDENCE.md made read-only the close exits 0 with a WARN naming spend" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  $ev = $null
+  try {
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'; Assert ($x.Code -eq 0) "T1.1 exit $($x.Code):`n$($x.Out)"
+    Remove-Item -LiteralPath "$p\_tmp\spend\spend-raw.jsonl" -Force
+    Remove-Item -LiteralPath "$p\.claude\.dad-session.json" -Force
+    $x = Invoke-S85Close $p 'T1.2'; Assert ($x.Code -eq 0) "T1.2 exit $($x.Code):`n$($x.Out)"
+    $s = @(Get-S85Summary $p)
+    Assert ($s[-1].id -eq 'T1.2' -and $s[-1].partial -eq $true) "fixture: T1.2's line is not partial"
+    $ev = "$p\grades\S1_EVIDENCE.md"
+    Assert (Test-Path -LiteralPath $ev) "no evidence file after the roll-up"
+    $evBefore = [IO.File]::ReadAllBytes($ev)
+    Set-ItemProperty -LiteralPath $ev -Name IsReadOnly -Value $true
+    $x = Invoke-S85Close $p 'S1'
+    Assert ($x.Code -eq 0) "S1 close with a read-only evidence file exit $($x.Code):`n$($x.Out)"
+    Assert ($x.Out -match 'WARN\s.*spend') "no WARN naming spend:`n$($x.Out)"
+    $s = @(Get-S85Summary $p)
+    $st = @($s | Where-Object { $_.kind -eq 'story' -and $_.id -eq 'S1' })
+    Assert ($st.Count -eq 1) "expected one story line, got $($st.Count)"
+    Assert ($st[0].partial -eq $true) "the story line is not partial: $($st[0] | ConvertTo-Json -Compress)"
+    $evAfter = [IO.File]::ReadAllBytes($ev)
+    Assert (($evBefore.Count -eq $evAfter.Count) -and -not (Compare-Object $evBefore $evAfter)) "the read-only evidence file changed"
+    Assert ((Get-S85Git $p @('log', '-1', '--format=%s')) -match '^S1:') "the story commit was not made"
+  } finally {
+    if ($ev -and (Test-Path -LiteralPath $ev)) { Set-ItemProperty -LiteralPath $ev -Name IsReadOnly -Value $false }
+    Remove-Sandbox $sb
+  }
+}
+Test-Case "T85.9 S85 (failed commit, story close): with a failing pre-commit hook the story-level close of S1 exits 1 with ROLLED BACK and grades\spend-summary.jsonl and grades\S1_EVIDENCE.md are byte-identical to before it (no story line, no Spend line); the re-run after the fix appends exactly one story line and one Spend line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'; Assert ($x.Code -eq 0) "T1.1 exit $($x.Code):`n$($x.Out)"
+    $x = Invoke-S85Close $p 'T1.2'; Assert ($x.Code -eq 0) "T1.2 exit $($x.Code):`n$($x.Out)"
+    $ev = "$p\grades\S1_EVIDENCE.md"; $sum = "$p\grades\spend-summary.jsonl"
+    Assert (Test-Path -LiteralPath $ev) "no evidence file after the roll-up"
+    $evB = [IO.File]::ReadAllBytes($ev); $sumB = [IO.File]::ReadAllBytes($sum)
+    $hook = "$p\.git\hooks\pre-commit"
+    New-Item -ItemType Directory -Force "$p\.git\hooks" | Out-Null
+    [IO.File]::WriteAllText($hook, "#!/bin/sh`necho hook says no`nexit 1`n", (New-Object Text.UTF8Encoding($false)))
+    $x = Invoke-S85Close $p 'S1'
+    Assert ($x.Code -eq 1 -and $x.Out -match 'ROLLED BACK') "the failing story-level commit was not rolled back:`n$($x.Out)"
+    $evA = [IO.File]::ReadAllBytes($ev); $sumA = [IO.File]::ReadAllBytes($sum)
+    Assert (($evB.Count -eq $evA.Count) -and -not (Compare-Object $evB $evA)) "the evidence file changed across the failed close ($($evB.Count) -> $($evA.Count) bytes)"
+    Assert (($sumB.Count -eq $sumA.Count) -and -not (Compare-Object $sumB $sumA)) "the summary changed across the failed close ($($sumB.Count) -> $($sumA.Count) bytes)"
+    Remove-Item -LiteralPath $hook -Force
+    $x = Invoke-S85Close $p 'S1'; Assert ($x.Code -eq 0) "re-run after the fix exit $($x.Code):`n$($x.Out)"
+    Assert (@(Get-S85Summary $p | Where-Object { $_.kind -eq 'story' -and $_.id -eq 'S1' }).Count -eq 1) "the re-run did not append exactly one story line"
+    Assert (@([IO.File]::ReadAllLines($ev) | Where-Object { $_ -match '^Spend \(estimate' }).Count -eq 1) "the re-run did not add exactly one Spend line"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---- T85.7: spend-lib.ps1, the pure roll-up and cost functions (C14 (c)4, (e), (f), (h)). The price table is TEST DATA.
 $script:S85Fixture = '{"v":1,"as_of":"2026-12-15","note":"test fixture - not real prices","reference_model":"claude-sonnet-5-5","models":{"claude-sonnet-5-5":{"in":10,"out":20,"cache_read":0.1,"cache_create":1}}}'
 $script:S85AllNull = '{"v":1,"as_of":null,"note":"ESTIMATES - trends matter more than exact values; fill from your own price list","reference_model":null,"models":{"claude-sonnet-5-5":{"in":null,"out":null,"cache_read":null,"cache_create":null}}}'

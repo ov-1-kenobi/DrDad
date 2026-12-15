@@ -1129,6 +1129,8 @@ function Invoke-DashRender {
 # the one appended line lands in THIS unit's commit. Fail-open: any failure is one WARN, never a problem, and no
 # child exit code leaks into the close (the whole body is in the try; LASTEXITCODE is zeroed at the end).
 $script:spendSummaryBefore = $null      # bytes of grades\spend-summary.jsonl before this close's append ($null = absent)
+$script:spendEvidenceFile = $null       # T85.9: the EVIDENCE file this close appended its Spend line to, and its bytes before
+$script:spendEvidenceBefore = $null
 $script:spendSummaryTouched = $false    # $true only once the before-state was captured and the append is about to run
 function Invoke-SpendRollup([string]$unitId, [string]$storyId) {
   try {
@@ -1202,7 +1204,63 @@ function Invoke-SpendRollup([string]$unitId, [string]$storyId) {
         $pn = ""; if ($partial) { $pn = ", partial" }
         Add-BookNote "spend summary: $unitId appended (cloud $nMsgs msgs, local $nCalls calls$pn)" "spend summary line for $unitId"
       }
-      # T85.9: the story-level step goes here, after the unit steps (also when they were skipped above).
+      # T85.9 / C14 (c)3, (f): the story-level step, after the unit steps (also when they were skipped above).
+      if (-not $closedTask -and [bool]$storyClosed) {
+        $sid = $storyId
+        $cur = @()
+        if (Test-Path -LiteralPath $summary -PathType Leaf) {
+          $cur = ConvertFrom-SpendJsonl ([System.IO.File]::ReadAllLines($summary, $enc))     # NOT @(...): see above
+          $cur = @($cur)
+        }
+        $storyLine = $null
+        foreach ($sl in $cur) { if ($sl.kind -eq 'story' -and $sl.id -eq $sid) { $storyLine = $sl } }
+        if ($null -ne $storyLine) { $notes.Add("spend summary already holds the story line for '$sid' - no second line") }
+        else {
+          $units = @($cur | Where-Object { $_.kind -eq 'unit' -and $_.story -eq $sid })
+          $sPartial = $false
+          foreach ($u in $units) { $pp = $u.PSObject.Properties['partial']; if ($null -ne $pp -and $pp.Value -eq $true) { $sPartial = $true } }
+          $sMaps = Merge-SpendMaps $units
+          $sPrices = $null
+          $sPriceFile = Join-Path $proj "grades\spend-prices.json"
+          if (Test-Path -LiteralPath $sPriceFile -PathType Leaf) {
+            try { $sPrices = [System.IO.File]::ReadAllText($sPriceFile, $enc) | ConvertFrom-Json -ErrorAction Stop } catch { $sPrices = $null }
+          }
+          $sUsd = Get-SpendUsd $sMaps.cloud $sMaps.local $sPrices
+          $sTs = [datetime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", $inv)
+          $sText = Format-SpendSummaryLine 'story' $sid '' $sTs $sMaps $sUsd $sPartial
+          if (-not $script:spendSummaryTouched) {
+            $script:spendSummaryBefore = $null
+            if (Test-Path -LiteralPath $summary -PathType Leaf) { $script:spendSummaryBefore = [System.IO.File]::ReadAllBytes($summary) }
+            $script:spendSummaryTouched = $true
+          }
+          $sBytes = $null
+          if (Test-Path -LiteralPath $summary -PathType Leaf) { $sBytes = [System.IO.File]::ReadAllBytes($summary) }
+          $sPrefix = ""
+          if ($null -ne $sBytes -and $sBytes.Length -gt 0 -and $sBytes[$sBytes.Length - 1] -ne 10) { $sPrefix = "`n" }
+          [System.IO.File]::AppendAllText($summary, $sPrefix + $sText + "`n", $enc)
+          $storyLine = (ConvertFrom-SpendJsonl @($sText))[0]
+          $pn2 = ""; if ($sPartial) { $pn2 = " (partial)" }
+          Add-BookNote "spend summary: story line for $sid appended from $($units.Count) unit line(s)$pn2" "spend summary story line for $sid"
+        }
+        # (f) the Spend line of the close evidence: appended once, never rewritten, nothing created
+        $ev = Join-Path $proj "grades\$($sid)_EVIDENCE.md"
+        if (-not (Test-Path -LiteralPath $ev -PathType Leaf)) { $notes.Add("no grades\$($sid)_EVIDENCE.md - no Spend line") }
+        else {
+          try {
+            $evBytes = [System.IO.File]::ReadAllBytes($ev)
+            $hasSpend = $false
+            foreach ($el in [System.IO.File]::ReadAllLines($ev, $enc)) { if ($el.StartsWith('Spend (estimate')) { $hasSpend = $true; break } }
+            if (-not $hasSpend) {
+              $ePrefix = ""
+              if ($evBytes.Length -gt 0 -and $evBytes[$evBytes.Length - 1] -ne 10) { $ePrefix = "`n" }
+              [System.IO.File]::AppendAllText($ev, $ePrefix + (Format-SpendEvidenceLine $storyLine) + "`n", $enc)
+              $script:spendEvidenceFile = $ev
+              $script:spendEvidenceBefore = $evBytes
+              Add-BookNote "spend line added to grades\$($sid)_EVIDENCE.md" "spend line for $sid"
+            }
+          } catch { $warns.Add("spend line NOT added to grades\$($sid)_EVIDENCE.md ($($_.Exception.Message)) - the close stands") }
+        }
+      }
     }
   } catch { $warns.Add("spend roll-up failed: $($_.Exception.Message) - no summary line for $unitId; the close stands") }
   $global:LASTEXITCODE = 0
@@ -1210,6 +1268,10 @@ function Invoke-SpendRollup([string]$unitId, [string]$storyId) {
 
 # Undo this close's own uncommitted spend line (the one write that is not an append): the commit did not land.
 function Restore-SpendSummary {
+  if ($script:spendEvidenceFile) {
+    try { [System.IO.File]::WriteAllBytes($script:spendEvidenceFile, [byte[]]$script:spendEvidenceBefore) } catch { $warns.Add("could not restore $($script:spendEvidenceFile) after the failed commit: $($_.Exception.Message)") }
+    $script:spendEvidenceFile = $null
+  }
   if (-not $script:spendSummaryTouched) { return }
   $summary = Join-Path $proj "grades\spend-summary.jsonl"
   if ($null -ne $script:spendSummaryBefore) { [System.IO.File]::WriteAllBytes($summary, [byte[]]$script:spendSummaryBefore) }
@@ -1616,8 +1678,8 @@ if (-not $NoCommit) {
       # completed. Restore both files, and unstage, so the project is exactly as it was before this run.
       if ($commitFailed) {
         try {
+          Restore-SpendSummary        # first: Restore-Bookkeeping then puts the pre-late-block evidence back over it
           if (Restore-Bookkeeping) { $rolledBack = $true }
-          Restore-SpendSummary
           git reset -q | Out-Null
           if ($rolledBack) { $problems.Add("bookkeeping ROLLED BACK: the TASKS.md tick and any STORIES.md DONE marker were restored, because the commit did not land - '$Id' is NOT closed") }
         } catch { $problems.Add("could not roll the bookkeeping back after the failed commit: $($_.Exception.Message) - check docs\TASKS.md and docs\STORIES.md by hand") }
