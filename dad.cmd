@@ -120,6 +120,7 @@ echo.
 echo   Changing a LOCKED design (a proposal; /change writes it):
 echo     dad change-impact ^<name^>      validate docs\changes\^<name^>\proposal.md; write its Base: lines and Impact block
 echo     dad change-apply ^<name^>       the OWNER runs it at a console: applies the proposal, re-locks, archives, one commit
+echo     dad change-view ^<name^>        print docs\changes\^<name^>\proposal.md and the design text it replaces; read-only
 echo.
 echo   Project lifecycle:
 echo     dad new-project general [dir] scaffold (the KIND is required and comes first)

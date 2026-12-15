@@ -29308,6 +29308,44 @@ Test-Case "T46.15: S30 (STORIES.md) and T30.3 (archive/TASKS-S30.md) carry 'supe
   Assert ($badSeed.Count -eq 1 -and $badSeed[0] -match 'alone still passes') "the seeded defect (one note removed) was not caught exactly once: $($badSeed -join ' | ')"
 }
 
+# ---------------------------------------------------------------- S84: dad change-view (T84.1)
+function Invoke-ChangeViewCmd([string]$p, [string]$name) {
+  $out = (& cmd /c "`"$kit\dad.cmd`" change-view $name -ProjectDir `"$p`" 2>&1" | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+Test-Case "T84.1 S84 AC2 (refusals): dad change-view with Export-Json and with a name that has no proposal each exits 1 with exactly one non-empty line and prints no design text" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    foreach ($bad in @("Export-Json", "no-such-change")) {
+      $r = Invoke-ChangeViewCmd $p $bad
+      Assert ($r.Code -eq 1) "'$bad': exit $($r.Code), expected 1:`n$($r.Out)"
+      $nonEmpty = @($r.Out -split "`r?`n" | Where-Object { $_.Trim() -ne "" })
+      Assert ($nonEmpty.Count -eq 1) "'$bad': $($nonEmpty.Count) non-empty lines, expected 1:`n$($r.Out)"
+      Assert (-not $r.Out.Contains("The tool exports CSV.") -and -not $r.Out.Contains("The tool imports CSV.")) "'$bad': the output holds design text:`n$($r.Out)"
+    }
+    $ok = Invoke-ChangeViewCmd $p "export-json"
+    Assert ($ok.Code -eq 0) "export-json: exit $($ok.Code), expected 0:`n$($ok.Out)"
+    Assert ($ok.Out.Contains("## Why") -and $ok.Out.Contains("Two users need JSON.")) "export-json: the proposal text is missing:`n$($ok.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T84.1 S84 AC3 (read-only): dad.cmd usage names change-view, and change-view.ps1 has no write, prompt, git or redirection token" {
+  $usage = (& cmd /c "`"$kit\dad.cmd`" 2>&1" | Out-String)
+  Assert ($usage.Contains("dad change-view")) "the dad.cmd usage does not name 'dad change-view'"
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "change-view.ps1"))
+  $errs = $null
+  $tokens = [System.Management.Automation.PSParser]::Tokenize($src, [ref]$errs)
+  $banned = @('Set-Content', 'Add-Content', 'Out-File', 'New-Item', 'Remove-Item', 'Move-Item', 'Copy-Item', 'Rename-Item', 'Clear-Content', 'Tee-Object', 'Read-Host', 'git', 'Start-Process', 'Invoke-Expression', 'Invoke-Item', 'Invoke-WebRequest', 'Invoke-RestMethod', 'Invoke-ChangeApplySteps')
+  $hits = @()
+  foreach ($t in $tokens) {
+    if ($t.Type -eq 'Command' -and ($banned -contains $t.Content)) { $hits += "command $($t.Content) line $($t.StartLine)" }
+    elseif ($t.Type -eq 'Member' -and $t.Content -match '^(Write|Append)All|^Delete$|^Move$|^Copy$') { $hits += "member $($t.Content) line $($t.StartLine)" }
+    elseif ($t.Type -eq 'Operator' -and $t.Content -match '^\d?>>?|^\*>') { $hits += "operator $($t.Content) line $($t.StartLine)" }
+  }
+  Assert ($hits.Count -eq 0) "change-view.ps1 has a write/prompt/git/redirection token: $($hits -join '; ')"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
