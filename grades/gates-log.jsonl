@@ -1296,3 +1296,5 @@
 {"v":1,"ts":"2026-12-14T23:56:10.279Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T77.6 not closed: retro due - 10 recurring grader suggestion(s), 5 story closes since the last retro","session":""}
 {"v":1,"ts":"2026-12-15T00:01:41.815Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 997, stories 79, tasks 367)","session":""}
 {"v":1,"ts":"2026-12-15T00:01:47.267Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T77.6 (story S77 -\u003e DONE)","session":""}
+{"v":1,"ts":"2026-12-15T00:05:21.536Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 997, stories 79, tasks 367)","session":""}
+{"v":1,"ts":"2026-12-15T00:05:24.032Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S77","session":""}

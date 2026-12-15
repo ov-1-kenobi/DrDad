@@ -45,3 +45,20 @@ dbbf1c0 T77.5: doc-stats [reach] WARN for an uncited reach story
      grades/gates-log.jsonl |  2 ++
      test-kit.ps1           | 38 ++++++++++++++++++++++++++++++++++++++
 T77.6: not committed yet (this close)
+
+## Late close S77 (close-unit, 2026-12-14)
+
+Late close (close-unit, 2026-12-14): S77; tests exit 0, 38 ran
+
+214608c T77.6: 0.66.0 paragraph in README, GUIDE, CHEATSHEET; S77 CHANGELOG
+     CHANGELOG.md           |  2 +-
+     CHEATSHEET.md          |  4 +++-
+     README.md              |  2 ++
+     _site/dash.html        | 19 +++++++++----------
+     docs/GUIDE.md          |  4 +++-
+     docs/STATUS.md         |  7 ++++---
+     docs/STORIES.md        |  4 ++--
+     docs/TASKS.md          |  2 +-
+     grades/S77_EVIDENCE.md | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl |  3 +++
+     test-kit.ps1           | 14 ++++++++++++++
