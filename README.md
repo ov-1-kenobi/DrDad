@@ -293,7 +293,9 @@ Once the design is LOCKED, a change to a requirement or a contract does not unlo
 writes a proposal under `docs/changes/` (active proposals; an applied one moves to `docs/changes/archive/`)
 and the design stays LOCKED. `dad change-impact <name>` validates the proposal and writes its `Base:` lines
 and its Impact block; `dad change-apply <name>` is the owner's, run at a console (an agent cannot run it,
-and there is no flag to skip the question): all or nothing, and one commit.
+and there is no flag to skip the question): all or nothing, and one commit. `dad change-view <name>` prints the
+proposal and, for each MODIFIED or REMOVED item, the design text it replaces - read-only, no prompt;
+`dad change-apply` stays the only writer.
 
 `dad doc-stats -Findings` reports a `[change]` line in four cases: an active proposal names an id the design lacks, an active proposal's `Base:` is stale, an applied change has a DONE story still undecided, or an applied change has an ADDED id no story cites. The last two are answered by `/change follow-up <name>`, which turns the Impact list into stories, rework tasks or recorded "no rework" decisions in one commit. `close-unit` prints a WARN, never a refusal, when the unit it closes cites an id an active proposal modifies or removes.
 

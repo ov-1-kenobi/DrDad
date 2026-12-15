@@ -29391,6 +29391,20 @@ Test-Case "T84.2 S84 (faulty proposal): dad.cmd change-view of a MODIFIED id tha
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T84.3 S84 docs: README, docs/GUIDE.md and CHEATSHEET.md each name dad change-view, and CHANGELOG has an S84 paragraph naming change-view under a ## 0.66.1 heading" {
+  foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
+    $t = [System.IO.File]::ReadAllText((Join-Path $kit $f))
+    Assert ($t -match 'dad change-view <name>') "$f does not name 'dad change-view <name>'"
+  }
+  $lines = @([System.IO.File]::ReadAllText((Join-Path $kit 'CHANGELOG.md')) -split "`n")
+  $hit = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match '\bS84\b' -and $lines[$_] -match 'change-view' })
+  Assert ($hit.Count -ge 1) "CHANGELOG.md has no S84 paragraph naming change-view"
+  $i = $hit[0]
+  while ($i -ge 0 -and $lines[$i] -notmatch '^## ') { $i-- }
+  Assert ($i -ge 0) "the S84 paragraph is under no '## ' heading"
+  Assert ($lines[$i] -match '^## 0\.66\.1 - ') "the S84 paragraph sits under '$($lines[$i])', expected '## 0.66.1 - ...'"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
