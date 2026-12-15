@@ -12633,8 +12633,101 @@ Test-Case "T79.2 S79 Selection (kept and switched): a plain -Local re-run with B
     Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "the refused run changed settings.json"
     $o3 = Invoke-SandboxInstall $e.H $e.M @('-Local', '-Server', 'Ollama')
     Assert ($script:LastInstallExit -eq 0) "-Local -Server Ollama exit $script:LastInstallExit : $o3"
-    Assert ((Get-Content -LiteralPath $e.Set -Raw) -ceq $fresh) "-Local -Server Ollama does not equal a fresh -Local install"
+    # T79.3 (owner's answer 2026-12-14): the switch keeps DRDAD_BASALT_DIR; every other byte equals a fresh -Local install.
+    $back = Get-Content -LiteralPath $e.Set -Raw | ConvertFrom-Json
+    Assert ($back.env.DRDAD_BASALT_DIR -ceq $e.Stub) "-Local -Server Ollama did not keep DRDAD_BASALT_DIR"
+    $back.env.PSObject.Properties.Remove('DRDAD_BASALT_DIR')
+    Assert (($back | ConvertTo-Json -Depth 10) -ceq (($fresh | ConvertFrom-Json) | ConvertTo-Json -Depth 10)) "-Local -Server Ollama does not equal a fresh -Local install (bar DRDAD_BASALT_DIR)"
     Assert (-not $o3.Contains('mode: Local (Basalt)')) "the Basalt line was printed for Ollama"
+  } finally { Remove-Sandbox $sb }
+}
+
+# T79.3 (S79 AC3): selection kept and switched. Baseline: the pre-change plain -Local settings.json (SHA1 8D2559EDB3A7330AACA920828C9F2C71B135D6C6
+# for the kit at D:\projects\DrDad - it embeds the kit path, so the case compares structure, not that hash).
+function Get-T793DefaultLine {
+  $m = (Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json).models | Where-Object { $_.default } | Select-Object -First 1
+  "mode: Local (Ollama) - model $($m.name) [$($m.alias)]."
+}
+Test-Case "T79.3 S79 AC3 (fresh Local): on a fresh sandbox -Local prints mode: Local (Ollama) - model devstral-cc [dev]. and writes no DRDAD_* value, settings.json byte-identical to the pre-change install" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $o = Invoke-SandboxInstall $e.H $e.M @('-Local')
+    Assert ($script:LastInstallExit -eq 0) "exit $script:LastInstallExit : $o"
+    Assert ($o.Contains('mode: Local (Ollama) - model devstral-cc [dev].')) "the Ollama mode line is missing: $o"
+    Assert ((Get-T793DefaultLine) -ceq 'mode: Local (Ollama) - model devstral-cc [dev].') "the manifest default is not devstral-cc [dev]"
+    Assert (-not $o.Contains('mode: Local (Basalt)')) "the Basalt line was printed on a fresh Local"
+    $v = Get-T785Env $e.Set
+    $drdad = @($v.PSObject.Properties.Name | Where-Object { $_ -like 'DRDAD_*' })
+    Assert ($drdad.Count -eq 0) "DRDAD_* written on a fresh Local: $($drdad -join ',')"
+    $tpl = (Get-Content -LiteralPath (Join-Path $kit "settings.json") -Raw | ConvertFrom-Json).env
+    Assert ((@($v.PSObject.Properties.Name) -join ',') -ceq (@($tpl.PSObject.Properties.Name) -join ',')) "the env keys differ from the template's"
+    foreach ($k in $tpl.PSObject.Properties.Name) { Assert ([string]$v.$k -ceq [string]$tpl.$k) "env $k is '$($v.$k)', the template has '$($tpl.$k)'" }
+    Assert (-not (Test-Path $e.Cfg)) "a generated Basalt config was written on a fresh Local"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.3 S79 AC3 (kept): after -LocalBasalt, plain -Local and a no-flag run both print mode: Local (Basalt) and keep the Basalt env" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    foreach ($flags in @(@('-Local'), @())) {
+      $o = Invoke-SandboxInstall $e.H $e.M $flags
+      Assert ($script:LastInstallExit -eq 0) "[$($flags -join ' ')] exit $script:LastInstallExit : $o"
+      Assert ($o.Contains((Get-T792ModeLine $e))) "[$($flags -join ' ')] did not print the Basalt line: $o"
+      Assert (-not $o.Contains('mode: Local (Ollama)')) "[$($flags -join ' ')] printed the Ollama line"
+      $v = Get-T785Env $e.Set
+      Assert ($v.DRDAD_LOCAL_SERVER -ceq 'basalt' -and $v.DRDAD_BASALT_DIR -ceq $e.Stub) "[$($flags -join ' ')] lost the record"
+      Assert ($v.ANTHROPIC_BASE_URL -ceq 'http://127.0.0.1:8080' -and $v.ANTHROPIC_MODEL -ceq 'qwen4' -and $v.ANTHROPIC_SMALL_FAST_MODEL -ceq 'qwen4') "[$($flags -join ' ')] lost the Basalt env"
+      Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "[$($flags -join ' ')] changed settings.json"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.3 S79 AC3 (Cloud leaves it): -Cloud then -Local is back on Basalt" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Set-Content -LiteralPath (Join-Path $e.Stub 'models\other.basalt') -Value ''
+    $o0 = Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub, '-BasaltPack', 'models\other.basalt')
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit : $o0"
+    $before = Get-T785Env $e.Set
+    $oc = Invoke-SandboxInstall $e.H $e.M @('-Cloud')
+    Assert ($script:LastInstallExit -eq 0) "-Cloud exit $script:LastInstallExit : $oc"
+    $c = Get-T785Env $e.Set
+    Assert (-not ($c.PSObject.Properties.Name -contains 'ANTHROPIC_BASE_URL')) "-Cloud left the base URL"
+    foreach ($k in @('DRDAD_LOCAL_SERVER', 'DRDAD_BASALT_DIR', 'DRDAD_BASALT_PACK')) {
+      Assert ($c.PSObject.Properties.Name -contains $k) "-Cloud removed $k"
+      Assert ([string]$c.$k -ceq [string]$before.$k) "-Cloud changed $k to '$($c.$k)'"
+    }
+    $o = Invoke-SandboxInstall $e.H $e.M @('-Local')
+    Assert ($script:LastInstallExit -eq 0) "-Local after -Cloud exit $script:LastInstallExit : $o"
+    Assert ($o.Contains('mode: Local (Basalt)')) "-Local after -Cloud is not back on Basalt: $o"
+    $v = Get-T785Env $e.Set
+    Assert ($v.DRDAD_LOCAL_SERVER -ceq 'basalt' -and $v.ANTHROPIC_MODEL -ceq 'qwen4' -and $v.ANTHROPIC_BASE_URL -ceq 'http://127.0.0.1:8080') "the Basalt env is not back"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.3 S79 AC3 (switch back): -Local -Server Ollama after -LocalBasalt restores ANTHROPIC_BASE_URL http://localhost:11434, ANTHROPIC_MODEL devstral-cc and ANTHROPIC_SMALL_FAST_MODEL gemma3:4b and removes DRDAD_LOCAL_SERVER" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $o = Invoke-SandboxInstall $e.H $e.M @('-Local', '-Server', 'Ollama')
+    Assert ($script:LastInstallExit -eq 0) "-Local -Server Ollama exit $script:LastInstallExit : $o"
+    $v = Get-T785Env $e.Set
+    Assert ($v.ANTHROPIC_BASE_URL -ceq 'http://localhost:11434') "ANTHROPIC_BASE_URL: $($v.ANTHROPIC_BASE_URL)"
+    Assert ($v.ANTHROPIC_MODEL -ceq 'devstral-cc') "ANTHROPIC_MODEL: $($v.ANTHROPIC_MODEL)"
+    Assert ($v.ANTHROPIC_SMALL_FAST_MODEL -ceq 'gemma3:4b') "ANTHROPIC_SMALL_FAST_MODEL: $($v.ANTHROPIC_SMALL_FAST_MODEL)"
+    Assert (-not ($v.PSObject.Properties.Name -contains 'DRDAD_LOCAL_SERVER')) "DRDAD_LOCAL_SERVER still recorded"
+    Assert ($o.Contains('mode: Local (Ollama) - model devstral-cc [dev].')) "the Ollama mode line is missing: $o"
+    # Owner's answer 2026-12-14 ("S79 -Server Ollama keeps or removes"): DRDAD_BASALT_DIR kept, the generated config removed.
+    Assert ($v.DRDAD_BASALT_DIR -ceq $e.Stub) "DRDAD_BASALT_DIR was not kept: $($v.DRDAD_BASALT_DIR)"
+    Assert (-not (Test-Path $e.Cfg)) "the generated config was not removed"
   } finally { Remove-Sandbox $sb }
 }
 Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {

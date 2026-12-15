@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">74/79</span> done <span class="bar done"><span style="width:93%"></span></span> 74/79</li>
-<li>Tasks: <span id="tasks">322/367</span> done <span class="bar done"><span style="width:87%"></span></span> 322/367</li>
+<li>Tasks: <span id="tasks">323/367</span> done <span class="bar done"><span style="width:88%"></span></span> 323/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T79.3 (Story S79)</p></section>
+<p id="next-unit">T79.4 (Story S79)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:15%"></span></span> 2/13</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:23%"></span></span> 3/13</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
@@ -130,7 +130,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T79.4 needs T79.3</li>
 <li><span class="badge blocked">BLOCKED</span> T79.5 needs T79.4</li>
 <li><span class="badge blocked">BLOCKED</span> T79.6 needs T79.5</li>
 <li><span class="badge blocked">BLOCKED</span> T79.7 needs T79.6</li>
@@ -176,7 +175,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T79.2</strong> [e2e] `install.ps1 -LocalBasalt -BasaltDir &lt;folder&gt;` writes the generated config FIRST, then `ANTHROPIC_BASE_URL`, the model and `ANTHROPIC_SMALL_FAST_MODEL` = `qwen4`, the dummy token, `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`; prints C12's `mode: Local (Basalt)` line; both spellings equal; a second run changes no byte <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.3</strong> selection kept and switched: a fresh `-Local` prints `mode: Local (Ollama) - model devstral-cc [dev].` and writes no `DRDAD_*`; after `-LocalBasalt`, `-Local` and a no-flag run stay on Basalt; a Cloud install leaves the record alone; `-Local -Server Ollama` restores today's Ollama values <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.2</strong> [e2e] `install.ps1 -LocalBasalt -BasaltDir &lt;folder&gt;` writes the generated config FIRST, then `ANTHROPIC_BASE_URL`, the model and `ANTHROPIC_SMALL_FAST_MODEL` = `qwen4`, the dummy token, `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`; prints C12's `mode: Local (Basalt)` line; both spellings equal; a second run changes no byte <span class="muted">bfdd6c5 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.1</strong> `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`): the switch, the usage errors (`-LocalBasalt` with `-Cloud`, `-Hybrid`, `-Server Ollama`), `-BasaltDir` required the first time, and a Local Basalt failing the readiness check REFUSED before anything is written <span class="muted">e7e9dce 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="muted">57c2c35 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="muted">f05024e 2026-12-15</span></li>
@@ -185,7 +185,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T78.10</strong> [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON <span class="muted">2f8a525 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.9</strong> [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/` <span class="muted">1f72a21 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.9</strong> [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/` <span class="muted">0600719 2026-12-14</span></li>
-<li><span class="badge done">DONE</span> <strong>T78.8</strong> `uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the Basalt `LOCALTOOLS_DRAFT_MODEL` and the generated config; never the Basalt folder, `.venv` or a pack <span class="muted">448e887 2026-12-14</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

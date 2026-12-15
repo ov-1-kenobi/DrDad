@@ -339,6 +339,7 @@ if ($Hybrid) {
 # C12: the recorded local server. settings.json is rebuilt from the kit template on every install, so a value is present
 # only when written here: Hybrid on Basalt writes the five; Hybrid or Local on Ollama writes none (that IS the removal);
 # a Cloud install, or a Local one that named no server, keeps what the installed file records.
+$dropBasaltCfg = $false
 if ($basaltHybrid -or $basaltLocal) {
   $dm5 = @($basaltEntry.models | Where-Object { $_.alias -eq $basaltEntry.defaultModel })[0]
   if ($basaltHybrid) {
@@ -361,10 +362,22 @@ if ($basaltHybrid -or $basaltLocal) {
     $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_DIR" -NotePropertyValue ([string]$rec5.Dir) -Force
     if ($rec5.Pack) { $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_PACK" -NotePropertyValue ([string]$rec5.Pack) -Force }
   }
+} elseif ($mode -eq 'Local' -and $srvSel.Server -eq 'ollama' -and $Server) {
+  # T79.3, owner's answer 2026-12-14 ("S79 -Server Ollama keeps or removes"): -Local -Server Ollama KEEPS the recorded
+  # DRDAD_BASALT_DIR / DRDAD_BASALT_PACK (a later -LocalBasalt needs no -BasaltDir), drops DRDAD_LOCAL_SERVER (never re-added here)
+  # and REMOVES the generated config after the settings are written. The template's Ollama env values are already in $s.
+  $rec6 = Resolve-InstallServer '' $false $false $false '' '' $dst
+  if ($rec6.Dir) { $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_DIR" -NotePropertyValue ([string]$rec6.Dir) -Force }
+  if ($rec6.Pack) { $s.env | Add-Member -NotePropertyName "DRDAD_BASALT_PACK" -NotePropertyValue ([string]$rec6.Pack) -Force }
+  $dropBasaltCfg = $true
 }
 # (apiKeyHelper intentionally NOT set: ANTHROPIC_AUTH_TOKEN alone skips login; setting both
 #  triggers Claude Code's "auth may not work as expected" warning every session.)
 Write-NoBom $dst ($s | ConvertTo-Json -Depth 10)
+if ($dropBasaltCfg) {
+  $dropCfgPath = Get-BasaltConfigPath
+  if (Test-Path -LiteralPath $dropCfgPath) { Remove-Item -LiteralPath $dropCfgPath -Force; Write-Host "  basalt config: removed $dropCfgPath (Ollama selected; it is regenerated when Basalt is named again)" -ForegroundColor Green }
+}
 Write-Host "  wrote $dst"
 $hookCmd = ""
 try {
@@ -584,6 +597,11 @@ if ($Hybrid) {
   $defLocalAlias = if ($defLocal -and $defLocal.alias) { " (alias '$($defLocal.alias)')" } else { "" }
   $localAliases = @($mfl.models | ForEach-Object { $_.alias }) -join " / "
   $optionalPulls = @($mfl.models | Where-Object { -not $_.autoPull } | ForEach-Object { "$($_.from) ($($_.alias))" }) -join ", "
+  # T79.3/C12: Local on Ollama says so in C12's words (name and alias from the manifest default, no literal); Basalt printed its own line above.
+  if (-not $basaltLocal) {
+    $defLocalAliasBare = if ($defLocal -and $defLocal.alias) { [string]$defLocal.alias } else { "" }
+    Write-Host "mode: Local (Ollama) - model $defLocalName [$defLocalAliasBare]." -ForegroundColor Green
+  }
   Write-Host "MODE = LOCAL (Ollama redirect; the offline switches are set in every mode) [$modeReason]" -ForegroundColor Green
   if ($WithOllamaModels -and $srvSel.Server -ne 'basalt') { Write-Host $ollamaNote -ForegroundColor Yellow }
   if (-not $basaltLocal) { Write-Host "DEFAULT model = $defLocalName$defLocalAlias. Switch with use-model.cmd: $localAliases." -ForegroundColor Green }
