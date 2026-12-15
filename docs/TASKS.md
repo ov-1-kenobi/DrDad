@@ -1525,7 +1525,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 worked example (the `servers` JSON) and "Ollama's default model stays the `models` entry marked `"default": true`; `measured` is an evidence pointer and nothing branches on it." R67 (b): an install with no server named behaves as today. CLAUDE.md: models live in `models.json`; JSON config = no BOM. ASCII only.
 - **Refs:** C12; S78 AC1; `install.ps1:32`, `:49`, `:284-299`; `install-mode.ps1:35`; `local-tools\Rag.cs:160`.
 
-### [ ] T78.2 - the shared readiness check: `Test-BasaltReady` runs C12's five install-time checks in order, the first failure is the reason, the version compare against `minVersion`, the `INFO:` line past `measuredVersion`, and the refusal line   (Story S78)
+### [x] T78.2 - the shared readiness check: `Test-BasaltReady` runs C12's five install-time checks in order, the first failure is the reason, the version compare against `minVersion`, the `INFO:` line past `measuredVersion`, and the refusal line   (Story S78)
 - **Goal:** ONE function S78's install, `dad doctor` and S79's `use-model` all call (S78 Behavior "The readiness check"; AC2).
 - **Touches:** `install-mode.ps1` (the existing dot-sourced library - new functions only, no work at load; it is already dot-sourced by `install.ps1:30`, so no new `.ps1` needs a `.cmd` wrapper), `test-kit.ps1` (new cases after the last `T78.1` case).
 - **Do:**

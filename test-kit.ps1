@@ -12255,6 +12255,95 @@ Test-Case "T78.1 S78 AC1 (Ollama default unchanged): the Ollama default is still
   Assert ($names -contains 'devstral-cc') "devstral-cc missing from the -Full removal list"
 }
 
+# T78.2 fixture: a Basalt folder with a stub bin\basalt.exe (built once per run) that prints out.txt and exits with code.txt.
+$script:BasaltStubExe = $null
+function New-BasaltStubFolder([string]$Root, [string]$Ver = 'v0.7.3', [int]$Code = 0) {
+  if (-not $script:BasaltStubExe -or -not (Test-Path -LiteralPath $script:BasaltStubExe)) {
+    $d = Join-Path $env:TEMP ("dadkit_stub_" + [guid]::NewGuid().ToString("N").Substring(0,8)); New-Item -ItemType Directory -Force $d | Out-Null
+    $script:BasaltStubExe = Join-Path $d "basalt.exe"
+    $src = @(
+'using System; using System.IO;',
+'public static class P { public static int Main(string[] a) {',
+'  string b = AppDomain.CurrentDomain.BaseDirectory;',
+'  Console.WriteLine(File.ReadAllText(Path.Combine(b, "out.txt")).Trim());',
+'  return int.Parse(File.ReadAllText(Path.Combine(b, "code.txt")).Trim()); } }') -join "`n"
+    Add-Type -OutputType ConsoleApplication -OutputAssembly $script:BasaltStubExe -TypeDefinition $src
+  }
+  New-Item -ItemType Directory -Force (Join-Path $Root 'bin'), (Join-Path $Root '.venv\Scripts'), (Join-Path $Root 'models') | Out-Null
+  Copy-Item -LiteralPath $script:BasaltStubExe -Destination (Join-Path $Root 'bin\basalt.exe') -Force
+  Set-Content -LiteralPath (Join-Path $Root 'bin\out.txt') -Value $Ver
+  Set-Content -LiteralPath (Join-Path $Root 'bin\code.txt') -Value $Code
+  Set-Content -LiteralPath (Join-Path $Root '.venv\Scripts\python.exe') -Value ''
+  Set-Content -LiteralPath (Join-Path $Root 'models\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt') -Value ''
+}
+function Get-KitBasaltEntry { @((Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0] }
+
+Test-Case "T78.2 S78 AC2 (each check): with each of the five checks broken in turn on the stub folder, Test-BasaltReady returns that check as the reason" {
+  . (Join-Path $kit "install-mode.ps1")
+  $sb = New-Sandbox
+  try {
+    $srv = Get-KitBasaltEntry
+    $d = Join-Path $sb "B"; New-BasaltStubFolder $d
+    $ok = Test-BasaltReady $srv $d
+    Assert ($ok.Ok -and $ok.Check -eq 0 -and $ok.Version -eq '0.7.3' -and -not $ok.Info) "healthy folder not ready: $($ok.Reason)"
+    $r1 = Test-BasaltReady $srv (Join-Path $sb "nodir"); Assert ((-not $r1.Ok) -and $r1.Check -eq 1) "no dir: check $($r1.Check)"
+    $r1b = Test-BasaltReady $srv ''; Assert ($r1b.Check -eq 1) "empty dir: check $($r1b.Check)"
+    # break 4 and 5 AND 3 together to prove ordering: exe missing + python missing -> 2
+    Remove-Item -LiteralPath (Join-Path $d '.venv\Scripts\python.exe'); Remove-Item -LiteralPath (Join-Path $d 'models\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt')
+    Set-Content -LiteralPath (Join-Path $d 'bin\code.txt') -Value 1
+    $r3 = Test-BasaltReady $srv $d; Assert ($r3.Check -eq 3) "version exit 1 with python and pack also missing: check $($r3.Check)"
+    Set-Content -LiteralPath (Join-Path $d 'bin\code.txt') -Value 0
+    $r4 = Test-BasaltReady $srv $d; Assert ($r4.Check -eq 4) "no python (pack also missing): check $($r4.Check)"
+    Set-Content -LiteralPath (Join-Path $d '.venv\Scripts\python.exe') -Value ''
+    $r5 = Test-BasaltReady $srv $d; Assert ($r5.Check -eq 5) "no pack: check $($r5.Check)"
+    Remove-Item -LiteralPath (Join-Path $d 'bin\basalt.exe')
+    $r2 = Test-BasaltReady $srv $d; Assert ($r2.Check -eq 2) "no exe: check $($r2.Check)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.2 S78 AC2 (version): a stub printing v0.7.2 fails check 3, v0.7.3 passes, v0.7.4 passes with Info exactly 'INFO: Basalt v0.7.4 is newer than the measured v0.7.3 (docs/measurements/basalt-20261214.md).'" {
+  . (Join-Path $kit "install-mode.ps1")
+  $sb = New-Sandbox
+  try {
+    $srv = Get-KitBasaltEntry
+    $d = Join-Path $sb "B"; New-BasaltStubFolder $d 'v0.7.2'
+    $a = Test-BasaltReady $srv $d; Assert ((-not $a.Ok) -and $a.Check -eq 3) "v0.7.2 should fail check 3, got Ok=$($a.Ok) check $($a.Check)"
+    Set-Content -LiteralPath (Join-Path $d 'bin\out.txt') -Value 'v0.7.3'
+    $b = Test-BasaltReady $srv $d; Assert ($b.Ok -and -not $b.Info) "v0.7.3 should pass with no Info: $($b.Reason) / $($b.Info)"
+    Set-Content -LiteralPath (Join-Path $d 'bin\out.txt') -Value 'v0.7.4'
+    $c = Test-BasaltReady $srv $d
+    Assert $c.Ok "v0.7.4 should pass: $($c.Reason)"
+    $want = 'INFO: Basalt v0.7.4 is newer than the measured v0.7.3 (docs/measurements/basalt-20261214.md).'
+    Assert ($c.Info -ceq $want) "Info differs: '$($c.Info)'"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.2 S78 AC2 (refusal line): the refusal line for a failing --version is exactly C12's worked-example line for D:\Basalt" {
+  . (Join-Path $kit "install-mode.ps1")
+  $sb = New-Sandbox
+  try {
+    $srv = Get-KitBasaltEntry
+    $d = Join-Path $sb "B"; New-BasaltStubFolder $d 'v0.7.3' 1
+    $r = Test-BasaltReady $srv $d
+    Assert ($r.Check -eq 3) "expected check 3, got $($r.Check)"
+    Assert ($r.Reason -ceq "$d\bin\basalt.exe --version failed (cuBLAS 13 DLLs on PATH?)") "reason differs: $($r.Reason)"
+    $want = 'install refused: Basalt not ready - D:\Basalt\bin\basalt.exe --version failed (cuBLAS 13 DLLs on PATH?). Nothing was changed; -Server Ollama selects Ollama.'
+    $got = Get-BasaltRefusalLine ($r.Reason.Replace($d, 'D:\Basalt'))
+    Assert ($got -ceq $want) "refusal line differs: $got"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T78.2 S78 AC2 (version compare): v0.7.10 passes against minVersion 0.7.3" {
+  . (Join-Path $kit "install-mode.ps1")
+  $sb = New-Sandbox
+  try {
+    $srv = Get-KitBasaltEntry
+    Assert ($srv.minVersion -eq '0.7.3') "minVersion is $($srv.minVersion)"
+    $d = Join-Path $sb "B"; New-BasaltStubFolder $d 'v0.7.10'
+    $r = Test-BasaltReady $srv $d
+    Assert ($r.Ok -and $r.Version -eq '0.7.10') "v0.7.10 should pass against 0.7.3: $($r.Reason)"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

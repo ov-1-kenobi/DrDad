@@ -107,3 +107,60 @@ function Get-AgentModelLine([string]$Text) {
   }
   return ''
 }
+
+# ---- S78 / contract C12: the Basalt readiness check. Functions only, no work at load.
+
+# Runs '<exe> --version'; returns @{ Exit; Text }. Exit is -1 when the process could not start.
+function Invoke-BasaltVersionProbe([string]$Exe) {
+  try {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Exe; $psi.Arguments = '--version'
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $out = $p.StandardOutput.ReadToEnd(); $err = $p.StandardError.ReadToEnd()
+    $p.WaitForExit()
+    return @{ Exit = $p.ExitCode; Text = "$out $err" }
+  } catch { return @{ Exit = -1; Text = '' } }
+}
+
+# C12 install-time readiness: five checks in order, the first failure is the reason. Pure: prints and writes nothing.
+# -Server is the basalt entry of models.json 'servers'. Returns Ok, Check (1-5, 0 when ok), Reason, Version, Info.
+function Test-BasaltReady($Server, [string]$Dir, [string]$Pack) {
+  $ver = $null; $info = $null
+  $fail = {
+    param($n, $why)
+    [pscustomobject]@{ Ok = $false; Check = $n; Reason = $why; Version = $ver; Info = $null }
+  }
+  if (-not $Dir -or -not (Test-Path -LiteralPath $Dir -PathType Container)) {
+    $shown = if ($Dir) { "$Dir does not exist" } else { "$($Server.homeEnv) is not set" }
+    return (& $fail 1 $shown)
+  }
+  $exe = Join-Path $Dir $Server.exe
+  if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return (& $fail 2 "$exe does not exist") }
+  $probe = Invoke-BasaltVersionProbe $exe
+  $m = [regex]::Match([string]$probe.Text, 'v(\d+\.\d+\.\d+)')
+  $why3 = "$exe --version failed (cuBLAS 13 DLLs on PATH?)"
+  if ($probe.Exit -ne 0 -or -not $m.Success) { return (& $fail 3 $why3) }
+  $ver = $m.Groups[1].Value
+  if ([version]$ver -lt [version]$Server.minVersion) {
+    return (& $fail 3 "$exe is v$ver, older than the minimum v$($Server.minVersion) (cuBLAS 13 DLLs on PATH?)")
+  }
+  $py = Join-Path $Dir $Server.python
+  if (-not (Test-Path -LiteralPath $py -PathType Leaf)) { return (& $fail 4 "$py does not exist") }
+  if ($Pack) {
+    $packPath = if ([System.IO.Path]::IsPathRooted($Pack)) { $Pack } else { Join-Path $Dir $Pack }
+  } else {
+    $dm = @($Server.models | Where-Object { $_.alias -eq $Server.defaultModel })
+    $packPath = if ($dm.Count -gt 0) { Join-Path $Dir ([string]$dm[0].pack) } else { $Dir }
+  }
+  if (-not (Test-Path -LiteralPath $packPath -PathType Leaf)) { return (& $fail 5 "the pack $packPath does not exist") }
+  if ([version]$ver -gt [version]$Server.measuredVersion) {
+    $info = "INFO: Basalt v$ver is newer than the measured v$($Server.measuredVersion) ($($Server.measured.record))."
+  }
+  [pscustomobject]@{ Ok = $true; Check = 0; Reason = $null; Version = $ver; Info = $info }
+}
+
+function Get-BasaltRefusalLine([string]$Reason) {
+  "install refused: Basalt not ready - $Reason. Nothing was changed; -Server Ollama selects Ollama."
+}
