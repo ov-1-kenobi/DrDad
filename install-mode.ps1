@@ -164,3 +164,41 @@ function Test-BasaltReady($Server, [string]$Dir, [string]$Pack) {
 function Get-BasaltRefusalLine([string]$Reason) {
   "install refused: Basalt not ready - $Reason. Nothing was changed; -Server Ollama selects Ollama."
 }
+
+# ---- S78 / contract C12: the generated Basalt config. ONE place, from the manifest entry.
+
+function ConvertTo-BasaltJsonString([string]$s) { '"' + $s.Replace('\', '\\').Replace('"', '\"') + '"' }
+
+# Compact JSON, C12's key order. -Pack: absolute as given, relative under -Dir, else the default model's manifest pack.
+function Get-BasaltConfigJson($Server, [string]$Dir, [string]$Pack) {
+  $dm = @($Server.models | Where-Object { $_.alias -eq $Server.defaultModel })[0]
+  $rel = if ($Pack) { $Pack } else { [string]$dm.pack }
+  $abs = if ([System.IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $Dir $rel }
+  $port = ([uri][string]$Server.baseUrl).Port
+  $fit = if ($dm.fitMaxTokens) { 'true' } else { 'false' }
+  '{"version":2,"models":[{"model":' + (ConvertTo-BasaltJsonString $abs) +
+    ',"alias":' + (ConvertTo-BasaltJsonString ([string]$dm.serverName)) +
+    ',"gpu":' + [int]$dm.gpu + ',"kv":' + (ConvertTo-BasaltJsonString ([string]$dm.kv)) +
+    ',"max-context":' + [int]$dm.maxContext + ',"fit-max-tokens":' + $fit +
+    '}],"server":{"port":' + $port + '}}'
+}
+
+function Get-BasaltConfigPath { Join-Path $env:USERPROFILE '.claude\drdad\basalt_config.json' }
+
+# Writes exactly $Json (no newline added) as UTF-8 without BOM. Leaves the file alone when the bytes are equal.
+# Returns $true when it wrote, $false when it left the file as it was.
+function Write-BasaltConfig([string]$Path, [string]$Json) {
+  $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($Json)
+  if (Test-Path -LiteralPath $Path -PathType Leaf) {
+    $have = [System.IO.File]::ReadAllBytes($Path)
+    if ($have.Length -eq $bytes.Length) {
+      $same = $true
+      for ($i = 0; $i -lt $bytes.Length; $i++) { if ($have[$i] -ne $bytes[$i]) { $same = $false; break } }
+      if ($same) { return $false }
+    }
+  }
+  $parent = Split-Path -Parent $Path
+  if ($parent) { New-Item -ItemType Directory -Force $parent | Out-Null }
+  [System.IO.File]::WriteAllBytes($Path, $bytes)
+  return $true
+}

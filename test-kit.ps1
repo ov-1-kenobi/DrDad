@@ -12344,6 +12344,49 @@ Test-Case "T78.2 S78 AC2 (version compare): v0.7.10 passes against minVersion 0.
     Assert ($r.Ok -and $r.Version -eq '0.7.10') "v0.7.10 should pass against 0.7.3: $($r.Reason)"
   } finally { Remove-Sandbox $sb }
 }
+Test-Case "T78.3 S78 AC3 (config bytes): Get-BasaltConfigJson for the kit manifest's basalt entry and D:\Basalt equals C12's worked-example bytes exactly" {
+  . (Join-Path $kit "install-mode.ps1")
+  $srv = Get-KitBasaltEntry
+  $want = '{"version":2,"models":[{"model":"D:\\Basalt\\models\\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt","alias":"qwen4","gpu":0,"kv":"nvfp4","max-context":65536,"fit-max-tokens":true}],"server":{"port":8080}}'
+  $got = Get-BasaltConfigJson $srv 'D:\Basalt' ''
+  Assert ($got -ceq $want) "bytes differ: $got"
+  # the port comes from baseUrl, not a literal
+  $alt = $srv.PSObject.Copy(); $alt.baseUrl = 'http://127.0.0.1:8081'
+  $got2 = Get-BasaltConfigJson $alt 'D:\Basalt' ''
+  Assert ($got2 -ceq $want.Replace('8080', '8081')) "port 8081 not taken from baseUrl: $got2"
+}
+
+Test-Case "T78.3 S78 AC3 (pack override): a relative -Pack resolves under the folder and an absolute -Pack is used as given" {
+  . (Join-Path $kit "install-mode.ps1")
+  $srv = Get-KitBasaltEntry
+  $rel = Get-BasaltConfigJson $srv 'D:\Basalt' 'models\other.basalt'
+  Assert ($rel.Contains('"model":"D:\\Basalt\\models\\other.basalt"')) "relative pack not under the folder: $rel"
+  $abs = Get-BasaltConfigJson $srv 'D:\Basalt' 'E:\packs\x.basalt'
+  Assert ($abs.Contains('"model":"E:\\packs\\x.basalt"')) "absolute pack not used as given: $abs"
+}
+
+Test-Case "T78.3 S78 AC3 (written): Write-BasaltConfig in a sandbox profile writes the bytes with no BOM, and a second call with the same bytes leaves the file's LastWriteTime unchanged" {
+  . (Join-Path $kit "install-mode.ps1")
+  $sb = New-Sandbox
+  $oldProfile = $env:USERPROFILE
+  try {
+    $env:USERPROFILE = $sb
+    $p = Get-BasaltConfigPath
+    Assert ($p -ceq (Join-Path $sb '.claude\drdad\basalt_config.json')) "path is $p"
+    $json = Get-BasaltConfigJson (Get-KitBasaltEntry) 'D:\Basalt' ''
+    $w1 = Write-BasaltConfig $p $json
+    Assert $w1 "first write reported no write"
+    $b = [System.IO.File]::ReadAllBytes($p)
+    Assert (-not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) "file starts with a BOM"
+    Assert ([System.Text.Encoding]::UTF8.GetString($b) -ceq $json) "bytes on disk differ from the JSON"
+    $old = (Get-Item -LiteralPath $p); $old.LastWriteTimeUtc = [datetime]'2020-01-01'
+    $t0 = (Get-Item -LiteralPath $p).LastWriteTimeUtc
+    $w2 = Write-BasaltConfig $p $json
+    Assert (-not $w2) "second write reported a write"
+    Assert ((Get-Item -LiteralPath $p).LastWriteTimeUtc -eq $t0) "LastWriteTime changed on an identical write"
+  } finally { $env:USERPROFILE = $oldProfile; Remove-Sandbox $sb }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

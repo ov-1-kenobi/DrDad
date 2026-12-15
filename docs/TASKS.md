@@ -1546,7 +1546,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 "The readiness check": install-time, static, the server need not be running; "the first failure is the reason"; v0.7.3 has no `doctor` (record step 2); without cuBLAS 13 on `PATH` `basalt.exe --version` does not start at all (record step 1); `serve` looks for `.venv\Scripts\python.exe` (record step 3). Worked example: `install refused: Basalt not ready - D:\Basalt\bin\basalt.exe --version failed (cuBLAS 13 DLLs on PATH?). Nothing was changed; -Server Ollama selects Ollama.` Reasons for checks 1, 2, 4, 5 are not pinned by C12 (Open questions "S78 refusal reasons"): name the missing thing and its path. No suite case runs a real Basalt. PowerShell 5.1, ASCII only.
 - **Refs:** C12; S78 AC2; record steps 1-3.
 
-### [ ] T78.3 - the generated config: `Get-BasaltConfigJson` gives C12's exact bytes from the manifest entry and the folder, and `Write-BasaltConfig` writes `%USERPROFILE%\.claude\drdad\basalt_config.json` UTF-8 without BOM   (Story S78)
+### [x] T78.3 - the generated config: `Get-BasaltConfigJson` gives C12's exact bytes from the manifest entry and the folder, and `Write-BasaltConfig` writes `%USERPROFILE%\.claude\drdad\basalt_config.json` UTF-8 without BOM   (Story S78)
 - **Goal:** the config Basalt is started with is produced in ONE place from the manifest (S78 Behavior "The install" first half; AC3 config bytes; C12 I3 "regenerating it from the manifest and env gives the same bytes").
 - **Touches:** `install-mode.ps1` (two new functions beside `Test-BasaltReady`), `test-kit.ps1` (new cases after the last `T78.2` case).
 - **Do:**
