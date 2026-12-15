@@ -645,7 +645,7 @@ Test-Case "a MISTYPED parameter is an error, not a silent default" {
   $missing = @()
   foreach ($f in (Get-KitFiles @("*.ps1"))) {
     $t = Get-Content $f.FullName -Raw
-    if ($f.Name -in @("harness-versions.ps1","install-mode.ps1","change-lib.ps1","feel-lib.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
+    if ($f.Name -in @("harness-versions.ps1","install-mode.ps1","change-lib.ps1","feel-lib.ps1","spend-lib.ps1")) { continue }   # dot-sourced libraries: only FUNCTION param blocks, no script params
     # motion-check.ps1 (C8, S59): plain string parameters ON PURPOSE - under -File a binding error exits with
     # PowerShell's own 1, which a caller reads as STATIC. It meets this case's purpose another way (T60.1): a mistyped
     # or unbound argument is left in $args and exits 2 with "unknown argument '<text>'" - held by the cases
@@ -1810,6 +1810,7 @@ Test-Case "every .ps1 has a .cmd wrapper" {
     if ($f.Name -eq "verify-lib.ps1") { continue }   # dot-sourced library (S49), not a runnable command
     if ($f.Name -eq "change-lib.ps1") { continue }   # dot-sourced library (S53), not a runnable command
     if ($f.Name -eq "feel-lib.ps1") { continue }   # dot-sourced library (S63), not a runnable command
+    if ($f.Name -eq "spend-lib.ps1") { continue }   # dot-sourced library (S85), not a runnable command
     Assert (Test-Path (Join-Path $kit "$($f.BaseName).cmd")) "$($f.Name) has no .cmd wrapper"
   }
 }
@@ -29621,6 +29622,131 @@ Test-Case "T85.3 S85 AC5 (counts only): after dad.cmd spend-log over the fixture
     $b2 = [IO.File]::ReadAllBytes($f.Journal)
     Assert ($b2.Count -eq $bytes.Count) "pointer-only run appended ($($bytes.Count) -> $($b2.Count) bytes)"
   } finally { Remove-Sandbox $sb }
+}
+
+# ---- T85.7: spend-lib.ps1, the pure roll-up and cost functions (C14 (c)4, (e), (f), (h)). The price table is TEST DATA.
+$script:S85Fixture = '{"v":1,"as_of":"2026-12-15","note":"test fixture - not real prices","reference_model":"claude-sonnet-5-5","models":{"claude-sonnet-5-5":{"in":10,"out":20,"cache_read":0.1,"cache_create":1}}}'
+$script:S85AllNull = '{"v":1,"as_of":null,"note":"ESTIMATES - trends matter more than exact values; fill from your own price list","reference_model":null,"models":{"claude-sonnet-5-5":{"in":null,"out":null,"cache_read":null,"cache_create":null}}}'
+$script:S85Expected = '{"v":1,"ts":"2026-12-15T11:00:00Z","kind":"unit","id":"T81.3","story":"S81","cloud":{"claude-sonnet-5-5":{"msgs":40,"in":48000,"out":13600,"cache_read":3920000,"cache_create":0}},"local":{"basalt/qwen4":{"calls":2,"ok":2,"in":420,"out":900,"ms":3400}},"usd":{"cloud_est":1.144,"local_would_have_cost_est":0.0222,"prices_as_of":"2026-12-15"}}'
+function New-S85RawLines {
+  $l = @()
+  for ($i = 1; $i -le 40; $i++) { $l += ('{"v":1,"ts":"2026-12-15T10:NN:07Z","kind":"cloud","session":"s","msg":"mII","model":"claude-sonnet-5-5","agent":"main","in":1200,"out":340,"cache_read":98000,"cache_create":0}'.Replace('NN', $i.ToString('00')).Replace('II', "$i")) }
+  $l += '{"v":1,"ts":"2026-12-15T10:43:11Z","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":210,"out":488,"ms":1730}'
+  $l += '{"v":1,"ts":"2026-12-15T10:44:11Z","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":210,"out":412,"ms":1670}'
+  return ,$l
+}
+Test-Case "T85.7 S85 AC4 (worked example): 40 raw cloud lines and two raw local lines rolled up with the fixture table format to exactly the C14 (c)4 line with cloud_est 1.144 and local_would_have_cost_est 0.0222" {
+  . (Join-Path $kit "spend-lib.ps1")
+  $raw = ConvertFrom-SpendJsonl (New-S85RawLines)
+  Assert (@($raw).Count -eq 42) "expected 42 parsed raw lines, got $(@($raw).Count)"
+  $maps = Get-SpendRollup $raw ''
+  $usd = Get-SpendUsd $maps.cloud $maps.local ($script:S85Fixture | ConvertFrom-Json)
+  $line = Format-SpendSummaryLine 'unit' 'T81.3' 'S81' '2026-12-15T11:00:00Z' $maps $usd $false
+  Assert ($line -ceq $script:S85Expected) "summary line differs:`n got: $line`nwant: $($script:S85Expected)"
+}
+Test-Case "T85.7 S85 AC4 (null prices): the all-null table gives the C14 (h) usd entry; a null cache_read price, a null reference_model and `$null prices are each handled without a partial sum" {
+  . (Join-Path $kit "spend-lib.ps1")
+  $maps = Get-SpendRollup (ConvertFrom-SpendJsonl (New-S85RawLines)) ''
+  $nullUsd = '{"cloud_est":null,"local_would_have_cost_est":null,"prices_as_of":null,"missing_prices":["claude-sonnet-5-5"]}'
+  $mk = { param($u) Format-SpendSummaryLine 'unit' 'T81.3' 'S81' '2026-12-15T11:00:00Z' $maps $u $false }
+  $tail = { param($s) $s.Substring($s.IndexOf('"usd":') + 6).TrimEnd('}') + '}' }
+  $u1 = Get-SpendUsd $maps.cloud $maps.local ($script:S85AllNull | ConvertFrom-Json)
+  $t1 = (& $tail (& $mk $u1))
+  Assert ($t1 -ceq $nullUsd) "all-null usd: $t1"
+  $u0 = Get-SpendUsd $maps.cloud $maps.local $null
+  $t0 = (& $tail (& $mk $u0))
+  Assert ($t0 -ceq $nullUsd) "`$null prices usd: $t0"
+  $p2 = $script:S85Fixture | ConvertFrom-Json
+  $p2.models.'claude-sonnet-5-5'.cache_read = $null
+  $u2 = Get-SpendUsd $maps.cloud $maps.local $p2
+  Assert ($null -eq $u2['cloud_est']) "null cache_read price gave a cloud_est ($($u2['cloud_est']))"
+  Assert (@($u2['missing_prices']) -contains 'claude-sonnet-5-5') "missing_prices does not name the model"
+  $p3 = $script:S85Fixture | ConvertFrom-Json
+  $p3.reference_model = $null
+  $u3 = Get-SpendUsd $maps.cloud $maps.local $p3
+  Assert ($null -eq $u3['local_would_have_cost_est']) "null reference_model gave a local cost"
+  Assert ($u3['cloud_est'] -eq 1.144) "cloud_est with null reference_model is $($u3['cloud_est']), not 1.144"
+  Assert (-not $u3.Contains('missing_prices')) "missing_prices present although every needed price is known"
+}
+Test-Case "T85.7 S85 (roll-up rules): strictly-later ts filter, a local call with in null adds unknown_calls and its out still sums, corrupt and ts-less lines skipped, no lines give empty maps, a story line has no story key, partial is the last key" {
+  . (Join-Path $kit "spend-lib.ps1")
+  $since = '2026-12-15T10:00:00Z'
+  $lines = @(
+    '{"v":1,"ts":"2026-12-15T10:00:00Z","kind":"cloud","model":"m1","in":1000,"out":1,"cache_read":0,"cache_create":0}',
+    '{"v":1,"ts":"2026-12-15T10:00:01Z","kind":"cloud","model":"m1","in":5,"out":6,"cache_read":7,"cache_create":8}',
+    '{"v":1,"kind":"cloud","model":"m1","in":900}',
+    '{"v":1,"ts":"not a time","kind":"cloud","model":"m1","in":900}',
+    'this is not json {',
+    '',
+    '{"v":1,"ts":"2026-12-15T10:05:00Z","kind":"local","model":"q","server":"basalt","ok":true,"in":null,"out":50,"ms":10}',
+    '{"v":1,"ts":"2026-12-15T10:06:00Z","kind":"local","model":"q","server":"basalt","ok":false,"in":3,"out":null,"ms":20}',
+    '{"v":1,"ts":"2026-12-15T10:07:00Z","kind":"other","model":"q"}')
+  $maps = Get-SpendRollup (ConvertFrom-SpendJsonl $lines) $since
+  Assert ($maps.cloud['m1']['msgs'] -eq 1) "msgs $($maps.cloud['m1']['msgs']), a line equal to since or without a ts counted"
+  Assert ($maps.cloud['m1']['in'] -eq 5 -and $maps.cloud['m1']['cache_create'] -eq 8) "cloud sums wrong"
+  $e = $maps.local['basalt/q']
+  Assert ($e['calls'] -eq 2 -and $e['ok'] -eq 1 -and $e['in'] -eq 3 -and $e['out'] -eq 50 -and $e['ms'] -eq 30) "local sums wrong: $($e.Keys | ForEach-Object { "$_=$($e[$_])" })"
+  Assert ($e['unknown_calls'] -eq 2) "unknown_calls $($e['unknown_calls']), expected 2"
+  Assert (@($e.Keys)[-1] -eq 'unknown_calls') "unknown_calls is not the last key"
+  Assert ($maps.local.Count -eq 1) "the unknown kind made an entry"
+  $none = Get-SpendRollup @() ''
+  $u = Get-SpendUsd $none.cloud $none.local $null
+  $s0 = Format-SpendSummaryLine 'story' 'S81' 'S81' '2026-12-15T11:00:00Z' $none $u $false
+  Assert ($s0.Contains('"cloud":{},"local":{}')) "empty maps not written as {}: $s0"
+  Assert (-not $s0.Contains('"story":')) "a story line carries a story key: $s0"
+  Assert ($s0.Contains('"cloud_est":0')) "an empty cloud map is not cost 0: $s0"
+  $s1 = Format-SpendSummaryLine 'unit' 'T1.1' 'S1' '2026-12-15T11:00:00Z' $none $u $true
+  Assert ($s1.EndsWith(',"partial":true}')) "partial is not the last key: $s1"
+  Assert (($s1 | ConvertFrom-Json).partial -eq $true) "partial line does not parse"
+  $s2 = Format-SpendSummaryLine 'unit' 'T1.1' 'S1' '2026-12-15T11:00:00Z' $none $u $false
+  Assert (-not $s2.Contains('partial')) "partial written when not asked: $s2"
+}
+Test-Case "T85.7 S85 AC3 (story merge and evidence): Merge-SpendMaps sums every field of two unit lines and Format-SpendEvidenceLine spells C14 (f) exactly, with prices and with none" {
+  . (Join-Path $kit "spend-lib.ps1")
+  $l1 = $script:S85Expected | ConvertFrom-Json
+  $m = Merge-SpendMaps @($l1, $l1)
+  Assert ($m.cloud['claude-sonnet-5-5']['msgs'] -eq 80 -and $m.cloud['claude-sonnet-5-5']['cache_read'] -eq 7840000) "cloud merge wrong"
+  Assert ($m.local['basalt/qwen4']['calls'] -eq 4 -and $m.local['basalt/qwen4']['ms'] -eq 6800 -and $m.local['basalt/qwen4']['out'] -eq 1800) "local merge wrong"
+  Assert (-not $m.local['basalt/qwen4'].Contains('unknown_calls')) "unknown_calls present at 0"
+  $mu = Merge-SpendMaps @(('{"cloud":{},"local":{"a/b":{"calls":1,"ok":1,"in":1,"out":2,"ms":3,"unknown_calls":1}}}' | ConvertFrom-Json), ('{"cloud":{},"local":{"a/b":{"calls":1,"ok":1,"in":1,"out":2,"ms":3,"unknown_calls":2}}}' | ConvertFrom-Json))
+  Assert ($mu.local['a/b']['unknown_calls'] -eq 3) "unknown_calls not summed"
+  $want1 = 'Spend (estimate, 2026-12-15): cloud in/out 48000/13600 tokens, ~$1.144; local in/out 420/900 tokens (2 calls), would-have-cost ~$0.0222.'
+  $got1 = Format-SpendEvidenceLine $l1
+  Assert ($got1 -ceq $want1) "evidence line differs:`n got: $got1`nwant: $want1"
+  $maps = Get-SpendRollup (ConvertFrom-SpendJsonl (New-S85RawLines)) ''
+  $usd = Get-SpendUsd $maps.cloud $maps.local ($script:S85AllNull | ConvertFrom-Json)
+  $l2 = (Format-SpendSummaryLine 'unit' 'T81.3' 'S81' '2026-12-15T11:00:00Z' $maps $usd $false) | ConvertFrom-Json
+  $want2 = 'Spend (estimate, no prices): cloud in/out 48000/13600 tokens, ~$n/a; local in/out 420/900 tokens (2 calls), would-have-cost ~$n/a.'
+  $got2 = Format-SpendEvidenceLine $l2
+  Assert ($got2 -ceq $want2) "all-null evidence line differs:`n got: $got2`nwant: $want2"
+}
+Test-Case "T85.7 S85 (pure): spend-lib.ps1 has no AppendAllText, WriteAll*, Set-Content, Add-Content, Out-File, New-Item, Remove-Item or redirection token and no top-level statement other than function definitions" {
+  $src = [System.IO.File]::ReadAllText((Join-Path $kit "spend-lib.ps1"))
+  $errs = $null
+  $tokens = [System.Management.Automation.PSParser]::Tokenize($src, [ref]$errs)
+  $banned = @('Set-Content', 'Add-Content', 'Out-File', 'New-Item', 'Remove-Item', 'Move-Item', 'Copy-Item', 'Tee-Object')
+  $hits = @()
+  foreach ($t in $tokens) {
+    if ($t.Type -eq 'Command' -and ($banned -contains $t.Content)) { $hits += "command $($t.Content) line $($t.StartLine)" }
+    elseif ($t.Type -eq 'Member' -and $t.Content -match '^(Write|Append)All|^Delete$|^Move$|^Copy$') { $hits += "member $($t.Content) line $($t.StartLine)" }
+    elseif ($t.Type -eq 'Operator' -and $t.Content -match '^\d?>>?|^\*>') { $hits += "operator $($t.Content) line $($t.StartLine)" }
+  }
+  Assert ($hits.Count -eq 0) "spend-lib.ps1 has a write or redirection token: $($hits -join '; ')"
+  $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$null, [ref]$null)
+  $top = @($ast.EndBlock.Statements | Where-Object { $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst] })
+  Assert ($top.Count -eq 0 -and $null -eq $ast.ParamBlock -and $null -eq $ast.BeginBlock) "spend-lib.ps1 has a top-level statement other than a function definition: $($top | ForEach-Object { $_.Extent.StartLineNumber })"
+}
+Test-Case "T85.7 S85 AC4 (zero is not null): a price of 0 is a known price - cloud_est and local_would_have_cost_est are 0, not null, and missing_prices is absent; a zero-token model absent from the table is not missing" {
+  . (Join-Path $kit "spend-lib.ps1")
+  $maps = Get-SpendRollup (ConvertFrom-SpendJsonl (New-S85RawLines)) ''
+  $p = '{"v":1,"as_of":"2026-12-15","reference_model":"claude-sonnet-5-5","models":{"claude-sonnet-5-5":{"in":0,"out":0,"cache_read":0,"cache_create":0}}}' | ConvertFrom-Json
+  $u = Get-SpendUsd $maps.cloud $maps.local $p
+  Assert ($null -ne $u['cloud_est'] -and $u['cloud_est'] -eq 0) "price 0 gave cloud_est '$($u['cloud_est'])', expected 0"
+  Assert ($null -ne $u['local_would_have_cost_est'] -and $u['local_would_have_cost_est'] -eq 0) "price 0 gave local cost '$($u['local_would_have_cost_est'])', expected 0"
+  Assert (-not $u.Contains('missing_prices')) "price 0 listed in missing_prices"
+  $z = Get-SpendRollup (ConvertFrom-SpendJsonl @('{"ts":"2026-12-15T10:00:01Z","kind":"cloud","model":"ghost","in":0,"out":0,"cache_read":0,"cache_create":0}')) ''
+  $uz = Get-SpendUsd $z.cloud $z.local $p
+  Assert ($uz['cloud_est'] -eq 0 -and -not $uz.Contains('missing_prices')) "a zero-token model absent from the table was reported missing"
 }
 
 # ---------------------------------------------------------------- summary
