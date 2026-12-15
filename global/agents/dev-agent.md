@@ -116,6 +116,20 @@ part of a task (the contract logic, the tricky algorithm, anything a subtly-wron
 review) - that reasoning is exactly what stays on the strong model in hybrid mode. If the tool is not
 callable, you are not in hybrid; do not ask for it or wait for it.
 
+**Reach for it FIRST on these (the local model is fast and free, so a draft you correct beats typing it
+out):** repetitive boilerplate (DTOs, option classes, enum/switch tables, CLI argument plumbing, `.cmd`
+wrappers), a second and third instance of a pattern you have already written once, doc-comment and usage-text
+drafts, sample/fixture data, and regex or format-string first guesses you then check against a real input.
+Ask for the draft BEFORE you hand-write the same thing; do not write it yourself and then ask for a review.
+
+**How to ask so the draft is usable:** one BOUNDED piece per call (one function, one table, one file - not a
+whole feature). Put everything it needs IN the prompt (signatures, the existing pattern to copy, the
+language and the ASCII-only rule); it sees nothing of the repo. Use the `system` argument: "Return only the
+code, no explanation, no reasoning." The local model is a thinking model and long answers can be cut off
+mid-block - if a draft ends unfinished, split the ask smaller rather than guessing the rest. Then READ the
+draft, run the build and the tests the change touches, and own what lands. A draft that fails twice is
+cheaper to write yourself than to coax.
+
 ## Leave no junk - two habits
 
 1. **No ad-hoc status/summary/notes files.** Do NOT write IMPLEMENTATION_SUMMARY.md, STORY_Sx_COMPLETE.md, completed_tasks.txt or the like - CLAUDE.md forbids them and `dad doc-stats -Findings` now flags them. State goes in TASKS/STORIES/STATUS via their owners; a summary goes in your reply, not a file. One run left ELEVEN such files at the root.

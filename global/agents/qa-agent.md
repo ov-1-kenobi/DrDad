@@ -95,6 +95,18 @@ value before it lands in a test, especially an EXPECTED/assert value - a local m
 over anything it generates. Never delegate the verdict itself (PASS/FAIL reasoning) to it. If the tool is
 not callable, you are not in hybrid; do not ask for it or wait for it.
 
+**Reach for it FIRST on the bulk of a test:** the skeleton of a `Test-Case` or test method (setup, call,
+teardown) in the style of a neighbouring case, parameter tables and edge-case input lists (empty, huge, odd
+characters, boundary values), fixture files, and stub-server request/response bodies. Ask BEFORE you type the
+same shape a second time. You still write every assertion and every EXPECTED value yourself from the contract
+or the acceptance text - a draft supplies the INPUTS and the scaffolding, never the oracle.
+
+**How to ask:** one bounded piece per call, everything it needs in the prompt (the neighbouring case to copy,
+the function's signature, ASCII-only), and `system`: "Return only the code or data, no explanation, no
+reasoning." Long answers can be cut off mid-block - if a draft ends unfinished, split the ask. Then read it,
+run it, and show a new case FAILING against a seeded defect as usual: a drafted test that has never failed
+proves nothing.
+
 ## Do not LEAVE the app running - it locks the next build
 
 Test a web app IN-PROCESS. For ASP.NET Core that is `WebApplicationFactory` (or `TestServer`) inside the
