@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">73/79</span> done <span class="bar done"><span style="width:92%"></span></span> 73/79</li>
-<li>Tasks: <span id="tasks">318/367</span> done <span class="bar done"><span style="width:86%"></span></span> 318/367</li>
+<li>Tasks: <span id="tasks">319/367</span> done <span class="bar done"><span style="width:86%"></span></span> 319/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T78.10 (Story S78)</p></section>
+<p id="next-unit">T78.11 (Story S78)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar in-progress"><span style="width:81%"></span></span> 9/11</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar in-progress"><span style="width:90%"></span></span> 10/11</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/13</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
@@ -130,7 +130,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T78.11 needs T78.10</li>
 <li><span class="badge blocked">BLOCKED</span> T79.1 needs T78.11</li>
 <li><span class="badge blocked">BLOCKED</span> T79.2 needs T79.1</li>
 <li><span class="badge blocked">BLOCKED</span> T79.3 needs T79.2</li>
@@ -181,7 +180,9 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T78.9</strong> [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/` <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.10</strong> [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.9</strong> [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/` <span class="muted">1f72a21 2026-12-14</span></li>
+<li><span class="badge done">DONE</span> <strong>T78.9</strong> [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/` <span class="muted">0600719 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.8</strong> `uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the Basalt `LOCALTOOLS_DRAFT_MODEL` and the generated config; never the Basalt folder, `.venv` or a pack <span class="muted">448e887 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.7</strong> `dad doctor`: the mode line `Hybrid (Basalt)` / `Hybrid (Ollama)`; with Basalt recorded, the install-time check, the I2 draft-URL check and the run-time `/health` check (5 s), and C12's `WARNING: Basalt not answering ...` with the start command <span class="muted">517424a 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.6</strong> `local-tools`: `LOCALTOOLS_DRAFT_URL` set -&gt; `local_generate` POSTs the OpenAI-style request with `reasoning_effort: &quot;none&quot;` to it; absent -&gt; today's `OLLAMA_HOST` + `/api/chat` unchanged <span class="muted">ec6c1e5 2026-12-14</span></li>
@@ -189,14 +190,12 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T78.4</strong> `install.ps1 -Server &lt;id&gt; -BasaltDir &lt;folder&gt; -BasaltPack &lt;file&gt;`: the parameters, `-Server` with `-Cloud` a usage error, and a named Basalt that fails the readiness check REFUSED before anything is written <span class="muted">0c01ebd 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.3</strong> the generated config: `Get-BasaltConfigJson` gives C12's exact bytes from the manifest entry and the folder, and `Write-BasaltConfig` writes `%USERPROFILE%\.claude\drdad\basalt_config.json` UTF-8 without BOM <span class="muted">a20fa59 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.2</strong> the shared readiness check: `Test-BasaltReady` runs C12's five install-time checks in order, the first failure is the reason, the version compare against `minVersion`, the `INFO:` line past `measuredVersion`, and the refusal line <span class="muted">af0c0b4 2026-12-14</span></li>
-<li><span class="badge done">DONE</span> <strong>T78.1</strong> `models.json` gains C12's `_serversComment` and `servers` section (Ollama + Basalt), and the names C12 leaves open are settled by reading `install.ps1` <span class="muted">a9edc22 2026-12-14</span></li>
-<li><span class="badge done">DONE</span> <strong>S77</strong> Release 0.66.0 opens and Phase 0 of the reach work closes - the sources are pinned, a reach story must cite, the measuring machine is named   (R65) <span class="muted">8618253 2026-12-14</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[design] DESIGN.md is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.</li>
-<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 33 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-14 (human; auth-keyword hits: 178)</li>
+<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 33 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-15 (human; auth-keyword hits: 178)</li>
 <li>[design] DESIGN.md has grown to 314 KB (37 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[taskmap] TASKS.md is 420 KB with 73 stor(y/ies) DONE - the bodies of finished tasks can move out: 'dad archive-tasks -AllDone -DryRun' shows what would go (headings and counts stay), then run it without -DryRun and commit.</li>
 <li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-12-13 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>

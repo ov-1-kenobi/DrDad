@@ -1322,3 +1322,5 @@
 {"v":1,"ts":"2026-12-15T03:17:22.101Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"2c575939-3e70-4f72-a533-f51464236dbd"}
 {"v":1,"ts":"2026-12-15T03:22:52.923Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1025, stories 79, tasks 367)","session":""}
 {"v":1,"ts":"2026-12-15T03:22:54.210Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.9","session":""}
+{"v":1,"ts":"2026-12-15T06:25:10.370Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1025, stories 79, tasks 367)","session":""}
+{"v":1,"ts":"2026-12-15T06:25:11.868Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.10","session":""}

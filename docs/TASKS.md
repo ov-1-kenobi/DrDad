@@ -1677,7 +1677,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 UNMEASURED: "`local_generate` against Basalt"; "the first Hybrid wiring story measures it as an acceptance item". The record of 2026-12-14 measured `/v1/chat/completions` with `reasoning_effort: none` at 328-367 t/s by curl, not through `local_generate`. C12's UNMEASURED list is updated through `/design` or `/change` by the owner, NOT by the dev. No credential or host name goes into the record.
 - **Refs:** C12; S78 AC10; `docs/measurements/basalt-20261214.md`.
 
-### [ ] T78.10 - [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON   (Story S78)
+### [x] T78.10 - [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON   (Story S78)
 - **Goal:** the three facts C12 leaves UNMEASURED that the wiring relies on are recorded (S78 AC11).
 - **Touches:** `docs/measurements/basalt-hybrid-<yyyymmdd>.md` (the same dated record as T78.9, or its own dated file). No code.
 - **Do (the owner at a console, on the `## Measured on` machine; never the suite):**
