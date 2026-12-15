@@ -29405,6 +29405,25 @@ Test-Case "T84.3 S84 docs: README, docs/GUIDE.md and CHEATSHEET.md each name dad
   Assert ($lines[$i] -match '^## 0\.66\.1 - ') "the S84 paragraph sits under '$($lines[$i])', expected '## 0.66.1 - ...'"
 }
 
+Test-Case "T85.1 S85 record: docs/measurements/spend-log-*.md exists and holds exactly one verdict line each for agent, subagent messages, basalt usage and ollama usage, each with an allowed verdict word, and a ## Decision section" {
+  $rec = @(Get-ChildItem (Join-Path $kit 'docs\measurements') -Filter 'spend-log-*.md' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+  Assert ($rec.Count -ge 1) "no docs/measurements/spend-log-*.md"
+  $lines = @([System.IO.File]::ReadAllText($rec[0].FullName) -split "`n")
+  $rules = [ordered]@{
+    'agent'              = '^- \*\*agent:\*\* (NAMED \S+|SIDECHAIN-ONLY|NOT-SEEN)$'
+    'subagent messages'  = '^- \*\*subagent messages:\*\* (SESSION-FILE|SEPARATE-FILES \S+|NOT-SEEN)$'
+    'basalt usage'       = '^- \*\*basalt usage:\*\* (YES \S+( \S+)*|NO|NOT-RUN)$'
+    'ollama usage'       = '^- \*\*ollama usage:\*\* (YES \S+( \S+)*|NO|NOT-RUN)$'
+  }
+  foreach ($k in $rules.Keys) {
+    $prefix = "- **${k}:**"
+    $any = @($lines | Where-Object { $_.StartsWith($prefix) })
+    Assert ($any.Count -eq 1) "$($rec[0].Name): expected exactly one '$k' verdict line, found $($any.Count)"
+    Assert ($any[0] -match $rules[$k]) "$($rec[0].Name): the '$k' verdict line '$($any[0])' has no allowed verdict word"
+  }
+  Assert (@($lines | Where-Object { $_ -match '^## Decision\s*$' }).Count -eq 1) "$($rec[0].Name): no single '## Decision' section"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
