@@ -14556,6 +14556,142 @@ if (-not $SkipBuild) {
     } finally { Remove-Sandbox $sb }
   }
 
+  # T81.3: web_search against a loopback HttpListener stub. Runs 'local-tools.exe --web-search <query> [k]' with
+  # EXA_API_KEY / LOCALTOOLS_SEARCH_URL set per call, answers each request from $script (last item repeats), and
+  # returns the stdout plus every request the stub saw (method, url, key/content-type headers, body).
+  # (The process-launch skeleton was drafted by the local model and corrected: one pending GetContextAsync at a time,
+  # listener closed in finally, stdout read async, key removed from the child env unless given.)
+  function Invoke-T813Search([string]$exe, [string]$query, [hashtable]$envVars, [object[]]$script, [int]$k = 5, [switch]$NoStub) {
+    $port = 0; $l = $null
+    foreach ($try in 1..30) {
+      $port = Get-Random -Minimum 20000 -Maximum 60000
+      $l = New-Object System.Net.HttpListener
+      $l.Prefixes.Add("http://127.0.0.1:$port/")
+      try { $l.Start(); break } catch { $l.Close(); $l = $null }
+    }
+    Assert ($null -ne $l) "no free port for the stub"
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    [void]$psi.EnvironmentVariables.Remove('EXA_API_KEY')
+    $psi.EnvironmentVariables['LOCALTOOLS_SEARCH_URL'] = "http://127.0.0.1:$port/search"
+    foreach ($n in $envVars.Keys) { $psi.EnvironmentVariables[$n] = [string]$envVars[$n] }
+    $psi.Arguments = "--web-search `"$query`" $k"
+    $reqs = New-Object System.Collections.ArrayList
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $proc.StandardOutput.ReadToEndAsync(); $errTask = $proc.StandardError.ReadToEndAsync()
+    try {
+      $deadline = [DateTime]::Now.AddSeconds(60); $i = 0; $ct = $null
+      while (-not $proc.HasExited -and [DateTime]::Now -lt $deadline) {
+        if ($null -eq $ct) { $ct = $l.GetContextAsync() }
+        if (-not $ct.Wait(100)) { continue }
+        $ctx = $ct.Result; $ct = $null
+        $rd = New-Object System.IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)
+        $bodyText = $rd.ReadToEnd()
+        [void]$reqs.Add([pscustomobject]@{ Method = $ctx.Request.HttpMethod; Url = $ctx.Request.RawUrl; Key = $ctx.Request.Headers['x-api-key']; CType = $ctx.Request.Headers['Content-Type']; Body = $bodyText; At = $sw.Elapsed.TotalSeconds })
+        $item = $script[[Math]::Min($i, $script.Count - 1)]; $i++
+        $ctx.Response.StatusCode = [int]$item.Status
+        if ($item.Headers) { foreach ($h in $item.Headers.Keys) { $ctx.Response.AddHeader($h, [string]$item.Headers[$h]) } }
+        $bytes = [Text.Encoding]::UTF8.GetBytes([string]$item.Body)
+        $ctx.Response.ContentType = 'application/json'
+        $ctx.Response.ContentLength64 = $bytes.Length
+        $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
+      }
+      [void]$proc.WaitForExit(30000)
+    } finally { try { if (-not $proc.HasExited) { $proc.Kill() } } catch {}; try { $l.Close() } catch {} }
+    return [pscustomobject]@{ Out = ($outTask.Result.TrimEnd()); Err = $errTask.Result; Requests = @($reqs); Seconds = $sw.Elapsed.TotalSeconds; Port = $port }
+  }
+  $script:T813Key = 'T813-fake-key-9f3a7c'
+  $script:T813Ok = '{"results":[{"title":"Model configuration","url":"https://code.claude.com/docs/en/model-config","publishedDate":"2026-11-02T10:00:00.000Z","highlights":["Set CLAUDE_CODE_MAX_CONTEXT_TOKENS   to the\nwindow size"]},{"title":"Second","url":"https://example.com/two"}]}'
+
+  Test-Case "T81.3 S81 AC (none): EXA_API_KEY unset or empty -> web_search answers exactly the one 'no search provider configured' line and sends ZERO requests" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $want = 'web_search: no search provider configured - give a link to ingest_url. (EXA_API_KEY is not set.)'
+    foreach ($ev in @(@{}, @{ EXA_API_KEY = '' })) {
+      $r = Invoke-T813Search $exe 'claude code context' $ev @(@{ Status = 200; Body = $script:T813Ok })
+      Assert ($r.Out -ceq $want) "answer: '$($r.Out)' err: $($r.Err)"
+      Assert ($r.Requests.Count -eq 0) "the stub saw $($r.Requests.Count) request(s) with no provider"
+    }
+  }
+
+  Test-Case "T81.3 S81 AC (exa request + render): POST to LOCALTOOLS_SEARCH_URL with x-api-key and compact json body in key order; 200 renders title - url / published: date / collapsed highlight; k is clamped 1..10" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $r = Invoke-T813Search $exe 'claude code context' @{ EXA_API_KEY = $script:T813Key } @(@{ Status = 200; Body = $script:T813Ok })
+    Assert ($r.Requests.Count -eq 1) "expected one request, got $($r.Requests.Count); out: $($r.Out) err: $($r.Err)"
+    $q = $r.Requests[0]
+    Assert ($q.Method -ceq 'POST' -and $q.Url -ceq '/search') "method/url: $($q.Method) $($q.Url)"
+    Assert ($q.Key -ceq $script:T813Key) "x-api-key header not sent"
+    Assert ($q.CType -ceq 'application/json') "Content-Type: '$($q.CType)'"
+    Assert ($q.Body -ceq '{"query":"claude code context","numResults":5,"contents":{"highlights":true}}') "body: $($q.Body)"
+    $want = "1. Model configuration - https://code.claude.com/docs/en/model-config`n   published: 2026-11-02`n   Set CLAUDE_CODE_MAX_CONTEXT_TOKENS to the window size`n2. Second - https://example.com/two"
+    Assert ($r.Out -ceq $want) "render: [$($r.Out)]"
+    $hi = Invoke-T813Search $exe 'x' @{ EXA_API_KEY = $script:T813Key } @(@{ Status = 200; Body = $script:T813Ok }) -k 50
+    $lo = Invoke-T813Search $exe 'x' @{ EXA_API_KEY = $script:T813Key } @(@{ Status = 200; Body = $script:T813Ok }) -k 0
+    Assert ($hi.Requests[0].Body -match '"numResults":10,') "k=50 body: $($hi.Requests[0].Body)"
+    Assert ($lo.Requests[0].Body -match '"numResults":1,') "k=0 body: $($lo.Requests[0].Body)"
+  }
+
+  Test-Case "T81.3 S81 AC (zero results): an empty results array answers 'No results for ""<query>"".'" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $r = Invoke-T813Search $exe 'nothing here' @{ EXA_API_KEY = $script:T813Key } @(@{ Status = 200; Body = '{"results":[]}' })
+    Assert ($r.Out -ceq 'No results for "nothing here".') "answer: [$($r.Out)]"
+  }
+
+  Test-Case "T81.3 S81 AC (errors): each status answers its pinned line; 400/401/402/403 make ONE request, 429/500/503/504 retry once (two requests); no answer carries the key or the response body" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $leak = "BODYLEAK $($script:T813Key)"
+    $lines = @{
+      400 = 'web_search: the search provider rejected the request (HTTP 400).'
+      401 = 'web_search: the search provider refused the key in EXA_API_KEY (HTTP 401) - check the key and its credit; meanwhile give a link to ingest_url.'
+      402 = 'web_search: the search provider refused the key in EXA_API_KEY (HTTP 402) - check the key and its credit; meanwhile give a link to ingest_url.'
+      403 = 'web_search: the search provider refused the key in EXA_API_KEY (HTTP 403) - check the key and its credit; meanwhile give a link to ingest_url.'
+      429 = "web_search: the search provider's rate limit was hit (HTTP 429) - try again shortly, or give a link to ingest_url."
+      500 = 'web_search: the search provider failed (HTTP 500) - try again, or give a link to ingest_url.'
+      503 = 'web_search: the search provider failed (HTTP 503) - try again, or give a link to ingest_url.'
+      504 = 'web_search: the search provider failed (HTTP 504) - try again, or give a link to ingest_url.'
+    }
+    foreach ($code in 400, 401, 402, 403, 429, 500, 503, 504) {
+      $r = Invoke-T813Search $exe 'q' @{ EXA_API_KEY = $script:T813Key } @(@{ Status = $code; Body = "{""error"":""$leak""}" })
+      Assert ($r.Out -ceq $lines[$code]) "HTTP ${code}: [$($r.Out)]"
+      $wantReqs = if ($code -in 429, 500, 503, 504) { 2 } else { 1 }
+      Assert ($r.Requests.Count -eq $wantReqs) "HTTP ${code}: $($r.Requests.Count) request(s), want $wantReqs"
+      Assert ($r.Out -notmatch [regex]::Escape($script:T813Key) -and $r.Out -notmatch 'BODYLEAK' -and $r.Err -notmatch [regex]::Escape($script:T813Key)) "HTTP ${code}: key or body leaked"
+    }
+  }
+
+  Test-Case "T81.3 S81 AC (retry): 429 with Retry-After: 1 then 200 -> the results, two requests, the second at least ~1 s after the first (not 2 s default, not none)" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $r = Invoke-T813Search $exe 'q' @{ EXA_API_KEY = $script:T813Key } @(@{ Status = 429; Body = '{}'; Headers = @{ 'Retry-After' = '1' } }, @{ Status = 200; Body = $script:T813Ok })
+    Assert ($r.Requests.Count -eq 2) "requests: $($r.Requests.Count); out: $($r.Out)"
+    $gap = $r.Requests[1].At - $r.Requests[0].At
+    Assert ($gap -ge 0.9 -and $gap -lt 1.8) "429 Retry-After: 1 gap was $([math]::Round($gap,2))s (want 0.9..1.8: not none, not the 2 s default)"
+    Assert ($r.Out -match '^1\. Model configuration - https://code\.claude\.com/docs/en/model-config') "answer: [$($r.Out)]"
+    Assert ($r.Out -notmatch $script:T813Key) "key leaked"
+    $r5 = Invoke-T813Search $exe 'q' @{ EXA_API_KEY = $script:T813Key } @(@{ Status = 503; Body = '{}' }, @{ Status = 200; Body = $script:T813Ok })
+    Assert ($r5.Requests.Count -eq 2 -and $r5.Out -match '^1\. Model configuration' -and $r5.Seconds -ge 1.8) "503 then 200: reqs $($r5.Requests.Count) after $([int]$r5.Seconds)s out [$($r5.Out)]"
+  }
+
+  Test-Case "T81.3 S81 AC (unreachable): a closed port answers the 'could not reach the search provider' line, no key text" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $r = Invoke-T813Search $exe 'q' @{ EXA_API_KEY = $script:T813Key; LOCALTOOLS_SEARCH_URL = 'http://127.0.0.1:1/search' } @(@{ Status = 200; Body = '{}' })
+    Assert ($r.Out -ceq 'web_search: could not reach the search provider (are you online?) - give a link to ingest_url.') "answer: [$($r.Out)]"
+    Assert ($r.Out -notmatch $script:T813Key) "key leaked"
+  }
+
+  Test-Case "T81.3 S81 AC (DuckDuckGo gone): no local-tools C# source names html.duckduckgo.com, and web_search's description names the provider" {
+    $hits = @(Get-ChildItem (Join-Path $kit "local-tools") -Filter *.cs -Recurse -File | Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' } | Select-String -Pattern 'html\.duckduckgo\.com' -SimpleMatch:$false)
+    Assert ($hits.Count -eq 0) "still names duckduckgo: $(($hits | ForEach-Object { "$($_.Filename):$($_.LineNumber)" }) -join ', ')"
+    $tools = Get-Content (Join-Path $kit "local-tools\Tools.cs") -Raw
+    Assert ($tools -match 'Search the web through the configured provider \(Exa when EXA_API_KEY is set;' -and $tools -match 'When you know the link, call ingest_url instead\.') "web_search description not the C13 text"
+  }
+
   Test-Case "this suite's expected tool list matches Tools.cs" {
     # Catches "added a tool but forgot the test" drift in the other direction.
     $declared = ([regex]::Matches((Get-Content (Join-Path $kit "local-tools\Tools.cs") -Raw),

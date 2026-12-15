@@ -31,7 +31,7 @@ public static class DocsRootSource
 /// <summary>
 /// Local, offline RAG. Embeddings come from Ollama over HTTP (language-agnostic); vectors
 /// are stored as float32 beside a JSON file of chunk text (see VecFile) and searched with brute-force
-/// cosine (instant for thousands of chunks). Plus online helpers: ingest_url and web_search.
+/// cosine (instant for thousands of chunks). Plus online helpers: ingest_url (a link in) and web_search (C13: Exa when EXA_API_KEY is set, else a one-line "none").
 /// </summary>
 public static class Rag
 {
@@ -736,40 +736,92 @@ public static class Rag
         return $"Ingested {url} -> {destName}. {await IndexAsync()}";
     }
 
+    // C13 (a): web_search goes through ONE provider chosen by the environment: Exa when EXA_API_KEY is set and
+    // non-empty, else none (no network call at all). The key is read at call time and never written anywhere.
+    // LOCALTOOLS_SEARCH_URL is only our test seam (Exa documents no base-URL override).
+    const string NoProviderLine =
+        "web_search: no search provider configured - give a link to ingest_url. (EXA_API_KEY is not set.)";
+    const string ProviderUnreachableLine =
+        "web_search: could not reach the search provider (are you online?) - give a link to ingest_url.";
+
+    static string SearchErrorLine(int code) => code switch
+    {
+        401 or 402 or 403 => $"web_search: the search provider refused the key in EXA_API_KEY (HTTP {code}) - check the key and its credit; meanwhile give a link to ingest_url.",
+        429 => "web_search: the search provider's rate limit was hit (HTTP 429) - try again shortly, or give a link to ingest_url.",
+        500 or 503 or 504 => $"web_search: the search provider failed (HTTP {code}) - try again, or give a link to ingest_url.",
+        _ => $"web_search: the search provider rejected the request (HTTP {code}).",
+    };
+
     public static async Task<string> WebSearchAsync(string query, int k)
     {
-        string html;
+        var key = Environment.GetEnvironmentVariable("EXA_API_KEY");
+        if (string.IsNullOrEmpty(key)) return NoProviderLine;
+
+        k = Math.Clamp(k, 1, 10);
+        var url = Environment.GetEnvironmentVariable("LOCALTOOLS_SEARCH_URL");
+        if (string.IsNullOrWhiteSpace(url)) url = "https://api.exa.ai/search";
+        var body = JsonSerializer.Serialize(new { query, numResults = k, contents = new { highlights = true } });
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            int code;
+            string text;
+            TimeSpan? retryAfter;
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Post, url);
+                req.Headers.TryAddWithoutValidation("x-api-key", key);
+                req.Content = new StringContent(body, Encoding.UTF8);
+                req.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+                using var resp = await Http.SendAsync(req);
+                code = (int)resp.StatusCode;
+                retryAfter = resp.Headers.RetryAfter?.Delta;
+                text = resp.IsSuccessStatusCode ? await resp.Content.ReadAsStringAsync() : "";
+            }
+            catch (Exception) { return ProviderUnreachableLine; }   // no message: it could carry request detail
+
+            if (code >= 200 && code < 300) return RenderSearchResults(query, text, code);
+
+            var retryable = code is 429 or 500 or 503 or 504;
+            if (!retryable || attempt == 1) return SearchErrorLine(code);
+            var wait = code == 429 && retryAfter.HasValue
+                ? Math.Min(Math.Max(retryAfter.Value.TotalSeconds, 0), 10)
+                : 2;
+            await Task.Delay(TimeSpan.FromSeconds(wait));
+        }
+        return ProviderUnreachableLine;   // not reached
+    }
+
+    static string RenderSearchResults(string query, string json, int code)
+    {
         try
         {
-            using var req = new HttpRequestMessage(
-                HttpMethod.Get, "https://html.duckduckgo.com/html/?q=" + Uri.EscapeDataString(query));
-            req.Headers.UserAgent.ParseAdd("Mozilla/5.0 (local-tools)");
-            using var resp = await Http.SendAsync(req);
-            resp.EnsureSuccessStatusCode();
-            html = await resp.Content.ReadAsStringAsync();
-        }
-        catch (Exception e) { return $"Web search failed (are you online?): {e.Message}"; }
-
-        var dom = new HtmlParser().ParseDocument(html);
-        var results = dom.QuerySelectorAll("a.result__a").Take(k).Select(a =>
-        {
-            var title = a.TextContent.Trim();
-            var href = a.GetAttribute("href") ?? "";
-            // DuckDuckGo wraps links as /l/?uddg=<urlencoded>&... - unwrap to the real URL.
-            var idx = href.IndexOf("uddg=", StringComparison.Ordinal);
-            if (idx >= 0)
+            using var doc = JsonDocument.Parse(json);
+            var blocks = new List<string>();
+            if (doc.RootElement.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
             {
-                var enc = href[(idx + 5)..];
-                var amp = enc.IndexOf('&');
-                if (amp >= 0) enc = enc[..amp];
-                href = Uri.UnescapeDataString(enc);
+                foreach (var r in results.EnumerateArray())
+                {
+                    if (r.ValueKind != JsonValueKind.Object) continue;
+                    var title = r.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : "";
+                    var link = r.TryGetProperty("url", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : "";
+                    var sb = new StringBuilder($"{blocks.Count + 1}. {title} - {link}");
+                    if (r.TryGetProperty("publishedDate", out var d) && d.ValueKind == JsonValueKind.String
+                        && d.GetString() is { Length: >= 10 } ds)
+                        sb.Append("\n   published: ").Append(ds[..10]);
+                    if (r.TryGetProperty("highlights", out var h) && h.ValueKind == JsonValueKind.Array
+                        && h.GetArrayLength() > 0 && h[0].ValueKind == JsonValueKind.String)
+                    {
+                        var hl = Regex.Replace(h[0].GetString() ?? "", @"\s+", " ").Trim();
+                        if (hl.Length > 200) hl = hl[..200];
+                        if (hl.Length > 0) sb.Append("\n   ").Append(hl);
+                    }
+                    blocks.Add(sb.ToString());
+                }
             }
-            return $"- {title}\n  {href}";
-        }).ToList();
-
-        return results.Count > 0
-            ? string.Join("\n", results)
-            : "No results (or DuckDuckGo markup changed - tweak the selector in Rag.WebSearchAsync).";
+            return blocks.Count > 0 ? string.Join("\n", blocks) : $"No results for \"{query}\".";
+        }
+        catch (JsonException) { return SearchErrorLine(500).Replace("HTTP 500", $"HTTP {code}"); }
     }
 
     // ---------- vision (a LOCAL multimodal model over Ollama; offline) ----------

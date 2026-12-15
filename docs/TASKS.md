@@ -1918,7 +1918,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T81.1.
 - **Context:** R61 ("Captured pages land in ONE folder with provenance (source, date)"), per the R61 contract (id from T81.1). S81 AC1 verbatim: "`ingest_url` on the stub link writes ONE file into the chosen capture folder whose header carries the source URL and the fetch date; no search request reaches the stub." Today `IngestUrlAsync` writes `web/<slug>.md` with `# Source: <url>` only; `Slug(url)` = sanitized URL + 8-hex SHA1. `--ingest <url> <root>` is the CLI door `dad corpus ingest` uses. A C# change needs the build and, before use, a re-run of `install.cmd` (T81.9). ASCII only, LF.
 
-### [ ] T81.3 - `web_search` through the R61 contract's provider: provider "none" returns the contract's "no search provider configured - give a link to `ingest_url`" answer; the credential is read from the contract's environment variable NAME; no DuckDuckGo HTML endpoint remains in the source   (Story S81)
+### [x] T81.3 - `web_search` through the R61 contract's provider: provider "none" returns the contract's "no search provider configured - give a link to `ingest_url`" answer; the credential is read from the contract's environment variable NAME; no DuckDuckGo HTML endpoint remains in the source   (Story S81)
 - **Goal:** search no longer rests on scraping DuckDuckGo's HTML (S81 Behavior "Search without scraping"; AC2).
 - **Touches:** `local-tools\Rag.cs` (`WebSearchAsync`, the class comment naming DuckDuckGo), `local-tools\Tools.cs` (the `web_search` description "Keyless DuckDuckGo web search"; the `ingest_url` description "a reference you found via web_search" -> link-first wording), `test-kit.ps1` (new cases after the T81.2 case).
 - **Do:**

@@ -46,6 +46,18 @@ if (args.Length > 0 && args[0] == "--search")
     return;
 }
 
+// One-off CLI web SEARCH (C13 a), does NOT start the MCP server:
+//   local-tools.exe --web-search "query" [k]
+// The same provider logic as the web_search MCP tool; the shell door the test suite drives against a stub.
+if (args.Length > 0 && args[0] == "--web-search")
+{
+    if (args.Length < 2) { Console.Error.WriteLine("usage: local-tools.exe --web-search \"query\" [k]"); Environment.Exit(1); return; }
+    var wk = 5;
+    if (args.Length > 2 && int.TryParse(args[2], out var wkv)) wk = wkv;
+    Console.WriteLine(await Rag.WebSearchAsync(args[1], wk));
+    return;
+}
+
 // One-off CLI corpus listing, does NOT start the MCP server:
 //   local-tools.exe --corpus            what WOULD be indexed, per root
 // Needs no Ollama, so it is how you debug LOCALTOOLS_DOCS_DIR (including multi-root ";" lists) and how

@@ -29,14 +29,15 @@ public class Tools   // non-static: WithTools<T> needs a real type arg; the meth
     [McpServerTool(Name = "ingest_url"), Description(
         "ONLINE ONLY. Fetch a web page or PDF from a URL, extract its text, save it into the project's " +
         "docs corpus, and re-index so it is searchable forever - including offline later. " +
-        "Use this to permanently capture a reference you found via web_search.")]
+        "Give it the link: this is the primary way to capture a reference. If you have no link, web_search " +
+        "may find one when a search provider is configured.")]
     public static Task<string> IngestUrl(
         [Description("The URL to fetch and persist")] string url)
         => Rag.IngestUrlAsync(url);
 
     [McpServerTool(Name = "web_search"), Description(
-        "ONLINE ONLY. Keyless DuckDuckGo web search. Returns top result titles + URLs. Follow up " +
-        "with ingest_url to persist a source for offline use.")]
+        "ONLINE ONLY. Search the web through the configured provider (Exa when EXA_API_KEY is set; " +
+        "otherwise it says none is configured). When you know the link, call ingest_url instead.")]
     public static Task<string> WebSearch(
         [Description("Search query")] string query,
         [Description("How many results to return (default 5)")] int k = 5)
