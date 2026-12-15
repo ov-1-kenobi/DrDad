@@ -36,7 +36,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">74/81</span> done <span class="bar done"><span style="width:91%"></span></span> 74/81</li>
-<li>Tasks: <span id="tasks">335/376</span> done <span class="bar done"><span style="width:89%"></span></span> 335/376</li>
+<li>Tasks: <span id="tasks">336/376</span> done <span class="bar done"><span style="width:89%"></span></span> 336/376</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
 <p id="next-unit">T79.8 (Story S79)</p></section>
@@ -44,7 +44,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <ul>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:61%"></span></span> 8/13</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="bar in-progress"><span style="width:60%"></span></span> 6/10</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="bar in-progress"><span style="width:70%"></span></span> 7/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar in-progress"><span style="width:20%"></span></span> 1/5</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S84</strong> `dad change-view &lt;name&gt;` prints a change proposal to the console, read-only - the proposal and, for each MODIFIED or REMOVED item, the design text it replaces   (R51) <span class="bar blocked"><span style="width:0%"></span></span> 0/3</li>
@@ -144,7 +144,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T80.7 needs T80.6</li>
 <li><span class="badge blocked">BLOCKED</span> T80.8 needs T80.7</li>
 <li><span class="badge blocked">BLOCKED</span> T80.9 needs T80.8</li>
-<li><span class="badge blocked">BLOCKED</span> T81.8 needs T81.7</li>
 <li><span class="badge blocked">BLOCKED</span> T81.9 needs T81.8</li>
 <li><span class="badge blocked">BLOCKED</span> T81.10 needs T81.9</li>
 <li><span class="badge blocked">BLOCKED</span> T82.1 needs T80.9, T80.8</li>
@@ -173,7 +172,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T81.6</strong> the direct-link answer cache exactly as decision (d) pins it - or, when (d) says &quot;no cache&quot;, a case that pins no cache file is written <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T81.7</strong> the advertised tool list still names `web_search` and `ingest_url` and no built-in web tool, and `--reindex` still passes <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T81.6</strong> the direct-link answer cache exactly as decision (d) pins it - or, when (d) says &quot;no cache&quot;, a case that pins no cache file is written <span class="muted">e91741d 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.5</strong> ONE capture folder: no tool or kit script writes into the folder the R61 contract did not choose, the `.gitignore` rule follows decision (c), and the scripts and agents that name the capture folder name the chosen one <span class="muted">98225f1 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.4</strong> offline and no-credential behaviour: with the network unreachable or the credential variable unset, `web_search` and `ingest_url` say so and exit cleanly, no error text carries the variable's value, and `scan-secrets.ps1` passes on the repository and `docs\` <span class="muted">95469d7 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.3</strong> `web_search` through the R61 contract's provider: provider &quot;none&quot; returns the contract's &quot;no search provider configured - give a link to `ingest_url`&quot; answer; the credential is read from the contract's environment variable NAME; no DuckDuckGo HTML endpoint remains in the source <span class="muted">866a377 2026-12-15</span></li>
@@ -182,7 +182,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T81.1</strong> [human] `/design` pins R61's four open decisions as ONE contract in DESIGN `## Contracts`: (a) provider or none, (b) capture folder `docs/web` or `docs/sources`, (c) committed or ignored, (d) direct-link cache shape or none - with worked examples <span class="muted">566925a 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.9</strong> [research] whether Claude Code has a setting that declares a model's context size (for `qwen4` at 65536), through `/research`, sourced - never guessed <span class="muted">493341a 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.7</strong> `uninstall.ps1` after `-LocalBasalt` removes every value S79 wrote and the generated config; the Basalt folder, `.venv` and pack are hash-equal after <span class="muted">314fee7 2026-12-15</span></li>
-<li><span class="badge done">DONE</span> <strong>T79.6</strong> `dad doctor` for Local: the mode line `Local (Basalt)` / `Local (Ollama)`; I2 (base URL equals `baseUrl`, both model values served names); I3 (the generated config regenerates to the same bytes); I4 as S78; I5 unchanged <span class="muted">eb4e6a8 2026-12-15</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

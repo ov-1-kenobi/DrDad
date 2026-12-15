@@ -1985,7 +1985,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T81.5.
 - **Context:** R61 OPEN (d): "what a direct-link answer cache looks like, if any", per the R61 contract (id from T81.1). S81 Behavior: "A direct-link answer cache exists only if (d) says so, in the shape (d) pins." Stub = loopback `TcpListener`, no real web. ASCII only, LF.
 
-### [ ] T81.7 - the advertised tool list still names `web_search` and `ingest_url` and no built-in web tool, and `--reindex` still passes   (Story S81)
+### [x] T81.7 - the advertised tool list still names `web_search` and `ingest_url` and no built-in web tool, and `--reindex` still passes   (Story S81)
 - **Goal:** the rework changed behaviour, not the server's surface (S81 AC5).
 - **Touches:** `test-kit.ps1` (one new case in the `-- server --` block after "this suite's expected tool list matches Tools.cs").
 - **Do:**
