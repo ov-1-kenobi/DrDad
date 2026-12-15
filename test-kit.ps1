@@ -14515,7 +14515,7 @@ if (-not $SkipBuild) {
 # T78.7 / S78 AC7 / C12 I1, I2, I4: dad doctor with Basalt recorded. A sandbox USERPROFILE (never the real one), the T78.2 stub
 # folder, DAD_BASALT_BASEURL pointing at a stub /health (a job-hosted HttpListener) or at a port nobody listens on.
 function Get-T787FreePort { foreach ($i in 1..40) { $p = Get-Random -Minimum 20000 -Maximum 60000; $l = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $p); try { $l.Start(); $l.Stop(); return $p } catch { } }; throw "no free port" }
-function Invoke-T787Doctor([string]$Json, [string]$Home1, [string]$BaseUrl, [string]$HealthJson) {
+function Invoke-T787Doctor([string]$Json, [string]$Home1, [string]$BaseUrl, [string]$HealthJson, [string]$PathDir = "", [switch]$NoGenConfig) {
   $doctor = Join-Path $kit "dad-doctor.ps1"
   $job = $null
   $origU = $env:USERPROFILE; $origH = $env:HOME; $origP = $env:PATH; $origB = $env:DAD_BASALT_BASEURL
@@ -14538,7 +14538,17 @@ function Invoke-T787Doctor([string]$Json, [string]$Home1, [string]$BaseUrl, [str
     }
     New-Item -ItemType Directory -Force "$Home1\.claude" | Out-Null
     [System.IO.File]::WriteAllText("$Home1\.claude\settings.json", $Json, (New-Object System.Text.UTF8Encoding($false)))
+    # T79.6: doctor's I3 needs the generated config. A profile that did not come from a real install has none, so write
+    # the manifest's bytes for the recorded stub folder; a config an install already wrote is left exactly as it is.
+    $cfgP = "$Home1\.claude\drdad\basalt_config.json"
+    if ($Json -match 'DRDAD_LOCAL_SERVER' -and -not $NoGenConfig -and -not (Test-Path -LiteralPath $cfgP)) {
+      . (Join-Path $kit "install-mode.ps1")
+      $dirRec = ($Json | ConvertFrom-Json).env.DRDAD_BASALT_DIR
+      New-Item -ItemType Directory -Force (Split-Path $cfgP) | Out-Null
+      [System.IO.File]::WriteAllText($cfgP, (Get-BasaltConfigJson (Get-KitBasaltEntry) $dirRec ''), (New-Object System.Text.UTF8Encoding($false)))
+    }
     $env:USERPROFILE = $Home1; $env:HOME = $Home1; $env:PATH = "$env:SystemRoot\System32;$PSHOME"; $env:DAD_BASALT_BASEURL = $BaseUrl
+    if ($PathDir) { $env:PATH = "$PathDir;$env:PATH" }
     Push-Location $Home1
     try { return ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $doctor 2>&1 | Out-String) }
     finally { Pop-Location }
@@ -14610,6 +14620,109 @@ Test-Case "T78.7 S78 AC7 (answering): with the stub answering loaded true and mo
     $h3 = Join-Path $sb "h3"
     $o3 = Invoke-T787Doctor (Get-T787SettingsJson $stub $base2 $true "http://127.0.0.1:1/v1/chat/completions") $h3 $base2 ""
     Assert ($o3 -match '\[FAIL\] basalt draft URL') "an I2 mismatch is not a FAIL: $o3"
+  } finally { Remove-Sandbox $sb }
+}
+
+# T79.6 / S79 AC7 / C12 I1-I5 for Local: dad doctor on a profile a real sandbox -LocalBasalt / -Local install wrote. The recorded base URL is
+# pointed at a free stub port (DAD_BASALT_BASEURL does the same for /health), so port 8080 - a real Basalt - is never touched. Placed here, not
+# beside the T79.5 cases, because it uses the T78.7 doctor helpers above, which are defined at this point of the file.
+function Get-T796Json($e, [string]$Base, [scriptblock]$Mutate = $null) {
+  $raw = $e.Raw   # the installed file as the install wrote it; the doctor helper overwrites settings.json on every call
+  Assert ($raw.Contains('http://127.0.0.1:8080')) "the installed settings.json holds no Basalt base URL: $raw"
+  $j = $raw.Replace('http://127.0.0.1:8080', $Base) | ConvertFrom-Json
+  if ($Mutate) { & $Mutate $j.env }
+  $j | ConvertTo-Json -Depth 10
+}
+function New-T796LocalBasalt([string]$sb) {
+  $e = New-T785Env $sb
+  $null = Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub)
+  Assert ($script:LastInstallExit -eq 0) "-LocalBasalt install exit $script:LastInstallExit"
+  $e.Raw = [System.IO.File]::ReadAllText($e.Set)
+  $e
+}
+
+Test-Case "T79.6 S79 AC7 (mode line): sandbox dad doctor prints Local (Basalt) with Basalt recorded and Local (Ollama) without" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T796LocalBasalt $sb
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $o1 = Invoke-T787Doctor (Get-T796Json $e $base) $e.H $base ""
+    Assert ($o1 -match 'mode: Local \(Basalt\)') "Basalt recorded: no 'mode: Local (Basalt)' line: $o1"
+    Assert ($o1 -notmatch 'mode: (CLOUD|Hybrid|Local \(Ollama\))') "Basalt recorded: a second mode line printed: $o1"
+    Assert ($o1 -match '\[OK\s*\] basalt base URL' -and $o1 -match '\[OK\s*\] basalt ANTHROPIC_MODEL' -and $o1 -match '\[OK\s*\] basalt ANTHROPIC_SMALL_FAST_MODEL' -and $o1 -match '\[OK\s*\] basalt config') "I2/I3 lines are not OK on a clean Local (Basalt) install: $o1"
+    Assert ($o1 -notmatch '\[FAIL\] basalt') "a Basalt check FAILED on a clean install: $o1"
+    $sb2 = New-Sandbox
+    try {
+      $e2 = New-T785Env $sb2
+      $null = Invoke-SandboxInstall $e2.H $e2.M @('-Local')
+      Assert ($script:LastInstallExit -eq 0) "-Local install exit $script:LastInstallExit"
+      $o2 = Invoke-T787Doctor ([System.IO.File]::ReadAllText($e2.Set)) $e2.H $base ""
+      Assert ($o2 -match 'mode: Local \(Ollama\)') "no server recorded: no 'mode: Local (Ollama)' line: $o2"
+      Assert ($o2 -notmatch 'Local \(Basalt\)|basalt /health|basalt config') "no server recorded: doctor printed Basalt output: $o2"
+    } finally { Remove-Sandbox $sb2 }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.6 S79 AC7 (I2): an ANTHROPIC_SMALL_FAST_MODEL edited to a name Basalt does not serve fails I2" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T796LocalBasalt $sb
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $o = Invoke-T787Doctor (Get-T796Json $e $base { param($en) $en.ANTHROPIC_SMALL_FAST_MODEL = 'gemma3:4b' }) $e.H $base ""
+    Assert ($o -match '\[FAIL\] basalt ANTHROPIC_SMALL_FAST_MODEL') "an unserved small/fast model is not an I2 FAIL: $o"
+    Assert ($o -match '\[OK\s*\] basalt ANTHROPIC_MODEL') "the untouched ANTHROPIC_MODEL is not OK: $o"
+    # and the base URL half of I2: a base URL that is not Basalt's
+    $o2 = Invoke-T787Doctor (Get-T796Json $e $base { param($en) $en.ANTHROPIC_BASE_URL = 'http://127.0.0.1:1' }) $e.H $base ""
+    Assert ($o2 -match '\[FAIL\] basalt base URL') "a foreign base URL is not an I2 FAIL: $o2"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.6 S79 AC7 (I3): a generated config edited by one byte fails I3" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T796LocalBasalt $sb
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $txt = [System.IO.File]::ReadAllText($e.Cfg)
+    $i = $txt.IndexOf(',')
+    Assert ($i -gt 0) "fixture: the generated config holds no comma: $txt"
+    # ONE byte: a space after the first comma - the JSON stays valid and means the same, only the bytes differ
+    [System.IO.File]::WriteAllText($e.Cfg, $txt.Insert($i + 1, ' '), $enc)
+    Assert (([System.IO.File]::ReadAllBytes($e.Cfg)).Length -eq $txt.Length + 1) "fixture: the edit was not one byte"
+    $o = Invoke-T787Doctor (Get-T796Json $e $base) $e.H $base ""
+    Assert ($o -match '\[FAIL\] basalt config') "a one-byte edit of the generated config is not an I3 FAIL: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.6 S79 AC7 (I3, missing): a Local (Basalt) install whose generated config is deleted fails I3" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T796LocalBasalt $sb
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    Remove-Item -LiteralPath $e.Cfg -Force
+    $o = Invoke-T787Doctor (Get-T796Json $e $base) $e.H $base "" "" -NoGenConfig
+    Assert (-not (Test-Path -LiteralPath $e.Cfg)) "fixture: the helper rewrote the config"
+    Assert ($o -match '\[FAIL\] basalt config') "a missing generated config is not an I3 FAIL: $o"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.6 S79 AC7 (I4, I5): with no stub listening doctor prints C12's WARNING and does not fail on it, and the embedding and vision checks still run" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T796LocalBasalt $sb
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+    $bin = Join-Path $sb "fakebin"; New-Item -ItemType Directory -Force $bin | Out-Null
+    Set-Content -LiteralPath (Join-Path $bin "ollama.cmd") -Value "@echo off`r`necho NAME ID SIZE MODIFIED $($mf.embedModel) $($mf.visionModel)" -Encoding ASCII
+    $o = Invoke-T787Doctor (Get-T796Json $e $base) $e.H $base "" $bin
+    $want = "WARNING: Basalt not answering at $base/health - start it: Set-Location `"$($e.Stub)`"; .\bin\basalt.exe serve --config `"$($e.Cfg)`" --fit-max-tokens"
+    Assert ($o.Contains($want)) "the WARNING line is not in the output. want: $want`n got: $o"
+    Assert ($o -match '\[WARN\] basalt /health') "the /health check is not a WARN: $o"
+    Assert ($o -notmatch '\[FAIL\] basalt') "a Basalt check FAILED: $o"
+    Assert ($o -match '\[OK\s*\] basalt install') "I4's install-time check did not run for Local: $o"
+    Assert ($o -match ('\[OK\s*\] support model\s+' + [regex]::Escape($mf.embedModel))) "the embedding model check did not run: $o"
+    Assert ($o -match ('\[OK\s*\] support model\s+' + [regex]::Escape($mf.visionModel))) "the vision model check did not run: $o"
+    Assert ($o -notmatch '\[(WARN|FAIL)\s*\] model (dev|quality)\b') "the Ollama chat-model checks ran for a Basalt Local install: $o"
   } finally { Remove-Sandbox $sb }
 }
 

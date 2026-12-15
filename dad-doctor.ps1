@@ -106,6 +106,7 @@ Write-Host "kit: $kit  (version $kitVersion)"
 $cloudMode = $false
 $hybridMode = $false
 $recordedServer = ""; $recDraftUrl = ""; $recBasaltDir = ""; $recBasaltPack = ""
+$recBaseUrl = ""; $recModel = ""; $recSmallModel = ""; $localBasalt = $false; $modeRead = $false
 $modeSettings = Join-Path (Join-Path $env:USERPROFILE ".claude") "settings.json"
 if (Test-Path $modeSettings) {
   try {
@@ -115,11 +116,18 @@ if (Test-Path $modeSettings) {
     $hybridMode = $cloudMode -and ("$($me.LOCALTOOLS_HYBRID)" -match '^(1|true|yes)$')
     $recordedServer = "$($me.DRDAD_LOCAL_SERVER)".ToLowerInvariant()
     $recDraftUrl = "$($me.LOCALTOOLS_DRAFT_URL)"; $recBasaltDir = "$($me.DRDAD_BASALT_DIR)"; $recBasaltPack = "$($me.DRDAD_BASALT_PACK)"
+    $recBaseUrl = $bu; $recModel = "$($me.ANTHROPIC_MODEL)"; $recSmallModel = "$($me.ANTHROPIC_SMALL_FAST_MODEL)"
+    # LOCAL on Basalt (S79): the agent loop itself is redirected to Basalt, so ANTHROPIC_BASE_URL is set but is not the
+    # Ollama address. Cloud and Hybrid drop the base URL, so Basalt recorded + a base URL present means Local (Basalt).
+    if ($recordedServer -eq "basalt" -and $bu -ne "") { $localBasalt = $true; $cloudMode = $false; $hybridMode = $false }
+    $modeRead = $true
   } catch { }
 }
 # C12 I1: the mode line names the server that answers local_generate, read from the installed env (DRDAD_LOCAL_SERVER).
 $hybridServerName = "Ollama"
 if ($recordedServer -eq "basalt") { $hybridServerName = "Basalt" }
+if ($localBasalt) { Write-Host "mode: Local (Basalt) (local agent loop on Basalt at $recBaseUrl) - Ollama still runs RAG embeddings and describe_image" -ForegroundColor Cyan }
+elseif ($modeRead -and -not $cloudMode -and -not $hybridMode) { Write-Host "mode: Local (Ollama) (local agent loop on Ollama) - the GPU runs the chat models, RAG, and describe_image" -ForegroundColor Cyan }
 if ($hybridMode) { Write-Host "mode: Hybrid ($hybridServerName) (Anthropic API agent loop + local 5080 tools) - the GPU runs RAG, describe_image, AND local_generate" -ForegroundColor Cyan }
 elseif ($cloudMode) { Write-Host "mode: CLOUD (Anthropic API) - the local agent loop + chat-model checks are skipped; the GPU still runs local-tools RAG if Ollama is up" -ForegroundColor Cyan }
 
@@ -226,7 +234,7 @@ if (-not (Test-Path $manifest)) {
       }
     }
   }
-  if ($installedModels -and -not $cloudMode) {
+  if ($installedModels -and -not $cloudMode -and -not $localBasalt) {
     $built = 0
     # Fit must include the KV cache: at numCtx 64K it adds a few GB, which is what pushes several
     # "14 GB" models over a 16 GB card. Weights-only numbers read as comfortable when they are not.
@@ -255,7 +263,7 @@ if (-not (Test-Path $manifest)) {
     if ($built -eq 0) { Say "FAIL" "chat models" "none built" "sync-models.cmd   (builds every variant whose base is pulled)" }
   }
   # Ollama tuning env vars (local only)
-  if (-not $cloudMode) {
+  if (-not $cloudMode -and -not $localBasalt) {
     foreach ($v in @("OLLAMA_FLASH_ATTENTION","OLLAMA_KV_CACHE_TYPE","OLLAMA_KEEP_ALIVE")) {
       $val = [Environment]::GetEnvironmentVariable($v, "User")
       if ($val) { Say "OK" "tuning $v" $val } else { Say "WARN" "tuning $v" "unset" "run ollama-tuning.ps1, then restart Ollama" }
@@ -267,8 +275,10 @@ if (-not (Test-Path $manifest)) {
 # I4 install-time check, I2 draft URL, then the run-time /health. The kit never starts a server (R67 (h)); a server
 # that does not answer is a WARN with the start command, never a FAIL. DAD_BASALT_BASEURL overrides the manifest
 # baseUrl (tests point it at a stub).
-if ($hybridMode -and $recordedServer -eq "basalt") {
-  Write-Host "`n-- basalt (local_generate server) --" -ForegroundColor Cyan
+if (($hybridMode -or $localBasalt) -and $recordedServer -eq "basalt") {
+  $bHeading = if ($localBasalt) { "agent loop server" } else { "local_generate server" }
+  $bReinstall = if ($localBasalt) { "install -LocalBasalt" } else { "install -Hybrid -Server Basalt" }
+  Write-Host "`n-- basalt ($bHeading) --" -ForegroundColor Cyan
   . (Join-Path $kit "install-mode.ps1")
   $bs = $null
   if (Test-Path $manifest) { $bs = @((Get-Content $manifest -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0] }
@@ -279,10 +289,30 @@ if ($hybridMode -and $recordedServer -eq "basalt") {
     if ($env:DAD_BASALT_BASEURL) { $bBase = $env:DAD_BASALT_BASEURL.TrimEnd('/') }
     $ready = Test-BasaltReady $bs $recBasaltDir $recBasaltPack
     if ($ready.Ok) { Say "OK" "basalt install" "v$($ready.Version) at $recBasaltDir" }
-    else { Say "FAIL" "basalt install" "not ready - $($ready.Reason)" "fix the Basalt install, then re-run install -Hybrid -Server Basalt (-Server Ollama selects Ollama)" }
-    $wantUrl = $bBase + [string]$bs.draftPath
-    if ($recDraftUrl -ceq $wantUrl) { Say "OK" "basalt draft URL" $recDraftUrl }
-    else { Say "FAIL" "basalt draft URL" "LOCALTOOLS_DRAFT_URL is '$recDraftUrl', expected '$wantUrl'" "re-run install -Hybrid -Server Basalt to rewrite it" }
+    else { Say "FAIL" "basalt install" "not ready - $($ready.Reason)" "fix the Basalt install, then re-run $bReinstall (-Server Ollama selects Ollama)" }
+    if ($hybridMode) {
+      $wantUrl = $bBase + [string]$bs.draftPath
+      if ($recDraftUrl -ceq $wantUrl) { Say "OK" "basalt draft URL" $recDraftUrl }
+      else { Say "FAIL" "basalt draft URL" "LOCALTOOLS_DRAFT_URL is '$recDraftUrl', expected '$wantUrl'" "re-run install -Hybrid -Server Basalt to rewrite it" }
+    } else {
+      # C12 I2 (Local): the base URL is Basalt's baseUrl, and BOTH model values are names Basalt serves.
+      if ($recBaseUrl.TrimEnd('/') -ceq $bBase) { Say "OK" "basalt base URL" $recBaseUrl }
+      else { Say "FAIL" "basalt base URL" "ANTHROPIC_BASE_URL is '$recBaseUrl', expected '$bBase'" "re-run $bReinstall to rewrite it" }
+      $served = @($bs.models | ForEach-Object { [string]$_.serverName })
+      foreach ($pair in @(@('ANTHROPIC_MODEL', $recModel), @('ANTHROPIC_SMALL_FAST_MODEL', $recSmallModel))) {
+        if ($served -ccontains $pair[1]) { Say "OK" "basalt $($pair[0])" $pair[1] }
+        else { Say "FAIL" "basalt $($pair[0])" "'$($pair[1])' is not a name Basalt serves ($($served -join ', '))" "use-model.cmd <alias> (a Basalt alias), or re-run $bReinstall" }
+      }
+    }
+    # C12 I3: the generated config exists and regenerating it from the manifest and env gives the same bytes.
+    $cfgFile = Get-BasaltConfigPath
+    if (-not (Test-Path -LiteralPath $cfgFile)) { Say "FAIL" "basalt config" "generated config $cfgFile is missing" "re-run $bReinstall to write it" }
+    else {
+      $haveCfg = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($cfgFile))
+      $wantCfg = Get-BasaltConfigJson $bs $recBasaltDir $recBasaltPack
+      if ($haveCfg -ceq $wantCfg) { Say "OK" "basalt config" "$cfgFile matches the manifest" }
+      else { Say "FAIL" "basalt config" "$cfgFile differs from what the manifest and DRDAD_BASALT_* produce" "re-run $bReinstall to regenerate it" }
+    }
     $dm = @($bs.models | Where-Object { $_.alias -eq $bs.defaultModel })[0]
     $healthUrl = $bBase + [string]$bs.health
     $cfgPath = Get-BasaltConfigPath
@@ -364,11 +394,14 @@ if (-not (Test-Path $settings)) {
     Say "OK" "settings.json" "valid JSON"
     if ($hybridMode) { Say "OK" "backend" "HYBRID - Anthropic agent loop (LOCALTOOLS_HYBRID=1 lights up local_generate on the 5080)" }
     elseif ($cloudMode) { Say "OK" "backend" "CLOUD - no base-URL redirect (Claude Code uses your Anthropic login)" }
+    elseif ($localBasalt) { Say "OK" "backend" "LOCAL (Basalt) - ANTHROPIC_BASE_URL $($s.env.ANTHROPIC_BASE_URL); the URL and model names are checked in the basalt section" }
     elseif ($s.env.ANTHROPIC_BASE_URL -match '11434') { Say "OK" "ANTHROPIC_BASE_URL" $s.env.ANTHROPIC_BASE_URL }
     else { Say "FAIL" "ANTHROPIC_BASE_URL" "not pointing at Ollama ('$($s.env.ANTHROPIC_BASE_URL)')" "re-run install.cmd -Local (to switch to the Local mode) or install.cmd (Cloud) if Cloud is what you want" }
 
     $model = $s.env.ANTHROPIC_MODEL
-    if ($cloudMode) {
+    if ($localBasalt) {
+      # I2: the served-name check is in the basalt section; the Ollama list does not apply to a Basalt model name.
+    } elseif ($cloudMode) {
       if ($model -match '^claude-') { Say "OK" "ANTHROPIC_MODEL" "$model (Anthropic cloud)" }
       else { Say "WARN" "ANTHROPIC_MODEL" "$model is not a claude-* id in cloud mode" "use-model.cmd <alias> (dev/coder/oss/quality/fast)" }
     } elseif ($installedModels -and $model -and ($installedModels -match [regex]::Escape($model))) {
