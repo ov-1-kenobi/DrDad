@@ -14530,10 +14530,10 @@ if (-not $SkipBuild) {
   }
 
   # T81.2: loopback stub (HttpListener on a free port) serving a fixed HTML page and a tiny pdf, logging each request line.
-  function Invoke-T812Ingest([string]$exe, [string]$root, [string]$path) {
+  function Invoke-T812Ingest([string]$exe, [string]$root, [string]$path, [int]$FixedPort = 0) {
     $port = 0; $l = $null
     foreach ($try in 1..20) {
-      $port = Get-Random -Minimum 20000 -Maximum 60000
+      $port = if ($FixedPort -gt 0) { $FixedPort } else { Get-Random -Minimum 20000 -Maximum 60000 }
       $l = New-Object System.Net.HttpListener
       $l.Prefixes.Add("http://127.0.0.1:$port/")
       try { $l.Start(); break } catch { $l.Close(); $l = $null }
@@ -14628,6 +14628,36 @@ if (-not $SkipBuild) {
       Assert ($files.Count -eq 1) "expected ONE file after two ingests, got: $(($files | ForEach-Object Name) -join ', ')"
       $txt = Get-Content $files[0].FullName -Raw
       Assert ($txt -match 'pass 2' -and $txt -notmatch 'pass 1') "file was not overwritten: $txt"
+    } finally { Remove-Sandbox $sb }
+  }
+
+  # T81.6 (C13 (d) "No cache"): no link->answer cache and no cache file. (T81.6 hunk: this case only, plus the
+  # optional -FixedPort on Invoke-T812Ingest above.)
+  Test-Case "T81.6 S81 (no cache): after two local-tools.exe --ingest runs of the same stub link the sandbox root holds only the capture file(s) and the index, no cache file" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $sb = New-Sandbox
+    try {
+      $root = Join-Path $sb "corpus"; New-Item -ItemType Directory -Force $root | Out-Null
+      $port = 0
+      foreach ($try in 1..40) { $port = Get-Random -Minimum 20000 -Maximum 60000; $p = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $port); try { $p.Start(); $p.Stop(); break } catch { $port = 0 } }
+      Assert ($port -ne 0) "no free port"
+      $r1 = Invoke-T812Ingest $exe $root "/link/same" $port
+      $r2 = Invoke-T812Ingest $exe $root "/link/same" $port
+      Assert ($r1.Log.Count -eq 1 -and $r2.Log.Count -eq 1) "each run must fetch the stub once (no cache short-cut): $($r1.Log.Count)/$($r2.Log.Count)"
+      # No Ollama here: the capture file is written, the index step then fails. Assert on what is on disk.
+      $rootFull = (Resolve-Path $root).Path.TrimEnd('\')
+      $all = @(Get-ChildItem $root -Recurse -Force -File)
+      $stray = @($all | Where-Object {
+        $rel = $_.FullName.Substring($rootFull.Length).TrimStart('\')
+        -not ($rel -like 'sources\*' -or $rel -like '.index\*')
+      })
+      Assert ($stray.Count -eq 0) "stray file(s) outside sources\ and .index\ (a cache?): $(($stray | ForEach-Object FullName) -join ', ')"
+      $cap = @($all | Where-Object { $_.FullName.Substring($rootFull.Length).TrimStart('\') -like 'sources\*' })
+      Assert ($cap.Count -eq 1 -and $cap[0].Extension -ceq '.md') "expected ONE capture .md after two ingests of one link, got: $(($cap | ForEach-Object Name) -join ', ')"
+      Assert ((Get-Content $cap[0].FullName -Raw) -match 'T812 stub page body') "capture lacks the page body"
+      $bad = @($all | Where-Object { $_.Name -match 'cache' })
+      Assert ($bad.Count -eq 0) "a file named like a cache exists: $(($bad | ForEach-Object FullName) -join ', ')"
     } finally { Remove-Sandbox $sb }
   }
 
@@ -14830,6 +14860,20 @@ if (-not $SkipBuild) {
     $hy = ([regex]::Matches((Get-Content (Join-Path $kit "local-tools\HybridTools.cs") -Raw),
                  'McpServerTool\(Name\s*=\s*"([^"]+)"')).ForEach({ $_.Groups[1].Value }) | Sort-Object
     Assert (-not (Compare-Object $hy @("local_generate"))) "HybridTools.cs declares: $($hy -join ', ')"
+  }
+
+  # T81.7 hunk (separate from T81.6): the rework changed behaviour, not the server's surface.
+  Test-Case "T81.7 S81 AC5 (tool list): tools/list names web_search and ingest_url and no WebSearch or WebFetch, hybrid off and on" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $off = Get-McpToolList $exe
+    $on  = Get-McpToolList $exe @{ LOCALTOOLS_HYBRID = "1" }
+    foreach ($set in @(@{ N = 'hybrid off'; T = $off }, @{ N = 'hybrid on'; T = $on })) {
+      Assert ($set.T.Count -gt 0) "$($set.N): tools/list returned nothing"
+      Assert ($set.T -ccontains 'web_search') "$($set.N): web_search missing. got: $($set.T -join ', ')"
+      Assert ($set.T -ccontains 'ingest_url') "$($set.N): ingest_url missing. got: $($set.T -join ', ')"
+      Assert (-not @($set.T | Where-Object { $_ -match '^(WebSearch|WebFetch)$' })) "$($set.N): a built-in web tool is advertised: $($set.T -join ', ')"
+    }
   }
 
   Test-Case "kit CLAUDE.md points its validation gate at this suite" {

@@ -36,7 +36,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">74/81</span> done <span class="bar done"><span style="width:91%"></span></span> 74/81</li>
-<li>Tasks: <span id="tasks">334/367</span> done <span class="bar done"><span style="width:91%"></span></span> 334/367</li>
+<li>Tasks: <span id="tasks">335/376</span> done <span class="bar done"><span style="width:89%"></span></span> 335/376</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
 <p id="next-unit">T79.8 (Story S79)</p></section>
@@ -44,11 +44,11 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <ul>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:61%"></span></span> 8/13</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="bar in-progress"><span style="width:50%"></span></span> 5/10</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="bar in-progress"><span style="width:60%"></span></span> 6/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar in-progress"><span style="width:20%"></span></span> 1/5</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S84</strong> `dad change-view &lt;name&gt;` prints a change proposal to the console, read-only - the proposal and, for each MODIFIED or REMOVED item, the design text it replaces   (R51) <span class="bar in-progress"><span style="width:0%"></span></span> 0/0</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S85</strong> The spend journal - `grades/spend-log.jsonl` records where cloud and local tokens went, counts only, append-only, and a report can be built on it later   (R38, C14) <span class="bar in-progress"><span style="width:0%"></span></span> 0/0</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S84</strong> `dad change-view &lt;name&gt;` prints a change proposal to the console, read-only - the proposal and, for each MODIFIED or REMOVED item, the design text it replaces   (R51) <span class="bar blocked"><span style="width:0%"></span></span> 0/3</li>
+<li><span class="badge blocked">BLOCKED</span> <strong>S85</strong> The spend journal - `grades/spend-log.jsonl` records where cloud and local tokens went, counts only, append-only, and a report can be built on it later   (R38, C14) <span class="bar blocked"><span style="width:0%"></span></span> 0/6</li>
 </ul>
 </section>
 <section id="grades"><h2>Grades</h2>
@@ -144,7 +144,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T80.7 needs T80.6</li>
 <li><span class="badge blocked">BLOCKED</span> T80.8 needs T80.7</li>
 <li><span class="badge blocked">BLOCKED</span> T80.9 needs T80.8</li>
-<li><span class="badge blocked">BLOCKED</span> T81.7 needs T81.6</li>
 <li><span class="badge blocked">BLOCKED</span> T81.8 needs T81.7</li>
 <li><span class="badge blocked">BLOCKED</span> T81.9 needs T81.8</li>
 <li><span class="badge blocked">BLOCKED</span> T81.10 needs T81.9</li>
@@ -161,11 +160,21 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T83.3 needs T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.4 needs T83.3, T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.5 needs T83.4</li>
+<li><span class="badge blocked">BLOCKED</span> T84.1 needs T81.10</li>
+<li><span class="badge blocked">BLOCKED</span> T84.2 needs T84.1</li>
+<li><span class="badge blocked">BLOCKED</span> T84.3 needs T84.2</li>
+<li><span class="badge blocked">BLOCKED</span> T85.1 needs T84.3</li>
+<li><span class="badge blocked">BLOCKED</span> T85.2 needs T85.1</li>
+<li><span class="badge blocked">BLOCKED</span> T85.3 needs T85.2</li>
+<li><span class="badge blocked">BLOCKED</span> T85.4 needs T85.3</li>
+<li><span class="badge blocked">BLOCKED</span> T85.5 needs T85.1, T85.4</li>
+<li><span class="badge blocked">BLOCKED</span> T85.6 needs T85.5</li>
 </ul>
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T81.5</strong> ONE capture folder: no tool or kit script writes into the folder the R61 contract did not choose, the `.gitignore` rule follows decision (c), and the scripts and agents that name the capture folder name the chosen one <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T81.6</strong> the direct-link answer cache exactly as decision (d) pins it - or, when (d) says &quot;no cache&quot;, a case that pins no cache file is written <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T81.5</strong> ONE capture folder: no tool or kit script writes into the folder the R61 contract did not choose, the `.gitignore` rule follows decision (c), and the scripts and agents that name the capture folder name the chosen one <span class="muted">98225f1 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.4</strong> offline and no-credential behaviour: with the network unreachable or the credential variable unset, `web_search` and `ingest_url` say so and exit cleanly, no error text carries the variable's value, and `scan-secrets.ps1` passes on the repository and `docs\` <span class="muted">95469d7 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.3</strong> `web_search` through the R61 contract's provider: provider &quot;none&quot; returns the contract's &quot;no search provider configured - give a link to `ingest_url`&quot; answer; the credential is read from the contract's environment variable NAME; no DuckDuckGo HTML endpoint remains in the source <span class="muted">866a377 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.2</strong> `ingest_url` writes ONE file into the R61 contract's capture folder with the contract's provenance header (source URL, fetch date); a stub-server case proves it and that no search request reaches the stub <span class="muted">c73e3bd 2026-12-15</span></li>
@@ -174,7 +183,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T79.9</strong> [research] whether Claude Code has a setting that declares a model's context size (for `qwen4` at 65536), through `/research`, sourced - never guessed <span class="muted">493341a 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.7</strong> `uninstall.ps1` after `-LocalBasalt` removes every value S79 wrote and the generated config; the Basalt folder, `.venv` and pack are hash-equal after <span class="muted">314fee7 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.6</strong> `dad doctor` for Local: the mode line `Local (Basalt)` / `Local (Ollama)`; I2 (base URL equals `baseUrl`, both model values served names); I3 (the generated config regenerates to the same bytes); I4 as S78; I5 unchanged <span class="muted">eb4e6a8 2026-12-15</span></li>
-<li><span class="badge done">DONE</span> <strong>T79.5</strong> `use-model` with no argument lists the recorded server's aliases (`&lt;alias&gt; -&gt; &lt;served name&gt;  &lt;what it is&gt;`, the default marked, then `not served here (&lt;other server&gt; only): &lt;aliases&gt;`); a Basalt entry whose pack is absent is left out of the generated config and listed `not downloaded` <span class="muted">fbd3c76 2026-12-15</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -182,7 +190,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li>[design] DESIGN.md is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.</li>
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 42 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-15 (human; auth-keyword hits: 187)</li>
 <li>[design] DESIGN.md has grown to 331 KB (37 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[taskmap] 2 of 7 open stories have NO tasks (S84, S85) - /taskmap stopped early or skipped them; /build will never reach that work</li>
+<li>[taskmap] TASKS.md is 438 KB with 74 stor(y/ies) DONE - the bodies of finished tasks can move out: 'dad archive-tasks -AllDone -DryRun' shows what would go (headings and counts stay), then run it without -DryRun and commit.</li>
 <li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-12-13 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>
 <li>[site] the site page was written against 0.64.3, the project is at 0.66.1 - run /site</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
