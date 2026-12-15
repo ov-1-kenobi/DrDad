@@ -12516,6 +12516,127 @@ Test-Case "T79.1 S79 AC4 (refused): -LocalBasalt -BasaltDir <stub> with a stub b
     Assert ((Get-TreeHash $e.H) -ceq $before) "the sandbox profile changed"
   } finally { Remove-Sandbox $sb }
 }
+
+# T79.2 (S79 AC1, AC5): the Local agent loop on Basalt, through install.ps1 itself.
+function Get-T792ModeLine($e) {
+  "mode: Local (Basalt) - Basalt v0.7.3 at http://127.0.0.1:8080, model qwen4 [quality]. Start it: Set-Location `"$($e.Stub)`"; .\bin\basalt.exe serve --config `"$($e.Cfg)`" --fit-max-tokens. Context 65536: Claude Code assumes 1M and will not compact before it."
+}
+Test-Case "T79.2 S79 AC1 (install): -LocalBasalt -BasaltDir <stub> writes the generated config byte-equal to S78's, the env holds ANTHROPIC_BASE_URL http://127.0.0.1:8080, ANTHROPIC_MODEL and ANTHROPIC_SMALL_FAST_MODEL qwen4, the dummy token, DRDAD_LOCAL_SERVER basalt, DRDAD_BASALT_DIR, no DRDAD_BASALT_PACK, no agent pin, prints C12's mode: Local (Basalt) line exactly, exits 0, and Resolve-InstallMode reads Local back" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $o = Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub)
+    Assert ($script:LastInstallExit -eq 0) "exit $script:LastInstallExit : $o"
+    . (Join-Path $kit "install-mode.ps1")
+    $srv = Get-KitBasaltEntry
+    $want = Get-BasaltConfigJson $srv $e.Stub ''
+    $got = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($e.Cfg))
+    Assert ($got -ceq $want) "config bytes differ from Get-BasaltConfigJson: $got"
+    $v = Get-T785Env $e.Set
+    Assert ($v.ANTHROPIC_BASE_URL -ceq 'http://127.0.0.1:8080') "ANTHROPIC_BASE_URL: $($v.ANTHROPIC_BASE_URL)"
+    Assert ($v.ANTHROPIC_MODEL -ceq 'qwen4') "ANTHROPIC_MODEL: $($v.ANTHROPIC_MODEL)"
+    Assert ($v.ANTHROPIC_SMALL_FAST_MODEL -ceq 'qwen4') "ANTHROPIC_SMALL_FAST_MODEL: $($v.ANTHROPIC_SMALL_FAST_MODEL)"
+    $tpl = (Get-Content -LiteralPath (Join-Path $kit "settings.json") -Raw | ConvertFrom-Json).env
+    Assert ($v.ANTHROPIC_AUTH_TOKEN -ceq $tpl.ANTHROPIC_AUTH_TOKEN) "the dummy token changed: $($v.ANTHROPIC_AUTH_TOKEN)"
+    Assert ($v.DRDAD_LOCAL_SERVER -ceq 'basalt') "DRDAD_LOCAL_SERVER: $($v.DRDAD_LOCAL_SERVER)"
+    Assert ($v.DRDAD_BASALT_DIR -ceq $e.Stub) "DRDAD_BASALT_DIR: $($v.DRDAD_BASALT_DIR)"
+    Assert (-not ($v.PSObject.Properties.Name -contains 'DRDAD_BASALT_PACK')) "DRDAD_BASALT_PACK written without -BasaltPack"
+    Assert (-not ($v.PSObject.Properties.Name -contains 'LOCALTOOLS_DRAFT_URL')) "a Hybrid-only value was written in Local"
+    Assert ($o.Contains('agent model pins: 0 pinned (mode Local)')) "an agent was pinned: $o"
+    Assert ($o.Contains((Get-T792ModeLine $e))) "the mode: Local (Basalt) line is missing or differs: $o"
+    Assert ((Resolve-InstallMode $false $false $false $e.Set).Mode -eq 'Local') "Resolve-InstallMode does not read Local back"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.2 S79 AC1 (same): -LocalBasalt -BasaltDir <stub> and -Local -Server Basalt -BasaltDir <stub> on two fresh sandboxes give settings.json files and generated configs equal to each other" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $sb2 = New-Sandbox
+    try {
+      $e2 = New-T785Env $sb2
+      Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+      Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+      Invoke-SandboxInstall $e2.H $e2.M @('-Local', '-Server', 'Basalt', '-BasaltDir', $e2.Stub) | Out-Null
+      Assert ($script:LastInstallExit -eq 0) "-Local -Server Basalt exit $script:LastInstallExit"
+      $norm = { param($p, $stub) (Get-Content -LiteralPath $p -Raw).Replace($stub.Replace('\', '\\'), '<STUB>') }
+      Assert ((& $norm $e.Set $e.Stub) -ceq (& $norm $e2.Set $e2.Stub)) "the two settings.json files differ"
+      Assert ((& $norm $e.Cfg $e.Stub) -ceq (& $norm $e2.Cfg $e2.Stub)) "the two generated configs differ"
+      Assert ((Get-T785Env $e2.Set).ANTHROPIC_MODEL -ceq 'qwen4') "the long spelling did not select Basalt"
+    } finally { Remove-Sandbox $sb2 }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.2 S79 AC5 (idempotent): a second identical -LocalBasalt run changes no byte of settings.json or the generated config" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $f = @('-LocalBasalt', '-BasaltDir', $e.Stub)
+    Invoke-SandboxInstall $e.H $e.M $f | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "first run exit $script:LastInstallExit"
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash; $c1 = (Get-FileHash $e.Cfg -Algorithm SHA1).Hash
+    Start-Sleep -Seconds 1
+    Invoke-SandboxInstall $e.H $e.M $f | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "second run exit $script:LastInstallExit"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "settings.json changed on the second run"
+    Assert ((Get-FileHash $e.Cfg -Algorithm SHA1).Hash -eq $c1) "the generated config changed on the second run"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.2 S79 AC5 (crash rule): with settings.json read-only a -LocalBasalt install fails AFTER the generated config is written and before any env value; clearing the attribute and re-running repairs it to the first-install state" {
+  $sb = New-Sandbox
+  $e = $null
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-Local') | Out-Null
+    Assert (Test-Path $e.Set) "the seed install wrote no settings.json"
+    (Get-Item -LiteralPath $e.Set).IsReadOnly = $true
+    $f = @('-LocalBasalt', '-BasaltDir', $e.Stub)
+    $o = Invoke-SandboxInstall $e.H $e.M $f
+    Assert ($script:LastInstallExit -ne 0) "the install did not fail on a read-only settings.json: $o"
+    Assert (Test-Path $e.Cfg) "the generated config was NOT written before the env values"
+    $v = Get-T785Env $e.Set
+    Assert (-not ($v.PSObject.Properties.Name -contains 'DRDAD_LOCAL_SERVER')) "the env was written despite read-only"
+    Assert ($v.ANTHROPIC_MODEL -cne 'qwen4') "ANTHROPIC_MODEL was written despite read-only"
+    (Get-Item -LiteralPath $e.Set).IsReadOnly = $false
+    $o2 = Invoke-SandboxInstall $e.H $e.M $f
+    Assert ($script:LastInstallExit -eq 0) "the repair run exit $script:LastInstallExit : $o2"
+    $sb2 = New-Sandbox
+    try {
+      $e2 = New-T785Env $sb2
+      Invoke-SandboxInstall $e2.H $e2.M @('-LocalBasalt', '-BasaltDir', $e2.Stub) | Out-Null
+      $norm = { param($p, $stub) (Get-Content -LiteralPath $p -Raw).Replace($stub.Replace('\', '\\'), '<STUB>') }
+      Assert ((& $norm $e.Set $e.Stub) -ceq (& $norm $e2.Set $e2.Stub)) "the repaired settings.json differs from a clean install's"
+      Assert ((& $norm $e.Cfg $e.Stub) -ceq (& $norm $e2.Cfg $e2.Stub)) "the repaired config differs from a clean install's"
+    } finally { Remove-Sandbox $sb2 }
+  } finally { if ($e -and (Test-Path $e.Set)) { (Get-Item -LiteralPath $e.Set).IsReadOnly = $false }; Remove-Sandbox $sb }
+}
+
+Test-Case "T79.2 S79 Selection (kept and switched): a plain -Local re-run with Basalt recorded stays on Basalt and runs the readiness check (a broken basalt.exe refuses it, settings.json unchanged); -Local -Server Ollama switches back to a fresh -Local install's bytes" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $h2 = Join-Path $sb "home2"; New-Item -ItemType Directory -Force $h2 | Out-Null
+    Invoke-SandboxInstall $h2 $e.M @('-Local') | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "fresh -Local exit $script:LastInstallExit"
+    $fresh = Get-Content -LiteralPath (Join-Path $h2 ".claude\settings.json") -Raw
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $o = Invoke-SandboxInstall $e.H $e.M @('-Local')
+    Assert ($script:LastInstallExit -eq 0) "plain -Local exit $script:LastInstallExit : $o"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "plain -Local changed settings.json (Basalt not kept)"
+    Assert ($o.Contains((Get-T792ModeLine $e))) "plain -Local did not print the Basalt line: $o"
+    New-BasaltStubFolder $e.Stub 'v0.7.3' 1
+    $o2 = Invoke-SandboxInstall $e.H $e.M @('-Local')
+    Assert ($script:LastInstallExit -ne 0) "plain -Local with a broken basalt.exe exited $script:LastInstallExit (no readiness check)"
+    Assert ($o2.Contains('install refused: Basalt not ready')) "refusal line missing: $o2"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "the refused run changed settings.json"
+    $o3 = Invoke-SandboxInstall $e.H $e.M @('-Local', '-Server', 'Ollama')
+    Assert ($script:LastInstallExit -eq 0) "-Local -Server Ollama exit $script:LastInstallExit : $o3"
+    Assert ((Get-Content -LiteralPath $e.Set -Raw) -ceq $fresh) "-Local -Server Ollama does not equal a fresh -Local install"
+    Assert (-not $o3.Contains('mode: Local (Basalt)')) "the Basalt line was printed for Ollama"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {
   $sb = New-Sandbox
   try {
