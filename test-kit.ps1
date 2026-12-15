@@ -14423,7 +14423,13 @@ if (-not $SkipBuild) {
   # T78.6: drive tools/call local_generate against a stub HttpListener on a free localhost port. Returns the
   # request path, the request body and the tool's reply text. $mode 'openai' answers choices[0].message.content,
   # 'ollama' answers message.content.
-  function Invoke-LocalGenerateStub([string]$exe, [hashtable]$childEnv, [string]$mode, [string]$urlEnv) {
+  # T85.5: it ALWAYS runs in a sandbox (cwd + its own docs\ holding a DESIGN.md) so a test never writes the kit's
+  # own _tmp\spend. Optional: -replyJson (raw stub body), -status, -prompt, -sandbox (caller owns and removes it).
+  function Invoke-LocalGenerateStub([string]$exe, [hashtable]$childEnv, [string]$mode, [string]$urlEnv, [string]$replyJson = $null, [int]$status = 200, [string]$prompt = 'say hi', [string]$sandbox = $null) {
+    $ownSandbox = [string]::IsNullOrEmpty($sandbox)
+    if ($ownSandbox) { $sandbox = New-Sandbox }
+    New-Item -ItemType Directory -Force (Join-Path $sandbox 'docs') | Out-Null
+    if (-not (Test-Path (Join-Path $sandbox 'docs\DESIGN.md'))) { Set-Content -LiteralPath (Join-Path $sandbox 'docs\DESIGN.md') -Value '# sandbox design' -Encoding ASCII }
     $port = 0
     $l = $null
     foreach ($try in 1..20) {
@@ -14434,15 +14440,16 @@ if (-not $SkipBuild) {
     }
     Assert ($null -ne $l) "no free port for the stub"
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $exe; $psi.UseShellExecute = $false
+    $psi.FileName = $exe; $psi.UseShellExecute = $false; $psi.WorkingDirectory = $sandbox
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
-    foreach ($k in @('LOCALTOOLS_HYBRID','LOCALTOOLS_DRAFT_URL','LOCALTOOLS_DRAFT_MODEL','OLLAMA_HOST')) { $psi.EnvironmentVariables.Remove($k) | Out-Null }
+    foreach ($k in @('LOCALTOOLS_HYBRID','LOCALTOOLS_DRAFT_URL','LOCALTOOLS_DRAFT_MODEL','OLLAMA_HOST','DRDAD_LOCAL_SERVER','LOCALTOOLS_DOCS_DIR')) { $psi.EnvironmentVariables.Remove($k) | Out-Null }
+    $psi.EnvironmentVariables['LOCALTOOLS_DOCS_DIR'] = (Join-Path $sandbox 'docs')
     foreach ($k in $childEnv.Keys) { $psi.EnvironmentVariables[$k] = ([string]$childEnv[$k]).Replace('{PORT}', "$port") }
     $proc = [System.Diagnostics.Process]::Start($psi)
     try {
       $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}')
       $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
-      $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"local_generate","arguments":{"prompt":"say hi","system":"be brief"}}}')
+      $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"local_generate","arguments":{"prompt":"' + $prompt + '","system":"be brief"}}}')
       $proc.StandardInput.Flush()
       $ctxTask = $l.GetContextAsync()
       Assert ($ctxTask.Wait(25000)) "the server never called the stub"
@@ -14451,8 +14458,9 @@ if (-not $SkipBuild) {
       $body = (New-Object System.IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd()
       $replyOpenAi = '{"choices":[{"message":{"role":"assistant","content":"STUBTEXT"},"finish_reason":"stop"}],"usage":{"completion_tokens":1}}'
       $replyOllama = '{"message":{"role":"assistant","content":"STUBTEXT"},"done":true}'
-      $reply = if ($mode -eq 'openai') { $replyOpenAi } else { $replyOllama }
+      $reply = if ($replyJson) { $replyJson } elseif ($mode -eq 'openai') { $replyOpenAi } else { $replyOllama }
       $bytes = [Text.Encoding]::UTF8.GetBytes($reply)
+      $ctx.Response.StatusCode = $status
       $ctx.Response.ContentType = 'application/json'; $ctx.Response.ContentLength64 = $bytes.Length
       $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
       $text = $null
@@ -14463,8 +14471,10 @@ if (-not $SkipBuild) {
         $line = $t.Result; if ($null -eq $line) { break }
         if ($line -match '"id":2') { $text = ((($line | ConvertFrom-Json).result.content) | ForEach-Object { $_.text }) -join '' }
       }
-      return [pscustomobject]@{ Path = $path; Body = $body; Text = $text }
-    } finally { try { $proc.Kill() } catch {}; try { $l.Close() } catch {} }
+      # the append happens before the reply is written, but give the process a moment to flush the file
+      Start-Sleep -Milliseconds 300
+      return [pscustomobject]@{ Path = $path; Body = $body; Text = $text; Sandbox = $sandbox }
+    } finally { try { $proc.Kill() } catch {}; try { $l.Close() } catch {}; if ($ownSandbox) { Start-Sleep -Milliseconds 200; Remove-Sandbox $sandbox } }
   }
 
   Test-Case "T78.6 S78 AC6 (draft url): with LOCALTOOLS_HYBRID=1 and LOCALTOOLS_DRAFT_URL at the stub, tools/call local_generate POSTs to that path a body carrying the model and reasoning_effort none, and the reply starts with [LOCAL DRAFT and holds - verify before use]" {
@@ -14494,6 +14504,101 @@ if (-not $SkipBuild) {
     $t = Get-McpToolList $exe @{ LOCALTOOLS_DRAFT_URL = 'http://127.0.0.1:8080/v1/chat/completions' }
     Assert ($t.Count -gt 0) "no tools listed"
     Assert ($t -notcontains 'local_generate') "local_generate registered without Hybrid: $($t -join ', ')"
+  }
+
+  # T85.5: the raw journal of a local_generate call (C14 b/c.2). The helper runs in the SANDBOX it is handed.
+  $T855Open = '{"choices":[{"message":{"role":"assistant","content":"SECRETREPLY-85"},"finish_reason":"stop"}],"usage":{"prompt_tokens":210,"completion_tokens":488}}'
+  $T855Env = @{ LOCALTOOLS_HYBRID = '1'; LOCALTOOLS_DRAFT_URL = 'http://127.0.0.1:{PORT}/v1/chat/completions'; LOCALTOOLS_DRAFT_MODEL = 'qwen4'; OLLAMA_HOST = 'http://127.0.0.1:1' }
+  $T855Prompt = 'SECRETPROMPT-85 say hi'
+  function Get-T855Raw([string]$sb) { Join-Path $sb '_tmp\spend\spend-raw.jsonl' }
+
+  Test-Case "T85.5 S85 AC2 (basalt usage): with _tmp in the sandbox, DRDAD_LOCAL_SERVER=basalt and a stub answering usage prompt_tokens 210 / completion_tokens 488, local_generate appends one local line - keys v, ts, kind, model, server, ok, in, out, ms in that order and no unit key, server basalt, ok true, in 210, out 488, ms a non-negative integer - and the reply is the same [LOCAL DRAFT text as without _tmp" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $sb = New-Sandbox; $sb2 = New-Sandbox
+    try {
+      New-Item -ItemType Directory -Force (Join-Path $sb '_tmp') | Out-Null
+      $env1 = $T855Env.Clone(); $env1['DRDAD_LOCAL_SERVER'] = 'basalt'
+      $r = Invoke-LocalGenerateStub $exe $env1 'openai' $null $T855Open 200 $T855Prompt $sb
+      $r2 = Invoke-LocalGenerateStub $exe $env1 'openai' $null $T855Open 200 $T855Prompt $sb2
+      $raw = Get-T855Raw $sb
+      Assert (Test-Path -LiteralPath $raw -PathType Leaf) "no raw journal at $raw"
+      $lines = @(Get-Content -LiteralPath $raw | Where-Object { $_.Trim() })
+      Assert ($lines.Count -eq 1) "expected 1 line, got $($lines.Count)"
+      $o = $lines[0] | ConvertFrom-Json
+      $names = @($o.PSObject.Properties.Name) -join ','
+      Assert ($names -ceq 'v,ts,kind,model,server,ok,in,out,ms') "keys: $names"
+      Assert ($o.kind -ceq 'local' -and $o.server -ceq 'basalt' -and $o.model -ceq 'qwen4') "kind/server/model: $($lines[0])"
+      Assert ($o.ok -eq $true -and $o.in -eq 210 -and $o.out -eq 488) "ok/in/out: $($lines[0])"
+      $tsText = [string]$o.ts
+      Assert ($tsText -cmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$') "ts shape: $tsText"
+      $tsAge = [math]::Abs(([DateTime]::UtcNow - [DateTime]::ParseExact($tsText, "yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal)).TotalSeconds)
+      Assert ($tsAge -lt 60) "ts is not current UTC (off by $tsAge s): $tsText"
+      Assert (($o.ms -is [int] -or $o.ms -is [long]) -and $o.ms -ge 0) "ms: $($o.ms)"
+      Assert ($r.Text.StartsWith('[LOCAL DRAFT') -and $r.Text.Contains('SECRETREPLY-85')) "reply: $($r.Text)"
+      Assert ($r.Text -ceq $r2.Text) "reply differs with and without _tmp: '$($r.Text)' vs '$($r2.Text)'"
+    } finally { Remove-Sandbox $sb; Remove-Sandbox $sb2 }
+  }
+
+  Test-Case "T85.5 S85 AC2 (no usage / failure): with DRDAD_LOCAL_SERVER unset and an Ollama-shaped stub with no count fields the line has server ollama, in null, out null; a stub answering HTTP 500 gives ok false and out null" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $sb = New-Sandbox; $sb2 = New-Sandbox
+    try {
+      foreach ($d in @($sb, $sb2)) { New-Item -ItemType Directory -Force (Join-Path $d '_tmp') | Out-Null }
+      $envO = @{ LOCALTOOLS_HYBRID = '1'; OLLAMA_HOST = 'http://127.0.0.1:{PORT}' }
+      $r = Invoke-LocalGenerateStub $exe $envO 'ollama' $null $null 200 $T855Prompt $sb
+      $o = (Get-Content -LiteralPath (Get-T855Raw $sb) | Where-Object { $_.Trim() } | Select-Object -First 1) | ConvertFrom-Json
+      Assert ($o.server -ceq 'ollama' -and $o.ok -eq $true -and $null -eq $o.in -and $null -eq $o.out) "ollama line: $($o | ConvertTo-Json -Compress)"
+      Assert ($r.Text.StartsWith('[LOCAL DRAFT')) "reply: $($r.Text)"
+      $r5 = Invoke-LocalGenerateStub $exe $envO 'ollama' $null '{"error":"boom"}' 500 $T855Prompt $sb2
+      $o5 = (Get-Content -LiteralPath (Get-T855Raw $sb2) | Where-Object { $_.Trim() } | Select-Object -First 1) | ConvertFrom-Json
+      Assert ($o5.ok -eq $false -and $null -eq $o5.out -and $null -eq $o5.in) "500 line: $($o5 | ConvertTo-Json -Compress)"
+      Assert ($r5.Text.StartsWith('local_generate failed')) "500 reply: $($r5.Text)"
+    } finally { Remove-Sandbox $sb; Remove-Sandbox $sb2 }
+  }
+
+  Test-Case "T85.5 S85 AC2 (no _tmp folder): with no _tmp folder in the sandbox, local_generate answers the draft, no spend-raw.jsonl exists and neither _tmp nor grades was created" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $sb = New-Sandbox
+    try {
+      $r = Invoke-LocalGenerateStub $exe $T855Env 'openai' $null $T855Open 200 $T855Prompt $sb
+      Assert ($r.Text.StartsWith('[LOCAL DRAFT') -and $r.Text.Contains('SECRETREPLY-85')) "reply: $($r.Text)"
+      Assert (-not (Test-Path -LiteralPath (Join-Path $sb '_tmp'))) "_tmp was created"
+      Assert (-not (Test-Path -LiteralPath (Join-Path $sb 'grades'))) "grades was created"
+      Assert (-not (Test-Path -LiteralPath (Get-T855Raw $sb))) "a raw journal exists"
+    } finally { Remove-Sandbox $sb }
+  }
+
+  Test-Case "T85.5 S85 AC5 (local): the raw journal holds neither SECRETPROMPT-85 nor SECRETREPLY-85, is ASCII, LF, no BOM; with _tmp\spend\spend-raw.jsonl made a DIRECTORY (the append throws) the reply is byte-identical to case a's reply text; and the kit's own _tmp\spend\spend-raw.jsonl is unchanged by the suite's T78.6 and T85.5 runs" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $kitRaw = Join-Path $kit '_tmp\spend\spend-raw.jsonl'
+    $hashOf = { param($p) if (Test-Path -LiteralPath $p -PathType Leaf) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash } else { 'ABSENT' } }
+    $before = & $hashOf $kitRaw
+    $sb = New-Sandbox; $sb2 = New-Sandbox
+    try {
+      New-Item -ItemType Directory -Force (Join-Path $sb '_tmp') | Out-Null
+      New-Item -ItemType Directory -Force (Join-Path $sb2 '_tmp\spend\spend-raw.jsonl') | Out-Null
+      $envB = $T855Env.Clone(); $envB['DRDAD_LOCAL_SERVER'] = 'basalt'
+      $r = Invoke-LocalGenerateStub $exe $envB 'openai' $null $T855Open 200 $T855Prompt $sb
+      $rDir = Invoke-LocalGenerateStub $exe $envB 'openai' $null $T855Open 200 $T855Prompt $sb2
+      $bytes = [IO.File]::ReadAllBytes((Get-T855Raw $sb))
+      Assert ($bytes.Length -gt 0) "empty journal"
+      Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "BOM present"
+      Assert (-not ($bytes -contains 13)) "CR in the journal"
+      Assert (-not ($bytes | Where-Object { $_ -gt 127 })) "non-ASCII byte in the journal"
+      Assert ($bytes[$bytes.Length - 1] -eq 10) "no trailing LF"
+      $txt = [Text.Encoding]::ASCII.GetString($bytes)
+      Assert ($txt -notmatch 'SECRETPROMPT-85' -and $txt -notmatch 'SECRETREPLY-85') "prompt or reply text reached the journal: $txt"
+      Assert ($txt -notmatch '"prompt"') "a prompt key is in the journal: $txt"
+      Assert (Test-Path -LiteralPath (Get-T855Raw $sb2) -PathType Container) "the directory stand-in vanished"
+      Assert ($rDir.Text -ceq $r.Text) "reply changed when the append threw: '$($rDir.Text)' vs '$($r.Text)'"
+      # a T78.6-style call through the default helper (no sandbox given) must not touch the kit's own journal either
+      $null = Invoke-LocalGenerateStub $exe @{ LOCALTOOLS_HYBRID = '1'; OLLAMA_HOST = 'http://127.0.0.1:{PORT}' } 'ollama'
+      Assert ((& $hashOf $kitRaw) -ceq $before) "the kit's own _tmp\spend\spend-raw.jsonl changed"
+    } finally { Remove-Sandbox $sb; Remove-Sandbox $sb2 }
   }
 
   Test-Case "CLI --reindex on an empty folder exits 0" {

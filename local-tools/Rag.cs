@@ -872,6 +872,9 @@ public static class Rag
     public static async Task<string> LocalGenerateAsync(string prompt, string? system)
     {
         if (string.IsNullOrWhiteSpace(prompt)) return "local_generate: empty prompt.";
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        long? inTok = null, outTok = null;
+        var ok = false;
         try
         {
             var messages = new List<object>();
@@ -899,17 +902,63 @@ public static class Rag
             var text = DraftUrl is null
                 ? root.GetProperty("message").GetProperty("content").GetString()
                 : root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
+            ok = true;
+            // S85 / T85.1 Decision: the OpenAI shape reports usage.prompt_tokens / usage.completion_tokens;
+            // the Ollama shape is NOT-RUN, so both stay null there.
+            if (DraftUrl is not null
+                && root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
+            {
+                if (usage.TryGetProperty("prompt_tokens", out var pt) && pt.ValueKind == JsonValueKind.Number
+                    && pt.TryGetInt64(out var pv)) inTok = pv;
+                if (usage.TryGetProperty("completion_tokens", out var ct) && ct.ValueKind == JsonValueKind.Number
+                    && ct.TryGetInt64(out var cv)) outTok = cv;
+            }
+            sw.Stop();
+            AppendSpendLine(ok, inTok, outTok, sw.ElapsedMilliseconds);
             return string.IsNullOrWhiteSpace(text)
                 ? "(the local model returned no text)"
                 : $"[LOCAL DRAFT from {DraftModel} - verify before use]\n\n{text}";
         }
         catch (Exception e)
         {
+            sw.Stop();
+            AppendSpendLine(false, null, null, sw.ElapsedMilliseconds);
             if (DraftUrl is not null)
                 return $"local_generate failed: {e.Message}. Tried {DraftUrl} (LOCALTOOLS_DRAFT_URL) - is the server running " +
                        $"and serving '{DraftModel}'? Override the model with LOCALTOOLS_DRAFT_MODEL in .mcp.json.";
             return $"local_generate failed: {e.Message}. Is Ollama running and '{DraftModel}' pulled? " +
                    $"(ollama pull {DraftModel}); override the model with LOCALTOOLS_DRAFT_MODEL in .mcp.json.";
         }
+    }
+
+    // S85 / C14 (b) local, (c)2: one raw journal line per local_generate call. Silent on any failure, never
+    // creates _tmp (only _tmp\spend when _tmp exists), never writes prompt, system text or reply.
+    static readonly object SpendLock = new();
+    static void AppendSpendLine(bool ok, long? inTok, long? outTok, long ms)
+    {
+        try
+        {
+            var docs = Path.GetFullPath(DocsRoots[0]).TrimEnd('\\', '/');
+            var project = Directory.GetParent(docs)?.FullName;
+            if (project is null) return;
+            var tmp = Path.Combine(project, "_tmp");
+            if (!Directory.Exists(tmp)) return;
+            var dir = Path.Combine(tmp, "spend");
+            var server = string.Equals(Environment.GetEnvironmentVariable("DRDAD_LOCAL_SERVER")?.Trim(), "basalt",
+                StringComparison.OrdinalIgnoreCase) ? "basalt" : "ollama";
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var line = "{\"v\":1,\"ts\":\"" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", inv) + "\""
+                + ",\"kind\":\"local\",\"model\":" + JsonSerializer.Serialize(DraftModel)
+                + ",\"server\":\"" + server + "\",\"ok\":" + (ok ? "true" : "false")
+                + ",\"in\":" + (inTok.HasValue ? inTok.Value.ToString(inv) : "null")
+                + ",\"out\":" + (outTok.HasValue ? outTok.Value.ToString(inv) : "null")
+                + ",\"ms\":" + ms.ToString(inv) + "}";
+            lock (SpendLock)
+            {
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "spend-raw.jsonl"), line + "\n", new UTF8Encoding(false));
+            }
+        }
+        catch { }
     }
 }
