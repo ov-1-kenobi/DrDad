@@ -36,7 +36,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">74/81</span> done <span class="bar done"><span style="width:91%"></span></span> 74/81</li>
-<li>Tasks: <span id="tasks">338/379</span> done <span class="bar done"><span style="width:89%"></span></span> 338/379</li>
+<li>Tasks: <span id="tasks">339/379</span> done <span class="bar done"><span style="width:89%"></span></span> 339/379</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
 <p id="next-unit">T79.8 (Story S79)</p></section>
@@ -47,7 +47,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="bar in-progress"><span style="width:80%"></span></span> 8/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar in-progress"><span style="width:20%"></span></span> 1/5</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S84</strong> `dad change-view &lt;name&gt;` prints a change proposal to the console, read-only - the proposal and, for each MODIFIED or REMOVED item, the design text it replaces   (R51) <span class="bar in-progress"><span style="width:33%"></span></span> 1/3</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S84</strong> `dad change-view &lt;name&gt;` prints a change proposal to the console, read-only - the proposal and, for each MODIFIED or REMOVED item, the design text it replaces   (R51) <span class="bar in-progress"><span style="width:66%"></span></span> 2/3</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S85</strong> The spend journal - raw token lines in `_tmp/spend/`, a committed per-unit and per-story summary with an estimated cost in `grades/spend-summary.jsonl`, and a price file the owner fills   (R38, C14) <span class="bar blocked"><span style="width:0%"></span></span> 0/9</li>
 </ul>
 </section>
@@ -158,7 +158,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T83.3 needs T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.4 needs T83.3, T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.5 needs T83.4</li>
-<li><span class="badge blocked">BLOCKED</span> T84.3 needs T84.2</li>
 <li><span class="badge blocked">BLOCKED</span> T85.1 needs T84.3</li>
 <li><span class="badge blocked">BLOCKED</span> T85.2 needs T85.1</li>
 <li><span class="badge blocked">BLOCKED</span> T85.3 needs T85.2</li>
@@ -172,7 +171,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T84.1</strong> `change-view.ps1` + `change-view.cmd` + the `dad.cmd` usage line: a bad name or a missing proposal exits 1 with one line and no design text; a valid name prints the proposal; a static case finds no write call <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T84.2</strong> [e2e] `dad change-view export-json` on a fixture with one ADDED, one MODIFIED and one REMOVED item prints the proposal, then each operation's `now:` design text and `proposed:` text, and the hashes of `docs/DESIGN.md` and every file under `docs/changes/` are identical before and after <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T84.1</strong> `change-view.ps1` + `change-view.cmd` + the `dad.cmd` usage line: a bad name or a missing proposal exits 1 with one line and no design text; a valid name prints the proposal; a static case finds no write call <span class="muted">d5c7c03 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.8</strong> the documents say how to ground: the template CLAUDE.md &quot;Web / grounding&quot; text, README, GUIDE and CHEATSHEET state link-first grounding, the capture folder and the credential variable NAME <span class="muted">45ecedd 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.7</strong> the advertised tool list still names `web_search` and `ingest_url` and no built-in web tool, and `--reindex` still passes <span class="muted">29c7509 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.6</strong> the direct-link answer cache exactly as decision (d) pins it - or, when (d) says &quot;no cache&quot;, a case that pins no cache file is written <span class="muted">e91741d 2026-12-15</span></li>
@@ -181,7 +181,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T81.3</strong> `web_search` through the R61 contract's provider: provider &quot;none&quot; returns the contract's &quot;no search provider configured - give a link to `ingest_url`&quot; answer; the credential is read from the contract's environment variable NAME; no DuckDuckGo HTML endpoint remains in the source <span class="muted">866a377 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.2</strong> `ingest_url` writes ONE file into the R61 contract's capture folder with the contract's provenance header (source URL, fetch date); a stub-server case proves it and that no search request reaches the stub <span class="muted">c73e3bd 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T83.1</strong> [human] the owner answers S83's four questions: re-ground `quality` or add a second entry, minimum Ollama 0.40.21 or 0.40.22, memory figure 37 or 36 GB, and whether &quot;The Local recommendation for /build&quot; stays; plus the field name `minOllamaVersion` <span class="muted">4073d05 2026-12-15</span></li>
-<li><span class="badge done">DONE</span> <strong>T81.1</strong> [human] `/design` pins R61's four open decisions as ONE contract in DESIGN `## Contracts`: (a) provider or none, (b) capture folder `docs/web` or `docs/sources`, (c) committed or ignored, (d) direct-link cache shape or none - with worked examples <span class="muted">566925a 2026-12-15</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

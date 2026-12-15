@@ -29345,6 +29345,51 @@ Test-Case "T84.1 S84 AC3 (read-only): dad.cmd usage names change-view, and chang
   }
   Assert ($hits.Count -eq 0) "change-view.ps1 has a write/prompt/git/redirection token: $($hits -join '; ')"
 }
+function Get-ChangeViewState([string]$p) {
+  $lines = @()
+  foreach ($f in @(Get-Item -LiteralPath (Join-Path $p "docs\DESIGN.md")) + @(Get-ChildItem -LiteralPath (Join-Path $p "docs\changes") -Recurse -File)) {
+    $lines += ($f.FullName.Substring($p.Length) + " " + (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)
+  }
+  $count = @(Get-ChildItem -LiteralPath (Join-Path $p "docs") -Recurse -File).Count
+  Push-Location $p
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $st = (git status --porcelain | Out-String)
+  $ErrorActionPreference = $prev; Pop-Location
+  return (($lines | Sort-Object) -join "`n") + "`ncount=$count`n" + $st
+}
+Test-Case "T84.2 S84 AC1 [e2e]: dad.cmd change-view export-json prints the proposal text and the now: text of the MODIFIED R2 and the REMOVED R3, and DESIGN.md and docs/changes are byte-identical before and after" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    Set-ChangeProposal $p "export-json" $changeExampleOps
+    $before = Get-ChangeViewState $p
+    $r = (& cmd /c "`"$kit\dad.cmd`" change-view export-json -ProjectDir `"$p`" < NUL 2>&1" | Out-String)
+    $code = $LASTEXITCODE
+    $after = Get-ChangeViewState $p
+    Assert ($code -eq 0) "exit $code, expected 0:`n$r"
+    Assert ($r.Contains("Two users need JSON.")) "the proposal text is missing:`n$r"
+    Assert ($r -match '(?s)MODIFIED R2\s+now:\s+- \[x\] R2: \*\*Export\.\*\* The tool exports CSV\.\s+proposed:\s+- \[ \] R2: \*\*Export\.\*\* The tool exports CSV and JSON\.') "MODIFIED R2 now:/proposed: blocks are missing:`n$r"
+    Assert ($r -match '(?s)REMOVED R3\s+now:\s+- \[x\] R3: \*\*Import\.\*\* The tool imports CSV\.') "REMOVED R3 now: block is missing:`n$r"
+    Assert ($r -match '(?s)ADDED R4.*Every export is UTF-8 without a BOM\.') "ADDED R4 is missing:`n$r"
+    Assert ($before -ceq $after) "the project changed:`nBEFORE:`n$before`nAFTER:`n$after"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T84.2 S84 (faulty proposal): dad.cmd change-view of a MODIFIED id that is not in the design prints a note: line, exits 0 and leaves the project unchanged" {
+  $sb = New-Sandbox
+  try {
+    $p = New-ChangeFixture $sb
+    New-Item -ItemType Directory -Path (Join-Path $p "docs\changes\bad-id") -Force | Out-Null
+    Set-ChangeProposal $p "bad-id" @('### MODIFIED R9', '- [ ] R9: **Ghost.** The tool has no R9.')
+    $before = Get-ChangeViewState $p
+    $r = (& cmd /c "`"$kit\dad.cmd`" change-view bad-id -ProjectDir `"$p`" < NUL 2>&1" | Out-String)
+    $code = $LASTEXITCODE
+    $after = Get-ChangeViewState $p
+    Assert ($code -eq 0) "exit $code, expected 0:`n$r"
+    Assert ($r -match '(?m)^note: R9 is not in docs/DESIGN\.md') "the note: line for R9 is missing:`n$r"
+    Assert ($r -match '(?s)MODIFIED R9\s+now:\s+\(none - not in the design\)') "the (none) now: block is missing:`n$r"
+    Assert ($before -ceq $after) "the project changed:`nBEFORE:`n$before`nAFTER:`n$after"
+  } finally { Remove-Sandbox $sb }
+}
 
 # ---------------------------------------------------------------- summary
 if ($Only) {
