@@ -22,6 +22,8 @@ writes it as a `model:` line into the installed agent files in Cloud and Hybrid.
 agent runs on the conversation's model. `dad doctor` reports them, `use-model` does not change them, and
 after editing the table re-run `install.cmd`.
 
+**What 0.66.0 is for (R65).** 0.66.0 is measured first and wired second: a newer local model, a second local model server (Basalt) and a third harness are each measured on the owner's machine before any of them is wired in. Basalt is opt-in and used only by name; no default moves in this release; and a phase may end in a recorded "no", which is a result, not a failure. The Basalt record is `docs/measurements/basalt-20261214.md`.
+
 ## Modes / commands
 | Command            | Does                                                        | Model           | When                          |
 |--------------------|-------------------------------------------------------------|-----------------|-------------------------------|
@@ -141,7 +143,7 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `dad-doctor.cmd [-ProjectDir x]`                | **readiness check**: prereqs, Ollama+models, server, install, project wiring |
 | `source-stats.cmd [-ProjectDir x]`             | citation-integrity gate: do the design doc's [Snnn] cites resolve to real, tiered sources? |
 | `api-surface.cmd [-Lookup <Type>]`             | regenerate/query .claude\API-SURFACE.md - exact signatures from the built assemblies (not committed) |
-| `source-tier.cmd <ids> primary\|secondary`      | YOU set a source's tier; asks at the console and stamps `human <date>` (`-List` shows what waits) |
+| `source-tier.cmd <ids> primary\|secondary`      | YOU set a source's tier; asks at the console and stamps `human <date>` (`-List` shows what waits and prints a typeable `dad source-tier ... secondary` line) |
 | `source-stats.cmd -LockCheck`                  | may the design be LOCKED? fails while a cited source is unknown, unstamped or missing from the ledger |
 | `archive-tasks.cmd -AllDone [-DryRun]`         | move the bodies of closed stories' tasks to docs\archive (headings and counts stay) |
 | `doc-stats.cmd -HumanGates`                    | every open task only a human can do - a `[human]` task or a non-exempt `[feel]` one (an exempt `[feel]` task is listed apart, with its reason) - as one checklist (and the WIP limit: `- Human-gate WIP limit: N` in CLAUDE.md - an upgrade adds it at 10 when the project has none; write `off` instead of a number to decline) |

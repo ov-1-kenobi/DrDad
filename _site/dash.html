@@ -35,15 +35,14 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="design"><h2>Design status</h2>
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
-<li>Stories: <span id="stories">72/79</span> done <span class="bar done"><span style="width:91%"></span></span> 72/79</li>
-<li>Tasks: <span id="tasks">308/367</span> done <span class="bar done"><span style="width:83%"></span></span> 308/367</li>
+<li>Stories: <span id="stories">73/79</span> done <span class="bar done"><span style="width:92%"></span></span> 73/79</li>
+<li>Tasks: <span id="tasks">309/367</span> done <span class="bar done"><span style="width:84%"></span></span> 309/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T77.6 (Story S77)</p></section>
+<p id="next-unit">T78.1 (Story S78)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S77</strong> Release 0.66.0 opens and Phase 0 of the reach work closes - the sources are pinned, a reach story must cite, the measuring machine is named   (R65) <span class="bar in-progress"><span style="width:83%"></span></span> 5/6</li>
-<li><span class="badge blocked">BLOCKED</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/11</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/11</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/13</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
@@ -130,7 +129,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T78.1 needs T77.6</li>
 <li><span class="badge blocked">BLOCKED</span> T78.2 needs T78.1</li>
 <li><span class="badge blocked">BLOCKED</span> T78.3 needs T78.2</li>
 <li><span class="badge blocked">BLOCKED</span> T78.4 needs T78.3</li>
@@ -183,7 +181,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T82.9 needs T82.8</li>
 <li><span class="badge blocked">BLOCKED</span> T82.10 needs T82.9</li>
 <li><span class="badge blocked">BLOCKED</span> T83.1 needs T83.2</li>
-<li><span class="badge blocked">BLOCKED</span> T83.2 needs T83.1, T77.6</li>
+<li><span class="badge blocked">BLOCKED</span> T83.2 needs T83.1</li>
 <li><span class="badge blocked">BLOCKED</span> T83.3 needs T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.4 needs T83.3, T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.5 needs T83.4</li>
@@ -191,7 +189,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T77.5</strong> [e2e] `doc-stats -Findings` prints one `[reach]` WARN per story naming R66-R69 that cites no `[Snnn]` and no contract id, only when the design has R65; fixture cases and a run on the kit <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T77.6</strong> README, GUIDE and CHEATSHEET say in one paragraph what 0.66.0 is for (R65 (g)), and the S77 CHANGELOG paragraph is completed with its measured numbers <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T77.5</strong> [e2e] `doc-stats -Findings` prints one `[reach]` WARN per story naming R66-R69 that cites no `[Snnn]` and no contract id, only when the design has R65; fixture cases and a run on the kit <span class="muted">dbbf1c0 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T77.4</strong> Phase 0 is pinned: a case holds that every ledger row S014-S067 carries a tier and a `human &lt;date&gt;` stamp and that `source-stats` exits 0 on the kit; the same check fails on a fixture ledger <span class="muted">5c3788b 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T77.3</strong> `docs/SOURCES.md` gains a `## Measured on` section naming the one measuring machine, and a case holds it <span class="muted">4c04230 2026-12-14</span></li>
 <li><span class="badge done">DONE</span> <strong>T77.2</strong> `dad source-tier -List` prints the typeable hint `dad source-tier S012,S015,S020-S031 secondary` instead of the bracket notation <span class="muted">8e100f7 2026-12-14</span></li>
@@ -200,7 +199,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T76.9</strong> README, GUIDE and CHEATSHEET name `dad ux-run`, `/ftux` and the scenario file and say no result of `ux-run` is a feel sign-off; the CHANGELOG paragraph for S76 <span class="muted">fbe1ed6 2026-12-13</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.8</strong> [e2e] `global/commands/ftux.md` (`/ftux &lt;unit id&gt;`), the playtest-agent / ux-agent scenario protocol, `build.md` steps 2b and 3b relay `dad ux-run`, the inventory rows (uninstall `$commands`, install's command echo, the command count), and an installed kit plus a scaffolded project run it end to end <span class="muted">aa420ea 2026-12-12</span></li>
 <li><span class="badge done">DONE</span> <strong>T76.7</strong> `dad tidy` and a story close leave `grades\ux\` untouched, and `scan-secrets.ps1` flags a credential typed into a scenario's `type` step <span class="muted">2713553 2026-12-12</span></li>
-<li><span class="badge done">DONE</span> <strong>T76.6</strong> `doc-stats -Findings` prints `[ux-evidence]` (WARN) for a closed `[feel]` task whose sign-off commit names no `grades/ux/` folder while a scenario exists for the surface, and nothing otherwise <span class="muted">28e52c2 2026-12-12</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -208,8 +206,9 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li>[design] DESIGN.md is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.</li>
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 33 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-14 (human; auth-keyword hits: 178)</li>
 <li>[design] DESIGN.md has grown to 314 KB (37 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[taskmap] TASKS.md is 430 KB with 72 stor(y/ies) DONE - the bodies of finished tasks can move out: 'dad archive-tasks -AllDone -DryRun' shows what would go (headings and counts stay), then run it without -DryRun and commit.</li>
+<li>[taskmap] TASKS.md is 430 KB with 73 stor(y/ies) DONE - the bodies of finished tasks can move out: 'dad archive-tasks -AllDone -DryRun' shows what would go (headings and counts stay), then run it without -DryRun and commit.</li>
 <li>[site] the site page was written against 0.64.3, the project is at 0.66.0 - run /site</li>
+<li>[grade] S77 (no card)</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>

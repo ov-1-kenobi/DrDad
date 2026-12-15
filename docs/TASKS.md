@@ -1561,7 +1561,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T77.4 (one test-kit editor at a time).
 - **Context:** S77 AC3 verbatim: "`doc-stats -Findings` prints exactly one `[reach]` WARN for a fixture story naming R67 with no `[Snnn]` and no contract id; nothing for a story naming R67 that cites `[S020]` or a contract id; nothing for a story naming no R66-R69; nothing when the fixture design has no R65." Dev notes: the contract id is the design's form `C<n>` - read DESIGN `## Contracts` (C1-C11 today) before writing the regex. WARN only; never a FAIL. PowerShell 5.1; ASCII only.
 
-### [ ] T77.6 - README, GUIDE and CHEATSHEET say in one paragraph what 0.66.0 is for (R65 (g)), and the S77 CHANGELOG paragraph is completed with its measured numbers   (Story S77)
+### [x] T77.6 - README, GUIDE and CHEATSHEET say in one paragraph what 0.66.0 is for (R65 (g)), and the S77 CHANGELOG paragraph is completed with its measured numbers   (Story S77)
 - **Goal:** the owner reads what 0.66.0 is for, and promises nothing (S77 Behavior "The documents"; AC6), and the release entry records S77.
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (the S77 paragraph in `## 0.66.0 - in progress`), `test-kit.ps1` (new case after the last `T77.5` case). `VERSION` is NOT touched (T77.1 opened 0.66.0).
 - **Do:**

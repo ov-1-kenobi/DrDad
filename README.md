@@ -366,6 +366,8 @@ budget. The output is always a DRAFT the cloud model verifies; it is never banke
 labor: cloud = the brain, the local GPU = senses (embeddings, vision) and drudge-work. `dad doctor` reports
 the mode and confirms `local_generate` is actually exposed.
 
+**What 0.66.0 is for (R65).** 0.66.0 is measured first and wired second: a newer local model, a second local model server (Basalt) and a third harness are each measured on the owner's machine before any of them is wired in. Basalt is opt-in and used only by name; no default moves in this release; and a phase may end in a recorded "no", which is a result, not a failure. The Basalt record is `docs/measurements/basalt-20261214.md`.
+
 **Basalt, a second local model server (measured and designed, NOT built yet).** On 2026-12-13 and 14 the
 owner ran [Basalt](https://github.com/jesdga95/basalt) v0.7.3 by hand on the same RTX 5080 16 GB: Qwen4-35B-A3B
 at 328-367 tokens/s warm against Ollama's 68-74 on the same model (different quantisations; quality not

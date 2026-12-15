@@ -12204,6 +12204,20 @@ Test-Case "T77.5 S77 AC3 (no R65): nothing when the fixture design has no R65" {
   Assert ($r.Count -eq 0) "expected no [reach] line without R65, got: $($r -join ' | ')"
 }
 
+Test-Case "T77.6 S77 AC6 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each hold the 0.66.0 paragraph - measured first and wired second, Basalt only by name, no default moves, a phase may end in no - and none states that OpenCode works, or more about Basalt than the record of 2026-12-14 measured" {
+  foreach ($f in 'README.md','docs\GUIDE.md','CHEATSHEET.md') {
+    $t = Get-Content (Join-Path $kit $f) -Raw
+    Assert ($t -match '\*\*What 0\.66\.0 is for \(R65\)\.\*\*') "$f has no 0.66.0 paragraph"
+    $m = [regex]::Match($t, '\*\*What 0\.66\.0 is for \(R65\)\.\*\*[^\r\n]*')
+    $p = $m.Value
+    foreach ($ph in 'measured first','wired second','opt-in','only by name','no default moves','recorded "no"','basalt-20261214') {
+      Assert ($p.Contains($ph)) "$f paragraph lacks '$ph'"
+    }
+    Assert ($t -notmatch '(?i)OpenCode (works|is supported|support is)') "$f states OpenCode works"
+    Assert ($t -notmatch '(?i)Basalt (is installed by|installs automatically|is the default)') "$f says more about Basalt than the record"
+  }
+}
+
 Test-Case "scaffold experience: TEDD instead of DESIGN" {
   $sb = New-Sandbox
   try {

@@ -1293,3 +1293,6 @@
 {"v":1,"ts":"2026-12-14T23:44:06.236Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T77.4","session":""}
 {"v":1,"ts":"2026-12-14T23:52:38.752Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 996, stories 79, tasks 367)","session":""}
 {"v":1,"ts":"2026-12-14T23:52:40.081Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T77.5","session":""}
+{"v":1,"ts":"2026-12-14T23:56:10.279Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T77.6 not closed: retro due - 10 recurring grader suggestion(s), 5 story closes since the last retro","session":""}
+{"v":1,"ts":"2026-12-15T00:01:41.815Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 997, stories 79, tasks 367)","session":""}
+{"v":1,"ts":"2026-12-15T00:01:47.267Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T77.6 (story S77 -\u003e DONE)","session":""}
