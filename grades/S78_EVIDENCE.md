@@ -86,3 +86,20 @@ e728889 T78.10: Basalt config and health measured
      docs/TASKS.md                               |  1 +
      docs/measurements/basalt-hybrid-20261214.md | 24 +++++++++++++++++++-----
 T78.11: not committed yet (this close)
+
+## Late close S78 (close-unit, 2026-12-15)
+
+Late close (close-unit, 2026-12-15): S78; tests exit 0, 54 ran
+
+18dc99b T78.11: Hybrid on Basalt documented (README, GUIDE, CHEATSHEET, CHANGELOG)
+     CHANGELOG.md           |  3 ++
+     CHEATSHEET.md          |  9 ++++++
+     README.md              | 19 +++++++++--
+     _site/dash.html        | 22 ++++++-------
+     docs/GUIDE.md          | 10 ++++++
+     docs/STATUS.md         |  7 ++--
+     docs/STORIES.md        |  2 +-
+     docs/TASKS.md          |  2 +-
+     grades/S78_EVIDENCE.md | 88 ++++++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl |  2 ++
+     test-kit.ps1           | 10 ++++++
