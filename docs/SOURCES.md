@@ -101,6 +101,10 @@
 | S078 | primary | 2026-12-15 | Exa API reference - Search, markdown form with the embedded OpenAPI 3.1.0 spec (excerpt): server https://api.exa.ai, POST /search, x-api-key / Bearer auth, SearchRequest (query, numResults, type, contents.text, contents.highlights), SearchResultsResponse and SearchResultOutput, ErrorResponse | https://docs.exa.ai/reference/search.md | undated | human 2026-12-15 |
 | S079 | primary | 2026-12-15 | Exa API reference - Error codes (excerpt): HTTP status table 400-504 with what to do, error envelope (requestId, error, tag), common tags | https://docs.exa.ai/reference/error-codes | undated | human 2026-12-15 |
 | S080 | unknown | 2026-12-15 | Exa docs - Rate limits (excerpt): four plans, Starter (free) $10 monthly credits, per-endpoint QPS, 402 on exhausted credits, 429 with Retry-After when present | https://docs.exa.ai/reference/rate-limits | undated | |
+| S081 | unknown | 2026-12-15 | Claude Platform docs - Pricing (excerpt): per-MTok USD model table (base input, 5m and 1h cache writes, cache hits, output) for Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, cache multipliers, batch 50 percent, Haiku 5.5 over-100k-token prices, US inference_geo 1.1x, fast mode | https://platform.claude.com/docs/en/about-claude/pricing | undated | |
+| S082 | unknown | 2026-12-15 | Claude Platform docs - Models overview (excerpt): current lineup display names to API ids claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, headline input/output prices, cache-read percentages | https://platform.claude.com/docs/en/about-claude/models/overview | undated | |
+| S083 | unknown | 2026-12-15 | RushShelby Energy - Rate Tariffs page (excerpt): Schedule GS-1 single phase ($55 per month connection charge, seasonal energy charges per kWh), WPCA clause, Rate Chart summary that differs from the schedule | https://rse.coop/rate-tariffs/ | 2023-04-01 | |
+| S084 | unknown | 2026-12-15 | RushShelby Energy - home page (excerpt): legal name RushShelby Energy Rural Electric Corporation, Rush and Shelby counties plus parts of seven others, members and meters | https://rse.coop/ | undated | |
 
 ## Why each source was captured
 
@@ -385,6 +389,30 @@ is the same reference in its markdown form, which embeds the OpenAPI spec the pa
   with backoff, 400/401/402/403 do not), and the error tags.
 - **S080** - The free tier (Starter: $10 of credits each month, 10 QPS on /search), and 402 when credits run out.
 
+S081 and S082 were captured on 2026-12-15 for the spend-price question: "What are Anthropic's current API prices,
+USD per million tokens (input, output, cache read, 5m and 1h cache write), for claude-fable-5-2, claude-opus-5-5,
+claude-sonnet-5-5 and claude-haiku-5-5?" - the input for the owner's `grades/spend-prices.json`. Both are Anthropic's
+own API docs (platform.claude.com), undated; fetched as their `.md` forms.
+
+- **S081** - The prices themselves: the model pricing table per MTok, the per-model cache-hit multipliers (0.025x
+  Fable 5.2, 0.05x Opus 5.5 / Sonnet 5.5, 0.1x others), the batch, long-context (Haiku 5.5 only has a second tier,
+  over 100,000 prompt tokens), data-residency and fast-mode modifiers. The page points to claude.com/pricing as
+  "the most current" pricing; that page was not fetched.
+- **S082** - That the API ids the question names are the current lineup's ids, and which display name each maps to
+  (the pricing page uses display names only); its headline prices agree with S081.
+
+S083 and S084 were captured on 2026-12-15 for the question "What are the current published residential electric
+rates of Rush Shelby Energy (energy charge per kWh, monthly facility charge, any power-cost tracker or rider), with
+the tariff's effective date?" Both are the co-op's own site (rse.coop); rushshelby.com does not resolve.
+
+- **S083** - The rates: Schedule GS-1 (single phase; GS-1 DG calls it "the Residential Electric Service Rate"),
+  "Connection Charge: $55 per month", energy $0.10855 / $0.11499 / $0.12475 per kWh by season, "Effective Date -
+  4/1/23", subject to a WPCA factor "as provided for in Schedule WPCA" that the page does not publish. The same
+  page's "Summary of Current Rates" chart gives lower GS-1 energy figures ($0.0943 / $0.1005 / $0.1103); the
+  page does not reconcile the two.
+- **S084** - That this is the right co-op and its legal name: "RushShelby Energy Rural Electric Corporation",
+  serving all of Rush and Shelby counties and parts of seven more.
+
 ## Measured on
 
 One NVIDIA RTX 5080 16 GB, 62 GB system memory, Windows 11.
@@ -606,3 +634,17 @@ tools, and no source was captured), so every claim below still needs its source.
   the full `exa-spec.yaml` (https://exa.ai/docs/exa-spec.yaml), which S078 calls the source of truth, and the pricing
   page (cost per search on the free credits). Would settle: that spec file, the pricing page, or a recorded live
   429 response.
+
+### Left open by the RushShelby residential rate question (S083, S084)
+
+- **2026-12-15 - the current WPCA factor.** Every RushShelby schedule except security lighting is "subject to a
+  Wholesale Power Cost Adjustment ("WPCA") Factor, as provided for in Schedule WPCA" (S083), but neither Schedule WPCA
+  nor its current value per kWh, nor "Appendix A" riders, is on the Rate Tariffs page. Web search was mostly failing
+  during this pass, so no other RSE page or Electrawatt issue was found. Would settle: a recent RSE member bill (the
+  WPCA line), the co-op office ((765) 544-2600, per S083), an Electrawatt issue or board notice giving the factor.
+- **2026-12-15 - which GS-1 energy figures are current.** S083's GS-1 schedule says $0.10855 / $0.11499 / $0.12475
+  per kWh; the same page's "Summary of Current Rates" says $0.0943 / $0.1005 / $0.1103 (and every other schedule
+  differs in the same direction). Not established: whether the chart is stale (pre-4/1/23?), or whether one set
+  folds in or nets out a WPCA base. Would settle: the co-op confirming, or a bill showing the energy line rate.
+- **2026-12-15 - IURC filing not checked.** Whether RSE files tariffs with the IURC at all was not established (no
+  search result reached the IURC). Would settle: an IURC electronic tariff listing for RushShelby Energy.
