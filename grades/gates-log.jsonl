@@ -1357,3 +1357,5 @@
 {"v":1,"ts":"2026-12-15T18:39:09.964Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 3 code file(s) and nothing has verified them - local-tools\\Program.cs, local-tools\\Rag.cs, local-tools\\Tools.cs Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass","session":"2c575939-3e70-4f72-a533-f51464236dbd"}
 {"v":1,"ts":"2026-12-15T18:42:22.939Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1065, stories 79, tasks 367)","session":""}
 {"v":1,"ts":"2026-12-15T18:42:24.371Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T81.3","session":""}
+{"v":1,"ts":"2026-12-15T18:47:21.044Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1069, stories 79, tasks 367)","session":""}
+{"v":1,"ts":"2026-12-15T18:47:22.297Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T81.4","session":""}

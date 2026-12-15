@@ -14692,6 +14692,56 @@ if (-not $SkipBuild) {
     Assert ($tools -match 'Search the web through the configured provider \(Exa when EXA_API_KEY is set;' -and $tools -match 'When you know the link, call ingest_url instead\.') "web_search description not the C13 text"
   }
 
+  Test-Case "T81.4 S81 AC3 (no credential): with EXA_API_KEY unset, web_search answers the 'none' line, no request, no error text" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $r = Invoke-T813Search $exe 'anything' @{} @(@{ Status = 200; Body = '{}' })
+    Assert ($r.Out -ceq 'web_search: no search provider configured - give a link to ingest_url. (EXA_API_KEY is not set.)') "answer: [$($r.Out)]"
+    Assert ($r.Requests.Count -eq 0) "a request was sent with no credential"
+    Assert ($r.Out -notmatch '(?i)exception|error|failed') "error text in the none answer: [$($r.Out)]"
+  }
+
+  Test-Case "T81.4 S81 AC3 (no value in errors): with EXA_API_KEY a sentinel and the seam at a closed loopback port, no output stream carries the sentinel" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $sentinel = 'SENTINELKEY-T814-5e1d'
+    $r = Invoke-T813Search $exe 'q' @{ EXA_API_KEY = $sentinel; LOCALTOOLS_SEARCH_URL = 'http://127.0.0.1:1/search' } @(@{ Status = 200; Body = '{}' })
+    Assert ($r.Out -match 'could not reach the search provider') "not the unreachable line: [$($r.Out)]"
+    Assert ($r.Out -notmatch [regex]::Escape($sentinel)) "sentinel in stdout: [$($r.Out)]"
+    Assert ($r.Err -notmatch [regex]::Escape($sentinel)) "sentinel in stderr: [$($r.Err)]"
+  }
+
+  Test-Case "T81.4 S81 AC3 (offline): ingest_url on an .invalid host answers 'Could not fetch <url> (are you online?): ...', writes nothing, and the server still answers tools/list" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $sb = New-Sandbox
+    try {
+      $root = Join-Path $sb "corpus"; New-Item -ItemType Directory -Force $root | Out-Null
+      $url = "http://nohost.t814.invalid/page"
+      $psi = New-Object System.Diagnostics.ProcessStartInfo
+      $psi.FileName = $exe; $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+      $psi.EnvironmentVariables['OLLAMA_HOST'] = 'http://127.0.0.1:1'
+      $psi.EnvironmentVariables['EXA_API_KEY'] = 'SENTINELKEY-T814-5e1d'
+      $psi.Arguments = "--ingest `"$url`" `"$root`""
+      $proc = [System.Diagnostics.Process]::Start($psi)
+      $o = $proc.StandardOutput.ReadToEndAsync(); $e = $proc.StandardError.ReadToEndAsync()
+      Assert ($proc.WaitForExit(60000)) "--ingest did not exit"
+      $out = $o.Result
+      Assert ($out -match [regex]::Escape("Could not fetch $url (are you online?):")) "answer: [$out] err: $($e.Result)"
+      Assert ($out -notmatch 'SENTINELKEY' -and $e.Result -notmatch 'SENTINELKEY') "key leaked"
+      Assert (-not (Test-Path (Join-Path $root "sources")) -or @(Get-ChildItem (Join-Path $root "sources") -File).Count -eq 0) "a file was written on a failed fetch"
+      $tools = Get-McpToolList $exe @{}
+      Assert ($tools -contains 'ingest_url' -and $tools -contains 'web_search') "tools/list after offline ingest: $($tools -join ', ')"
+    } finally { Remove-Sandbox $sb }
+  }
+
+  Test-Case "T81.4 S81 AC3 (secrets): scan-secrets.ps1 passes on the kit root and on docs" {
+    foreach ($p in @($kit, (Join-Path $kit "docs"))) {
+      $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "scan-secrets.ps1") -Path $p -Quiet 2>&1 | Out-String)
+      Assert ($LASTEXITCODE -eq 0) "scan-secrets failed on ${p}: $out"
+    }
+  }
+
   Test-Case "this suite's expected tool list matches Tools.cs" {
     # Catches "added a tool but forgot the test" drift in the other direction.
     $declared = ([regex]::Matches((Get-Content (Join-Path $kit "local-tools\Tools.cs") -Raw),
