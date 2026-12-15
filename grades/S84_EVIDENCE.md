@@ -26,3 +26,20 @@ d1cf7c6 T84.2: change-view prints now:/proposed: per operation, read-only, fault
      grades/gates-log.jsonl |  2 ++
      test-kit.ps1           | 45 +++++++++++++++++++++++++++++++++++++++++++++
 T84.3: not committed yet (this close)
+
+## Late close S84 (close-unit, 2026-12-15)
+
+Late close (close-unit, 2026-12-15): S84; tests exit 0, 33 ran
+
+7c53261 T84.3: docs name dad change-view; S84 CHANGELOG paragraph
+     CHANGELOG.md           |  3 +++
+     CHEATSHEET.md          |  1 +
+     README.md              |  4 +++-
+     _site/dash.html        | 15 +++++++--------
+     docs/GUIDE.md          |  4 +++-
+     docs/STATUS.md         |  5 +++--
+     docs/STORIES.md        |  2 +-
+     docs/TASKS.md          |  2 +-
+     grades/S84_EVIDENCE.md | 28 ++++++++++++++++++++++++++++
+     grades/gates-log.jsonl |  2 ++
+     test-kit.ps1           | 14 ++++++++++++++

@@ -20,6 +20,7 @@ if (-not (Test-ChangeName $Name)) {
 
 $rel = "docs\changes\$Name\proposal.md"
 $proposal = $null
+$proj = $null
 if (Test-Path -LiteralPath $ProjectDir -PathType Container) {
   $proj = (Resolve-Path -LiteralPath $ProjectDir).Path
   $proposal = Join-Path $proj $rel
