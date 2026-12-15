@@ -12433,9 +12433,6 @@ Test-Case "T78.4 S78 AC4 (Cloud usage error): -Server Basalt -Cloud exits non-ze
     $o2 = Invoke-SandboxInstall $h $m @('-WithOllamaModels', '-Cloud')
     Assert ($script:LastInstallExit -ne 0 -and $o2 -match 'ERROR: -WithOllamaModels conflicts with -Cloud') "-WithOllamaModels -Cloud not a usage error: $o2"
     Assert ((Get-TreeHash $h) -ceq $before) "the sandbox profile changed (-WithOllamaModels)"
-    $o3 = Invoke-SandboxInstall $h $m @('-Local', '-Server', 'Basalt', '-BasaltDir', $stub)
-    Assert ($script:LastInstallExit -ne 0 -and $o3 -match 'ERROR:') "-Local -Server Basalt not refused: $o3"
-    Assert ((Get-TreeHash $h) -ceq $before) "the sandbox profile changed (-Local -Server Basalt)"
   } finally { Remove-Sandbox $sb }
 }
 
@@ -12463,6 +12460,62 @@ function Get-T785StartLine($e, [string]$Ver = 'v0.7.3') {
 }
 function Get-T785Env([string]$Settings) { (Get-Content -LiteralPath $Settings -Raw | ConvertFrom-Json).env }
 
+# T79.1 (S79 AC2, AC4): -LocalBasalt is exactly -Local -Server Basalt. Stub Basalt folder and sandbox profile from the T78 helpers.
+Test-Case "T79.1 S79 AC2 (usage errors): -LocalBasalt with -Cloud, with -Hybrid and with -Server Ollama each exit non-zero with settings.json hash-equal to before" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-Local') | Out-Null
+    Assert (Test-Path $e.Set) "the seed -Local install wrote no settings.json"
+    $setBefore = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $before = Get-TreeHash $e.H
+    foreach ($combo in @(@('-Cloud'), @('-Hybrid'), @('-Server', 'Ollama'))) {
+      $o = Invoke-SandboxInstall $e.H $e.M (@('-LocalBasalt', '-BasaltDir', $e.Stub) + $combo)
+      Assert ($script:LastInstallExit -ne 0) "-LocalBasalt $($combo -join ' ') exited $script:LastInstallExit"
+      Assert ($o -match 'ERROR: -LocalBasalt conflicts with') "no ERROR line for $($combo -join ' '): $o"
+      Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $setBefore) "settings.json changed for $($combo -join ' ')"
+      Assert ((Get-TreeHash $e.H) -ceq $before) "the sandbox profile changed for $($combo -join ' ')"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.1 S79 AC2 (no dir): -LocalBasalt without -BasaltDir on a sandbox where Basalt was never named is refused, settings.json hash-equal to before" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-Local') | Out-Null
+    $setBefore = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $before = Get-TreeHash $e.H
+    $o = Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt')
+    Assert ($script:LastInstallExit -ne 0) "exit was $script:LastInstallExit"
+    Assert ($o.Contains('install refused: Basalt not ready - DRDAD_BASALT_DIR is not set.')) "check 1 line missing: $o"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $setBefore) "settings.json changed"
+    Assert ((Get-TreeHash $e.H) -ceq $before) "the sandbox profile changed"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T79.1 S79 AC4 (refused): -LocalBasalt -BasaltDir <stub> with a stub basalt.exe failing --version prints C12's refusal line, exits non-zero, and settings.json and the generated config are hash-equal to before" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    New-BasaltStubFolder $e.Stub 'v0.7.3' 1
+    Invoke-SandboxInstall $e.H $e.M @('-Local') | Out-Null
+    Assert (Test-Path $e.Set) "the seed -Local install wrote no settings.json"
+    Assert (-not (Test-Path $e.Cfg)) "the config exists before the refused run"
+    $bak = "$($e.Set).bak"
+    if (Test-Path $bak) { Remove-Item $bak -Force }
+    $setBefore = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    $before = Get-TreeHash $e.H
+    $o = Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub)
+    Assert ($script:LastInstallExit -ne 0) "a refused install exited $script:LastInstallExit"
+    $want = "install refused: Basalt not ready - $($e.Stub)\bin\basalt.exe --version failed (cuBLAS 13 DLLs on PATH?). Nothing was changed; -Server Ollama selects Ollama."
+    Assert ($o.Contains($want)) "refusal line missing: $o"
+    Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $setBefore) "settings.json changed"
+    Assert (-not (Test-Path $e.Cfg)) "the generated config was written"
+    Assert (-not (Test-Path $bak)) "a settings.json.bak appeared"
+    Assert ((Get-TreeHash $e.H) -ceq $before) "the sandbox profile changed"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {
   $sb = New-Sandbox
   try {

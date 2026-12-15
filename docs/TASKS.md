@@ -1541,7 +1541,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 ### [x] T78.11 - README, GUIDE and CHEATSHEET say the owner starts Basalt, it holds about 12 GiB of the card while loaded and idle, the draft is still a draft, and C12's UNMEASURED items are stated as such; the S78 CHANGELOG paragraph with its measured numbers   (Story S78)
 - archived: docs/archive/TASKS-S78.md (commit 18dc99b)
 
-### [ ] T79.1 - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`): the switch, the usage errors (`-LocalBasalt` with `-Cloud`, `-Hybrid`, `-Server Ollama`), `-BasaltDir` required the first time, and a Local Basalt failing the readiness check REFUSED before anything is written   (Story S79)
+### [x] T79.1 - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`): the switch, the usage errors (`-LocalBasalt` with `-Cloud`, `-Hybrid`, `-Server Ollama`), `-BasaltDir` required the first time, and a Local Basalt failing the readiness check REFUSED before anything is written   (Story S79)
 - **Goal:** Local on Basalt can be named, and a wrong or unready selection changes nothing (S79 Behavior "The install", "Selection rules", "Refusal"; AC2, AC4).
 - **Touches:** `install.ps1` (the `param(...)` line 23, the usage comment lines 5-9, the selection block T78.4 added after line 31 - before the sandbox directory at line 54 and every write), `install-mode.ps1` (`Resolve-InstallServer` from T78.4, if the rule lives there), `test-kit.ps1` (new cases after the last `T78.11` case).
 - **Do:**

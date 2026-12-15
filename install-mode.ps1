@@ -223,10 +223,6 @@ function Resolve-InstallServer {
     } catch { }
   }
   $server = if ($Named) { $Named.ToLowerInvariant() } elseif ($recServer -eq 'basalt') { 'basalt' } else { 'ollama' }
-  if ($server -eq 'basalt' -and $Named -and $LocalFlag) {
-    # S78 default (TASKS Open questions): Local on Basalt arrives with S79; until then it is refused, nothing changed.
-    return (& $bad '-Local -Server Basalt is not available yet - use -Hybrid -Server Basalt, or -Server Ollama')
-  }
   $dir = if ($DirGiven) { $DirGiven } else { $recDir }
   $pack = if ($PackGiven) { $PackGiven } else { $recPack }
   [pscustomobject]@{ Server = $server; Dir = $dir; Pack = $pack; Conflict = $null }

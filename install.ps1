@@ -7,6 +7,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Hybrid   HYBRID: cloud agent + local 5080 tools.
 # A no-flag re-run KEEPS an already-installed Local or Hybrid mode (contract C6); -Cloud forces Cloud explicitly.
 # -Local combined with -Cloud or -Hybrid exits non-zero before anything is written.
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -LocalBasalt -BasaltDir <folder>   (= -Local -Server Basalt; with -Cloud, -Hybrid or -Server Ollama it exits non-zero)
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Hybrid -Server Basalt -BasaltDir <folder> [-BasaltPack <file>]   (contract C12)
 # -Server names the local server (Ollama or Basalt); with no -Server the recorded one is kept. A named Basalt that fails the
 # readiness check is REFUSED before anything is written (no fallback to Ollama). -Server or -WithOllamaModels with -Cloud exits non-zero.
@@ -23,13 +24,23 @@
 # writes %USERPROFILE%\.copilot\hooks\dad.json so the SAME two guard scripts run under GitHub Copilot CLI.
 # Combine it with -Cloud/-Hybrid or use it on its own.
 [CmdletBinding()]
-param([switch]$Cloud, [switch]$Hybrid, [switch]$Local, [switch]$CopilotCli, [switch]$Yes,
+param([switch]$Cloud, [switch]$Hybrid, [switch]$Local, [switch]$LocalBasalt, [switch]$CopilotCli, [switch]$Yes,
       [ValidateSet('','Ollama','Basalt')][string]$Server, [string]$BasaltDir, [string]$BasaltPack, [switch]$WithOllamaModels)
 $ErrorActionPreference = "Stop"
 $root  = $PSScriptRoot
 $old    = 'C:\Projects\Claude\MCP\DrDad'              # dev-path placeholder baked into the config files and the markdown command files
 $oldPre = 'C:\Projects\Claude\MCP\DAD-kit'   # pre-0.62.0: the old name is matched on purpose - a kit copy made before 0.62.0 (or a file patched by hand) carries the placeholder under it
 $claude = Join-Path $env:USERPROFILE ".claude"
+# S79/C12: -LocalBasalt is EXACTLY -Local -Server Basalt (NOT a fourth mode). Its usage errors end the install here, nothing touched.
+if ($LocalBasalt) {
+  $lbBad = $null
+  if ($Cloud) { $lbBad = '-LocalBasalt conflicts with -Cloud' }
+  elseif ($Hybrid) { $lbBad = '-LocalBasalt conflicts with -Hybrid' }
+  elseif ($Server -eq 'Ollama') { $lbBad = '-LocalBasalt conflicts with -Server Ollama' }
+  if ($lbBad) { Write-Host "ERROR: $lbBad" -ForegroundColor Red; exit 1 }
+  $Local = [switch]$true
+  $Server = 'Basalt'
+}
 # S29/C6: resolve the install mode BEFORE anything is written. A flag conflict exits here, with nothing touched.
 . (Join-Path $root "install-mode.ps1")
 $resolved = Resolve-InstallMode ([bool]$Local) ([bool]$Cloud) ([bool]$Hybrid) (Join-Path $claude "settings.json")
@@ -57,7 +68,7 @@ if ($pinPlan.Errors.Count -gt 0) {
 # here: no sandbox directory, no settings .bak, no copy. There is NO fallback to Ollama.
 $srvSel = Resolve-InstallServer $Server $cloudFlagGiven ([bool]$Local) ([bool]$WithOllamaModels) $BasaltDir $BasaltPack (Join-Path $claude "settings.json")
 if ($srvSel.Conflict) { Write-Host "ERROR: $($srvSel.Conflict)" -ForegroundColor Red; exit 1 }
-if ($srvSel.Server -eq 'basalt' -and $mode -eq 'Hybrid') {
+if ($srvSel.Server -eq 'basalt' -and ($mode -eq 'Hybrid' -or $mode -eq 'Local')) {
   $basaltEntry = @((Get-Content -LiteralPath (Join-Path $root "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0]
   $ready = Test-BasaltReady $basaltEntry $srvSel.Dir $srvSel.Pack
   if (-not $ready.Ok) { Write-Host (Get-BasaltRefusalLine $ready.Reason) -ForegroundColor Red; exit 1 }
