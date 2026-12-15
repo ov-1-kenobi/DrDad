@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">74/79</span> done <span class="bar done"><span style="width:93%"></span></span> 74/79</li>
-<li>Tasks: <span id="tasks">326/367</span> done <span class="bar done"><span style="width:88%"></span></span> 326/367</li>
+<li>Tasks: <span id="tasks">327/367</span> done <span class="bar done"><span style="width:89%"></span></span> 327/367</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T79.7 (Story S79)</p></section>
+<p id="next-unit">T79.8 (Story S79)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:46%"></span></span> 6/13</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:53%"></span></span> 7/13</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61) <span class="bar in-progress"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
@@ -130,11 +130,10 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T79.8 needs T79.7</li>
 <li><span class="badge blocked">BLOCKED</span> T79.9 needs T79.10</li>
 <li><span class="badge blocked">BLOCKED</span> T79.10 needs T79.8, T79.9</li>
 <li><span class="badge blocked">BLOCKED</span> T79.11 needs T79.8</li>
-<li><span class="badge blocked">BLOCKED</span> T79.12 needs T79.11, T79.7</li>
+<li><span class="badge blocked">BLOCKED</span> T79.12 needs T79.11</li>
 <li><span class="badge blocked">BLOCKED</span> T79.13 needs T79.8, T79.10, T79.12</li>
 <li><span class="badge blocked">BLOCKED</span> T80.2 needs T80.1</li>
 <li><span class="badge blocked">BLOCKED</span> T80.3 needs T80.1, T80.2</li>
@@ -172,7 +171,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T79.6</strong> `dad doctor` for Local: the mode line `Local (Basalt)` / `Local (Ollama)`; I2 (base URL equals `baseUrl`, both model values served names); I3 (the generated config regenerates to the same bytes); I4 as S78; I5 unchanged <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.7</strong> `uninstall.ps1` after `-LocalBasalt` removes every value S79 wrote and the generated config; the Basalt folder, `.venv` and pack are hash-equal after <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.6</strong> `dad doctor` for Local: the mode line `Local (Basalt)` / `Local (Ollama)`; I2 (base URL equals `baseUrl`, both model values served names); I3 (the generated config regenerates to the same bytes); I4 as S78; I5 unchanged <span class="muted">eb4e6a8 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.5</strong> `use-model` with no argument lists the recorded server's aliases (`&lt;alias&gt; -&gt; &lt;served name&gt;  &lt;what it is&gt;`, the default marked, then `not served here (&lt;other server&gt; only): &lt;aliases&gt;`); a Basalt entry whose pack is absent is left out of the generated config and listed `not downloaded` <span class="muted">fbd3c76 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.4</strong> `use-model &lt;alias&gt;` on the recorded server: on Basalt it writes served names only and names Basalt; an alias the server does not serve is an error naming the ones it does; `-Server` is rejected; Basalt not answering `/health` -&gt; C12's start command <span class="muted">4744e81 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.3</strong> selection kept and switched: a fresh `-Local` prints `mode: Local (Ollama) - model devstral-cc [dev].` and writes no `DRDAD_*`; after `-LocalBasalt`, `-Local` and a no-flag run stay on Basalt; a Cloud install leaves the record alone; `-Local -Server Ollama` restores today's Ollama values <span class="muted">8649c48 2026-12-15</span></li>
@@ -181,7 +181,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="muted">57c2c35 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>S78</strong> Hybrid on Basalt - the servers manifest, the readiness check, `install.ps1 -Hybrid -Server Basalt`, and `local_generate` answered by Basalt   (R67, R65) <span class="muted">f05024e 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T78.11</strong> README, GUIDE and CHEATSHEET say the owner starts Basalt, it holds about 12 GiB of the card while loaded and idle, the draft is still a draft, and C12's UNMEASURED items are stated as such; the S78 CHANGELOG paragraph with its measured numbers <span class="muted">18dc99b 2026-12-15</span></li>
-<li><span class="badge done">DONE</span> <strong>T78.10</strong> [human] measure on the owner's machine: whether the config-file `fit-max-tokens` alone gives the `output cap` log line, whether Basalt accepts the generated config outside its folder with an absolute pack path, and the exact `/health` JSON <span class="muted">e728889 2026-12-15</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

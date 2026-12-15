@@ -1665,7 +1665,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 Invariants: "(I1) the mode line is `Cloud`, `Local (Ollama)`, `Local (Basalt)`, `Hybrid (Ollama)` or `Hybrid (Basalt)`, read from the installed env; (I2) Local (Basalt): `ANTHROPIC_BASE_URL` equals Basalt's `baseUrl`, and the conversation model and `ANTHROPIC_SMALL_FAST_MODEL` are served names of that server; (I3) the generated config exists and regenerating it from the manifest and env gives the same bytes; (I4) when Basalt is recorded, the install-time check passes and the run-time check runs - if `/health` does not answer, the start command is printed (a WARNING, not a failure); (I5) Ollama's embedding and vision models are checked as before." Worked example: `WARNING: Basalt not answering at http://127.0.0.1:8080/health - start it: Set-Location "D:\Basalt"; .\bin\basalt.exe serve --config "C:\Users\<you>\.claude\drdad\basalt_config.json" --fit-max-tokens`. ASCII only.
 - **Refs:** C12; S79 AC7; T78.7; `dad-doctor.ps1:108-118`.
 
-### [ ] T79.7 - `uninstall.ps1` after `-LocalBasalt` removes every value S79 wrote and the generated config; the Basalt folder, `.venv` and pack are hash-equal after   (Story S79)
+### [x] T79.7 - `uninstall.ps1` after `-LocalBasalt` removes every value S79 wrote and the generated config; the Basalt folder, `.venv` and pack are hash-equal after   (Story S79)
 - **Goal:** the teardown takes back what Local on Basalt wrote and nothing the owner installed (S79 Behavior "Teardown"; R67 (f); AC8).
 - **Touches:** `uninstall.ps1` (the "Restoring settings.json" section at :77-117 that T78.8 extended - only if the Local path is not already covered), `test-kit.ps1` (new cases after the last `T79.6` case).
 - **Do:**

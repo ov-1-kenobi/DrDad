@@ -14781,6 +14781,85 @@ Test-Case "T78.8 S78 AC8 (fallback file only): a drdad_basalt_config.json in the
   } finally { Remove-Sandbox $sb }
 }
 
+# T79.7 / S79 AC8 / C12 Teardown: uninstall.ps1 -ClaudeDir <sandbox> after a sandbox -LocalBasalt install (once, twice so the .bak holds the
+# Basalt values too, and twice with the .bak deleted - the restore branch and the no-.bak branch must both strip them).
+function Invoke-T797Uninstall($e, [string]$Variant) {
+  $fl = @('-LocalBasalt', '-BasaltDir', $e.Stub)
+  $o = Invoke-SandboxInstall $e.H $e.M $fl
+  Assert ($script:LastInstallExit -eq 0) "-LocalBasalt install exit $script:LastInstallExit : $o"
+  if ($Variant -ne 'once') { $o = Invoke-SandboxInstall $e.H $e.M $fl; Assert ($script:LastInstallExit -eq 0) "-LocalBasalt re-install exit $script:LastInstallExit : $o" }
+  $bak = "$($e.Set).bak"
+  if ($Variant -eq 'twice-nobak') { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }
+  if ($Variant -eq 'twice') { Assert (Test-Path -LiteralPath $bak) "fixture: the re-install left no settings.json.bak" }
+  Assert ((Test-Path -LiteralPath $e.Cfg)) "fixture: the install wrote no generated config"
+  $cd = Join-Path $e.H ".claude"
+  $u = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "uninstall.ps1") -ClaudeDir $cd 2>&1 | Out-String
+  Assert ($LASTEXITCODE -eq 0) "uninstall exit $LASTEXITCODE : $u"
+  $u
+}
+
+Test-Case "T79.7 S79 AC8 (removed): after a sandbox -LocalBasalt install and re-install, uninstall.ps1 -ClaudeDir <sandbox> leaves no DRDAD_* value, no Basalt base URL or served model name in the env, and no generated config" {
+  $basalt = @((Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0]
+  $served = @($basalt.models | ForEach-Object { [string]$_.serverName })
+  foreach ($variant in @('once', 'twice', 'twice-nobak')) {
+    $sb = New-Sandbox
+    try {
+      $e = New-T785Env $sb
+      $null = Invoke-T797Uninstall $e $variant
+      Assert (-not (Test-Path -LiteralPath $e.Cfg)) "$variant : the generated config is still there"
+      $raw = if (Test-Path -LiteralPath $e.Set) { Get-Content -LiteralPath $e.Set -Raw } else { "" }
+      Assert ($raw -notmatch 'DRDAD_|LOCALTOOLS_DRAFT_URL') "$variant : settings.json still holds a Basalt value: $raw"
+      if ($raw) {
+        $en = (ConvertFrom-Json $raw).env
+        if ($en) {
+          Assert ($en.ANTHROPIC_BASE_URL -ne $basalt.baseUrl) "$variant : ANTHROPIC_BASE_URL is still Basalt's: $($en.ANTHROPIC_BASE_URL)"
+          foreach ($k in @('ANTHROPIC_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL', 'LOCALTOOLS_DRAFT_MODEL')) {
+            Assert ($served -notcontains [string]$en.$k) "$variant : $k is still a Basalt served name: $($en.$k)"
+          }
+        }
+      }
+    } finally { Remove-Sandbox $sb }
+  }
+}
+
+Test-Case "T79.7 S79 AC8 (owner's files kept): the stub Basalt folder, its .venv and the pack are hash-equal after the uninstall (a recursive hash)" {
+  foreach ($variant in @('twice', 'twice-nobak')) {
+    $sb = New-Sandbox
+    try {
+      $e = New-T785Env $sb
+      $before = Get-TreeHash $e.Stub
+      Assert ($before -match 'python\.exe' -and $before -match 'basalt\.exe' -and $before -match '\.basalt') "the stub folder lacks basalt.exe, .venv or the pack: $before"
+      $null = Invoke-T797Uninstall $e $variant
+      Assert ((Get-TreeHash $e.Stub) -ceq $before) "$variant : the Basalt folder changed under uninstall"
+    } finally { Remove-Sandbox $sb }
+  }
+}
+
+Test-Case "T79.7 S79 AC8 (not over-removing): with Basalt recorded, an Ollama base URL, an Ollama model and a cloud model survive uninstall (no .bak, a .bak restore, and a Hybrid-shaped file), while the DRDAD_* values go" {
+  $variants = @(
+    @{ N = 'no-bak-local-values'; Bak = $null; Cur = [ordered]@{ ANTHROPIC_BASE_URL = 'http://localhost:11434'; ANTHROPIC_MODEL = 'devstral-cc'; ANTHROPIC_SMALL_FAST_MODEL = 'gemma3:4b'; DRDAD_LOCAL_SERVER = 'basalt' } },
+    @{ N = 'bak-restore'; Bak = [ordered]@{ ANTHROPIC_BASE_URL = 'http://localhost:11434'; ANTHROPIC_MODEL = 'devstral-cc'; ANTHROPIC_SMALL_FAST_MODEL = 'gemma3:4b' }; Cur = [ordered]@{ ANTHROPIC_BASE_URL = 'http://127.0.0.1:8080'; ANTHROPIC_MODEL = 'qwen4'; DRDAD_LOCAL_SERVER = 'basalt' } },
+    @{ N = 'hybrid-shaped'; Bak = $null; Cur = [ordered]@{ ANTHROPIC_MODEL = 'claude-sonnet-4-5'; DRDAD_LOCAL_SERVER = 'basalt'; LOCALTOOLS_DRAFT_URL = 'http://127.0.0.1:8080/v1/chat/completions' } }
+  )
+  foreach ($v in $variants) {
+    $sb = New-Sandbox
+    try {
+      $cd = Join-Path $sb ".claude"; New-Item -ItemType Directory -Force $cd | Out-Null
+      $sp = Join-Path $cd "settings.json"
+      [System.IO.File]::WriteAllText($sp, (@{ env = $v.Cur } | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
+      if ($v.Bak) { [System.IO.File]::WriteAllText("$sp.bak", (@{ env = $v.Bak } | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false))) }
+      $u = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "uninstall.ps1") -ClaudeDir $cd 2>&1 | Out-String
+      Assert ($LASTEXITCODE -eq 0) "$($v.N) : uninstall exit $LASTEXITCODE : $u"
+      $en = (Get-Content -LiteralPath $sp -Raw | ConvertFrom-Json).env
+      Assert (-not $en.DRDAD_LOCAL_SERVER) "$($v.N) : DRDAD_LOCAL_SERVER is still there"
+      $want = if ($v.Bak) { $v.Bak } else { $v.Cur }
+      foreach ($k in @('ANTHROPIC_BASE_URL', 'ANTHROPIC_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL')) {
+        if ($want.Contains($k)) { Assert ([string]$en.$k -ceq [string]$want[$k]) "$($v.N) : $k was changed from '$($want[$k])' to '$($en.$k)'" }
+      }
+    } finally { Remove-Sandbox $sb }
+  }
+}
+
 Test-Case "T78.11 S78 AC9 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name -Server Basalt, say the owner starts Basalt, name about 12 GiB, and say the draft is still a draft" {
   foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
     $t = Get-Content -LiteralPath (Join-Path $PSScriptRoot $f) -Raw

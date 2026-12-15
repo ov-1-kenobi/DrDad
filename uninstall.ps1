@@ -97,6 +97,21 @@ function Remove-BasaltSettingsEnv([string]$SettingsPath, [bool]$BasaltRecorded) 
     foreach ($n in $names) {
       if ($s.env.PSObject.Properties.Name -contains $n) { $s.env.PSObject.Properties.Remove($n); $gone += $n }
     }
+    # T79.7 (S79 AC8): a Local install on Basalt also wrote the base URL and the two model values. Take back only a value that
+    # EQUALS Basalt's own (models.json), so an Ollama URL or an owner's model name is never touched.
+    if ($BasaltRecorded -or $s.env.DRDAD_LOCAL_SERVER -eq 'basalt') {
+      $bs = $null
+      try { $bs = @((Get-Content -LiteralPath (Join-Path $PSScriptRoot "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0] } catch { }
+      if ($bs) {
+        $served = @($bs.models | ForEach-Object { [string]$_.serverName })
+        if (($s.env.PSObject.Properties.Name -contains 'ANTHROPIC_BASE_URL') -and ([string]$s.env.ANTHROPIC_BASE_URL -eq [string]$bs.baseUrl)) {
+          $s.env.PSObject.Properties.Remove('ANTHROPIC_BASE_URL'); $gone += 'ANTHROPIC_BASE_URL'
+        }
+        foreach ($n in @('ANTHROPIC_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL')) {
+          if (($s.env.PSObject.Properties.Name -contains $n) -and ($served -contains [string]$s.env.$n)) { $s.env.PSObject.Properties.Remove($n); $gone += $n }
+        }
+      }
+    }
     if ($gone.Count -gt 0) {
       [System.IO.File]::WriteAllText($SettingsPath, ($s | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host "  removed the Basalt env values: $($gone -join ', ')"
