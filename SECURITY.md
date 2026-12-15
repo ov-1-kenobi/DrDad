@@ -43,7 +43,8 @@ select the other two. A no-flag re-run keeps an installed Hybrid or Local mode, 
   Code's behavior, governed by the four switches under Every mode.
 - **Every mode.** The following holds whichever mode is installed.
   - **Web tools.** `web_search` and `ingest_url` reach the internet when they are called: `web_search` sends
-    the query to DuckDuckGo (`html.duckduckgo.com`), and `ingest_url` fetches the URL it is given. Any command
+    the query to Exa (`api.exa.ai`) ONLY when the environment variable `EXA_API_KEY` is set (with no key it
+    makes no request), and `ingest_url` fetches the URL it is given. Any command
     or agent that calls them does the same; `/research`, `/design`, `security-agent`, `research-agent` and
     `corpus-agent` are examples. `dad corpus ingest <name> <url>` is the same fetch as `ingest_url`, run from
     the shell.

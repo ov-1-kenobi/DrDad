@@ -17,7 +17,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 790 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 880 checks and must print
   `0 failed`; `test-kit.ps1 -Only <regex>` runs just the cases whose name matches), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;
@@ -164,6 +164,12 @@ the grade cards, not from an independent benchmark.
 **It is:** a set of global Claude Code commands, agents, hooks, and deterministic scripts, plus one small
 C# MCP server for document RAG and web search (8 tools, plus `local_generate` in hybrid mode). It enforces a
 design-doc-driven loop whichever backend runs the model.
+
+**Grounding on the web:** give `ingest_url` a link when you know the source; use `web_search` only when you
+need to find one. With no search provider (the default) it answers `no search provider configured - give a
+link to ingest_url`; set the environment variable `EXA_API_KEY` to turn on Exa search (the key stays in the
+environment). Captures land in `docs/sources` with a `# Source: <url>` line and a `Fetched:` date; ingesting
+the same link again overwrites the same file.
 
 **It isn't:** a model, a fork of Claude Code, or a cloud service. It does not train or fine-tune anything.
 It has no server of its own that your code is sent to.

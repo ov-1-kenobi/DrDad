@@ -29211,6 +29211,19 @@ Test-Case "S66 AC10 (inventory): dad lists 'dad dashboard', dad dashboard -Proje
   Assert ($tracked -contains "_site/dash.html") "the kit repo does not track _site/dash.html (git ls-files: '$($tracked -join ' ')')"
 }
 
+# T81.8 (C13): the documents say how to ground. Seed: remove the folder name from CHEATSHEET.
+Test-Case "T81.8 S81 AC6 (docs): README, GUIDE and CHEATSHEET each name ingest_url link-first, the chosen capture folder and the credential variable NAME, and none says DuckDuckGo" {
+  foreach ($f in @("README.md", "docs\GUIDE.md", "CHEATSHEET.md", "templates\generic\CLAUDE.md")) {
+    $t = (Get-Content -Raw (Join-Path $kit $f)) -replace '\\', '/'
+    Assert ($t -match 'ingest_url' -and $t -match '(?i)link first|a link|the link') "${f}: does not say link-first ingest_url"
+    Assert ($t -match '/sources\b') "${f}: does not name the capture folder (sources)"
+    Assert ($t -cmatch 'EXA_API_KEY') "${f}: does not name EXA_API_KEY"
+    Assert ($t -notmatch '(?i)duckduckgo|keyless') "${f}: still says DuckDuckGo / keyless"
+    # C13 (a): the variable is held by NAME only - no value may follow it (NAME=value, NAME: value, NAME is "value").
+    Assert ($t -notmatch 'EXA_API_KEY\s*[=:]\s*[A-Za-z0-9_-]{6,}') "${f}: EXA_API_KEY is followed by a value-looking string"
+  }
+}
+
 Test-Case "S66 AC10b (documents): CHEATSHEET.md and docs/GUIDE.md name 'dad dashboard', and the 0.64.2 entry of CHANGELOG.md, wherever it stands, holds (S66)" {
   # Literal, case-sensitive, whitespace collapsed first (the shape of T46.18). Behind functions that take the
   # texts and return one string per missing name, so the seeds below can feed them a text without it.

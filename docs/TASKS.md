@@ -1996,7 +1996,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T81.6.
 - **Context:** R61 ("Nothing in this requirement changes the rule that web tools are the `local-tools` ones and not the built-in WebSearch / WebFetch"), per the R61 contract (id from T81.1). S81 AC5 verbatim: "the MCP server's advertised tool list still names `web_search` and `ingest_url` and no built-in web tool; `--reindex` still passes." ASCII only, LF.
 
-### [ ] T81.8 - the documents say how to ground: the template CLAUDE.md "Web / grounding" text, README, GUIDE and CHEATSHEET state link-first grounding, the capture folder and the credential variable NAME   (Story S81)
+### [x] T81.8 - the documents say how to ground: the template CLAUDE.md "Web / grounding" text, README, GUIDE and CHEATSHEET state link-first grounding, the capture folder and the credential variable NAME   (Story S81)
 - **Goal:** a reader knows to give a link first, search when needed, where captures go and which variable holds a key (S81 Behavior "The documents"; AC6).
 - **Touches:** `templates\generic\CLAUDE.md` (its "Web / grounding" bullets; any other `templates\**\CLAUDE.md` holding the same text), `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `test-kit.ps1` (one new case).
 - **Do:**

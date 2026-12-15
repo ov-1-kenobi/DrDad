@@ -81,7 +81,10 @@ plan mode to run these commands - execute their steps directly; if you land in p
 ## Web / grounding
 - Web search / URL lookup: use the `local-tools` `web_search` / `ingest_url` tools, NOT the built-in
   WebSearch/WebFetch (those need Anthropic and don't work against local Ollama). For grounding,
-  `web_search` to find, then `ingest_url` to fetch + persist into the RAG.
+  Link first: when you know the source, give `ingest_url` the link; use `web_search` only when you
+  need to find one. With no search provider it answers `no search provider configured - give a link
+  to ingest_url`; Exa search turns on when the environment variable `EXA_API_KEY` is set (name only,
+  never write its value). Captures land in `docs/sources` with a `# Source: <url>` and a `Fetched:` date.
 
 ## Hybrid: the local co-processor
 - If this session is running in HYBRID mode (`dad doctor` reports it), an extra MCP tool exists:

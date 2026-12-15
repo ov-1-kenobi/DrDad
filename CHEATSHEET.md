@@ -130,8 +130,8 @@ of the note: the commit paragraph drops them today, and a quoted phrase with a s
 | `index_datasheets`         | (re)build the search index                        |
 | `search_datasheets "q"`    | semantic search over the project's docs           |
 | `list_datasheets`          | list the corpus files                             |
-| `ingest_url <url>`         | ONLINE: fetch a page/PDF into the corpus + reindex|
-| `web_search "q"`           | ONLINE: keyless DuckDuckGo search                 |
+| `ingest_url <url>`         | ONLINE: link first - fetch a page/PDF into `docs/sources` + reindex |
+| `web_search "q"`           | ONLINE: only when you have no link; Exa when `EXA_API_KEY` is set, else says "give a link to ingest_url" |
 | `describe_image <path>`    | OFFLINE-OK: read a whiteboard photo / screenshot with a local vision model (default `gemma3:4b`) -> text |
 | `detect_objects <path>`    | OFFLINE-OK: WHERE things are - ONNX detector -> labels + pixel boxes (needs `LOCALTOOLS_DETECT_MODEL`) |
 | `transcribe_audio <path>`  | OFFLINE-OK: recording -> timestamped text (local Whisper via uv)   |

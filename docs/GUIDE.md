@@ -290,11 +290,14 @@ of leverage:
 
 ## Online <-> offline: search the web, keep it forever
 
-`web_search` works **only with internet**. The trick that makes it useful offline is `ingest_url`:
+`ingest_url` and `web_search` work **only with internet**. Link first: when you know the source, give
+`ingest_url` the link; use `web_search` only when you need to find one. With no search provider
+(the default) `web_search` answers `no search provider configured - give a link to ingest_url`; set the
+environment variable `EXA_API_KEY` to turn on Exa search (the NAME only - never put its value in a file).
 
 ```
-online:   web_search  -> find the right datasheet/app-note URL
-          ingest_url  -> fetched text saved to <docs>\web\ and re-indexed
+online:   web_search  -> (only if needed) find the right datasheet/app-note URL
+          ingest_url  -> fetched text saved to <docs>\sources\ (with # Source: and Fetched: lines) and re-indexed
 offline:  search_datasheets -> that content is now searchable forever, no internet
 ```
 
