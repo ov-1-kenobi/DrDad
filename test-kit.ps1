@@ -29541,6 +29541,88 @@ Test-Case "T85.2 S85 (append-only): dad.cmd usage names spend-log, and spend-log
   Assert ($src.Contains("AppendAllText")) "spend-log.ps1 does not append with AppendAllText"
 }
 
+# T85.3 [e2e] fixture: a sandbox project with _tmp\ and a session pointer to a transcript OUTSIDE the project. The
+# transcript holds msg A x3 (identical usage, one entry also carries reply text SECRETREPLY-85), msg B x2 (output
+# 10 -> 40, MAX = 40), msg C (no cache_read), a user entry with SECRETPROMPT-85, a <synthetic> entry and a corrupt line.
+# Totals by the MAX-per-message.id rule: in 1350 / out 300 / cache read 5700.
+function New-S85E2eFixture([string]$sb) {
+  $p = Join-Path $sb 'proj'; [void][IO.Directory]::CreateDirectory((Join-Path $p '_tmp\spend')); [void][IO.Directory]::CreateDirectory((Join-Path $p '.claude'))
+  $tr = Join-Path $sb 'tr\sess-85.jsonl'
+  $replyLine = '{"type":"assistant","isSidechain":false,"message":{"model":"claude-sonnet-5-5","id":"msg_A","content":[{"type":"text","text":"SECRETREPLY-85"}],"usage":{"input_tokens":1000,"output_tokens":200,"cache_read_input_tokens":5000}},"timestamp":"2026-12-15T10:00:02.000Z","sessionId":"sess-85","version":"2.1.285"}'
+  $userLine = '{"type":"user","message":{"role":"user","content":"SECRETPROMPT-85"},"timestamp":"2026-12-15T10:00:00.000Z","sessionId":"sess-85","version":"2.1.285"}'
+  New-S85Transcript $tr @(
+    @{ Raw = $userLine },
+    @{ Id = 'msg_A'; In = 1000; Out = 200; Cr = 5000; Ts = '2026-12-15T10:00:01.000Z' },
+    @{ Raw = $replyLine },
+    @{ Id = 'msg_A'; In = 1000; Out = 200; Cr = 5000; Ts = '2026-12-15T10:00:03.000Z' },
+    @{ Id = 'msg_B'; In = 300; Out = 10; Cr = 700; Ts = '2026-12-15T10:01:00.000Z' },
+    @{ Id = 'msg_B'; In = 300; Out = 40; Cr = 700; Ts = '2026-12-15T10:01:05.000Z' },
+    @{ Id = 'msg_C'; In = 50; Out = 60; Ts = '2026-12-15T10:02:00.000Z' },
+    @{ Id = 'msg_syn'; Model = '<synthetic>'; In = 999; Out = 999; Cr = 999; Ts = '2026-12-15T10:02:30.000Z' },
+    @{ Raw = '{"type":"assistant", this line is corrupt' })
+  [IO.File]::WriteAllText((Join-Path $p '.claude\.dad-session.json'), ('{"transcript_path":"' + $tr.Replace('\', '\\') + '"}'), (New-Object Text.UTF8Encoding($false)))
+  return [pscustomobject]@{ Proj = $p; Tr = $tr; Journal = (Join-Path $p '_tmp\spend\spend-raw.jsonl') }
+}
+function Invoke-S85Dad([string]$sub, [string]$argLine) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $out = (& cmd /c "`"$kit\dad.cmd`" $sub $argLine 2>&1" | Out-String)
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = $prev
+  return [pscustomobject]@{ Out = $out; Code = $code }
+}
+Test-Case "T85.3 S85 AC1 [e2e]: dad.cmd spend-log over the fixture appends 3 cloud lines to _tmp\spend\spend-raw.jsonl, their in/out/cache_read sums equal the numbers of dad run-summary -TranscriptPath -StartTime on the same fixture (MAIN-file entries only - run-summary reads no subagent files yet, C4e is the follow-up), and a second dad.cmd spend-log leaves the file byte-identical with the earlier bytes an exact prefix" {
+  $sb = New-Sandbox
+  try {
+    $f = New-S85E2eFixture $sb   # NO subagents folder: spend-log's totals cover the MAIN file only, as run-summary's do
+    $pre = '{"v":1,"ts":"2026-12-15T09:30:00Z","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":210,"out":488,"ms":1730}' + "`n" + "not json at all`n"
+    [IO.File]::WriteAllText($f.Journal, $pre, (New-Object Text.UTF8Encoding($false)))
+    $preBytes = [IO.File]::ReadAllBytes($f.Journal)
+    $r1 = Invoke-S85Dad 'spend-log' "-ProjectDir `"$($f.Proj)`" -TranscriptPath `"$($f.Tr)`""
+    Assert ($r1.Code -eq 0) "dad spend-log exit $($r1.Code):`n$($r1.Out)"
+    $b1 = [IO.File]::ReadAllBytes($f.Journal)
+    Assert ($b1.Count -gt $preBytes.Count) "nothing was appended:`n$($r1.Out)"
+    for ($i = 0; $i -lt $preBytes.Count; $i++) { if ($b1[$i] -ne $preBytes[$i]) { throw "pre-existing byte $i changed - the earlier lines are not an exact prefix" } }
+    $cloud = @([IO.File]::ReadAllText($f.Journal) -split "`n" | Where-Object { $_ -match '^\{.*"kind":"cloud"' } | ForEach-Object { $_ | ConvertFrom-Json })
+    Assert ($cloud.Count -eq 3) "expected 3 cloud lines (A, B, C), got $($cloud.Count):`n$([IO.File]::ReadAllText($f.Journal))"
+    Assert ((@($cloud | ForEach-Object { $_.msg }) -join ',') -eq 'msg_A,msg_B,msg_C') "cloud msg ids: $(@($cloud | ForEach-Object { $_.msg }) -join ',')"
+    $sIn = ($cloud | Measure-Object in -Sum).Sum; $sOut = ($cloud | Measure-Object out -Sum).Sum; $sCr = ($cloud | Measure-Object cache_read -Sum).Sum
+    $rs = Invoke-S85Dad 'run-summary' "-ProjectDir `"$($f.Proj)`" -TranscriptPath `"$($f.Tr)`" -StartTime 2026-12-15T09:00:00Z"
+    $m = [regex]::Match($rs.Out, '(?m)^\[run-summary\] tokens:\s*([\d,]+) in / ([\d,]+) out / ([\d,]+) cache read')
+    Assert $m.Success "no tokens line in dad run-summary output:`n$($rs.Out)"
+    $rIn = [long]($m.Groups[1].Value -replace ',', ''); $rOut = [long]($m.Groups[2].Value -replace ',', ''); $rCr = [long]($m.Groups[3].Value -replace ',', '')
+    Assert ($rIn -eq 1350 -and $rOut -eq 300 -and $rCr -eq 5700) "run-summary printed $rIn/$rOut/$rCr, expected 1350/300/5700"
+    Assert ($sIn -eq $rIn -and $sOut -eq $rOut -and $sCr -eq $rCr) "spend-log sums $sIn/$sOut/$sCr differ from run-summary $rIn/$rOut/$rCr"
+    $r2 = Invoke-S85Dad 'spend-log' "-ProjectDir `"$($f.Proj)`" -TranscriptPath `"$($f.Tr)`""
+    Assert ($r2.Code -eq 0) "second dad spend-log exit $($r2.Code):`n$($r2.Out)"
+    $b2 = [IO.File]::ReadAllBytes($f.Journal)
+    Assert ($b2.Count -eq $b1.Count) "second run changed the journal size ($($b1.Count) -> $($b2.Count))"
+    for ($i = 0; $i -lt $b1.Count; $i++) { if ($b2[$i] -ne $b1[$i]) { throw "second run changed byte $i" } }
+    Assert (-not (Test-Path -LiteralPath (Join-Path $f.Proj 'grades\spend-summary.jsonl'))) "spend-log wrote grades\spend-summary.jsonl (only close-unit may, T85.4)"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.3 S85 AC5 (counts only): after dad.cmd spend-log over the fixture the raw journal holds neither SECRETPROMPT-85 nor SECRETREPLY-85, every byte is below 0x80, there is no CR byte and no BOM; a run with only the session pointer (no -TranscriptPath) appends nothing new" {
+  $sb = New-Sandbox
+  try {
+    $f = New-S85E2eFixture $sb
+    $r1 = Invoke-S85Dad 'spend-log' "-ProjectDir `"$($f.Proj)`" -TranscriptPath `"$($f.Tr)`""
+    Assert ($r1.Code -eq 0) "dad spend-log exit $($r1.Code):`n$($r1.Out)"
+    Assert (Test-Path -LiteralPath $f.Journal) "no journal written:`n$($r1.Out)"
+    $bytes = [IO.File]::ReadAllBytes($f.Journal)
+    $txt = [Text.Encoding]::ASCII.GetString($bytes)
+    Assert (-not $txt.Contains('SECRETPROMPT-85')) "the journal holds the seeded prompt text"
+    Assert (-not $txt.Contains('SECRETREPLY-85')) "the journal holds the seeded reply text"
+    Assert (-not ($bytes | Where-Object { $_ -ge 128 })) "journal has a non-ASCII byte"
+    Assert (-not ($bytes -contains 13)) "journal has a CR byte"
+    Assert (-not ($bytes.Count -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "journal has a BOM"
+    Assert (@($txt -split "`n" | Where-Object { $_ }).Count -eq 3) "expected 3 lines, got $(@($txt -split "`n" | Where-Object { $_ }).Count)"
+    $r2 = Invoke-S85Dad 'spend-log' "-ProjectDir `"$($f.Proj)`""
+    Assert ($r2.Code -eq 0) "pointer-only dad spend-log exit $($r2.Code):`n$($r2.Out)"
+    Assert ($r2.Out -match 'appended 0 cloud' -and $r2.Out -match '3 already') "pointer-only run did not know the 3 msg ids: $($r2.Out)"
+    $b2 = [IO.File]::ReadAllBytes($f.Journal)
+    Assert ($b2.Count -eq $bytes.Count) "pointer-only run appended ($($bytes.Count) -> $($b2.Count) bytes)"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
