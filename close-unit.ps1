@@ -1125,6 +1125,98 @@ function Invoke-DashRender {
   } catch { $warns.Add("dashboard NOT regenerated ($($_.Exception.Message)) - run: dad dashboard") }
 }
 
+# S85 / C14 (c)3: the per-unit spend summary line. Called only with no problem so far, BEFORE `git add -A`, so
+# the one appended line lands in THIS unit's commit. Fail-open: any failure is one WARN, never a problem, and no
+# child exit code leaks into the close (the whole body is in the try; LASTEXITCODE is zeroed at the end).
+$script:spendSummaryBefore = $null      # bytes of grades\spend-summary.jsonl before this close's append ($null = absent)
+$script:spendSummaryTouched = $false    # $true only once the before-state was captured and the append is about to run
+function Invoke-SpendRollup([string]$unitId, [string]$storyId) {
+  try {
+    $summary = Join-Path $proj "grades\spend-summary.jsonl"
+    $rawFile = Join-Path $proj "_tmp\spend\spend-raw.jsonl"
+    $libPath = Join-Path $kit "spend-lib.ps1"
+    if (-not (Test-Path -LiteralPath $libPath)) { $warns.Add("spend-lib.ps1 not found in the kit - no summary line for $unitId") }
+    else {
+      . $libPath
+      $enc = New-Object System.Text.UTF8Encoding($false)
+      $inv = [Globalization.CultureInfo]::InvariantCulture
+      # b) re-run: one unit line per id, none twice. (T85.9's story step follows this block either way.)
+      $sumBytes = $null
+      $sumLines = @()
+      if (Test-Path -LiteralPath $summary) {
+        $sumBytes = [System.IO.File]::ReadAllBytes($summary)      # a directory here throws: one WARN below
+        # NOT @(...): the library returns ,$array, and @() would wrap it once more
+        $sumLines = ConvertFrom-SpendJsonl ([System.IO.File]::ReadAllLines($summary, $enc))
+        $sumLines = @($sumLines)
+      }
+      $already = $false
+      foreach ($sl in $sumLines) { if ($sl.kind -eq 'unit' -and $sl.id -eq $unitId) { $already = $true } }
+      if ($already) { $notes.Add("spend summary already holds '$unitId' - no second line") }
+      else {
+        # c) the previous summary line's ts, and whether the raw journal holds anything BEFORE spend-log runs
+        $prev = $null
+        if ($sumLines.Count -gt 0) { $prev = [string]$sumLines[$sumLines.Count - 1].ts }
+        $rawBefore = $false
+        if (Test-Path -LiteralPath $rawFile -PathType Leaf) {
+          foreach ($rl in [System.IO.File]::ReadAllLines($rawFile, $enc)) { if (-not [string]::IsNullOrWhiteSpace($rl)) { $rawBefore = $true; break } }
+        }
+        # d) refresh the cloud lines, as the ratchet call below is made (fail-open child process)
+        $spendLog = Join-Path $kit "spend-log.ps1"
+        if (-not (Test-Path -LiteralPath $spendLog)) { $warns.Add("spend-log.ps1 not found in the kit - cloud lines for $unitId not refreshed") }
+        else {
+          $prevEapS = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+          try { $slOut = (& powershell -NoProfile -ExecutionPolicy Bypass -File $spendLog -ProjectDir $proj 2>&1 | Out-String); $slCode = $LASTEXITCODE }
+          finally { $ErrorActionPreference = $prevEapS }
+          if ($slCode -ne 0) { $warns.Add("spend-log exited $slCode - cloud lines for $unitId may be missing") }
+          else {
+            $first = @("$slOut" -split "`r?`n" | Where-Object { $_.Trim() })
+            if ($first.Count -gt 0) { $notes.Add($first[0].Trim()) }
+          }
+        }
+        # e) roll up the raw lines later than $prev; prices from the project's table
+        $rawObjs = @()
+        if (Test-Path -LiteralPath $rawFile -PathType Leaf) { $rawObjs = ConvertFrom-SpendJsonl ([System.IO.File]::ReadAllLines($rawFile, $enc)); $rawObjs = @($rawObjs) }
+        $priceFile = Join-Path $proj "grades\spend-prices.json"
+        $prices = $null
+        if (Test-Path -LiteralPath $priceFile -PathType Leaf) {
+          try { $prices = [System.IO.File]::ReadAllText($priceFile, $enc) | ConvertFrom-Json -ErrorAction Stop }
+          catch { $prices = $null; $warns.Add("grades\spend-prices.json is not valid JSON - every price is null in the spend line for $unitId") }
+        }
+        else { $warns.Add("grades\spend-prices.json not found - every price is null in the spend line for $unitId") }
+        $maps = Get-SpendRollup $rawObjs $prev
+        $usd = Get-SpendUsd $maps.cloud $maps.local $prices
+        # f) partial: there was a previous line and the raw journal had been swept since
+        $partial = ($null -ne $prev -and -not $rawBefore)
+        $ts = [datetime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", $inv)
+        $line = Format-SpendSummaryLine 'unit' $unitId $storyId $ts $maps $usd $partial
+        # g) append (the one write; Restore-SpendSummary undoes it if the commit does not land)
+        $gradesDir = Split-Path -Parent $summary
+        if (-not (Test-Path -LiteralPath $gradesDir)) { [void][System.IO.Directory]::CreateDirectory($gradesDir) }
+        $script:spendSummaryBefore = $sumBytes
+        $script:spendSummaryTouched = $true
+        $prefix = ""
+        if ($null -ne $sumBytes -and $sumBytes.Length -gt 0 -and $sumBytes[$sumBytes.Length - 1] -ne 10) { $prefix = "`n" }
+        [System.IO.File]::AppendAllText($summary, $prefix + $line + "`n", $enc)
+        $nMsgs = [long]0; foreach ($k in @($maps.cloud.Keys)) { $nMsgs += [long]$maps.cloud[$k]['msgs'] }
+        $nCalls = [long]0; foreach ($k in @($maps.local.Keys)) { $nCalls += [long]$maps.local[$k]['calls'] }
+        $pn = ""; if ($partial) { $pn = ", partial" }
+        Add-BookNote "spend summary: $unitId appended (cloud $nMsgs msgs, local $nCalls calls$pn)" "spend summary line for $unitId"
+      }
+      # T85.9: the story-level step goes here, after the unit steps (also when they were skipped above).
+    }
+  } catch { $warns.Add("spend roll-up failed: $($_.Exception.Message) - no summary line for $unitId; the close stands") }
+  $global:LASTEXITCODE = 0
+}
+
+# Undo this close's own uncommitted spend line (the one write that is not an append): the commit did not land.
+function Restore-SpendSummary {
+  if (-not $script:spendSummaryTouched) { return }
+  $summary = Join-Path $proj "grades\spend-summary.jsonl"
+  if ($null -ne $script:spendSummaryBefore) { [System.IO.File]::WriteAllBytes($summary, [byte[]]$script:spendSummaryBefore) }
+  elseif (Test-Path -LiteralPath $summary -PathType Leaf) { Remove-Item -LiteralPath $summary -Force }
+  $script:spendSummaryTouched = $false
+}
+
 # --- 0) T46.41: is this a LATE close? Decided BEFORE anything is ticked: the unit's parent story (a task's
 # `(Story Sx)`, or the unit itself at a story-level close) already carries `<!-- Status: DONE` in STORIES.md.
 $lateStory = $null
@@ -1417,6 +1509,8 @@ if (-not $NoCommit) {
       if ($problems.Count -eq 0) { Write-GateLog "allow" $allowText; $script:allowLogged = $true }
       # The computed status page, after the Snapshot step and before staging so `git add -A` takes it into this commit.
       if ($problems.Count -eq 0) { Invoke-DashRender }
+      # S85: the unit's spend summary line, appended before staging so it lands in THIS commit (fail-open).
+      if ($problems.Count -eq 0) { Invoke-SpendRollup $Id $(if ($parentStory) { $parentStory } else { $Id }) }
       git add -A | Out-Null
       $stagedFiles = @(git diff --cached --name-only)
       $staged = ($stagedFiles -join "`n").Trim()
@@ -1523,6 +1617,7 @@ if (-not $NoCommit) {
       if ($commitFailed) {
         try {
           if (Restore-Bookkeeping) { $rolledBack = $true }
+          Restore-SpendSummary
           git reset -q | Out-Null
           if ($rolledBack) { $problems.Add("bookkeeping ROLLED BACK: the TASKS.md tick and any STORIES.md DONE marker were restored, because the commit did not land - '$Id' is NOT closed") }
         } catch { $problems.Add("could not roll the bookkeeping back after the failed commit: $($_.Exception.Message) - check docs\TASKS.md and docs\STORIES.md by hand") }
@@ -1534,6 +1629,7 @@ if (-not $NoCommit) {
 elseif ($problems.Count -eq 0) {
   # -NoCommit: render at the point the commit block would, so the page on disk matches the tick.
   Invoke-DashRender
+  Invoke-SpendRollup $Id $(if ($parentStory) { $parentStory } else { $Id })
   if ($storyClosed) { $warns.Add("-NoCommit: story $storyClosed is marked DONE on disk but NOT committed. The pre-commit guard refuses a hand commit of that marker; a human who means it sets DAD_ALLOW_STATUS_EDIT=1 for that commit.") }
 }
 

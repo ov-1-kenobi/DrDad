@@ -29624,6 +29624,205 @@ Test-Case "T85.3 S85 AC5 (counts only): after dad.cmd spend-log over the fixture
   } finally { Remove-Sandbox $sb }
 }
 
+# ---- T85.4: close-unit rolls up at every unit close (C14 (c)3). Fixture: New-UxKeepFixture (T1.1 / T1.2 in S1) plus
+# grades\.gitkeep committed, _tmp\ (ignored), a session pointer to a 2-message transcript OUTSIDE the project and one
+# hand-written raw local line, all stamped one minute ago.
+function Get-S85Stamp([datetime]$utc) { return $utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture) }
+function New-S85CloseFixture([string]$sb) {
+  $p = New-UxKeepFixture $sb
+  $u8 = New-Object Text.UTF8Encoding($false)
+  [void][IO.Directory]::CreateDirectory("$p\grades")
+  [IO.File]::WriteAllText("$p\grades\.gitkeep", "", $u8)
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  git -C $p add -A; git -C $p -c user.name=t -c user.email=t@t commit -q -m base2
+  $ErrorActionPreference = $prev
+  [void][IO.Directory]::CreateDirectory("$p\_tmp\spend"); [void][IO.Directory]::CreateDirectory("$p\.claude")
+  $ago = (Get-Date).ToUniversalTime().AddMinutes(-1)
+  $iso = $ago.ToString("yyyy-MM-dd'T'HH:mm:ss.000'Z'", [Globalization.CultureInfo]::InvariantCulture)
+  $tr = Join-Path $sb 'tr\sess-85.jsonl'
+  $userLine = '{"type":"user","message":{"role":"user","content":"SECRETPROMPT-85"},"timestamp":"' + $iso + '","sessionId":"sess-85","version":"2.1.285"}'
+  $replyLine = '{"type":"assistant","isSidechain":false,"message":{"model":"claude-sonnet-5-5","id":"m1","content":[{"type":"text","text":"SECRETREPLY-85"}],"usage":{"input_tokens":100,"output_tokens":20,"cache_read_input_tokens":1000}},"timestamp":"' + $iso + '","sessionId":"sess-85","version":"2.1.285"}'
+  New-S85Transcript $tr @(@{ Raw = $userLine }, @{ Raw = $replyLine }, @{ Id = 'm2'; In = 200; Out = 30; Ts = $iso })
+  [IO.File]::WriteAllText("$p\.claude\.dad-session.json", ('{"transcript_path":"' + $tr.Replace('\', '\\') + '"}'), $u8)
+  $raw = '{"v":1,"ts":"' + (Get-S85Stamp $ago) + '","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":210,"out":488,"ms":1730}'
+  [IO.File]::WriteAllText("$p\_tmp\spend\spend-raw.jsonl", $raw + "`n", $u8)
+  return $p
+}
+function Invoke-S85Close([string]$p, [string]$id, [string]$kitDir) {
+  if (-not $kitDir) { $kitDir = $kit }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kitDir "close-unit.ps1") -ProjectDir $p -NoReindex -Id $id -Title "u" 2>&1 | Out-String)
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = $prev
+  return [pscustomobject]@{ Code = $code; Out = $out }
+}
+function New-S85KitCopy([string]$sb) {
+  $k = Join-Path $sb 'kitcopy'; [void][IO.Directory]::CreateDirectory($k)
+  foreach ($f in @(Get-ChildItem -LiteralPath $kit -File)) { Copy-Item -LiteralPath $f.FullName -Destination $k }
+  return $k
+}
+function Get-S85Summary([string]$p) {
+  $f = Join-Path $p 'grades\spend-summary.jsonl'
+  if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { return @() }
+  return @([IO.File]::ReadAllLines($f) | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+}
+function Get-S85Git([string]$p, [string[]]$a) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $o = (& git -C $p @a | Out-String)
+  $ErrorActionPreference = $prev
+  return $o
+}
+Test-Case "T85.4 S85 AC3 (unit line): close-unit T1.1 exits 0, ticks T1.1, grades\spend-summary.jsonl holds exactly one line - kind unit, id T1.1, story S1, the cloud map equal to the two transcript messages, the local map {basalt/qwen4: calls 1, ok 1, in 210, out 488, ms 1730} - git show --name-only HEAD lists grades/spend-summary.jsonl, and git status --porcelain is empty" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'
+    Assert ($x.Code -eq 0) "close-unit T1.1 exit $($x.Code):`n$($x.Out)"
+    Assert ([IO.File]::ReadAllText("$p\docs\TASKS.md") -match '### \[x\] T1\.1') "T1.1 was not ticked"
+    $s = @(Get-S85Summary $p)
+    Assert ($s.Count -eq 1) "expected exactly one summary line, got $($s.Count):`n$($x.Out)"
+    Assert ($s[0].kind -eq 'unit' -and $s[0].id -eq 'T1.1' -and $s[0].story -eq 'S1') "wrong kind/id/story: $($s[0] | ConvertTo-Json -Compress)"
+    $c = $s[0].cloud.PSObject.Properties['claude-sonnet-5-5']
+    Assert ($null -ne $c -and $c.Value.msgs -eq 2 -and $c.Value.in -eq 300 -and $c.Value.out -eq 50 -and $c.Value.cache_read -eq 1000 -and $c.Value.cache_create -eq 0) "cloud map is not the two transcript messages: $($s[0].cloud | ConvertTo-Json -Compress)"
+    Assert (@($s[0].cloud.PSObject.Properties).Count -eq 1) "cloud map holds more than the one model"
+    $l = $s[0].local.PSObject.Properties['basalt/qwen4']
+    Assert ($null -ne $l -and $l.Value.calls -eq 1 -and $l.Value.ok -eq 1 -and $l.Value.in -eq 210 -and $l.Value.out -eq 488 -and $l.Value.ms -eq 1730 -and @($l.Value.PSObject.Properties).Count -eq 5) "local map is not the one raw line: $($s[0].local | ConvertTo-Json -Compress)"
+    Assert ((Get-S85Git $p @('show', '--name-only', '--format=', 'HEAD')) -match 'grades/spend-summary\.jsonl') "the summary is not in the unit's own commit"
+    $st = (Get-S85Git $p @('status', '--porcelain')).Trim()
+    Assert ($st -eq '') "the tree is dirty after the close:`n$st"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.4 S85 AC3 (since previous, none twice): after T1.1's close a new raw local line with ts at least 1 s later than T1.1's summary line; close-unit T1.2 appends ONE more line whose local map holds only that line and whose cloud map is empty; re-running close-unit T1.2 leaves the summary byte-identical" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'
+    Assert ($x.Code -eq 0) "close-unit T1.1 exit $($x.Code):`n$($x.Out)"
+    $s1 = @(Get-S85Summary $p)
+    Assert ($s1.Count -eq 1) "T1.1 left $($s1.Count) summary lines"
+    $t1 = [datetime]::ParseExact($s1[0].ts, "yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal)
+    $raw = '{"v":1,"ts":"' + (Get-S85Stamp $t1.AddSeconds(2)) + '","kind":"local","model":"qwen9","server":"ollama","ok":true,"in":7,"out":9,"ms":11}'
+    [IO.File]::AppendAllText("$p\_tmp\spend\spend-raw.jsonl", $raw + "`n", (New-Object Text.UTF8Encoding($false)))
+    $x = Invoke-S85Close $p 'T1.2'
+    Assert ($x.Code -eq 0) "close-unit T1.2 exit $($x.Code):`n$($x.Out)"
+    $s2 = @(Get-S85Summary $p)
+    Assert ($s2.Count -eq 2) "expected 2 summary lines after T1.2, got $($s2.Count)"
+    Assert ($s2[1].id -eq 'T1.2') "second line is not T1.2"
+    $lp = @($s2[1].local.PSObject.Properties)
+    Assert ($lp.Count -eq 1 -and $lp[0].Name -eq 'ollama/qwen9' -and $lp[0].Value.calls -eq 1 -and $lp[0].Value.in -eq 7) "T1.2's local map is not only the new line: $($s2[1].local | ConvertTo-Json -Compress)"
+    Assert (@($s2[1].cloud.PSObject.Properties).Count -eq 0) "T1.2's cloud map repeats T1.1's messages: $($s2[1].cloud | ConvertTo-Json -Compress)"
+    $before = [IO.File]::ReadAllBytes("$p\grades\spend-summary.jsonl")
+    $x = Invoke-S85Close $p 'T1.2'
+    $after = [IO.File]::ReadAllBytes("$p\grades\spend-summary.jsonl")
+    Assert (($before.Count -eq $after.Count) -and (-not (Compare-Object $before $after))) "re-running T1.2 changed the summary ($($before.Count) -> $($after.Count) bytes):`n$($x.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.4 S85 AC3 (partial): after T1.1's close the raw journal is deleted and the session pointer removed; close-unit T1.2 appends a unit line with partial true and empty cloud and local maps, and the close exits 0" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'
+    Assert ($x.Code -eq 0) "close-unit T1.1 exit $($x.Code):`n$($x.Out)"
+    Remove-Item -LiteralPath "$p\_tmp\spend\spend-raw.jsonl" -Force
+    Remove-Item -LiteralPath "$p\.claude\.dad-session.json" -Force
+    $x = Invoke-S85Close $p 'T1.2'
+    Assert ($x.Code -eq 0) "close-unit T1.2 exit $($x.Code):`n$($x.Out)"
+    $s = @(Get-S85Summary $p)
+    Assert ($s.Count -eq 2 -and $s[1].id -eq 'T1.2') "no T1.2 line:`n$($x.Out)"
+    Assert ($s[1].partial -eq $true) "the line is not partial: $($s[1] | ConvertTo-Json -Compress)"
+    Assert (@($s[1].cloud.PSObject.Properties).Count -eq 0 -and @($s[1].local.PSObject.Properties).Count -eq 0) "the maps are not empty"
+    Assert ($null -eq $s[0].PSObject.Properties['partial']) "T1.1's line wrongly says partial"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.4 S85 AC3/AC5 (fail-open): with spend-log.ps1 deleted from a kit copy, with one that throws, with one that exits 1, with spend-lib.ps1 deleted, with grades\spend-summary.jsonl made a DIRECTORY, and with a raw line whose in is a non-numeric token, close-unit T1.1 exits 0, ticks T1.1, its commit names T1.1, and the output holds a WARN naming spend" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $u8 = New-Object Text.UTF8Encoding($false)
+  $variants = [ordered]@{
+    'control (intact copy)' = { param($p, $k) }
+    'spend-log missing'     = { param($p, $k) Remove-Item -LiteralPath "$k\spend-log.ps1" -Force }
+    'spend-log throws'      = { param($p, $k) [IO.File]::WriteAllText("$k\spend-log.ps1", "throw 'spend-log boom'`n", $u8) }
+    'spend-log exits 1'     = { param($p, $k) [IO.File]::WriteAllText("$k\spend-log.ps1", "exit 1`n", $u8) }
+    'spend-lib missing'     = { param($p, $k) Remove-Item -LiteralPath "$k\spend-lib.ps1" -Force }
+    'summary is a directory' = { param($p, $k) [void][IO.Directory]::CreateDirectory("$p\grades\spend-summary.jsonl") }
+    'non-numeric in'        = { param($p, $k) [IO.File]::AppendAllText("$p\_tmp\spend\spend-raw.jsonl", ('{"v":1,"ts":"' + (Get-S85Stamp (Get-Date).ToUniversalTime().AddSeconds(-30)) + '","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":"abc","out":1,"ms":1}' + "`n"), $u8) }
+  }
+  foreach ($name in $variants.Keys) {
+    $sb = New-Sandbox
+    try {
+      $p = New-S85CloseFixture $sb
+      $k = New-S85KitCopy $sb
+      & $variants[$name] $p $k
+      $x = Invoke-S85Close $p 'T1.1' $k
+      Assert ($x.Code -eq 0) "[$name] close-unit T1.1 exit $($x.Code):`n$($x.Out)"
+      Assert ([IO.File]::ReadAllText("$p\docs\TASKS.md") -match '### \[x\] T1\.1') "[$name] T1.1 was not ticked"
+      Assert ((Get-S85Git $p @('log', '-1', '--format=%s')) -match 'T1\.1') "[$name] the commit does not name T1.1"
+      if ($name -like 'control*') { Assert ($x.Out -notmatch 'WARN\s.*spend-(log|lib)|spend roll-up failed') "[control] the intact copy warns about spend:`n$($x.Out)" }
+      else { Assert ($x.Out -match 'WARN\s.*spend') "[$name] no WARN naming spend:`n$($x.Out)" }
+    } finally { Remove-Sandbox $sb }
+  }
+}
+Test-Case "T85.4 S85 AC3 (failed commit): with the commit made to fail by a failing pre-commit hook, grades\spend-summary.jsonl is byte-identical to before the close (absent stays absent), and the re-run after the fix appends exactly one T1.1 line" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-S85CloseFixture $sb
+    $u8 = New-Object Text.UTF8Encoding($false)
+    $hook = "$p\.git\hooks\pre-commit"
+    New-Item -ItemType Directory -Force "$p\.git\hooks" | Out-Null
+    [IO.File]::WriteAllText($hook, "#!/bin/sh`necho hook says no`nexit 1`n", $u8)
+    $x = Invoke-S85Close $p 'T1.1'
+    Assert ($x.Code -eq 1 -and $x.Out -match 'ROLLED BACK') "the failing commit was not rolled back:`n$($x.Out)"
+    Assert (-not (Test-Path -LiteralPath "$p\grades\spend-summary.jsonl")) "an absent summary did not stay absent after the failed commit"
+    Remove-Item -LiteralPath $hook -Force
+    $x = Invoke-S85Close $p 'T1.1'
+    Assert ($x.Code -eq 0) "the re-run after the fix exit $($x.Code):`n$($x.Out)"
+    $s = @(Get-S85Summary $p)
+    Assert ($s.Count -eq 1 -and $s[0].id -eq 'T1.1') "the re-run did not append exactly one T1.1 line (got $($s.Count))"
+    # and with a summary that already exists: byte-identical after the failed close
+    $before = [IO.File]::ReadAllBytes("$p\grades\spend-summary.jsonl")
+    [IO.File]::WriteAllText($hook, "#!/bin/sh`necho hook says no`nexit 1`n", $u8)
+    $x = Invoke-S85Close $p 'T1.2'
+    Assert ($x.Code -eq 1 -and $x.Out -match 'ROLLED BACK') "T1.2's failing commit was not rolled back:`n$($x.Out)"
+    $after = [IO.File]::ReadAllBytes("$p\grades\spend-summary.jsonl")
+    Assert (($before.Count -eq $after.Count) -and (-not (Compare-Object $before $after))) "the summary changed across a failed commit ($($before.Count) -> $($after.Count) bytes)"
+    Remove-Item -LiteralPath $hook -Force
+    $x = Invoke-S85Close $p 'T1.2'
+    Assert ($x.Code -eq 0) "T1.2 re-run exit $($x.Code):`n$($x.Out)"
+    $s = @(Get-S85Summary $p)
+    Assert ($s.Count -eq 2 -and $s[1].id -eq 'T1.2') "the T1.2 re-run did not append exactly one more line (got $($s.Count))"
+  } finally { Remove-Sandbox $sb }
+}
+Test-Case "T85.4 S85 AC5 (counts only, guard): after case a's close none of _tmp\spend\spend-raw.jsonl, grades\spend-summary.jsonl and grades\spend-prices.json (when present) holds SECRETPROMPT-85 or SECRETREPLY-85, each is ASCII, LF, no BOM; and dad-guard's Stop hook in a project whose only uncommitted changes are _tmp\spend\spend-raw.jsonl and a new grades\spend-summary.jsonl line does not block" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = New-S85CloseFixture $sb
+    $x = Invoke-S85Close $p 'T1.1'
+    Assert ($x.Code -eq 0) "close-unit T1.1 exit $($x.Code):`n$($x.Out)"
+    foreach ($rel in @('_tmp\spend\spend-raw.jsonl', 'grades\spend-summary.jsonl', 'grades\spend-prices.json')) {
+      $f = Join-Path $p $rel
+      if (-not (Test-Path -LiteralPath $f)) { Assert ($rel -like '*prices*') "$rel is missing"; continue }
+      $b = [IO.File]::ReadAllBytes($f)
+      $t = [Text.Encoding]::ASCII.GetString($b)
+      Assert (-not $t.Contains('SECRETPROMPT-85') -and -not $t.Contains('SECRETREPLY-85')) "$rel holds the seeded prompt or reply text"
+      Assert (-not ($b | Where-Object { $_ -ge 128 })) "$rel has a non-ASCII byte"
+      Assert (-not ($b -contains 13)) "$rel has a CR byte"
+      Assert (-not ($b.Count -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) "$rel has a BOM"
+    }
+    $u8 = New-Object Text.UTF8Encoding($false)
+    [IO.File]::AppendAllText("$p\_tmp\spend\spend-raw.jsonl", ('{"v":1,"ts":"' + (Get-S85Stamp (Get-Date).ToUniversalTime()) + '","kind":"local","model":"qwen4","server":"basalt","ok":true,"in":1,"out":2,"ms":3}' + "`n"), $u8)
+    $sum = Get-Content -LiteralPath "$p\grades\spend-summary.jsonl" -Raw
+    [IO.File]::AppendAllText("$p\grades\spend-summary.jsonl", ($sum.TrimEnd().Replace('"T1.1"', '"T1.9"') + "`n"), $u8)
+    $st = (Get-S85Git $p @('status', '--porcelain', '-uall'))
+    Assert ($st -match 'grades/spend-summary\.jsonl') "fixture: the summary is not an uncommitted change:`n$st"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "dad-guard.ps1") -Check -ProjectDir $p | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "dad-guard blocked on _tmp\spend and a grades\spend-summary.jsonl change (exit $LASTEXITCODE)"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---- T85.7: spend-lib.ps1, the pure roll-up and cost functions (C14 (c)4, (e), (f), (h)). The price table is TEST DATA.
 $script:S85Fixture = '{"v":1,"as_of":"2026-12-15","note":"test fixture - not real prices","reference_model":"claude-sonnet-5-5","models":{"claude-sonnet-5-5":{"in":10,"out":20,"cache_read":0.1,"cache_create":1}}}'
 $script:S85AllNull = '{"v":1,"as_of":null,"note":"ESTIMATES - trends matter more than exact values; fill from your own price list","reference_model":null,"models":{"claude-sonnet-5-5":{"in":null,"out":null,"cache_read":null,"cache_create":null}}}'
