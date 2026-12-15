@@ -99,6 +99,10 @@ scanner's behavior + the kit being credential-clean, `new-project` / `upgrade-pr
 behavior on fixtures, the `dotnet build`, the MCP server's advertised tool list, and `--reindex`.
 Never run two suite runs in this tree at once.
 
+**A story whose tasks edit `local-tools\*.cs` closes with `close-unit -Full`** (retro of 2026-12-15, approved
+by the owner): the Story test is `-SkipBuild`, which drops the MCP-server cases, so a C# story's server cases
+(S78's AC6 cases never ran at its close) would otherwise first run at release.
+
 The known cost: a filtered run misses a case that pins the changed behaviour under an unrelated name
 (seen 2026-11-25); the full run at the end of the epic or major run, or before the release, then catches it. A change to the suite's own harness (`Test-Case`, `Skip-Case`, the summary) is the exception -
 run the full suite once for it.
