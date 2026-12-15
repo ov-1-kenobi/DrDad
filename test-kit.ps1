@@ -29749,6 +29749,62 @@ Test-Case "T85.7 S85 AC4 (zero is not null): a price of 0 is a known price - clo
   Assert ($uz['cloud_est'] -eq 0 -and -not $uz.Contains('missing_prices')) "a zero-token model absent from the table was reported missing"
 }
 
+Test-Case "T85.8 S85 AC4 (shipped null): templates\spend-prices.json and the kit's grades\spend-prices.json are byte-identical, parse as JSON, have no BOM and no CR, as_of and reference_model are null, and every price under models is null" {
+  $tb = [System.IO.File]::ReadAllBytes((Join-Path $kit "templates\spend-prices.json"))
+  $gb = [System.IO.File]::ReadAllBytes((Join-Path $kit "grades\spend-prices.json"))
+  Assert ($tb.Length -eq $gb.Length -and -not (Compare-Object $tb $gb)) "templates and grades copies differ"
+  Assert (-not ($tb.Length -ge 3 -and $tb[0] -eq 0xEF -and $tb[1] -eq 0xBB -and $tb[2] -eq 0xBF)) "the price table has a BOM"
+  Assert (-not ($tb -contains 13)) "the price table has a CR"
+  $j = [System.Text.Encoding]::UTF8.GetString($tb) | ConvertFrom-Json
+  Assert ($null -eq $j.as_of -and $null -eq $j.reference_model) "as_of / reference_model are not null"
+  $n = 0
+  foreach ($m in $j.models.PSObject.Properties) { foreach ($f in $m.Value.PSObject.Properties) { $n++; Assert ($null -eq $f.Value) "price $($m.Name).$($f.Name) is '$($f.Value)', expected null" } }
+  Assert ($n -ge 4) "the table holds $n price field(s), expected at least 4"
+}
+
+Test-Case "T85.8 S85 AC4 (new-project): a sandboxed new-project writes grades\spend-prices.json byte-identical to the template, and it is in the first commit" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  $sb = New-Sandbox
+  try {
+    $np = Join-Path $sb "gen"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $np | Out-Null
+    Assert (Test-Path "$np\grades\spend-prices.json") "new-project did not write grades\spend-prices.json"
+    $a = [System.IO.File]::ReadAllBytes((Join-Path $kit "templates\spend-prices.json")); $b = [System.IO.File]::ReadAllBytes("$np\grades\spend-prices.json")
+    Assert ($a.Length -eq $b.Length -and -not (Compare-Object $a $b)) "the written table differs from the template"
+    $tracked = (git -C $np ls-tree -r --name-only HEAD | Out-String)
+    Assert ($tracked -match 'grades/spend-prices\.json') "grades/spend-prices.json is not in the first commit:`n$tracked"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T85.8 S85 AC4 (upgrade-project): upgrade-project on a sandbox project without the file adds it byte-identical to the template; on a project whose grades\spend-prices.json holds an owner-filled table (fixture prices) it leaves the file byte-identical" {
+  $sb = New-Sandbox
+  try {
+    $tpl = [System.IO.File]::ReadAllBytes((Join-Path $kit "templates\spend-prices.json"))
+    $mk = {
+      param([string]$p)
+      New-Item -ItemType Directory -Force "$p\docs" | Out-Null
+      "# Project: t`n`n## Stack`n- x" | Set-Content "$p\CLAUDE.md" -Encoding UTF8
+      "# Stories`n" | Set-Content "$p\docs\STORIES.md" -Encoding UTF8
+      "# Task map`n`n## Tasks`n" | Set-Content "$p\docs\TASKS.md" -Encoding UTF8
+    }
+    $p1 = Join-Path $sb "bare"; & $mk $p1
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "upgrade-project.ps1") -ProjectDir $p1 2>&1 | Out-String)
+    Assert (Test-Path "$p1\grades\spend-prices.json") "upgrade-project did not add grades\spend-prices.json:`n$o"
+    $b = [System.IO.File]::ReadAllBytes("$p1\grades\spend-prices.json")
+    Assert ($b.Length -eq $tpl.Length -and -not (Compare-Object $tpl $b)) "the added table differs from the template"
+    Assert ($o -match 'added grades\\spend-prices\.json \(every price null') "the green line is missing:`n$o"
+    $p2 = Join-Path $sb "owner"; & $mk $p2
+    New-Item -ItemType Directory -Force "$p2\grades" | Out-Null
+    $own = '{"v":1,"as_of":"2026-12-01","note":"mine","reference_model":"fixture-model","models":{"fixture-model":{"in":3,"out":15,"cache_read":0.3,"cache_create":3.75}}}' + "`n"
+    [System.IO.File]::WriteAllText("$p2\grades\spend-prices.json", $own, (New-Object System.Text.UTF8Encoding($false)))
+    $before = [System.IO.File]::ReadAllBytes("$p2\grades\spend-prices.json")
+    $o2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "upgrade-project.ps1") -ProjectDir $p2 2>&1 | Out-String)
+    $after = [System.IO.File]::ReadAllBytes("$p2\grades\spend-prices.json")
+    Assert ($before.Length -eq $after.Length -and -not (Compare-Object $before $after)) "upgrade-project rewrote the owner's price table"
+    Assert ($o2 -notmatch 'spend-prices') "upgrade-project printed a spend-prices line for an existing table:`n$o2"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

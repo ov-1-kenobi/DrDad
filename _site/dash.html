@@ -36,7 +36,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">75/81</span> done <span class="bar done"><span style="width:92%"></span></span> 75/81</li>
-<li>Tasks: <span id="tasks">344/379</span> done <span class="bar done"><span style="width:90%"></span></span> 344/379</li>
+<li>Tasks: <span id="tasks">345/379</span> done <span class="bar done"><span style="width:91%"></span></span> 345/379</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
 <p id="next-unit">T79.8 (Story S79)</p></section>
@@ -47,7 +47,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="bar in-progress"><span style="width:80%"></span></span> 8/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar in-progress"><span style="width:20%"></span></span> 1/5</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S85</strong> The spend journal - raw token lines in `_tmp/spend/`, a committed per-unit and per-story summary with an estimated cost in `grades/spend-summary.jsonl`, and a price file the owner fills   (R38, C14) <span class="bar in-progress"><span style="width:44%"></span></span> 4/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S85</strong> The spend journal - raw token lines in `_tmp/spend/`, a committed per-unit and per-story summary with an estimated cost in `grades/spend-summary.jsonl`, and a price file the owner fills   (R38, C14) <span class="bar in-progress"><span style="width:55%"></span></span> 5/9</li>
 </ul>
 </section>
 <section id="grades"><h2>Grades</h2>
@@ -158,7 +158,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T83.3 needs T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.4 needs T83.3, T83.2</li>
 <li><span class="badge blocked">BLOCKED</span> T83.5 needs T83.4</li>
-<li><span class="badge blocked">BLOCKED</span> T85.4 needs T85.8</li>
 <li><span class="badge blocked">BLOCKED</span> T85.9 needs T85.4</li>
 <li><span class="badge blocked">BLOCKED</span> T85.5 needs T85.9</li>
 <li><span class="badge blocked">BLOCKED</span> T85.6 needs T85.5</li>
@@ -166,7 +165,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T85.7</strong> `spend-lib.ps1`: the pure roll-up and cost functions (no file writes) - raw lines since a `ts` -&gt; the C14 (c)4 `cloud` / `local` maps, the C14 (e) `usd` entry with its `null` / `missing_prices` rules, the summary line in C14's key order, the story merge and the C14 (f) EVIDENCE `Spend` line - pinned by C14's worked example <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T85.8</strong> `grades/spend-prices.json` ships with every price `null`: `templates\spend-prices.json` (C14 (e)'s example, byte for byte), the kit's own `grades\spend-prices.json`, `new-project` writes it, `upgrade-project` adds it only when absent and never overwrites the owner's table <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T85.7</strong> `spend-lib.ps1`: the pure roll-up and cost functions (no file writes) - raw lines since a `ts` -&gt; the C14 (c)4 `cloud` / `local` maps, the C14 (e) `usd` entry with its `null` / `missing_prices` rules, the summary line in C14's key order, the story merge and the C14 (f) EVIDENCE `Spend` line - pinned by C14's worked example <span class="muted">7bc9bd8 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T85.3</strong> [e2e] `dad.cmd spend-log` over a fixture transcript appends one raw `cloud` line per deduped message to `_tmp\spend\spend-raw.jsonl` whose in / out / cache-read sums equal `dad run-summary`'s tokens line for the same window; a second run appends nothing; no prompt or reply text reaches the raw journal <span class="muted">9bbb6bb 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T85.2</strong> `spend-log.ps1` + `spend-log.cmd` + the `dad.cmd` usage line: one raw `cloud` line per not-yet-logged message to `_tmp\spend\spend-raw.jsonl` in C14 (b)'s key order (no `unit` key), MAX per `message.id`, append-only; a missing transcript, a non-Claude-Code transcript or no `_tmp` folder appends nothing, says why on one line and exits 0 <span class="muted">95f9a2a 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T85.1</strong> the C14 evidence record: does a Claude Code transcript name the subagent of a message, and do Basalt's and Ollama's answers carry token counts - written to `docs/measurements/spend-log-&lt;yyyymmdd&gt;.md` with one verdict line each, plus a case that pins the verdict lines <span class="muted">c9940a6 2026-12-15</span></li>
@@ -175,7 +175,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T84.2</strong> [e2e] `dad change-view export-json` on a fixture with one ADDED, one MODIFIED and one REMOVED item prints the proposal, then each operation's `now:` design text and `proposed:` text, and the hashes of `docs/DESIGN.md` and every file under `docs/changes/` are identical before and after <span class="muted">d1cf7c6 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T84.1</strong> `change-view.ps1` + `change-view.cmd` + the `dad.cmd` usage line: a bad name or a missing proposal exits 1 with one line and no design text; a valid name prints the proposal; a static case finds no write call <span class="muted">d5c7c03 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.8</strong> the documents say how to ground: the template CLAUDE.md &quot;Web / grounding&quot; text, README, GUIDE and CHEATSHEET state link-first grounding, the capture folder and the credential variable NAME <span class="muted">45ecedd 2026-12-15</span></li>
-<li><span class="badge done">DONE</span> <strong>T81.7</strong> the advertised tool list still names `web_search` and `ingest_url` and no built-in web tool, and `--reindex` still passes <span class="muted">29c7509 2026-12-15</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

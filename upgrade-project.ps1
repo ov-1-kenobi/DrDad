@@ -217,6 +217,18 @@ if (-not (Test-Path -LiteralPath $e2eFile)) {
     Write-Host "  added grades\e2e-exempt.txt ($($started.Count) stor(y/ies) already under way are exempt; the rest need one [e2e] task - run /taskmap)" -ForegroundColor Green
   } catch { Write-Host "  could not write grades\e2e-exempt.txt: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
+# grades\spend-prices.json (C14 (e), S85): added only when absent; an owner-filled table is never touched.
+$spendPrices = Join-Path $proj "grades\spend-prices.json"
+if (-not (Test-Path -LiteralPath $spendPrices)) {
+  try {
+    $spendTpl = Join-Path $kit "templates\spend-prices.json"
+    if (Test-Path -LiteralPath $spendTpl) {
+      New-Item -ItemType Directory -Force (Join-Path $proj "grades") | Out-Null
+      [System.IO.File]::WriteAllBytes($spendPrices, [System.IO.File]::ReadAllBytes($spendTpl))
+      Write-Host "  added grades\spend-prices.json (every price null - fill it for a cost estimate; commit it)" -ForegroundColor Green
+    }
+  } catch { Write-Host "  could not write grades\spend-prices.json: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
 # --- 0f) SOURCES.md gets the `tiered` column (0.61.0, issue 17) ---------------------------------
 # From now on only `dad source-tier` (the human, at a console) sets a tier, and it stamps "human <date>"
 # in this column. Tiers already in the ledger were set before that existed, by nobody-knows-who: they are

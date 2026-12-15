@@ -142,6 +142,15 @@ if (-not (Test-Path -LiteralPath $e2eFile)) {
   New-Item -ItemType Directory -Force (Join-Path $proj "grades") | Out-Null
   [System.IO.File]::WriteAllText($e2eFile, "# Stories EXEMPT from the 'one [e2e] task per story' rule, one id per line. Human-owned: an agent never adds a line.`n", (New-Object System.Text.UTF8Encoding($false)))
 }
+# The owner's price table (C14 (e), S85): shipped with every price null, never filled by the kit.
+$spendPrices = Join-Path $proj "grades\spend-prices.json"
+if (-not (Test-Path -LiteralPath $spendPrices)) {
+  $spendTpl = Join-Path $templates "spend-prices.json"
+  if (Test-Path -LiteralPath $spendTpl) {
+    New-Item -ItemType Directory -Force (Join-Path $proj "grades") | Out-Null
+    [System.IO.File]::WriteAllBytes($spendPrices, [System.IO.File]::ReadAllBytes($spendTpl))
+  } else { Write-Host "  templates\spend-prices.json is missing - grades\spend-prices.json not written" -ForegroundColor Yellow }
+}
 # Git safety net: init + first commit, so /build can checkpoint each passing unit and a mangled file
 # can be restored (git checkout) instead of hand-reconstructed.
 if (Get-Command git -ErrorAction SilentlyContinue) {
@@ -210,7 +219,7 @@ if (-not $env:DAD_HOME -and -not [Environment]::GetEnvironmentVariable("DAD_HOME
   Write-Host "  NOTE: DAD_HOME is not set. .mcp.json finds the kit through it - run the kit's install.cmd once" -ForegroundColor Yellow
   Write-Host "        (it sets DAD_HOME for every shell), then restart the editor." -ForegroundColor Yellow
 }
-Write-Host "  created: CLAUDE.md (generic), .mcp.json (docs -> $proj\docs), docs\$docName (Status: DRAFT), docs\RECIPES.md, docs\STATUS.md, docs\SOURCES.md + docs\sources\, site\PROMPT.md, grades\gates-log.jsonl" -ForegroundColor Green
+Write-Host "  created: CLAUDE.md (generic), .mcp.json (docs -> $proj\docs), docs\$docName (Status: DRAFT), docs\RECIPES.md, docs\STATUS.md, docs\SOURCES.md + docs\sources\, site\PROMPT.md, grades\gates-log.jsonl, grades\spend-prices.json" -ForegroundColor Green
 Write-Host ""
 Write-Host "Next:" -ForegroundColor Green
 Write-Host "  1. Open $proj in VS Code (Claude Code); approve the local-tools server."
