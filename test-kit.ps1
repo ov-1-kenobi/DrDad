@@ -13827,6 +13827,82 @@ if (-not $SkipBuild) {
     Assert ($on.Count -eq 9) "expected 9 tools with hybrid on, got $($on.Count)"
   }
 
+  # T78.6: drive tools/call local_generate against a stub HttpListener on a free localhost port. Returns the
+  # request path, the request body and the tool's reply text. $mode 'openai' answers choices[0].message.content,
+  # 'ollama' answers message.content.
+  function Invoke-LocalGenerateStub([string]$exe, [hashtable]$childEnv, [string]$mode, [string]$urlEnv) {
+    $port = 0
+    $l = $null
+    foreach ($try in 1..20) {
+      $port = Get-Random -Minimum 20000 -Maximum 60000
+      $l = New-Object System.Net.HttpListener
+      $l.Prefixes.Add("http://127.0.0.1:$port/")
+      try { $l.Start(); break } catch { $l.Close(); $l = $null }
+    }
+    Assert ($null -ne $l) "no free port for the stub"
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.UseShellExecute = $false
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    foreach ($k in @('LOCALTOOLS_HYBRID','LOCALTOOLS_DRAFT_URL','LOCALTOOLS_DRAFT_MODEL','OLLAMA_HOST')) { $psi.EnvironmentVariables.Remove($k) | Out-Null }
+    foreach ($k in $childEnv.Keys) { $psi.EnvironmentVariables[$k] = ([string]$childEnv[$k]).Replace('{PORT}', "$port") }
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    try {
+      $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}')
+      $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+      $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"local_generate","arguments":{"prompt":"say hi","system":"be brief"}}}')
+      $proc.StandardInput.Flush()
+      $ctxTask = $l.GetContextAsync()
+      Assert ($ctxTask.Wait(25000)) "the server never called the stub"
+      $ctx = $ctxTask.Result
+      $path = $ctx.Request.Url.AbsolutePath
+      $body = (New-Object System.IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd()
+      $replyOpenAi = '{"choices":[{"message":{"role":"assistant","content":"STUBTEXT"},"finish_reason":"stop"}],"usage":{"completion_tokens":1}}'
+      $replyOllama = '{"message":{"role":"assistant","content":"STUBTEXT"},"done":true}'
+      $reply = if ($mode -eq 'openai') { $replyOpenAi } else { $replyOllama }
+      $bytes = [Text.Encoding]::UTF8.GetBytes($reply)
+      $ctx.Response.ContentType = 'application/json'; $ctx.Response.ContentLength64 = $bytes.Length
+      $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
+      $text = $null
+      $deadline = [DateTime]::Now.AddSeconds(30)
+      while ([DateTime]::Now -lt $deadline -and $null -eq $text) {
+        $t = $proc.StandardOutput.ReadLineAsync()
+        if (-not $t.Wait(10000)) { break }
+        $line = $t.Result; if ($null -eq $line) { break }
+        if ($line -match '"id":2') { $text = ((($line | ConvertFrom-Json).result.content) | ForEach-Object { $_.text }) -join '' }
+      }
+      return [pscustomobject]@{ Path = $path; Body = $body; Text = $text }
+    } finally { try { $proc.Kill() } catch {}; try { $l.Close() } catch {} }
+  }
+
+  Test-Case "T78.6 S78 AC6 (draft url): with LOCALTOOLS_HYBRID=1 and LOCALTOOLS_DRAFT_URL at the stub, tools/call local_generate POSTs to that path a body carrying the model and reasoning_effort none, and the reply starts with [LOCAL DRAFT and holds - verify before use]" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $r = Invoke-LocalGenerateStub $exe @{ LOCALTOOLS_HYBRID = '1'; LOCALTOOLS_DRAFT_URL = 'http://127.0.0.1:{PORT}/v1/chat/completions'; LOCALTOOLS_DRAFT_MODEL = 'qwen4'; OLLAMA_HOST = 'http://127.0.0.1:1' } 'openai'
+    Assert ($r.Path -ceq '/v1/chat/completions') "request path was '$($r.Path)'"
+    $b = $r.Body | ConvertFrom-Json
+    Assert ($b.model -ceq 'qwen4') "body model: $($b.model)"
+    Assert ($b.reasoning_effort -ceq 'none') "body reasoning_effort: '$($b.reasoning_effort)' in $($r.Body)"
+    Assert (@($b.messages).Count -eq 2 -and $b.messages[0].role -ceq 'system' -and $b.messages[1].content -ceq 'say hi') "messages: $($r.Body)"
+    Assert ($r.Text.StartsWith('[LOCAL DRAFT') -and $r.Text.Contains('- verify before use]') -and $r.Text.Contains('STUBTEXT')) "reply: $($r.Text)"
+  }
+
+  Test-Case "T78.6 S78 AC6 (ollama unchanged): with LOCALTOOLS_DRAFT_URL unset and OLLAMA_HOST at the stub, the request goes to /api/chat with no reasoning_effort" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $r = Invoke-LocalGenerateStub $exe @{ LOCALTOOLS_HYBRID = '1'; OLLAMA_HOST = 'http://127.0.0.1:{PORT}' } 'ollama'
+    Assert ($r.Path -ceq '/api/chat') "request path was '$($r.Path)'"
+    Assert ($r.Body -notmatch 'reasoning_effort') "reasoning_effort sent to Ollama: $($r.Body)"
+    Assert ($r.Text.StartsWith('[LOCAL DRAFT') -and $r.Text.Contains('- verify before use]') -and $r.Text.Contains('STUBTEXT')) "reply: $($r.Text)"
+  }
+
+  Test-Case "T78.6 S78 AC6 (fence): without LOCALTOOLS_HYBRID, tools/list has no local_generate even with LOCALTOOLS_DRAFT_URL set" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    Assert (Test-Path $exe) "exe not found"
+    $t = Get-McpToolList $exe @{ LOCALTOOLS_DRAFT_URL = 'http://127.0.0.1:8080/v1/chat/completions' }
+    Assert ($t.Count -gt 0) "no tools listed"
+    Assert ($t -notcontains 'local_generate') "local_generate registered without Hybrid: $($t -join ', ')"
+  }
+
   Test-Case "CLI --reindex on an empty folder exits 0" {
     $sb = New-Sandbox
     try {

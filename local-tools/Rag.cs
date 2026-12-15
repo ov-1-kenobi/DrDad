@@ -159,6 +159,11 @@ public static class Rag
     // override per project with LOCALTOOLS_DRAFT_MODEL in .mcp.json.
     static readonly string DraftModel =
         Environment.GetEnvironmentVariable("LOCALTOOLS_DRAFT_MODEL") ?? "devstral";
+    // C12: LOCALTOOLS_DRAFT_URL absent/empty = Ollama (OLLAMA_HOST + /api/chat); present = an OpenAI-style
+    // chat-completions endpoint (Basalt), POSTed with reasoning_effort "none".
+    static readonly string? DraftUrl =
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("LOCALTOOLS_DRAFT_URL"))
+            ? null : Environment.GetEnvironmentVariable("LOCALTOOLS_DRAFT_URL")!.Trim();
 
     // ---------- embeddings (Ollama). We store RAW vectors; cosine is computed at search time by
     //            TensorPrimitives.CosineSimilarity (SIMD), so no manual normalize/dot needed. ----------
@@ -816,21 +821,37 @@ public static class Rag
             var messages = new List<object>();
             if (!string.IsNullOrWhiteSpace(system)) messages.Add(new { role = "system", content = system });
             messages.Add(new { role = "user", content = prompt });
-            var resp = await Http.PostAsJsonAsync(OllamaHost + "/api/chat", new
-            {
-                model = DraftModel,
-                stream = false,
-                messages = messages.ToArray()
-            });
+            HttpResponseMessage resp;
+            if (DraftUrl is null)
+                resp = await Http.PostAsJsonAsync(OllamaHost + "/api/chat", new
+                {
+                    model = DraftModel,
+                    stream = false,
+                    messages = messages.ToArray()
+                });
+            else
+                resp = await Http.PostAsJsonAsync(DraftUrl, new
+                {
+                    model = DraftModel,
+                    messages = messages.ToArray(),
+                    stream = false,
+                    reasoning_effort = "none"
+                });
             resp.EnsureSuccessStatusCode();
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            var text = doc.RootElement.GetProperty("message").GetProperty("content").GetString();
+            var root = doc.RootElement;
+            var text = DraftUrl is null
+                ? root.GetProperty("message").GetProperty("content").GetString()
+                : root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
             return string.IsNullOrWhiteSpace(text)
                 ? "(the local model returned no text)"
                 : $"[LOCAL DRAFT from {DraftModel} - verify before use]\n\n{text}";
         }
         catch (Exception e)
         {
+            if (DraftUrl is not null)
+                return $"local_generate failed: {e.Message}. Tried {DraftUrl} (LOCALTOOLS_DRAFT_URL) - is the server running " +
+                       $"and serving '{DraftModel}'? Override the model with LOCALTOOLS_DRAFT_MODEL in .mcp.json.";
             return $"local_generate failed: {e.Message}. Is Ollama running and '{DraftModel}' pulled? " +
                    $"(ollama pull {DraftModel}); override the model with LOCALTOOLS_DRAFT_MODEL in .mcp.json.";
         }

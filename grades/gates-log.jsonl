@@ -1308,3 +1308,7 @@
 {"v":1,"ts":"2026-12-15T00:33:52.518Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.4","session":""}
 {"v":1,"ts":"2026-12-15T00:48:27.002Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1016, stories 79, tasks 367)","session":""}
 {"v":1,"ts":"2026-12-15T00:48:29.197Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.5","session":""}
+{"v":1,"ts":"2026-12-15T00:53:20.830Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T78.6 not closed: fast tests failed (exit 1)","session":""}
+{"v":1,"ts":"2026-12-15T00:54:22.969Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"T78.6 not closed: fast tests failed (exit 1)","session":""}
+{"v":1,"ts":"2026-12-15T00:55:36.329Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1019, stories 79, tasks 367)","session":""}
+{"v":1,"ts":"2026-12-15T00:55:37.624Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.6","session":""}
