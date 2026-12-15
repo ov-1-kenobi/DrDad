@@ -1316,3 +1316,9 @@
 {"v":1,"ts":"2026-12-15T01:06:14.832Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.7","session":""}
 {"v":1,"ts":"2026-12-15T01:13:42.973Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1025, stories 79, tasks 367)","session":""}
 {"v":1,"ts":"2026-12-15T01:13:44.419Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.8","session":""}
+{"v":1,"ts":"2026-12-15T02:23:35.066Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"8a2b6e47-2a94-45a6-b1ef-9d74c271e7f0"}
+{"v":1,"ts":"2026-12-15T02:24:55.558Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"8a2b6e47-2a94-45a6-b1ef-9d74c271e7f0"}
+{"v":1,"ts":"2026-12-15T03:16:48.784Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"2c575939-3e70-4f72-a533-f51464236dbd"}
+{"v":1,"ts":"2026-12-15T03:17:22.101Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"2c575939-3e70-4f72-a533-f51464236dbd"}
+{"v":1,"ts":"2026-12-15T03:22:52.923Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1025, stories 79, tasks 367)","session":""}
+{"v":1,"ts":"2026-12-15T03:22:54.210Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T78.9","session":""}

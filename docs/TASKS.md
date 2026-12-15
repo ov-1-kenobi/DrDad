@@ -1663,7 +1663,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 "Teardown (R67 (f), R37 (e))": removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the `LOCALTOOLS_DRAFT_MODEL` value the install wrote for Basalt, and the generated config (the kit path, or `<dir>\drdad_basalt_config.json` if the fallback was used - that one file only). "It never removes the Basalt folder, its `.venv`, a pack, CUDA or anything else the owner installed. Tested against a sandbox." ASCII only.
 - **Refs:** C12; S78 AC8; `uninstall.ps1:34`, `:77-117`.
 
-### [ ] T78.9 - [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/`   (Story S78)
+### [x] T78.9 - [human] measure `local_generate` against a running Basalt on the owner's machine and record a draft and its tokens per second under `docs/measurements/`   (Story S78)
 - **Goal:** C12's first UNMEASURED item gets a measured answer (S78 AC10).
 - **Touches:** `docs/measurements/basalt-hybrid-<yyyymmdd>.md` (new dated record - proposal; one file shared with T78.10 if run the same day). No code.
 - **Do (the owner at a console, on the `## Measured on` machine; never the suite):**
