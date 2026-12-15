@@ -14446,12 +14446,114 @@ if (-not $SkipBuild) {
       New-Item -ItemType Directory -Force $project, $corpus | Out-Null
       $env:LOCALTOOLS_DOCS_DIR = $project           # stand in for the project the MCP server started in
       & $exe --ingest "http://drdad-nonexistent.invalid/page" $corpus | Out-Null
-      Assert (Test-Path (Join-Path $corpus "web")) "--ingest did not route the fetch into the GIVEN corpus root"
-      Assert (-not (Test-Path (Join-Path $project "web"))) "--ingest wrote into the open PROJECT, not the corpus (the bug)"
+      Assert (Test-Path (Join-Path $corpus "sources")) "--ingest did not route the fetch into the GIVEN corpus root"
+      Assert (-not (Test-Path (Join-Path $project "sources"))) "--ingest wrote into the open PROJECT, not the corpus (the bug)"
     } finally {
       if ($null -ne $prev) { $env:LOCALTOOLS_DOCS_DIR = $prev } else { Remove-Item Env:\LOCALTOOLS_DOCS_DIR -ErrorAction SilentlyContinue }
       Remove-Sandbox $sb
     }
+  }
+
+  # T81.2: loopback stub (HttpListener on a free port) serving a fixed HTML page and a tiny pdf, logging each request line.
+  function Invoke-T812Ingest([string]$exe, [string]$root, [string]$path) {
+    $port = 0; $l = $null
+    foreach ($try in 1..20) {
+      $port = Get-Random -Minimum 20000 -Maximum 60000
+      $l = New-Object System.Net.HttpListener
+      $l.Prefixes.Add("http://127.0.0.1:$port/")
+      try { $l.Start(); break } catch { $l.Close(); $l = $null }
+    }
+    Assert ($null -ne $l) "no free port for the stub"
+    $url = "http://127.0.0.1:$port$path"
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.EnvironmentVariables['OLLAMA_HOST'] = 'http://127.0.0.1:1'
+    $psi.Arguments = "--ingest `"$url`" `"$root`""
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $proc.StandardOutput.ReadToEndAsync(); $errTask = $proc.StandardError.ReadToEndAsync()
+    $log = New-Object System.Collections.ArrayList
+    try {
+      $deadline = [DateTime]::Now.AddSeconds(60)
+      while (-not $proc.HasExited -and [DateTime]::Now -lt $deadline) {
+        $ct = $l.GetContextAsync()
+        while (-not $ct.Wait(200)) { if ($proc.HasExited -or [DateTime]::Now -ge $deadline) { break } }
+        if (-not $ct.IsCompleted) { continue }
+        $ctx = $ct.Result
+        [void]$log.Add("$($ctx.Request.HttpMethod) $($ctx.Request.RawUrl)")
+        if ($ctx.Request.Url.AbsolutePath.EndsWith('.pdf')) { $bytes = [Text.Encoding]::ASCII.GetBytes('%PDF-1.4 stub'); $ctx.Response.ContentType = 'application/pdf' }
+        else { $bytes = [Text.Encoding]::UTF8.GetBytes('<html><body><p>T812 stub page body</p></body></html>'); $ctx.Response.ContentType = 'text/html' }
+        $ctx.Response.ContentLength64 = $bytes.Length
+        $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
+      }
+      [void]$proc.WaitForExit(60000)
+    } finally { try { if (-not $proc.HasExited) { $proc.Kill() } } catch {}; try { $l.Close() } catch {} }
+    return [pscustomobject]@{ Url = $url; Log = @($log); Out = $outTask.Result; Err = $errTask.Result; Exit = $proc.ExitCode }
+  }
+
+  Test-Case "T81.2 S81 AC1 (direct link): --ingest <stub url> <root> writes ONE sources\ file whose header carries the stub URL and today's UTC fetch date, the stub saw exactly one GET and no search request; a pdf gets a 3-line sidecar; a repeat ingest overwrites the same file" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $sb = New-Sandbox
+    try {
+      $root = Join-Path $sb "corpus"; New-Item -ItemType Directory -Force $root | Out-Null
+      $r = Invoke-T812Ingest $exe $root "/page/one"
+      # No Ollama on the test machine: the fetch + write succeed, then the INDEX step fails (exit 1, 'Embedding failed'). A fetch failure would say 'Could not fetch'.
+      Assert ($r.Out -notmatch 'Could not fetch' -and $r.Err -notmatch 'Could not fetch') "fetch failed: $($r.Out) $($r.Err)"
+      Assert ($r.Log.Count -eq 1 -and $r.Log[0] -ceq "GET /page/one") "stub saw: $($r.Log -join ' | ')"
+      Assert (-not (@($r.Log) -match 'search|duckduckgo|[?]q=')) "a search request reached the stub: $($r.Log -join ' | ')"
+      Assert (-not (Test-Path (Join-Path $root "web"))) "wrote into web\ (the old folder)"
+      $files = @(Get-ChildItem (Join-Path $root "sources") -File)
+      Assert ($files.Count -eq 1 -and $files[0].Extension -ceq '.md') "expected ONE .md in sources\, got: $(($files | ForEach-Object Name) -join ', ')"
+      $lines = @(Get-Content $files[0].FullName)
+      $today = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+      Assert ($lines[0] -ceq "# Source: $($r.Url)") "line 1: '$($lines[0])'"
+      Assert ($lines[1] -ceq "Fetched: $today") "line 2: '$($lines[1])' (want Fetched: $today)"
+      Assert ($lines[2] -ceq '' -and $lines[3] -match 'T812 stub page body') "blank line / body: '$($lines[2])' / '$($lines[3])'"
+      Assert ((Select-String -Path (Join-Path $kit "local-tools\Rag.cs") -Pattern 'Ingested \{url\} -> \{destName\}\. ' -Quiet) -and (Select-String -Path (Join-Path $kit "local-tools\Rag.cs") -Pattern 'destName = \$"sources/\{slug\}\.md"' -Quiet)) "answer line format 'Ingested <url> -> sources/<file>. ' not in Rag.cs"
+      $pdf = Invoke-T812Ingest $exe $root "/doc/a.pdf"
+      $pf = @(Get-ChildItem (Join-Path $root "sources") -Filter *.pdf -File)
+      $sc = @(Get-ChildItem (Join-Path $root "sources") -Filter *.pdf.source.md -File)
+      Assert ($pf.Count -eq 1 -and $sc.Count -eq 1) "pdf/sidecar count: $($pf.Count)/$($sc.Count)"
+      $sl = @(Get-Content $sc[0].FullName)
+      Assert ($sl.Count -eq 3 -and $sl[0] -ceq "# Source: $($pdf.Url)" -and $sl[1] -ceq "Fetched: $today" -and $sl[2] -ceq "File: $($pf[0].Name)") "sidecar: $($sl -join ' | ')"
+      Assert ($sc[0].Name -ceq "$($pf[0].Name).source.md") "sidecar name: $($sc[0].Name)"
+    } finally { Remove-Sandbox $sb }
+  }
+
+  Test-Case "T81.2 S81 AC1 (repeat): ingesting the SAME url twice overwrites the one file (same slug)" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $sb = New-Sandbox
+    try {
+      $root = Join-Path $sb "corpus"; New-Item -ItemType Directory -Force $root | Out-Null
+      # Fixed port so the url (and so the slug) is identical across the two runs.
+      $port = 0
+      foreach ($try in 1..40) { $port = Get-Random -Minimum 20000 -Maximum 60000; $p = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $port); try { $p.Start(); $p.Stop(); break } catch { $port = 0 } }
+      Assert ($port -ne 0) "no free port"
+      $url = "http://127.0.0.1:$port/same"
+      foreach ($pass in 1..2) {
+        $l = New-Object System.Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$port/"); $l.Start()
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $exe; $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+        $psi.EnvironmentVariables['OLLAMA_HOST'] = 'http://127.0.0.1:1'
+        $psi.Arguments = "--ingest `"$url`" `"$root`""
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $o = $proc.StandardOutput.ReadToEndAsync(); $e = $proc.StandardError.ReadToEndAsync()
+        try {
+          $ct = $l.GetContextAsync()
+          Assert ($ct.Wait(30000)) "the server never called the stub (pass $pass)"
+          $b = [Text.Encoding]::UTF8.GetBytes("<html><body><p>pass $pass</p></body></html>")
+          $ct.Result.Response.ContentType = 'text/html'; $ct.Result.Response.ContentLength64 = $b.Length
+          $ct.Result.Response.OutputStream.Write($b, 0, $b.Length); $ct.Result.Response.Close()
+          [void]$proc.WaitForExit(60000)
+        } finally { try { if (-not $proc.HasExited) { $proc.Kill() } } catch {}; try { $l.Close() } catch {} }
+      }
+      $files = @(Get-ChildItem (Join-Path $root "sources") -File)
+      Assert ($files.Count -eq 1) "expected ONE file after two ingests, got: $(($files | ForEach-Object Name) -join ', ')"
+      $txt = Get-Content $files[0].FullName -Raw
+      Assert ($txt -match 'pass 2' -and $txt -notmatch 'pass 1') "file was not overwritten: $txt"
+    } finally { Remove-Sandbox $sb }
   }
 
   Test-Case "this suite's expected tool list matches Tools.cs" {
