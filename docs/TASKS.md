@@ -1905,7 +1905,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** none.
 - **Context:** R61 verbatim (OPEN part): "to be decided in `/design` before any build: (a) the provider, or none; (b) the capture folder, `docs/web` or `docs/sources`; (c) committed or ignored; (d) what a direct-link answer cache looks like, if any." S81 Out of scope: "choosing the provider, the folder, committed-or-ignored or the cache shape (`/design`)". S81 Dev notes: "the contract id and the exact folder come from the `/design` decision - do not hard-code either before it lands." Today: `local-tools\Rag.cs` `WebDir = Path.Combine(DocsRoots[0], "web")`; `WebSearchAsync` scrapes `https://html.duckduckgo.com/html/` (`a.result__a`); the `.md` header is only `# Source: <url>` (no date); a PDF is written raw with no header.
 
-### [ ] T81.2 - `ingest_url` writes ONE file into the R61 contract's capture folder with the contract's provenance header (source URL, fetch date); a stub-server case proves it and that no search request reaches the stub   (Story S81)
+### [x] T81.2 - `ingest_url` writes ONE file into the R61 contract's capture folder with the contract's provenance header (source URL, fetch date); a stub-server case proves it and that no search request reaches the stub   (Story S81)
 - **Goal:** a known link is fetched and persisted with provenance, no search involved (S81 Behavior "Direct link"; AC1).
 - **Touches:** `local-tools\Rag.cs` (`WebDir`, `IngestUrlAsync`), `local-tools\Program.cs` (only if the `--ingest` door's comment names `docs\web`), `test-kit.ps1` (new case(s) in the `-- server --` block after "CLI --ingest targets the GIVEN root"; that case's `web` folder assertion follows the contract's folder).
 - **Do:**
