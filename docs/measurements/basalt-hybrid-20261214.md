@@ -1,7 +1,6 @@
 # Hybrid (Basalt) measurements - T78.9 and T78.10
 
-Status: T78.9 MEASURED 2026-12-14 (owner's console line, pasted). T78.10 PARTIAL: only the `/health` JSON
-is read so far; the two restarts (a) and (b) are still the owner's to run.
+Status: T78.9 MEASURED 2026-12-14 (owner's console line, pasted). T78.10 MEASURED 2026-12-15: (a), (b) and (c) answered (see below).
 
 ## Machine and versions
 
@@ -39,9 +38,24 @@ Server line for this request (owner's console, the last `done` line):
 
 ## T78.10 - the three questions
 
-(a) Config-file `fit-max-tokens` alone (no CLI flag), `output cap <n>` line: NOT YET MEASURED (owner restarts Basalt).
+Measured 2026-12-15 by the owner, both starts from the Basalt folder, the generated config
+`<USERPROFILE>\.claude\drdad\basalt_config.json` (outside the folder; absolute pack path
+`D:\Tools\basalt\basalt-v0.7.3-windows-x64\models\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt`; `"fit-max-tokens": true` in the file).
 
-(b) Generated config outside the Basalt folder, absolute pack path, full printed command: NOT YET MEASURED.
+(a) Config-file `fit-max-tokens` alone (`serve --config <file>`, no CLI flag): LOADS (`loaded 14.1GiB 6.4s cuda0=12.1GiB ram=2.0GiB`,
+`weights loaded, ctx=65536`). The `output cap` line is NOT a startup line (neither start printed it); it is logged per
+request that has thinking on, so a second config-only start was tested with requests (2026-12-15, owner pasted the lines):
+- request with `max_tokens: 300`: `thinking budget 134 tokens, output cap 300 (answer-room auto)` - the cap is the request's own.
+- request with NO `max_tokens` (35-token prompt): `thinking budget 49104 tokens, output cap 65493 (answer-room auto)` -
+  65493 = 65536 minus the prompt (and a few tokens), i.e. the cap fits the room left. Same rule as the flag's earlier
+  `output cap 48423` on the 17k-token prompt (65536 - 17105 = 48431).
+Answer: YES - the config key alone gives the `output cap <n>` line, per request. NOT tested: the key set to false (no
+baseline without fit), so "the key is what turns it on" is read from the log, not proven by contrast.
+`local_generate` requests (thinking off) print no `output cap` line at all.
+
+(b) Generated config outside the Basalt folder, absolute pack path, full printed command (`--config <file> --fit-max-tokens`):
+LOADS (`loaded 14.1GiB 6.8s cuda0=12.1GiB ram=2.0GiB`). The outside-folder config and the absolute pack path were
+ACCEPTED in both starts, so C12's fallback `<dir>\drdad_basalt_config.json` is NOT needed.
 
 (c) `GET http://127.0.0.1:8080/health` once loaded, verbatim:
 
