@@ -30475,6 +30475,105 @@ Test-Case "T83.2 S83 AC6 (default): the models entry with default true is dev, a
   Assert ($e.Count -eq 1) "expected exactly one entry from qwen4:35b-a3b-q4_K_M, found $($e.Count)"
   Assert ($e[0].default -eq $false -and $e[0].autoPull -eq $false) "the qwen4 entry must have default false and autoPull false (is $($e[0].default) / $($e[0].autoPull))"
 }
+
+# T83.3 (S83 AC2, AC4): the model reaches Ollama only through the manifest; the install never updates Ollama.
+Test-Case "T83.3 S83 AC2 (Modelfile): sync-models -Only quality against a fake ollama writes FROM qwen4:35b-a3b-q4_K_M and PARAMETER num_ctx from the manifest, with no think line" {
+  # R35: sync-models runs only against a FAKE ollama.cmd in a sandbox, PATH narrowed to it; nothing is pulled or run.
+  $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+  $e = @($mf.models | Where-Object { "$($_.from)" -ceq 'qwen4:35b-a3b-q4_K_M' })
+  Assert ($e.Count -eq 1) "expected exactly one entry from qwen4:35b-a3b-q4_K_M, found $($e.Count)"
+  $numCtx = $mf.numCtx
+  if ($e[0].PSObject.Properties.Name -contains 'numCtx' -and $e[0].numCtx) { $numCtx = $e[0].numCtx }
+  Assert ($numCtx) "models.json has no numCtx"
+  $sb = New-Sandbox
+  $real = Get-RealMachineSnapshot
+  try {
+    $h = Join-Path $sb "home"; New-Item -ItemType Directory -Force $h | Out-Null
+    $bin = Join-Path $sb "bin"; New-Item -ItemType Directory -Force $bin | Out-Null
+    $copy = Join-Path $sb "created.Modelfile"; $log = Join-Path $sb "calls.log"
+    $body = @('@echo off', ('>>"' + $log + '" echo %*'),
+      'if "%~1"=="list" echo qwen4:35b-a3b-q4_K_M abc123 36 GB 1 day ago',
+      ('if "%~1"=="create" copy /y "%~4" "' + $copy + '" >nul'),
+      'exit /b 0')
+    Set-Content -LiteralPath (Join-Path $bin "ollama.cmd") -Value $body -Encoding ASCII
+    $sU = $env:USERPROFILE; $sH = $env:HOME; $sP = $env:PATH
+    try {
+      $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$bin;$env:SystemRoot\System32;$PSHOME"
+      $resolved = "$((Get-Command ollama -ErrorAction SilentlyContinue).Source)"
+      Assert ($resolved -and $resolved.StartsWith($bin, [StringComparison]::OrdinalIgnoreCase)) "refusing to launch: 'ollama' resolves to '$resolved', not the sandbox fake"
+      $o = ('' | & (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "sync-models.ps1") -Only quality 2>&1 | Out-String)
+      $exit = $LASTEXITCODE
+    } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:PATH = $sP }
+    Assert ($exit -eq 0) "sync-models -Only quality exited ${exit}: $o"
+    Assert (Test-Path -LiteralPath $copy) "the fake ollama never saw 'create <name> -f <file>' (no Modelfile copy). Calls: $(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue) Output: $o"
+    $lines = @(Get-Content -LiteralPath $copy)
+    Assert (@($lines | Where-Object { $_ -ceq 'FROM qwen4:35b-a3b-q4_K_M' }).Count -eq 1) "the Modelfile has no 'FROM qwen4:35b-a3b-q4_K_M' line: $($lines -join ' | ')"
+    $ctx = @($lines | Where-Object { $_ -match '^PARAMETER num_ctx\s+(\d+)\s*$' })
+    Assert ($ctx.Count -eq 1) "the Modelfile has $($ctx.Count) 'PARAMETER num_ctx' lines, expected 1: $($lines -join ' | ')"
+    Assert ("$($ctx[0])" -ceq "PARAMETER num_ctx $numCtx") "the Modelfile says '$($ctx[0])', the manifest's numCtx is $numCtx"
+    Assert (@($lines | Where-Object { $_ -match '(?i)think' }).Count -eq 0) "the Modelfile has a thinking line (the kit sets none): $($lines -join ' | ')"
+    Assert (-not ((Get-Content -LiteralPath $log -Raw) -match '(?m)^(pull|run)\b.*qwen4')) "the fake ollama was asked to pull or run the qwen4 tag: $(Get-Content -LiteralPath $log -Raw)"
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed run" }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T83.3 S83 AC2 (no tag in scripts): no .ps1 outside test-kit.ps1 and test fixtures names qwen4 or 35b-a3b" {
+  # Exclusions per Open questions 'S83 the tag guard's exclusions' (DEFAULT): test-kit.ps1 and fixture folders only.
+  $hits = New-Object System.Collections.Generic.List[string]
+  $scripts = @(Get-ChildItem -LiteralPath $kit -Recurse -File -Filter *.ps1 -ErrorAction SilentlyContinue | Where-Object {
+    $rel = $_.FullName.Substring($kit.Length).TrimStart('\', '/')
+    $rel -notmatch '(?i)^(_tmp|\.git|local-tools\\(bin|obj))[\\/]' -and $rel -notmatch '(?i)(^|[\\/])(fixtures?|tests?[\\/]fixtures?)[\\/]' -and $_.Name -ine 'test-kit.ps1'
+  })
+  Assert ($scripts.Count -gt 20) "the guard found only $($scripts.Count) .ps1 files - it is not looking at the kit"
+  foreach ($s in $scripts) {
+    $m = Select-String -LiteralPath $s.FullName -Pattern 'qwen4|35b-a3b' -SimpleMatch:$false | Select-Object -First 1
+    if ($m) { $hits.Add("$($s.Name):$($m.LineNumber)") }
+  }
+  Assert ($hits.Count -eq 0) "$($hits.Count) script(s) name the Qwen4 tag (models reach Ollama only through models.json): $($hits -join ', ')"
+}
+
+Test-Case "T83.3 S83 AC4 (no Ollama updater): install.ps1 has no executable Ollama download or upgrade, and a sandboxed -Local run prints exactly the pinned SKIP (sandbox) lines" {
+  $rx = '(?i)winget\s+(install|upgrade)|OllamaSetup|ollama\s+(update|upgrade)|Invoke-WebRequest[^\n]*ollama'
+  $bad = @()
+  $n = 0
+  foreach ($l in (Get-Content -LiteralPath (Join-Path $kit "install.ps1"))) {
+    $n++
+    $t = "$l".Trim()
+    if ($t.StartsWith('#')) { continue }
+    $code = [regex]::Replace([regex]::Replace($t, '"(?:`.|[^"`])*"', '""'), "'[^']*'", "''")   # string literals (Write-Host text) are not code
+    if ($code -match $rx) { $bad += "line ${n}: $t" }
+  }
+  Assert ($bad.Count -eq 0) "install.ps1 holds an executable Ollama download/upgrade: $($bad -join ' || ')"
+
+  # The pinned set: taken once from a sandboxed -Local run on the commit before T83.2 (stub tools on PATH, no claude).
+  $pinned = @(
+    'SKIP (sandbox): sync-models.ps1 (ollama pull / ollama create write the machine-wide Ollama model store)',
+    'SKIP (sandbox): npm install -g @anthropic-ai/claude-code',
+    'SKIP (sandbox): code --install-extension anthropic.claude-code',
+    'SKIP (sandbox): dotnet build',
+    'SKIP (sandbox): .mcp.json rewrite',
+    'SKIP (sandbox): ollama-tuning.ps1 (user-scope OLLAMA_FLASH_ATTENTION / OLLAMA_KV_CACHE_TYPE / OLLAMA_KEEP_ALIVE and the Ollama restart)',
+    'SKIP (sandbox): npm install -g @github/copilot'
+  )
+  $sb = New-Sandbox
+  try {
+    $h = Join-Path $sb "home"; $m = Join-Path $sb "machine"; $stubBin = Join-Path $sb "stub-bin"; $log = Join-Path $sb "stub.log"
+    New-Item -ItemType Directory -Force $m | Out-Null
+    New-Item -ItemType Directory -Force (Join-Path $h "AppData\Local") | Out-Null
+    New-StubBin $stubBin $log $false
+    Assert-StubPathOnly $stubBin $false
+    $real = Get-RealMachineSnapshot
+    $o = Invoke-SandboxInstall $h $m @('-Local') -ExtraPath $stubBin
+    $exit = $script:LastInstallExit
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the stubbed -Local install" }
+    Assert ($exit -eq 0) "-Local install with stub tools exited ${exit}: $o"
+    Assert-StubLogClean $log
+    $got = @($o -split "`r?`n" | ForEach-Object { "$_".Trim() } | Where-Object { $_ -like 'SKIP (sandbox):*' })
+    Assert (($got -join "`n") -ceq ($pinned -join "`n")) "the SKIP (sandbox) lines are not the pinned set.`nGOT:`n$($got -join "`n")`nPINNED:`n$($pinned -join "`n")"
+  } finally { Remove-Sandbox $sb }
+}
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

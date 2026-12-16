@@ -2227,7 +2227,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** record (Ollama half): tag `qwen4:35b-a3b-q4_K_M` (36 GB), Ollama 0.40.22, `num_ctx` 65536 in the request, `ollama ps` `36 GB, 65%/35% CPU/GPU, context 65536`; warm 71.4 / 67.7 / 73.8 t/s, `think: false`, 512 tokens max, cold load 12.9 s. Machine: RTX 5080 16,303 MiB, 62 GB, Windows 11 (R65 (h)). R66 (e): the Ollama default stays `dev`. CLAUDE.md: models live in `models.json`; JSON config UTF-8 no BOM; ASCII only.
 - **Refs:** S83 AC1, AC6; R66 (b), (d), (e); record "Raw speed", "Claude Code -> Ollama".
 
-### [ ] T83.3 - the generated Modelfile for the entry is `FROM qwen4:35b-a3b-q4_K_M` + `PARAMETER num_ctx <numCtx>` with no thinking parameter; no `.ps1` names the tag; `install.ps1` gains no Ollama download or upgrade   (Story S83)
+### [x] T83.3 - the generated Modelfile for the entry is `FROM qwen4:35b-a3b-q4_K_M` + `PARAMETER num_ctx <numCtx>` with no thinking parameter; no `.ps1` names the tag; `install.ps1` gains no Ollama download or upgrade   (Story S83)
 - **Goal:** the model reaches Ollama only through the manifest, and the install never updates Ollama (S83 Behavior "One entry" Modelfile part, "Thinking level" kit-sets-none part, "Minimum Ollama version" R40 part; AC2, AC4).
 - **Touches:** `test-kit.ps1` (new cases after the last `T83.2` case). `sync-models.ps1` ONLY if the new field breaks it (it reads entries through `PSObject`, so an extra field should be ignored - confirm by the case, report "no change" or the fix).
 - **Do:**
