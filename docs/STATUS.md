@@ -22,7 +22,7 @@ All [human] (2026-12-16):
 - T79.8: re-deploy to D:\Tools\DrDad from a clean worktree first, then install; T79.10 and T79.11 follow, then T79.12 and T79.13.
 - T81.9: re-run install.cmd, then a real ingest_url link and a real web_search; T81.10 and the S81 close follow.
 - T80.2, T80.7: the live OpenCode marker test on the owner's machine; T80.8 follows; T82.1 (gated on S80's record) and T82.10.
-- DEFAULT TAKEN items for the owner to confirm or reverse (docs/TASKS.md "## Open questions"): S83, S85 and S86 grade follow-ups; S85 subagent token spend; S84 start order; S79 doctor on Local (Basalt), use-model listing, closing text; S86 every-subagent-file-unreadable and spend-log on an unreadable subagent file.
+- DEFAULT TAKEN items for the owner to confirm or reverse (docs/TASKS.md "## Open questions"): S83, S85 and S86 grade follow-ups; S85 subagent token spend; S84 start order; S79 doctor on Local (Basalt), use-model list output, closing text; S86 every-subagent-file-unreadable and spend-log on an unreadable subagent file.
 - Prices to fill in grades/spend-prices.json (usd stays null until then); source tiers S081-S084 to set (dad source-tier).
 - [design] C14 and C4e still read PROPOSED in DESIGN.md (needs /change while LOCKED); DESIGN has no Versioning section, the security waiver needs re-confirming, and DESIGN is 341 KB (fold amendments at the next /design unlock).
 

@@ -2049,7 +2049,7 @@ Test-Case "S48 AC4: CHEATSHEET leads with Cloud, and every local-model default c
     "${where}: $t"
   })
   Assert ($outside.Count -eq 0) "CHEATSHEET.md makes a default claim for a local model outside the Local-mode section (lines $($start + 2)-$end): $($shown -join ' || ')"
-  Assert ($claims.Count -ge 1) "nothing in CHEATSHEET.md pairs 'default' with a local model any more - the claims were deleted (rows move, they are not removed) or the pattern stopped matching"
+  # (No "at least one claim" assertion: the owner decided (T83.1 Q4) that quality is unmeasured, so no document calls any local model the default; claims may be absent but must never stand outside the Local section.)
 
   # (e) Nothing was lost in the move: each local-only name is still on a line inside the section.
   $section = @($lines[($start + 1)..($end - 1)])
@@ -2911,7 +2911,7 @@ Test-Case "S51 AC3: coder resolves to Qwen3.8 27B in Local and Opus 5.5 in Cloud
   Assert ($coder.approxVramGb -eq 18 -and -not $coder.autoPull) "coder must be approxVramGb 18 and autoPull false (is $($coder.approxVramGb) / $($coder.autoPull))"
   Assert ($coder.role -match 'measured in the kit''s loop on 2026-12-03' -and $coder.role -notmatch 'not yet measured' -and $coder.role -match 'replaces Qwen3-Coder 30B') "coder's role text must say it replaces Qwen3-Coder 30B and was 'measured in the kit's loop on 2026-12-03' (T51.3): $($coder.role)"
   $recommend = @($mf.models | Where-Object { $_.role -match '(?i)recommend[a-z]*[^.]*/build' } | ForEach-Object { $_.alias })
-  Assert ($recommend.Count -eq 1 -and $recommend[0] -eq 'quality') "exactly one role text may call its model the recommendation for /build, and it is quality's; found: $($recommend -join ', ')"
+  Assert ($recommend.Count -eq 0) "no role text may call its model the recommendation for /build while quality is unmeasured (owner, T83.1 Q4); found: $($recommend -join ', ')"
 
   # the list of names uninstall -Full removes, without running uninstall.ps1
   $unPath = Join-Path $kit "uninstall.ps1"
@@ -3162,7 +3162,7 @@ Test-Case "S51 AC4: the documents describe the model lineup the manifest has" {
     }
   }
 
-  # (c) Each of the three documents calls quality the Local default or recommendation for /build, and calls
+  # (c) NO document calls any model the default or recommendation for /build (owner, T83.1 Q4: quality is unmeasured). Calls
   #     nothing else that. Seeds first: the helper must see a claim for another alias and a bare "Default".
   $c = @(Get-BuildDefaultClaims ('- **`quality` -> Next** - most capable; **Local default for `/build`**.' + "`n" + '- **`coder` -> Other** - the' + "`n" + '  recommendation for `/build`.' + "`n`n" + '| `devstral-cc` | **Default for /build** | `use-model.cmd dev` |') $mf.models)
   $got = @($c | ForEach-Object { "$($_.Line):$($_.Alias):$($_.Local)" }) -join ' '
@@ -3170,10 +3170,8 @@ Test-Case "S51 AC4: the documents describe the model lineup the manifest has" {
   foreach ($doc in @("README.md", "CHEATSHEET.md", "docs\GUIDE.md")) {
     $claims = @(Get-BuildDefaultClaims (Get-Content (Join-Path $kit $doc) -Raw) $mf.models)
     foreach ($cl in $claims) {
-      if ($cl.Alias -ne 'quality') { $bad += "(c) ${doc} line $($cl.Line) calls '$($cl.Alias)' the default or recommendation for /build ('$($cl.Claim)') - models.json gives that to quality: $($cl.Text)" }
-      elseif (-not $cl.Local) { $bad += "(c) ${doc} line $($cl.Line) says '$($cl.Claim)' without saying Local - quality is the LOCAL recommendation, and the install default is Cloud: $($cl.Text)" }
+      $bad += "(c) ${doc} line $($cl.Line) calls '$($cl.Alias)' the default or recommendation for /build ('$($cl.Claim)') - quality is unmeasured (owner, T83.1 Q4), so no document may call any local model that: $($cl.Text)"
     }
-    if (@($claims | Where-Object { $_.Alias -eq 'quality' -and $_.Local }).Count -eq 0) { $bad += "(c) ${doc} never calls quality the Local default or recommendation for /build" }
   }
 
   # (d) The Local closing lines of install.ps1 come from the manifest. Route: a REAL install.ps1 -Local, only
