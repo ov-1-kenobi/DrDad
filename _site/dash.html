@@ -36,7 +36,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">77/82</span> done <span class="bar done"><span style="width:93%"></span></span> 77/82</li>
-<li>Tasks: <span id="tasks">353/381</span> done <span class="bar done"><span style="width:92%"></span></span> 353/381</li>
+<li>Tasks: <span id="tasks">354/381</span> done <span class="bar done"><span style="width:92%"></span></span> 354/381</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
 <p id="next-unit">T79.8 (Story S79)</p></section>
@@ -46,7 +46,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:0%"></span></span> 0/9</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="bar in-progress"><span style="width:80%"></span></span> 8/10</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar in-progress"><span style="width:60%"></span></span> 3/5</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="bar in-progress"><span style="width:80%"></span></span> 4/5</li>
 </ul>
 </section>
 <section id="grades"><h2>Grades</h2>
@@ -156,12 +156,12 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge blocked">BLOCKED</span> T82.8 needs T82.7</li>
 <li><span class="badge blocked">BLOCKED</span> T82.9 needs T82.8</li>
 <li><span class="badge blocked">BLOCKED</span> T82.10 needs T82.9</li>
-<li><span class="badge blocked">BLOCKED</span> T83.5 needs T83.4</li>
 </ul>
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T83.3</strong> the generated Modelfile for the entry is `FROM qwen4:35b-a3b-q4_K_M` + `PARAMETER num_ctx &lt;numCtx&gt;` with no thinking parameter; no `.ps1` names the tag; `install.ps1` gains no Ollama download or upgrade <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T83.4</strong> [e2e] `dad doctor` with a stub `ollama` reporting 0.40.20 prints a WARNING naming `qwen4-35b-a3b-cc`, `0.40.20` and the manifest minimum, with the exit status unchanged; 0.40.22 and an entry without the field print no such line <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T83.3</strong> the generated Modelfile for the entry is `FROM qwen4:35b-a3b-q4_K_M` + `PARAMETER num_ctx &lt;numCtx&gt;` with no thinking parameter; no `.ps1` names the tag; `install.ps1` gains no Ollama download or upgrade <span class="muted">eb5b0c2 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T83.2</strong> the `quality` entry is re-grounded on the 2026-12-14 record: the T83.1 memory figure, the `minOllamaVersion` field, a role naming the measured offload and speed and no robit basis; cases for one entry and the unchanged default <span class="muted">57ab1d5 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>S86</strong> `dad run-summary` counts SUBAGENT tokens - it reads the main transcript plus every `agent-*.jsonl` of the session, dedupes by `message.id`, and prints a by-source line   (R40, C4e) <span class="muted">d2d7a92 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T86.2</strong> [e2e] `dad.cmd run-summary` and `dad.cmd spend-log` over the C4e worked-example fixture (main transcript + `subagents` folder) agree: for one window the in / out / cache-read sums of the raw `cloud` lines equal run-summary's tokens line; plus the GUIDE run-summary paragraph and the S86 CHANGELOG paragraph <span class="muted">405758e 2026-12-16</span></li>
@@ -170,7 +170,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T85.6</strong> README, GUIDE and CHEATSHEET name the three spend files (`_tmp/spend/spend-raw.jsonl`, `grades/spend-summary.jsonl`, `grades/spend-prices.json`) and the single writer verb `dad spend-log` beside `dad run-summary`, and the S85 paragraph is in the CHANGELOG's open release section <span class="muted">cd00651 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T85.5</strong> `local_generate` appends one raw `local` line to `&lt;project&gt;\_tmp\spend\spend-raw.jsonl` only when `&lt;project&gt;\_tmp` already exists (`in` / `out` as the answer reports them or `null`, `ms`, `ok`, `server` from `DRDAD_LOCAL_SERVER`, no `unit`), never creates `_tmp`, and a failed append never changes the draft returned; the test helper runs in a sandbox <span class="muted">6090f65 2026-12-15</span></li>
 <li><span class="badge done">DONE</span> <strong>T85.9</strong> the story-level close appends ONE `kind:story` line to `grades\spend-summary.jsonl` (the sum of the story's unit lines, priced with the table as it stands) after its own unit line and before the commit, and adds one C14 (f) `Spend (estimate ...)` line to `grades\&lt;story&gt;_EVIDENCE.md`; fail-open like the unit line <span class="muted">eb021e4 2026-12-15</span></li>
-<li><span class="badge done">DONE</span> <strong>T85.4</strong> `close-unit` rolls up at EVERY unit close: it calls `spend-log.ps1`, then appends ONE `kind:unit` line (raw lines with `ts` later than the previous summary line) to `grades\spend-summary.jsonl` BEFORE its commit, so the line lands in the unit's own commit and the tree is clean after; `&quot;partial&quot;:true` when the raw lines were swept; any failure is one WARN and the close still exits 0 <span class="muted">3608bbe 2026-12-15</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

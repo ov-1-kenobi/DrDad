@@ -234,6 +234,21 @@ if (-not (Test-Path $manifest)) {
       }
     }
   }
+  # Minimum Ollama version (S83, R66 (b)): a manifest entry that names minOllamaVersion WARNs when the installed
+  # Ollama is older. Checked in every mode where the model is on disk (like the retired NOTE above). A WARN only:
+  # Say counts it as a warning, never a failure, and the exit code reflects failures alone. The kit never updates
+  # Ollama (R40) - the fix line says so.
+  if ($installedModels) {
+    try {
+      . (Join-Path $kit "harness-versions.ps1")
+      $ollamaVerText = Get-Ver "ollama"
+      foreach ($mm in @($mf.models)) {
+        if (-not ($installedModels -match [regex]::Escape("$($mm.name)"))) { continue }
+        $minWarn = Get-OllamaMinVersionWarning -Model $mm -OllamaVersionText $ollamaVerText
+        if ($minWarn) { Say "WARN" "model $($mm.alias)" $minWarn "update Ollama yourself, then re-run dad doctor (the kit never updates Ollama - R40)" }
+      }
+    } catch { }
+  }
   if ($installedModels -and -not $cloudMode -and -not $localBasalt) {
     $built = 0
     # Fit must include the KV cache: at numCtx 64K it adds a few GB, which is what pushes several

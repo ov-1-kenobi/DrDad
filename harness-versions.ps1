@@ -54,6 +54,26 @@ function Compare-HarnessVersion {
   return 0
 }
 
+# S83 AC3 / R66 (b): a models.json entry may carry minOllamaVersion. Returns $null, or ONE detail string when the
+# installed Ollama (the first line of `ollama --version`, e.g. "ollama version is 0.40.20") is older than that
+# minimum. Numeric [version] compare, never strings (0.40.100 is newer than 0.40.21). $null for: no field, no
+# x.y.z in the text, or installed >= minimum. Names the entry's own name and both versions; no tag lives here.
+function Get-OllamaMinVersionWarning {
+  param($Model, [string]$OllamaVersionText)
+  if (-not $Model -or -not ($Model.PSObject.Properties.Name -contains 'minOllamaVersion')) { return $null }
+  $minText = "$($Model.minOllamaVersion)".Trim()
+  if (-not $minText) { return $null }
+  $min = $null
+  if (-not [version]::TryParse($minText, [ref]$min)) { return $null }
+  $first = (("$OllamaVersionText" -split "`n")[0])
+  $m = [regex]::Match($first, '(\d+)\.(\d+)\.(\d+)')
+  if (-not $m.Success) { return $null }
+  $have = $null
+  if (-not [version]::TryParse($m.Value, [ref]$have)) { return $null }
+  if ($have -ge $min) { return $null }
+  return "$($Model.name) needs Ollama $minText or newer; installed $($m.Value)"
+}
+
 function Write-HarnessReport {
   param([string]$Name, [string]$Installed, [string]$Latest, [string]$Measured, [switch]$AskLine)
   try {

@@ -30574,6 +30574,71 @@ Test-Case "T83.3 S83 AC4 (no Ollama updater): install.ps1 has no executable Olla
     Assert (($got -join "`n") -ceq ($pinned -join "`n")) "the SKIP (sandbox) lines are not the pinned set.`nGOT:`n$($got -join "`n")`nPINNED:`n$($pinned -join "`n")"
   } finally { Remove-Sandbox $sb }
 }
+
+# T83.4 (S83 AC3): the minimum Ollama version reaches the owner through dad doctor as a WARNING, never a failure.
+Test-Case "T83.4 S83 AC3 (helper): Get-OllamaMinVersionWarning gives a line naming 0.40.20 and the minimum for 0.40.20, none for the minimum itself, none for 0.40.22 and 0.41.0, none for an entry without the field, none for unparseable text" {
+  . (Join-Path $kit "harness-versions.ps1")
+  $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+  $e = @($mf.models | Where-Object { $_.PSObject.Properties.Name -contains 'minOllamaVersion' -and "$($_.minOllamaVersion)" })
+  Assert ($e.Count -ge 1) "no models.json entry carries minOllamaVersion"
+  $min = "$($e[0].minOllamaVersion)"
+  $w = Get-OllamaMinVersionWarning -Model $e[0] -OllamaVersionText 'ollama version is 0.40.20'
+  Assert ($w -and $w.Contains('0.40.20') -and $w.Contains($min) -and $w.Contains("$($e[0].name)")) "no line naming the entry, 0.40.20 and $min : '$w'"
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $e[0] -OllamaVersionText "ollama version is $min")) "a line was given for the minimum itself"
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $e[0] -OllamaVersionText 'ollama version is 0.40.22')) "a line was given for 0.40.22"
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $e[0] -OllamaVersionText 'ollama version is 0.41.0')) "a line was given for 0.41.0"
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $e[0] -OllamaVersionText 'ollama version is 1.0.0')) "a line was given for 1.0.0"
+  $fx = [pscustomobject]@{ alias = 'fx'; name = 'fx-cc'; minOllamaVersion = '0.40.21' }
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $fx -OllamaVersionText 'ollama version is 0.40.100')) "0.40.100 was treated as older than 0.40.21 (string compare)"
+  Assert ($null -ne (Get-OllamaMinVersionWarning -Model $fx -OllamaVersionText 'ollama version is 0.40.9')) "0.40.9 was treated as not older than 0.40.21"
+  $no = [pscustomobject]@{ alias = 'nf'; name = 'nf-cc' }
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $no -OllamaVersionText 'ollama version is 0.1.0')) "an entry without the field gave a line"
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $fx -OllamaVersionText 'present')) "unparseable text gave a line"
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $fx -OllamaVersionText '')) "empty text gave a line"
+  Assert ($null -eq (Get-OllamaMinVersionWarning -Model $fx -OllamaVersionText $null)) "null text gave a line"
+}
+
+Test-Case "T83.4 S83 AC3 [e2e]: dad.cmd doctor in a sandbox with a stub ollama printing 0.40.20 and listing the minimum-version entry prints the WARN line naming it, 0.40.20 and the manifest minimum; with 0.40.22 it prints no such line, and both runs exit with the same code" {
+  # R35: sandbox profile under TEMP, stub ollama.cmd on a narrowed PATH, real machine snapshot compared before and after.
+  $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+  $e = @($mf.models | Where-Object { $_.PSObject.Properties.Name -contains 'minOllamaVersion' -and "$($_.minOllamaVersion)" })
+  Assert ($e.Count -ge 1) "no models.json entry carries minOllamaVersion"
+  $ent = $e[0]; $min = "$($ent.minOllamaVersion)"
+  $sb = New-Sandbox
+  $real = Get-RealMachineSnapshot
+  try {
+    $h = Join-Path $sb "home"; New-Item -ItemType Directory -Force (Join-Path $h ".claude") | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $h ".claude\settings.json"), '{"env":{"ANTHROPIC_BASE_URL":"http://localhost:11434","ANTHROPIC_MODEL":"x-cc"}}', (New-Object System.Text.UTF8Encoding($false)))
+    $run = {
+      param([string]$Ver, [string]$Listed = "")
+      if (-not $Listed) { $Listed = "$($ent.name)" }
+      $bin = Join-Path $sb ("bin-" + ($Listed -replace "[^A-Za-z0-9]", "_") + "-" + ($Ver -replace '\.', '_')); New-Item -ItemType Directory -Force $bin | Out-Null
+      $body = @('@echo off', ('if "%~1"=="--version" echo ollama version is ' + $Ver), 'if "%~1"=="list" echo NAME ID SIZE MODIFIED', ('if "%~1"=="list" echo ' + $Listed + ':latest abc123 36 GB 1 day ago'), 'exit /b 0')
+      Set-Content -LiteralPath (Join-Path $bin "ollama.cmd") -Value $body -Encoding ASCII
+      $sU = $env:USERPROFILE; $sH = $env:HOME; $sP = $env:PATH
+      try {
+        $env:USERPROFILE = $h; $env:HOME = $h; $env:PATH = "$bin;$env:SystemRoot\System32;$PSHOME"
+        $resolved = "$((Get-Command ollama -ErrorAction SilentlyContinue).Source)"
+        Assert ($resolved -and $resolved.StartsWith($bin, [StringComparison]::OrdinalIgnoreCase)) "refusing to launch: 'ollama' resolves to '$resolved', not the sandbox stub"
+        $out = ('' | & "$env:SystemRoot\System32\cmd.exe" /c ('"' + (Join-Path $kit "dad.cmd") + '" doctor') 2>&1 | Out-String)
+        return [pscustomobject]@{ Out = $out; Exit = $LASTEXITCODE }
+      } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:PATH = $sP }
+    }
+    $old = & $run '0.40.20'
+    $new = & $run '0.40.22'
+    $other = & $run '0.40.20' 'other'
+    $oldW = @($old.Out -split "`r?`n" | Where-Object { $_ -match '^\s*\[WARN\s*\]' -and $_.Contains("$($ent.name)") -and $_.Contains('needs Ollama') })
+    Assert ($oldW.Count -eq 1) "expected exactly 1 WARN line naming $($ent.name) with 'needs Ollama' for 0.40.20, found $($oldW.Count). Output: $($old.Out)"
+    Assert ($oldW[0].Contains('0.40.20') -and $oldW[0].Contains($min) -and $oldW[0].Contains("$($ent.alias)")) "the WARN line lacks the alias, 0.40.20 or $min : $($oldW[0])"
+    Assert ($old.Out -notmatch '\[FAIL\s*\][^\r\n]*needs Ollama') "the minimum-version line is a FAIL"
+    Assert ($new.Out -notmatch 'needs Ollama') "0.40.22 still printed a minimum-version line. Output: $($new.Out)"
+    Assert ($old.Exit -eq $new.Exit) "exit status changed: 0.40.20 -> $($old.Exit), 0.40.22 -> $($new.Exit)"
+    Assert ($other.Out -notmatch 'needs Ollama') "0.40.20 with only other:latest listed still printed a minimum-version line (the model is not on disk). Output: $($other.Out)"
+    Assert ($old.Exit -eq $other.Exit) "exit status changed when the model was not listed: $($old.Exit) vs $($other.Exit)"
+    $after = Get-RealMachineSnapshot
+    foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed doctor run" }
+  } finally { Remove-Sandbox $sb }
+}
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
