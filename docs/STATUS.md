@@ -7,27 +7,29 @@
 - Narrative sections below last refreshed (/audit status): 2026-12-16; units closed since: 0
 
 ## Done (recent, newest first)
-- 2026-12-15/16: S86 (A-, run-summary counts subagent tokens, C4e), S85 (B+, spend journal: raw lines in _tmp/spend, committed summary, price file), S84 (A, dad change-view), S83 (A-, Qwen4 manifest entry, doctor Ollama-version WARN) closed.
-- S81 T81.1-T81.8 (web grounding: Exa provider, docs/sources, link-first ingest_url) and S80 T80.1 (OpenCode marker fixture) done.
+- 2026-12-15/16: S86 (A-, run-summary counts subagent tokens, C4e), S85 (B+, spend journal: raw lines in _tmp/spend, committed summary, price file, C14), S84 (A, dad change-view), S83 (A-, Qwen4 manifest entry, doctor Ollama-version WARN) closed.
+- S81 T81.1-T81.8 (web grounding: Exa provider when EXA_API_KEY is set, captures in docs/sources, link-first ingest_url, C13) and S80 T80.1 (OpenCode marker fixture) done.
+- S79 T79.1-T79.7 and T79.9 (Local on Basalt: install, use-model, doctor, uninstall, context-size research) done.
 - Design changes applied by the owner: C13, C14 (twice), C4e.
 - Earlier stories through S78 are done (see grades/).
 
 ## In progress / next ready
 - Next task: T79.8 - it waits on the [human] re-deploy (see Issues).
-- Open stories: S79, S80, S81, S82. Nothing left that an agent can build alone: every open task needs the owner's machine, gate or apply.
+- Open stories: S79, S80, S81, S82. Every open task needs the owner's machine, a gate or an apply; nothing is buildable by an agent alone.
 - Decision recorded 2026-12-16: OpenCode (S80/S82) stays in scope for the Beta.
 
 ## Issues & blockers (dated; clear them when resolved)
 All [human] (2026-12-16):
 - T79.8: re-deploy to D:\Tools\DrDad from a clean worktree first, then install; T79.10 and T79.11 follow, then T79.12 and T79.13.
-- T81.9: re-run install.cmd, then a real ingest_url link and a real web_search; T81.10 and the S81 close follow.
-- T80.2, T80.7: the live OpenCode marker test on the owner's machine; T80.8 follows; T82.1 (gated on S80's record) and T82.10.
+- T81.9: re-run install.cmd, then one real ingest_url link and one real web_search; T81.10 and the S81 close follow.
+- T80.2, T80.7: the live OpenCode marker test on the owner's machine; T80.3-T80.6 build on the T80.2 capture; T80.8 follows; T82.1 is gated on S80's record; T82.10 last.
 - DEFAULT TAKEN items for the owner to confirm or reverse (docs/TASKS.md "## Open questions"): S83, S85 and S86 grade follow-ups; S85 subagent token spend; S84 start order; S79 doctor on Local (Basalt), use-model list output, closing text; S86 every-subagent-file-unreadable and spend-log on an unreadable subagent file.
 - Prices to fill in grades/spend-prices.json (usd stays null until then); source tiers S081-S084 to set (dad source-tier).
-- [design] C14 and C4e still read PROPOSED in DESIGN.md (needs /change while LOCKED); DESIGN has no Versioning section, the security waiver needs re-confirming, and DESIGN is 341 KB (fold amendments at the next /design unlock).
+- [design] Contract status lines are stale: C4e and C14 read PROPOSED / "Not yet implemented" though S85/S86 are DONE; C12 and C13 read "Not yet implemented" though most of their tasks are done; the [P] strings of C13/C14 are undecided. Needs one /change while LOCKED. DESIGN also has no Versioning section, the security waiver needs re-confirming, and DESIGN is 341 KB (fold amendments at the next /design unlock).
+- [scribe] S86 is tagged R40; its requirement is R38(c) (C4). Retag.
 
 ## Notes for the next session
 - The installed MCP server predates spend logging: local-call tracking starts only after the D:\Tools re-deploy and a session restart.
 - Deploy from a clean worktree of the tag, never from the repo (package-kit ships ignored files; the owner installs from D:\Tools\DrDad).
 - A story whose tasks edit local-tools\*.cs closes with close-unit -Full; the last full suite ran 929 tests, 0 failed (S85 close, 2026-12-16).
-- Full suite must run clean once more before any Beta tag.
+- The full suite must run clean once more before any Beta tag.
