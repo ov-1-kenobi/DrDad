@@ -876,7 +876,9 @@ Test-Case "prose never names a model alias or roster count that is not real" {
     # failed on five such files, unseen because no filtered run selected it). The prose a reader or a
     # model acts on - README, GUIDE, CHEATSHEET, SUBAGENTS, global\, templates\ - stays checked.
     if ($f.FullName -match '\\docs\\(archive|changes)\\' -or $f.FullName -match '\\docs\\(STORIES|TASKS)\.md$') { continue }
-    foreach ($m in [regex]::Matches((Get-Content $f.FullName -Raw), '(?i)\b(\d{1,2})\s+(?:slash\s+)?(commands|agents)\b')) {
+    # a MEASURED count of subagents in one session (C4e: "the measured session: 45 agents") is evidence, not the roster
+    $prose = (Get-Content $f.FullName -Raw) -replace '(?i)measured session:\s*\d+\s+agents', ''
+    foreach ($m in [regex]::Matches($prose, '(?i)\b(\d{1,2})\s+(?:slash\s+)?(commands|agents)\b')) {
       $n = [int]$m.Groups[1].Value
       $what = $m.Groups[2].Value.ToLower()
       $expected = if ($what -eq 'commands') { $realCommands } else { $realAgents }
@@ -15352,7 +15354,7 @@ Test-Case "T79.7 S79 AC8 (not over-removing): with Basalt recorded, an Ollama ba
   $variants = @(
     @{ N = 'no-bak-local-values'; Bak = $null; Cur = [ordered]@{ ANTHROPIC_BASE_URL = 'http://localhost:11434'; ANTHROPIC_MODEL = 'devstral-cc'; ANTHROPIC_SMALL_FAST_MODEL = 'gemma3:4b'; DRDAD_LOCAL_SERVER = 'basalt' } },
     @{ N = 'bak-restore'; Bak = [ordered]@{ ANTHROPIC_BASE_URL = 'http://localhost:11434'; ANTHROPIC_MODEL = 'devstral-cc'; ANTHROPIC_SMALL_FAST_MODEL = 'gemma3:4b' }; Cur = [ordered]@{ ANTHROPIC_BASE_URL = 'http://127.0.0.1:8080'; ANTHROPIC_MODEL = 'qwen4'; DRDAD_LOCAL_SERVER = 'basalt' } },
-    @{ N = 'hybrid-shaped'; Bak = $null; Cur = [ordered]@{ ANTHROPIC_MODEL = 'claude-sonnet-4-5'; DRDAD_LOCAL_SERVER = 'basalt'; LOCALTOOLS_DRAFT_URL = 'http://127.0.0.1:8080/v1/chat/completions' } }
+    @{ N = 'hybrid-shaped'; Bak = $null; Cur = [ordered]@{ ANTHROPIC_MODEL = 'claude-sonnet-5-5'; DRDAD_LOCAL_SERVER = 'basalt'; LOCALTOOLS_DRAFT_URL = 'http://127.0.0.1:8080/v1/chat/completions' } }
   )
   foreach ($v in $variants) {
     $sb = New-Sandbox

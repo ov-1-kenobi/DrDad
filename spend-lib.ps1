@@ -201,7 +201,7 @@ function Format-SpendSummaryLine([string]$kind, [string]$id, [string]$story, [st
   $s += ',"cloud":' + (ConvertTo-SpendMapJson $maps.cloud) + ',"local":' + (ConvertTo-SpendMapJson $maps.local)
   $asOf = 'null'
   if ($null -ne $usd['prices_as_of']) { $asOf = ConvertTo-SpendJsonString ([string]$usd['prices_as_of']) }
-  $u = '{"cloud_est":' + (Format-SpendDollar2 $usd['cloud_est']) + ',"local_would_have_cost_est":' + (Format-SpendDollar2 $usd['local_would_have_cost_est']) + ',"prices_as_of":' + $asOf
+  $u = '{"cloud_est":' + (Format-SpendDollarJson $usd['cloud_est']) + ',"local_would_have_cost_est":' + (Format-SpendDollarJson $usd['local_would_have_cost_est']) + ',"prices_as_of":' + $asOf
   if ($usd.Contains('missing_prices')) {
     $names = @(); foreach ($n in @($usd['missing_prices'])) { $names += (ConvertTo-SpendJsonString ([string]$n)) }
     $u += ',"missing_prices":[' + ($names -join ',') + ']'
@@ -212,7 +212,7 @@ function Format-SpendSummaryLine([string]$kind, [string]$id, [string]$story, [st
 }
 
 # A dollar value as JSON: the number, or null.
-function Format-SpendDollar2($x) {
+function Format-SpendDollarJson($x) {
   if ($null -eq $x) { return 'null' }
   return Format-SpendDollar $x
 }

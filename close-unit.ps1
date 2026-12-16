@@ -1132,6 +1132,7 @@ $script:spendSummaryBefore = $null      # bytes of grades\spend-summary.jsonl be
 $script:spendEvidenceFile = $null       # T85.9: the EVIDENCE file this close appended its Spend line to, and its bytes before
 $script:spendEvidenceBefore = $null
 $script:spendSummaryTouched = $false    # $true only once the before-state was captured and the append is about to run
+$script:taskAlreadyTicked = $false       # $true when the task was already [x] at the tick: a re-run of a finished close appends no NEW spend line
 function Invoke-SpendRollup([string]$unitId, [string]$storyId) {
   try {
     $summary = Join-Path $proj "grades\spend-summary.jsonl"
@@ -1154,6 +1155,7 @@ function Invoke-SpendRollup([string]$unitId, [string]$storyId) {
       $already = $false
       foreach ($sl in $sumLines) { if ($sl.kind -eq 'unit' -and $sl.id -eq $unitId) { $already = $true } }
       if ($already) { $notes.Add("spend summary already holds '$unitId' - no second line") }
+      elseif ($script:taskAlreadyTicked) { $notes.Add("task $unitId was already [x] and the spend summary holds no line for it - nothing appended for a re-run") }
       else {
         # c) the previous summary line's ts, and whether the raw journal holds anything BEFORE spend-log runs
         $prev = $null
@@ -1306,7 +1308,7 @@ if ((Test-Path $tasksFile) -and (Select-String -Path $tasksFile -Pattern "^###\s
   $lines = Get-Content $tasksFile -Encoding UTF8
   for ($i = 0; $i -lt $lines.Count; $i++) {
     if ($lines[$i] -match "^###\s*\[( |x)\]\s*$esc\b") {
-      if ($Matches[1] -eq 'x') { $notes.Add("task $Id already [x]") }
+      if ($Matches[1] -eq 'x') { $script:taskAlreadyTicked = $true; $notes.Add("task $Id already [x]") }
       else {
         $lines[$i] = [regex]::Replace($lines[$i], '^(###\s*\[)\s(\])', '$1x$2')
         Save-Text $tasksFile $lines

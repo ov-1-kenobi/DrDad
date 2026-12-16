@@ -55,6 +55,7 @@ if (-not (Test-Path -LiteralPath $tp -PathType Leaf)) {
 }
 
 # ---- helpers ----
+. (Join-Path $PSScriptRoot "spend-lib.ps1")   # ConvertTo-SpendJsonString: the one JSON string escaper
 function Get-LocalModelNames {
   $names = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
   $mj = Join-Path $PSScriptRoot "models.json"
@@ -62,16 +63,6 @@ function Get-LocalModelNames {
     foreach ($m in [regex]::Matches([IO.File]::ReadAllText($mj), '"name"\s*:\s*"([^"]+)"')) { [void]$names.Add($m.Groups[1].Value) }
   }
   return ,$names
-}
-function ConvertTo-JsonText([string]$s) {
-  $sb = New-Object System.Text.StringBuilder
-  foreach ($c in $s.ToCharArray()) {
-    if ($c -eq [char]'\') { [void]$sb.Append('\\') }
-    elseif ($c -eq [char]'"') { [void]$sb.Append('\"') }
-    elseif ([int]$c -lt 32 -or [int]$c -gt 126) { [void]$sb.Append('\u' + ([int]$c).ToString("x4")) }
-    else { [void]$sb.Append($c) }
-  }
-  return $sb.ToString()
 }
 function Get-UtcSeconds($ts) {
   try {
@@ -143,9 +134,9 @@ $new = @(); $already = 0
 foreach ($id in $best.Keys) {
   if ($known.Contains($id)) { $already++; continue }
   $e = $best[$id]
-  $new += ('{"v":1,"ts":"' + (Get-UtcSeconds $e.Ts) + '","kind":"cloud","session":"' + (ConvertTo-JsonText $e.Session) +
-    '","msg":"' + (ConvertTo-JsonText $id) + '","model":"' + (ConvertTo-JsonText $e.Model) + '","agent":"' + (ConvertTo-JsonText $e.Agent) +
-    '","in":' + $e.V[0].ToString($inv) + ',"out":' + $e.V[1].ToString($inv) + ',"cache_read":' + $e.V[2].ToString($inv) +
+  $new += ('{"v":1,"ts":"' + (Get-UtcSeconds $e.Ts) + '","kind":"cloud","session":' + (ConvertTo-SpendJsonString $e.Session) +
+    ',"msg":' + (ConvertTo-SpendJsonString $id) + ',"model":' + (ConvertTo-SpendJsonString $e.Model) + ',"agent":' + (ConvertTo-SpendJsonString $e.Agent) +
+    ',"in":' +$e.V[0].ToString($inv) + ',"out":' + $e.V[1].ToString($inv) + ',"cache_read":' + $e.V[2].ToString($inv) +
     ',"cache_create":' + $e.V[3].ToString($inv) + '}')
 }
 if ($new.Count -gt 0) {

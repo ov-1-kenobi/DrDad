@@ -74,3 +74,22 @@ eb021e4 T85.9: story-level spend line and evidence Spend line at a story close; 
      grades/gates-log.jsonl     |   2 +
      grades/spend-summary.jsonl |   1 +
      test-kit.ps1               | 150 +++++++++++++++++++++++++++++++++++++++++++++
+
+## Late close S85 (close-unit, 2026-12-16)
+
+Late close (close-unit, 2026-12-16): S85; tests exit 0, 929 ran
+
+cd00651 T85.6: S85 docs: README, GUIDE, CHEATSHEET name the three spend files and dad spend-log; CHANGELOG paragraph
+     CHANGELOG.md               |  3 ++
+     CHEATSHEET.md              |  1 +
+     README.md                  |  8 ++++-
+     _site/dash.html            | 18 ++++++-----
+     docs/GUIDE.md              |  9 +++++-
+     docs/STATUS.md             |  5 +--
+     docs/STORIES.md            | 20 +++++++++++-
+     docs/TASKS.md              | 51 ++++++++++++++++++++++++++++++-
+     grades/S85_EVIDENCE.md     | 76 ++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl     |  3 ++
+     grades/spend-summary.jsonl |  1 +
+     test-kit.ps1               | 19 ++++++++++++
+Spend (estimate, no prices): cloud in/out 2826/892853 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.
