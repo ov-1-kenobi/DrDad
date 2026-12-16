@@ -2022,7 +2022,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T81.7.
 - **Context:** R61, per the R61 contract (id from T81.1). S81 AC6 verbatim: "README, GUIDE and CHEATSHEET each state link-first grounding, the capture folder and the credential variable NAME." S81 Behavior: "CLAUDE.md template text, README, GUIDE and CHEATSHEET say how to ground: link first, search when needed, where captures go, which variable holds a key." The kit's own root `CLAUDE.md` is not listed by S81 (Open questions "S81 kit CLAUDE.md"). ASCII only, LF.
 
-### [ ] T81.9 - [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report   (Story S81)
+### [x] T81.9 - [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report   (Story S81)
 - **Goal:** the installed server does what the suite proved on stubs, against the real web (no suite case may reach it - S81 Acceptance).
 - **Touches:** nothing in the repo (RECIPES.md only if a command needed a new syntax).
 - **Do (the owner):**
