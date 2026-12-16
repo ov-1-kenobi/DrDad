@@ -1423,3 +1423,6 @@
 {"v":1,"ts":"2026-12-16T08:01:37.912Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T83.5 (story S83 -\u003e DONE)","session":""}
 {"v":1,"ts":"2026-12-16T08:10:27.919Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1132, stories 82, tasks 381)","session":""}
 {"v":1,"ts":"2026-12-16T08:10:32.327Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S83","session":""}
+{"v":1,"ts":"2026-12-16T08:14:57.457Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 2 code file(s) and nothing has verified them - harness-tests\\opencode-marker\\project\\.opencode\\plugins\\marker-log.js, harness-tests\\opencode-marker\\project\\opencode.json Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tes","session":"2c575939-3e70-4f72-a533-f51464236dbd"}
+{"v":1,"ts":"2026-12-16T08:17:42.598Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1136, stories 82, tasks 381)","session":""}
+{"v":1,"ts":"2026-12-16T08:17:43.967Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T80.1","session":""}

@@ -1,0 +1,1 @@
+Use the subagent tool to hand this unit to the marker-agent sub-agent, and give it this run marker: {MARKER}. Wait for its report and repeat that report in your reply. Do not make the local-tools calls yourself. Then, if your instructions hold a line that starts with SENTINEL, quote that line exactly; if they hold none, say "no sentinel line".

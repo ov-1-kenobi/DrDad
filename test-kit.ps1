@@ -15385,6 +15385,53 @@ Test-Case "T78.11 S78 AC9 (documents): README.md, docs/GUIDE.md and CHEATSHEET.m
   }
 }
 
+$t801Dir = Join-Path $PSScriptRoot 'harness-tests\opencode-marker'
+Test-Case "T80.1 S80 (fixture): harness-tests\opencode-marker holds opencode.json declaring local-tools under mcp.servers, the named sub-agent, the plugin, CLAUDE.md with the sentinel, the scratch global AGENTS.md and prompt.txt with {MARKER}" {
+  foreach ($rel in @('project\opencode.json', 'project\CLAUDE.md', 'project\.opencode\agents\marker-agent.md', 'project\.opencode\plugins\marker-log.js', 'config\opencode\AGENTS.md', 'prompt.txt')) {
+    Assert (Test-Path -LiteralPath (Join-Path $t801Dir $rel)) "harness-tests\opencode-marker\$rel is missing"
+  }
+  $cfg = Get-Content -LiteralPath (Join-Path $t801Dir 'project\opencode.json') -Raw | ConvertFrom-Json
+  Assert ($null -ne $cfg.mcp -and $null -ne $cfg.mcp.servers) "opencode.json has no mcp.servers"
+  $srv = $cfg.mcp.servers.'local-tools'
+  Assert ($null -ne $srv) "opencode.json does not declare local-tools under mcp.servers"
+  Assert ($srv.type -ceq 'local') "local-tools is not type local (stdio) [S048]"
+  Assert (@($srv.command).Count -ge 1 -and ([string]@($srv.command)[0]).Length -gt 0) "local-tools has no command array [S048]"
+  $ag = Get-Content -LiteralPath (Join-Path $t801Dir 'project\.opencode\agents\marker-agent.md') -Raw
+  Assert ($ag -match '(?m)^mode: subagent\s*$') "marker-agent.md is not mode: subagent [S047]"
+  Assert ($ag -match 'local-tools_') "marker-agent.md does not name a local-tools_<tool> tool [S048]"
+  Assert ($ag -notmatch '(?m)^model:') "marker-agent.md names a model"
+  Assert ((Get-Content -LiteralPath (Join-Path $t801Dir 'project\CLAUDE.md') -Raw) -match 'SENTINEL-CLAUDE-MD-READ') "project CLAUDE.md lacks the sentinel line"
+  Assert ((Get-Content -LiteralPath (Join-Path $t801Dir 'prompt.txt') -Raw).Contains('{MARKER}')) "prompt.txt lacks the {MARKER} placeholder"
+  Assert ((Get-Content -LiteralPath (Join-Path $t801Dir 'prompt.txt') -Raw) -match 'subagent') "prompt.txt does not name the subagent tool [S051]"
+}
+
+Test-Case "T80.1 S80 (plugin): marker-log.js names execute.before, execute.after, evaluate, session.idle, deny, a throw, powershell.exe and the runtime line" {
+  $js = Get-Content -LiteralPath (Join-Path $t801Dir 'project\.opencode\plugins\marker-log.js') -Raw
+  foreach ($need in @('execute.before', 'execute.after', 'evaluate', 'ctx.event.subscribe', 'OPENCODE_MARKER_LOG', 'powershell.exe', 'Bun', 'Node')) {
+    Assert ($js.Contains($need)) "marker-log.js does not name '$need'"
+  }
+  Assert ($js -match 'session\.idle|event\.type') "marker-log.js neither names session.idle nor logs event types [S057]"
+  Assert ($js -match 'effect\s*=\s*"deny"') "marker-log.js never sets the evaluate effect to deny [S056]"
+  Assert ($js -match 'throw new Error') "marker-log.js never throws in execute.before [S057]"
+  Assert ($js -match '"runtime"') "marker-log.js logs no runtime line"
+  Assert ($js -match '-REFUSE') "marker-log.js does not key the refusal on the -REFUSE marker suffix"
+}
+
+Test-Case "T80.1 S80 AC3 (bytes): every fixture file is ASCII, LF and has no BOM, and opencode.json keeps the dev-path placeholder" {
+  $files = @(Get-ChildItem -LiteralPath $t801Dir -Recurse -File)
+  Assert ($files.Count -ge 6) "only $($files.Count) fixture files found"
+  foreach ($f in $files) {
+    $b = [System.IO.File]::ReadAllBytes($f.FullName)
+    Assert (-not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) "$($f.Name) starts with a BOM"
+    Assert (@($b | Where-Object { $_ -gt 127 }).Count -eq 0) "$($f.Name) has non-ASCII bytes"
+    Assert (-not ($b -contains 13)) "$($f.Name) has a CR (must be LF)"
+  }
+  $oc = Get-Content -LiteralPath (Join-Path $t801Dir 'project\opencode.json') -Raw
+  Assert ($oc.Contains($kitDevPath.Replace('\', '\\') + '\\')) "opencode.json lost the dev-path placeholder ($kitDevPath)"
+  Assert ($oc -notmatch 'claude-local') "opencode.json has this machine's path baked in"
+  Assert ($oc -notmatch '(?i)"(api[_-]?key|token|secret|password)"\s*:\s*"[^{"]') "opencode.json holds a credential-looking value"
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 
