@@ -113,3 +113,23 @@ Today the page is a one-off. Making it part of the kit is a change to the LOCKED
   what must hold (self-contained, accessible, printable), not the feel.
 - **What stays out.** No network request, no installed asset, no second server, nothing copied into
   `%USERPROFILE%\.claude\`.
+
+## Refresh 2026-12-16 (against 0.66.1, in progress)
+
+Changed: version stamps; #new now also covers 0.65.0 and 0.66.1 (from CHANGELOG); #basalt status lines
+(Hybrid on Basalt and the Qwen4 entry are built); #road rewritten (78 of 82 stories, last full suite
+953 passed / 0 failed / 2 skipped, the open human gates); the suite stat is now "more than 930"; cheat sheet
+gains `dad spend-log` and `dad change-view` and the run-summary row mentions subagent tokens.
+NOT refreshed: #what, #why, #how, #flow diagrams (still the 0.64.3 drawings) and the Basalt measurement
+panels (still 2026-12-14). site/PROMPT.md was copied by hand from templates/_common/site/PROMPT.md because
+`dad upgrade-project` refuses to run on the kit checkout.
+
+Ran, 2026-12-16:
+- `dad site-check` -> exit 0, all 8 rules PASS.
+- `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING (3 of 3 pairs, 3.5-5.4%),
+  reduced motion 0% - stops (Edge 159).
+- Headless Edge `--dump-dom` with a probe: scrollWidth equals clientWidth at 477 (the smallest window this
+  Edge opens, so 360 and 390 were NOT tested at their own width), 729 and 1241: no page-level overflow.
+- Print to PDF worked (548 KB). A no-JS screenshot was NOT captured (the screenshot call wrote no file).
+- Not run: a network-request capture and a keyboard-only pass.
+What no tool checked: whether it looks right.

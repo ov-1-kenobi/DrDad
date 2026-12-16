@@ -2,7 +2,8 @@
 <!--
   DrDad - what / why / how + cheat sheet. One self-contained page: inline CSS, inline SVG, inline JS.
   No external requests of any kind; open it from the folder (file://). ASCII only, LF line endings.
-  Written against: 0.64.3
+  Written against: 0.66.1 (in progress, not tagged); refreshed 2026-12-16 from the 0.64.3 page. Sections not listed
+  as refreshed (#what, #why, #how, #flow, #basalt's diagrams) are unchanged from 0.64.3 / 2026-12-14.
 
   OUTSIDE the kit's design contract: not a kit feature, not installed, no story or task (see site/README.md).
   Look and motion were chosen by the owner on 2026-12-02: a terminal page in a vector-display style,
@@ -28,8 +29,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="DrDad 0.64.3: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
-<title>DrDad 0.64.3 - what, why, how, cheat sheet</title>
+<meta name="description" content="DrDad 0.66.1: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
+<title>DrDad 0.66.1 - what, why, how, cheat sheet</title>
 <script>document.documentElement.className += ' js';</script>
 <style>
 /* ---------- tokens ---------- */
@@ -430,7 +431,7 @@ footer p{max-width:96ch}
       <a href="#why"><span class="n">02</span>Why</a>
       <a href="#how"><span class="n">03</span>How</a>
       <a href="#flow"><span class="n">04</span>Flow</a>
-      <a href="#new"><span class="n">05</span>New in 0.64</a>
+      <a href="#new"><span class="n">05</span>New since 0.64</a>
       <a href="#basalt"><span class="n">06</span>Basalt!</a>
       <a href="#road"><span class="n">07</span>Roadmap</a>
       <a href="#sheet"><span class="n">08</span>Cheat sheet</a>
@@ -450,7 +451,7 @@ footer p{max-width:96ch}
         <h1 id="h-what">A design-first, gated loop for building with Claude Code.</h1>
         <p class="lead">DrDad wraps the real Claude Code agent loop in scripts the model cannot skip. The design document is the contract. A unit is done when a script has built it, tested it and committed it - not when a model says so.</p>
         <p class="idea"><span class="lab">The single idea</span>The gates are real, tested, and each one was earned from a measured failure.</p>
-        <p class="up amber" style="font-size:13px">Version 0.64.3 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
+        <p class="up amber" style="font-size:13px">Version 0.66.1 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
         <p class="cta">
           <a class="btn pri" href="#sheet">Cheat sheet</a>
           <a class="btn" href="#how">How it runs</a>
@@ -494,7 +495,7 @@ footer p{max-width:96ch}
   </div>
   <div class="wrap">
     <div class="stats">
-      <div class="stat"><b>&gt;<span class="tick">550</span></b><span>checks in the kit's own suite. It must print <code>0 failed</code>.</span></div>
+      <div class="stat"><b>&gt;<span class="tick">930</span></b><span>checks in the kit's own suite. It must print <code>0 failed</code>.</span></div>
       <div class="stat"><b><span class="tick">18</span></b><span>slash commands on top of the gates.</span></div>
       <div class="stat"><b><span class="tick">18</span></b><span>sub-agents. The gates are the point.</span></div>
       <div class="stat"><b><span class="tick">3</span></b><span>modes: Cloud, Hybrid, Local. One set of gates.</span></div>
@@ -1049,7 +1050,7 @@ footer p{max-width:96ch}
 <!-- ====================== 05 NEW ====================== -->
 <section id="new" class="reveal" aria-labelledby="h-new">
   <div class="wrap">
-    <h2 id="h-new"><span class="n">05</span>New in 0.64 <span class="sub">motion and feel are judged by a person</span></h2>
+    <h2 id="h-new"><span class="n">05</span>New since 0.64 <span class="sub">motion and feel are judged by a person, then 0.65 and 0.66</span></h2>
     <p class="lead">The incident, measured on 2026-11-24: a three-way bake-off built the same photo CMS. The brief asked for photos "slightly blurred in the distance" on a background that rotates the stock. Plain Claude built continuous drift with speed tied to depth. Both DrDad runs built a near-static slideshow in fixed slots, and the person judged only the plain run's motion correct.</p>
     <p class="note">Why the kit produced it: the feel had been pinned as a contract, so everything downstream built to the formula; testability pushed the scene toward the static; the review looked at single screenshots, and a still frame cannot show motion; and no human ever judged the feel. 0.64.0 ships four answers.</p>
 
@@ -1148,7 +1149,22 @@ footer p{max-width:96ch}
         <p>kit-ci is green on the Windows runner again.</p>
       </li>
     </ul>
-    <p class="next"><span class="tag">proposed - not applied</span> A scripted first-time-user scenario for the human gates, <code>dad ux-run</code>, which runs selected steps in a visible browser and keeps the evidence (<code>docs/changes/ux-gate-harness</code>). It changes nothing until the owner applies it.</p>
+    <h3>Since 0.64.3 - 0.65.0 (2026-12-13) and 0.66.1 (in progress)</h3>
+    <ul class="new">
+      <li class="panel">
+        <h3><span class="tag green">0.65.0</span> More ways to start and to check</h3>
+        <p><code>dad ux-run</code> runs a scripted first-time-use scenario in a browser and keeps the evidence under <code>grades/ux/</code>; it never answers an <code>ask</code> and never signs a gate. <code>/ftux</code> drafts the scenario. <code>/site</code> drafts this kind of page and <code>dad site-check</code> checks it mechanically. A new project's epics start with E0 and E1 and its design records a versioning strategy; <code>deploy-agent</code> pins current CI/CD guidance in <code>/design</code>. The owner can acknowledge a removed <code>[feel]</code> tag in <code>grades/feel-exempt.txt</code>.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">0.66.1</span> Reach: a newer local model, Basalt, a third harness</h3>
+        <p><code>install.ps1 -Hybrid -Server Basalt</code> points <code>local_generate</code> at Basalt instead of Ollama, opt-in; <code>dad doctor</code> names the mode and warns when Basalt is not answering. In Hybrid mode dev-agent and qa-agent now try <code>local_generate</code> first on boilerplate and fixtures; a draft is still read and verified. The Qwen4-35B-A3B <code>quality</code> entry is re-grounded on the measured record: it does not fit a 16 GB card (36 GB loaded, 65% CPU / 35% GPU, 67.7-73.8 tokens/s warm), and <code>dad doctor</code> warns when Ollama is older than the model's minimum version. No document calls any local model the <code>/build</code> default or recommendation, and its quality was not measured.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">0.66.1</span> Web grounding, spend and the change reader</h3>
+        <p><code>web_search</code> and <code>ingest_url</code> were reworked (C13): link-first ingest, an optional Exa provider, captured pages in <code>docs/sources</code>. <code>dad spend-log</code> and the close-time roll-up keep a token journal (<code>grades/spend-summary.jsonl</code>); costs stay <code>null</code> until the owner fills <code>grades/spend-prices.json</code>. <code>dad run-summary</code> now counts the subagents' tokens and prints a <code>tokens by source:</code> line. <code>dad change-view &lt;name&gt;</code> prints a proposal beside the design text it replaces, read-only, before <code>dad change-apply</code>.</p>
+      </li>
+    </ul>
+    <p class="note">Source: CHANGELOG.md, <code>## 0.65.0</code> and <code>## 0.66.1 - in progress</code>. 0.66.1 is not tagged yet; the human gates in the roadmap are still open.</p>
   </div>
 </section>
 
@@ -1156,7 +1172,7 @@ footer p{max-width:96ch}
 <section id="basalt" class="reveal" aria-labelledby="h-basalt">
   <div class="wrap">
     <h2 id="h-basalt"><span class="n">06</span>And wait, there's more... BASALT! <span class="sub">the local card, maybe pretty good now - we'll see</span></h2>
-    <p class="lead">Local models on one 16 GB card used to mean patience. On 2026-12-13 and 14 the owner put a second local model server, Basalt v0.7.3, on the same RTX 5080 and measured it against Ollama, one pasted console line at a time. It ran the same Qwen4-35B-A3B about four and a half times faster. Measured, decided, locked into the design - and not shipped yet.</p>
+    <p class="lead">Local models on one 16 GB card used to mean patience. On 2026-12-13 and 14 the owner put a second local model server, Basalt v0.7.3, on the same RTX 5080 and measured it against Ollama, one pasted console line at a time. It ran the same Qwen4-35B-A3B about four and a half times faster. Measured, decided, locked into the design - Hybrid on Basalt is built, the rest waits for the owner's live checks.</p>
 
     <div class="diagram" id="fubbs" role="region" aria-label="Dr. Fubbs cartoon, scrolls sideways on a narrow screen" tabindex="0">
       <svg viewBox="0 0 1100 346" role="img" aria-labelledby="fb-t fb-d">
@@ -1250,7 +1266,7 @@ footer p{max-width:96ch}
         <p>Guesses, not promises. Not measured yet: <code>local_generate</code> against Basalt, a long session near the 65,536 context, and any card or Basalt version but these. We'll see.</p>
       </li>
     </ul>
-    <p class="note">Status: the design (C12, S78, S79, S83) is LOCKED and the stories are mapped; nothing of it is built. The numbers are one machine on one evening, not a benchmark suite.</p>
+    <p class="note">Status 2026-12-16: the design (C12, S78, S79, S83) is LOCKED. Hybrid on Basalt (S78) and the Qwen4 manifest entry (S83) are built; Local on Basalt and the live checks on the owner's machine (S79) are still waiting on the owner. The numbers are one machine on one evening, not a benchmark suite.</p>
   </div>
 </section>
 
@@ -1258,31 +1274,35 @@ footer p{max-width:96ch}
 <section id="road" class="reveal" aria-labelledby="h-road">
   <div class="wrap">
     <h2 id="h-road"><span class="n">07</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
-    <p class="lead">Current release: <strong>0.64.3</strong>, dated 2026-12-06. All 68 stories are done; the kit's own CI run on that tag was green: 728 passed, 0 failed, 3 skipped. Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
+    <p class="lead">Current work: <strong>0.66.1</strong>, in progress and not tagged. As of 2026-12-16, 78 of 82 stories are done and the kit's own full suite last ran 953 passed, 0 failed, 2 skipped. The last release dated is 0.65.0 (2026-12-13). Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
 
     <h3>Being worked on</h3>
+    <p class="note">Every open task needs the owner: a console, a real network call or a sign-off. Nothing is left that an agent can build alone.</p>
     <ul class="new">
       <li class="panel">
-        <h3><span class="tag green">next</span> Acknowledge a removed [feel] tag (T46.44)</h3>
-        <p>When the owner takes <code>[feel]</code> out of a task heading on purpose, the gate keeps reporting the removal for good. The next release lets the owner write one acknowledgment line in <code>grades/feel-exempt.txt</code> that silences that one removal. Decided on 2026-12-05; the line's exact format is still the owner's to confirm.</p>
+        <h3><span class="tag green">next</span> Deploy and the first live checks (S79)</h3>
+        <p>Re-deploy the kit to the install folder, then the owner runs the Local-on-Basalt checks on the lab machine. Until the new server is installed, <code>local_generate</code> calls are not journaled.</p>
       </li>
       <li class="panel c">
-        <h3><span class="tag">check</span> /design step 2c, run live</h3>
-        <p>The step that proposes motion directions and waits for the owner's pick has been tested as text but never run with a person answering. It is queued for the next verification run.</p>
+        <h3><span class="tag">check</span> Web grounding, run live (S81)</h3>
+        <p>Built and tested; waiting for one real <code>ingest_url</code> link and one real <code>web_search</code> on the owner's machine, then the story closes.</p>
+      </li>
+      <li class="panel c">
+        <h3><span class="tag">check</span> OpenCode, the third harness (S80, S82)</h3>
+        <p>The marker-test fixture is built. The live OpenCode run is the owner's; the tasks that depend on its capture wait for it. OpenCode stays in scope for the beta.</p>
+      </li>
+    </ul>
+
+    <h3>Done since 0.65.0</h3>
+    <ul class="new">
+      <li class="panel c">
+        <h3><span class="tag green">done</span> Qwen4 entry, spend journal, run-summary, change-view</h3>
+        <p>S83 (Qwen4 manifest entry and a minimum Ollama version), S84 (<code>dad change-view</code>), S85 (spend journal) and S86 (run-summary counts subagent tokens) are closed and graded. See "New since 0.64".</p>
       </li>
     </ul>
 
     <h3>Proposed <span class="muted">(written, not applied)</span></h3>
-    <ul class="new">
-      <li class="panel">
-        <h3><span class="tag">proposal</span> ux-gate-harness (R60, C11)</h3>
-        <p>A scripted first-use scenario for a visible surface: <code>dad ux-run</code> runs it in a visible Edge or Chrome and leaves evidence, a step log, screenshots, motion frames and the person's own answers, under <code>grades/ux/</code>. It never scores the feel; the gate still closes only at the owner's console. Fully specified; waiting for the owner to read it and apply it.</p>
-      </li>
-      <li class="panel">
-        <h3><span class="tag">proposal</span> web-search-rework (R61)</h3>
-        <p>Web grounding that fetches known sources directly instead of searching on every request, and does not rest on scraping a search page. Four choices are open and go to <code>/design</code> first: whether to use a search service such as Exa, where captured pages live, whether they are committed, and whether to cache direct answers. Any credential would be held by name only, and the kit would still work offline.</p>
-      </li>
-    </ul>
+    <p class="note">None to show. The proposals the earlier page listed (ux-gate-harness, web-search-rework) were applied, and so were C13, C14 and C4e. Two status lines in the design still read PROPOSED and need a change to flip them.</p>
 
     <h3>Direction</h3>
     <ul class="new">
@@ -1295,7 +1315,7 @@ footer p{max-width:96ch}
         <p>The kit stays a Windows-first, local-first toolset with one compiled server. It is pre-1.0 and has one author, so the scope stays small and each change goes through the same gates as the work it governs.</p>
       </li>
     </ul>
-    <p class="note">Parked: folding DESIGN.md's amendments back into its text (it has grown to 255 KB). The owner decided on 2026-12-05 not to fold it yet. Source: the proposals under <code>docs/changes/</code>, <code>docs/STATUS.md</code> and <code>docs/TASKS.md</code>.</p>
+    <p class="note">Parked: folding DESIGN.md's amendments back into its text (it has grown to 341 KB). The owner decided on 2026-12-05 not to fold it yet; the design also still lacks a Versioning section. Source: the proposals under <code>docs/changes/</code>, <code>docs/STATUS.md</code> and <code>docs/TASKS.md</code>.</p>
   </div>
 </section>
 
@@ -1371,7 +1391,8 @@ footer p{max-width:96ch}
         <div class="row"><dt><code><span class="nb">dad-doctor.cmd</span> <span class="nb">-ProjectDir</span> &lt;path&gt;</code></dt><dd>Readiness check including one project's wiring. Tells you when a project has fallen behind the kit.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">gates-smoke</span></code></dt><dd>Prove the gates fire: provokes three gates and reports INTERCEPTED, SILENT-FAIL or SKIP for each.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">gates-log</span> <span class="nb">-Query</span> <span class="nb">[-Gate</span> g] <span class="nb">[-Decision</span> block] <span class="nb">[-Last</span> n] <span class="nb">[-Count]</span></code></dt><dd>Read the gate-decision log, <code>grades\gates-log.jsonl</code>.</dd></div>
-        <div class="row"><dt><code>dad <span class="nb">run-summary</span> <span class="nb">[-SinceCommit</span> r] <span class="nb">[-StartTime</span> t]</code></dt><dd>What a run cost: wall-clock, files, findings, gate hits, tokens - each figure with its source.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">run-summary</span> <span class="nb">[-SinceCommit</span> r] <span class="nb">[-StartTime</span> t]</code></dt><dd>What a run cost: wall-clock, files, findings, gate hits, tokens (main session plus subagents, with a by-source line) - each figure with its source.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">spend-log</span></code></dt><dd>Appends this session's token counts, by model and agent, to the scratch journal <code>_tmp/spend/spend-raw.jsonl</code>. <code>close-unit</code> rolls it up into <code>grades/spend-summary.jsonl</code>; cost stays null until you fill <code>grades/spend-prices.json</code>.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">docs-find</span> "question"</code></dt><dd>Search the indexed corpus from the shell. Falls back to a literal scan if Ollama is down.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">grade-trends</span></code></dt><dd>Grade direction over time, and suggestions that recur across grade cards.</dd></div>
         <div class="row"><dt><code>/mcp</code></dt><dd>Inside Claude Code: check that <code>local-tools</code> is connected, and list its tools.</dd></div>
@@ -1399,6 +1420,7 @@ footer p{max-width:96ch}
       <dl class="cs">
         <div class="row"><dt><code>/change &lt;summary&gt;</code></dt><dd>Writes a proposal, <code>docs/changes/&lt;name&gt;/proposal.md</code>, and nothing else. Use it when a requirement or contract of the LOCKED design must change.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">change-impact</span> &lt;name&gt;</code></dt><dd>Validates the proposal and writes its <code>Base:</code> lines and its Impact block.</dd></div>
+        <div class="row"><dt><code>dad <span class="nb">change-view</span> &lt;name&gt;</code></dt><dd>Read-only: prints the proposal beside the design text each MODIFIED or REMOVED item replaces, so you read a change before you apply it. Writes nothing.</dd></div>
         <div class="row"><dt><code>dad <span class="nb">change-apply</span> &lt;name&gt;</code></dt><dd>The owner's, at a console: applies the proposal, re-locks, archives it, one commit - all or nothing. An agent cannot run it and no flag skips the question.</dd></div>
         <div class="row"><dt><code>/change <span class="nb">follow-up</span> &lt;name&gt;</code></dt><dd>After the apply: decides each DONE story to review (a rework task, or no rework and why) and each added id's story, in one commit.</dd></div>
       </dl>
