@@ -73,3 +73,19 @@ a585e8f T81.9: fix path in result note
 3b12ec1 T81.9: record the owner's ingest_url / web_search run of 2026-12-16 (tick left to the owner)
      docs/TASKS.md | 1 +
 T81.10: not committed yet (this close)
+
+## Late close S81 (close-unit, 2026-12-16)
+
+Late close (close-unit, 2026-12-16): S81; tests exit 0, 33 ran
+
+4d9562e T81.10: S81 end-to-end MCP case and CHANGELOG paragraph
+     CHANGELOG.md               |   3 ++
+     _site/dash.html            | 106 ++++++++++++---------------------------------
+     docs/STATUS.md             |   5 ++-
+     docs/STORIES.md            |   2 +-
+     docs/TASKS.md              |   2 +-
+     grades/S81_EVIDENCE.md     |  75 ++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl     |   5 +++
+     grades/spend-summary.jsonl |   1 +
+     test-kit.ps1               |  78 +++++++++++++++++++++++++++++++++
+Spend (estimate, no prices): cloud in/out 354/76109 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.

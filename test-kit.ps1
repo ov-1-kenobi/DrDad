@@ -7952,7 +7952,6 @@ Test-Case "T81.5 S81 AC4 (one folder): no local-tools .cs, source-stats.ps1 or s
       if ($line -match '^\s*//|^\s*#') { continue }
       $writes = $line -match 'WriteAll|Set-Content|Out-File|Add-Content|CreateDirectory|New-Item|File\.Copy|File\.Move|Move-Item|Copy-Item'
       $web = $line -match '"web"|docs[\\/]+web|\\\\web\\\\'
-      # Rag.cs's field is still called WebDir but must point at "sources" (T81.2); a literal web target is the defect
       if ($web -and ($writes -or $line -match 'Combine\(')) { $bad += "$($f.Name):$i" }
     }
   }
@@ -14611,7 +14610,7 @@ if (-not $SkipBuild) {
 
   Test-Case "CLI --ingest targets the GIVEN root, not the open project (corpus scope)" {
     # The bug: the ingest_url MCP tool writes to whatever root the server STARTED in (a project's docs\web\),
-    # because WebDir is fixed from LOCALTOOLS_DOCS_DIR at startup and a per-call env change cannot move it - so
+    # because SourcesDir is fixed from LOCALTOOLS_DOCS_DIR at startup and a per-call env change cannot move it - so
     # a /corpus refresh landed its fetches in whatever project was open, not the corpus. --ingest <url> <root>
     # is the shell door 'dad corpus ingest' uses to route the fetch (and reindex) to the CHOSEN root. Proof
     # without a network: IngestUrlAsync creates <root>\web BEFORE fetching, so an offline .invalid URL shows
@@ -16672,7 +16671,7 @@ Test-Case "T86.2 S86 docs: GUIDE's dad run-summary bullet names subagents and th
   Assert ($body -match 'subagent') "GUIDE's dad run-summary bullet does not mention subagents"
   Assert ($body.Contains('subagents\agent-*.jsonl')) "GUIDE's bullet does not name the subagents folder"
   $c = [IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md")) -replace "`r`n", "`n"
-  $a = $c.IndexOf("## 0.66.2 - in progress"); Assert ($a -ge 0) "no 0.66.2 in-progress section"
+  $am = [regex]::Match($c, '(?m)^## 0\.66\.2 - (in progress|\d{4}-\d{2}-\d{2})\s*$'); $a = if ($am.Success) { $am.Index } else { -1 }; Assert ($a -ge 0) "no 0.66.2 section (in progress or dated)"
   $b = $c.IndexOf("`n## ", $a + 5); if ($b -lt 0) { $b = $c.Length }
   Assert ($c.Substring($a, $b - $a) -match '\bS86\b') "CHANGELOG 0.66.2 in-progress section has no S86 paragraph"
 }
@@ -30822,8 +30821,8 @@ Test-Case "T83.5 S83 AC7 (thinking and gates): the README states think false for
 }
 Test-Case "T83.5 S83 AC8 (changelog): CHANGELOG's open release section has an S83 paragraph naming docs/measurements/basalt-20261214.md" {
   $cl = [IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md")) -replace "`r`n", "`n"
-  $m = [regex]::Match($cl, '(?m)^## (\d+\.\d+\.\d+) - in progress\s*$')
-  Assert $m.Success "CHANGELOG has no '## <version> - in progress' section"
+  $m = [regex]::Match($cl, '(?m)^## 0\.66\.2 - (in progress|\d{4}-\d{2}-\d{2})\s*$')
+  Assert $m.Success "CHANGELOG has no '## 0.66.2 - <in progress or a date>' section"
   $rest = $cl.Substring($m.Index + $m.Length)
   $n = [regex]::Match($rest, '(?m)^## ')
   $sec = if ($n.Success) { $rest.Substring(0, $n.Index) } else { $rest }

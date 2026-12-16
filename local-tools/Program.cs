@@ -17,7 +17,7 @@ if (args.Length > 0 && args[0] == "--reindex")
 // One-off CLI web INGEST into a chosen root, does NOT start the MCP server:
 //   local-tools.exe --ingest "https://example.com/page" ["C:\path\to\corpus"]
 // The ingest_url MCP tool always writes to the RUNNING server's root - the current project's docs\sources\ -
-// because WebDir is fixed from LOCALTOOLS_DOCS_DIR at server start and a per-call env change cannot move it.
+// because SourcesDir is fixed from LOCALTOOLS_DOCS_DIR at server start and a per-call env change cannot move it.
 // So a /corpus refresh could not fetch into its OWN folder; it landed in whatever project was open. This
 // shell door fetches into the GIVEN root's sources\ and reindexes THAT root, so 'dad corpus ingest' targets the
 // corpus, not the project. Falls back to LOCALTOOLS_DOCS_DIR when no root arg is given. Exit code 0 = success.

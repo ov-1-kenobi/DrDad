@@ -60,7 +60,7 @@ public static class Rag
     // Derived from DocsRoots (computed ONCE) so the WARN prints once and .index\/web\ follow a substituted
     // primary - nothing is ever created under a rejected override (S19's original empty-folder incident).
     static readonly string IndexDir = Path.Combine(DocsRoots[0], ".index");  // self-contained per project
-    static readonly string WebDir = Path.Combine(DocsRoots[0], "sources");
+    static readonly string SourcesDir = Path.Combine(DocsRoots[0], "sources");
 
     static string[] BuildRoots()
     {
@@ -702,7 +702,7 @@ public static class Rag
 
     public static async Task<string> IngestUrlAsync(string url)
     {
-        Directory.CreateDirectory(WebDir);
+        Directory.CreateDirectory(SourcesDir);
         byte[] raw;
         string ctype;
         try
@@ -722,16 +722,16 @@ public static class Rag
         if (ctype.Contains("pdf") || url.ToLowerInvariant().EndsWith(".pdf"))
         {
             destName = $"sources/{slug}.pdf";
-            await File.WriteAllBytesAsync(Path.Combine(WebDir, $"{slug}.pdf"), raw);
+            await File.WriteAllBytesAsync(Path.Combine(SourcesDir, $"{slug}.pdf"), raw);
             // C13 (b): a PDF has no header of its own - provenance goes in a 3-line sidecar.
-            await File.WriteAllTextAsync(Path.Combine(WebDir, $"{slug}.pdf.source.md"),
+            await File.WriteAllTextAsync(Path.Combine(SourcesDir, $"{slug}.pdf.source.md"),
                 $"# Source: {url}\nFetched: {fetched}\nFile: {slug}.pdf\n");
         }
         else
         {
             var text = HtmlToText(System.Text.Encoding.UTF8.GetString(raw));
             destName = $"sources/{slug}.md";
-            await File.WriteAllTextAsync(Path.Combine(WebDir, $"{slug}.md"), $"# Source: {url}\nFetched: {fetched}\n\n{text}");
+            await File.WriteAllTextAsync(Path.Combine(SourcesDir, $"{slug}.md"), $"# Source: {url}\nFetched: {fetched}\n\n{text}");
         }
         return $"Ingested {url} -> {destName}. {await IndexAsync()}";
     }

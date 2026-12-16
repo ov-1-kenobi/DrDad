@@ -2,7 +2,7 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
-## 0.66.2 - in progress
+## 0.66.2 - 2026-12-16
 
 0.66.0 and 0.66.1 were deployed to D:\Tools on 2026-12-14 (folders `DrDad-v0.66.0-pre` and `DrDad-v0.66.1`) and never tagged or dated; their work is carried in this entry, and 0.66.2 is the version that is tagged. 0.66.2 is the redeploy of 2026-12-16: the version was raised because the 0.66.1 folder was in use and cannot be overwritten. It adds one change on top of that deploy: in Hybrid mode dev-agent and qa-agent now reach for `local_generate` (Basalt) FIRST on boilerplate, repeated patterns, fixtures and test scaffolding, with advice on how to ask (one bounded piece, everything in the prompt, "code only, no reasoning", split an ask whose draft is cut off); the guardrails are unchanged - a draft is read and verified, and Basalt never supplies an expected value or a verdict.
 
