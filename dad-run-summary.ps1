@@ -239,7 +239,7 @@ function Get-TranscriptTokens([string]$path, [string[]]$subPaths, $windowStart) 
         if ($best.ContainsKey($id)) {
           $p = $best[$id]
           for ($i = 0; $i -lt 3; $i++) { if ($v[$i] -gt $p[$i]) { $p[$i] = $v[$i] } }
-          if ($src -eq "main") { $p[4] = "main" }       # C4e: an id present in both counts under main
+          # C4e: an id present in both counts under main - holds because main is read first ($files above), so $p[4] is already "main"
         } else { $best[$id] = $v }
       }
     } finally { $sr.Close() }

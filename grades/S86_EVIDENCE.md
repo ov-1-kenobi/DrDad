@@ -18,3 +18,20 @@ cannot be graded above B whatever the code looks like now. "none" means no cap.
      grades/spend-summary.jsonl |   1 +
      test-kit.ps1               | 104 ++++++++++++++++++++++++++++++++++++++++++--
 T86.2: not committed yet (this close)
+
+## Late close S86 (close-unit, 2026-12-16)
+
+Late close (close-unit, 2026-12-16): S86; tests exit 0, 37 ran
+
+405758e T86.2: S86 e2e: spend-log and run-summary totals agree; GUIDE and CHANGELOG
+     CHANGELOG.md               |  3 ++
+     _site/dash.html            | 13 +++++----
+     docs/GUIDE.md              |  5 +++-
+     docs/STATUS.md             |  5 ++--
+     docs/STORIES.md            |  2 +-
+     docs/TASKS.md              |  2 +-
+     grades/S86_EVIDENCE.md     | 20 ++++++++++++++
+     grades/gates-log.jsonl     |  2 ++
+     grades/spend-summary.jsonl |  1 +
+     test-kit.ps1               | 68 +++++++++++++++++++++++++++++++++++++++++++++-
+Spend (estimate, no prices): cloud in/out 210/60674 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.
