@@ -2,8 +2,9 @@
 <!--
   DrDad - what / why / how + cheat sheet. One self-contained page: inline CSS, inline SVG, inline JS.
   No external requests of any kind; open it from the folder (file://). ASCII only, LF line endings.
-  Written against: 0.66.1 (in progress, not tagged); refreshed 2026-12-16 from the 0.64.3 page. Sections not listed
-  as refreshed (#what, #why, #how, #flow, #basalt's diagrams) are unchanged from 0.64.3 / 2026-12-14.
+  Written against: 0.65.0 (the last dated release). The content also reflects the unreleased 0.66.2 section of the
+  CHANGELOG (refreshed 2026-12-16); restamp at the release. #what, #why, #how, #flow and the #basalt diagrams are
+  unchanged from 0.64.3 / 2026-12-14.
 
   OUTSIDE the kit's design contract: not a kit feature, not installed, no story or task (see site/README.md).
   Look and motion were chosen by the owner on 2026-12-02: a terminal page in a vector-display style,
@@ -29,8 +30,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="DrDad 0.66.1: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
-<title>DrDad 0.66.1 - what, why, how, cheat sheet</title>
+<meta name="description" content="DrDad 0.66.2: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
+<title>DrDad 0.66.2 - what, why, how, cheat sheet</title>
 <script>document.documentElement.className += ' js';</script>
 <style>
 /* ---------- tokens ---------- */
@@ -451,7 +452,7 @@ footer p{max-width:96ch}
         <h1 id="h-what">A design-first, gated loop for building with Claude Code.</h1>
         <p class="lead">DrDad wraps the real Claude Code agent loop in scripts the model cannot skip. The design document is the contract. A unit is done when a script has built it, tested it and committed it - not when a model says so.</p>
         <p class="idea"><span class="lab">The single idea</span>The gates are real, tested, and each one was earned from a measured failure.</p>
-        <p class="up amber" style="font-size:13px">Version 0.66.1 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
+        <p class="up amber" style="font-size:13px">Version 0.66.2 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
         <p class="cta">
           <a class="btn pri" href="#sheet">Cheat sheet</a>
           <a class="btn" href="#how">How it runs</a>
@@ -1149,22 +1150,22 @@ footer p{max-width:96ch}
         <p>kit-ci is green on the Windows runner again.</p>
       </li>
     </ul>
-    <h3>Since 0.64.3 - 0.65.0 (2026-12-13) and 0.66.1 (in progress)</h3>
+    <h3>Since 0.64.3 - 0.65.0 (2026-12-13) and 0.66.2 (in progress)</h3>
     <ul class="new">
       <li class="panel">
         <h3><span class="tag green">0.65.0</span> More ways to start and to check</h3>
         <p><code>dad ux-run</code> runs a scripted first-time-use scenario in a browser and keeps the evidence under <code>grades/ux/</code>; it never answers an <code>ask</code> and never signs a gate. <code>/ftux</code> drafts the scenario. <code>/site</code> drafts this kind of page and <code>dad site-check</code> checks it mechanically. A new project's epics start with E0 and E1 and its design records a versioning strategy; <code>deploy-agent</code> pins current CI/CD guidance in <code>/design</code>. The owner can acknowledge a removed <code>[feel]</code> tag in <code>grades/feel-exempt.txt</code>.</p>
       </li>
       <li class="panel">
-        <h3><span class="tag green">0.66.1</span> Reach: a newer local model, Basalt, a third harness</h3>
+        <h3><span class="tag green">0.66.2</span> Reach: a newer local model, Basalt, a third harness</h3>
         <p><code>install.ps1 -Hybrid -Server Basalt</code> points <code>local_generate</code> at Basalt instead of Ollama, opt-in; <code>dad doctor</code> names the mode and warns when Basalt is not answering. In Hybrid mode dev-agent and qa-agent now try <code>local_generate</code> first on boilerplate and fixtures; a draft is still read and verified. The Qwen4-35B-A3B <code>quality</code> entry is re-grounded on the measured record: it does not fit a 16 GB card (36 GB loaded, 65% CPU / 35% GPU, 67.7-73.8 tokens/s warm), and <code>dad doctor</code> warns when Ollama is older than the model's minimum version. No document calls any local model the <code>/build</code> default or recommendation, and its quality was not measured.</p>
       </li>
       <li class="panel">
-        <h3><span class="tag green">0.66.1</span> Web grounding, spend and the change reader</h3>
+        <h3><span class="tag green">0.66.2</span> Web grounding, spend and the change reader</h3>
         <p><code>web_search</code> and <code>ingest_url</code> were reworked (C13): link-first ingest, an optional Exa provider, captured pages in <code>docs/sources</code>. <code>dad spend-log</code> and the close-time roll-up keep a token journal (<code>grades/spend-summary.jsonl</code>); costs stay <code>null</code> until the owner fills <code>grades/spend-prices.json</code>. <code>dad run-summary</code> now counts the subagents' tokens and prints a <code>tokens by source:</code> line. <code>dad change-view &lt;name&gt;</code> prints a proposal beside the design text it replaces, read-only, before <code>dad change-apply</code>.</p>
       </li>
     </ul>
-    <p class="note">Source: CHANGELOG.md, <code>## 0.65.0</code> and <code>## 0.66.1 - in progress</code>. 0.66.1 is not tagged yet; the human gates in the roadmap are still open.</p>
+    <p class="note">Source: CHANGELOG.md, <code>## 0.65.0</code> and <code>## 0.66.2 - in progress</code>. 0.66.2 is not tagged yet; the human gates in the roadmap are still open.</p>
   </div>
 </section>
 
@@ -1274,7 +1275,7 @@ footer p{max-width:96ch}
 <section id="road" class="reveal" aria-labelledby="h-road">
   <div class="wrap">
     <h2 id="h-road"><span class="n">07</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
-    <p class="lead">Current work: <strong>0.66.1</strong>, in progress and not tagged. As of 2026-12-16, 78 of 82 stories are done and the kit's own full suite last ran 953 passed, 0 failed, 2 skipped. The last release dated is 0.65.0 (2026-12-13). Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
+    <p class="lead">Current work: <strong>0.66.2</strong>, in progress and not tagged. As of 2026-12-16, 78 of 82 stories are done and the kit's own full suite last ran 953 passed, 0 failed, 2 skipped. The last release dated is 0.65.0 (2026-12-13). Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
 
     <h3>Being worked on</h3>
     <p class="note">Every open task needs the owner: a console, a real network call or a sign-off. Nothing is left that an agent can build alone.</p>

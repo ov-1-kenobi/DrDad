@@ -114,15 +114,16 @@ Today the page is a one-off. Making it part of the kit is a change to the LOCKED
 - **What stays out.** No network request, no installed asset, no second server, nothing copied into
   `%USERPROFILE%\.claude\`.
 
-## Refresh 2026-12-16 (against 0.66.1, in progress)
+## Refresh 2026-12-16 (against 0.66.2, in progress)
 
-Changed: version stamps; #new now also covers 0.65.0 and 0.66.1 (from CHANGELOG); #basalt status lines
+Changed: version stamps; #new now also covers 0.65.0 and 0.66.2 (from CHANGELOG); #basalt status lines
 (Hybrid on Basalt and the Qwen4 entry are built); #road rewritten (78 of 82 stories, last full suite
 953 passed / 0 failed / 2 skipped, the open human gates); the suite stat is now "more than 930"; cheat sheet
 gains `dad spend-log` and `dad change-view` and the run-summary row mentions subagent tokens.
 NOT refreshed: #what, #why, #how, #flow diagrams (still the 0.64.3 drawings) and the Basalt measurement
-panels (still 2026-12-14). site/PROMPT.md was copied by hand from templates/_common/site/PROMPT.md because
-`dad upgrade-project` refuses to run on the kit checkout.
+panels (still 2026-12-14). The page stamp stays "Written against: 0.65.0" (the last dated release; T75.3 requires
+a dated one) and is restamped at the release. site/PROMPT.md is not kept in the kit root (T75.4); `/site` needs it
+briefly, so copy it from templates/_common/site/ for a run and do not commit it.
 
 Ran, 2026-12-16:
 - `dad site-check` -> exit 0, all 8 rules PASS.

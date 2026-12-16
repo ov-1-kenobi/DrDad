@@ -16585,7 +16585,7 @@ Test-Case "T86.2 S86 AC4 [e2e]: dad.cmd run-summary -TranscriptPath main.jsonl -
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "T86.2 S86 docs: GUIDE's dad run-summary bullet names subagents and the subagents folder, and CHANGELOG's 0.66.1 in-progress section holds an S86 paragraph" {
+Test-Case "T86.2 S86 docs: GUIDE's dad run-summary bullet names subagents and the subagents folder, and CHANGELOG's 0.66.2 in-progress section holds an S86 paragraph" {
   $g = [IO.File]::ReadAllText((Join-Path $kit "docs\GUIDE.md")) -replace "`r`n", "`n"
   $bullet = @($g -split "`n" | Where-Object { $_ -match '^- `dad run-summary`' })
   Assert ($bullet.Count -eq 1) "expected one dad run-summary bullet start, got $($bullet.Count)"
@@ -16594,9 +16594,9 @@ Test-Case "T86.2 S86 docs: GUIDE's dad run-summary bullet names subagents and th
   Assert ($body -match 'subagent') "GUIDE's dad run-summary bullet does not mention subagents"
   Assert ($body.Contains('subagents\agent-*.jsonl')) "GUIDE's bullet does not name the subagents folder"
   $c = [IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md")) -replace "`r`n", "`n"
-  $a = $c.IndexOf("## 0.66.1 - in progress"); Assert ($a -ge 0) "no 0.66.1 in-progress section"
+  $a = $c.IndexOf("## 0.66.2 - in progress"); Assert ($a -ge 0) "no 0.66.2 in-progress section"
   $b = $c.IndexOf("`n## ", $a + 5); if ($b -lt 0) { $b = $c.Length }
-  Assert ($c.Substring($a, $b - $a) -match '\bS86\b') "CHANGELOG 0.66.1 in-progress section has no S86 paragraph"
+  Assert ($c.Substring($a, $b - $a) -match '\bS86\b') "CHANGELOG 0.66.2 in-progress section has no S86 paragraph"
 }
 
 Test-Case "T86.2 S86 AC1 (synthetic): a <synthetic> entry inside a subagent file is skipped - agent-2.jsonl with an extra msg_syn (999 / 999 / 999) leaves the total 3,900 / 800 / 150,000 and 5 entries" {
@@ -29708,7 +29708,7 @@ Test-Case "T84.2 S84 (faulty proposal): dad.cmd change-view of a MODIFIED id tha
   } finally { Remove-Sandbox $sb }
 }
 
-Test-Case "T84.3 S84 docs: README, docs/GUIDE.md and CHEATSHEET.md each name dad change-view, and CHANGELOG has an S84 paragraph naming change-view under a ## 0.66.1 heading" {
+Test-Case "T84.3 S84 docs: README, docs/GUIDE.md and CHEATSHEET.md each name dad change-view, and CHANGELOG has an S84 paragraph naming change-view under a ## 0.66.2 heading" {
   foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
     $t = [System.IO.File]::ReadAllText((Join-Path $kit $f))
     Assert ($t -match 'dad change-view <name>') "$f does not name 'dad change-view <name>'"
@@ -29719,7 +29719,7 @@ Test-Case "T84.3 S84 docs: README, docs/GUIDE.md and CHEATSHEET.md each name dad
   $i = $hit[0]
   while ($i -ge 0 -and $lines[$i] -notmatch '^## ') { $i-- }
   Assert ($i -ge 0) "the S84 paragraph is under no '## ' heading"
-  Assert ($lines[$i] -match '^## 0\.66\.1 - ') "the S84 paragraph sits under '$($lines[$i])', expected '## 0.66.1 - ...'"
+  Assert ($lines[$i] -match '^## 0.66.2 - ') "the S84 paragraph sits under '$($lines[$i])', expected '## 0.66.2 - ...'"
 }
 
 Test-Case "T85.1 S85 record: docs/measurements/spend-log-*.md exists and holds exactly one verdict line each for agent, subagent messages, basalt usage and ollama usage, each with an allowed verdict word, and a ## Decision section" {
