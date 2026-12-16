@@ -105,8 +105,9 @@
       "name": "qwen4-35b-a3b-cc",
       "from": "qwen4:35b-a3b-q4_K_M",
       "cloud": "claude-opus-5-5",
-      "role": "Qwen4-35B-A3B MoE (35B total, 3B active) - tools, thinking, image input, 1M native context (the kit builds it at this manifest's numCtx); needs Ollama 0.40.21 or newer. About 36 GB loaded, so about a third runs on a 16 GB card and the rest in system memory, and still the fastest large model measured here (2026-12-13, measured on the robit upload of the same Q4_K_M build). The Local recommendation for /build; also /design contracts and /taskmap. Replaces Qwen3-Coder-Next 80B behind this alias.",
-      "approxVramGb": 37,
+      "role": "Qwen4-35B-A3B MoE (35B total, 3B active) - tools, thinking, image input, 1M native context (the kit builds it at this manifest's numCtx). Does NOT fit a 16 GB card: 36 GB loaded, 65% CPU / 35% GPU, so most of it runs in system memory. Measured 2026-12-14 at 67.7-73.8 t/s warm on the fixed prompt with thinking off, on an RTX 5080 16 GB with 62 GB RAM and Ollama 0.40.22 (docs/measurements/basalt-20261214.md). Replaces Qwen3-Coder-Next 80B behind this alias.",
+      "approxVramGb": 36,
+      "minOllamaVersion": "0.40.22",
       "autoPull": false,
       "default": false
     },

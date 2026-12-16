@@ -3241,7 +3241,7 @@ Test-Case "models lineup 2026-12-13: quality is the Qwen4 build, rebel is opt-in
   Assert ($q.Count -eq 1) "models.json has $($q.Count) 'quality' entries, expected 1"
   $q = $q[0]
   Assert ("$($q.name)" -ceq $qName -and "$($q.from)" -ceq $qFrom) "quality is $($q.name) from $($q.from), expected $qName from $qFrom"
-  Assert ($q.approxVramGb -eq 37 -and -not $q.autoPull -and -not $q.default -and "$($q.cloud)" -ceq 'claude-opus-5-5') "quality must be approxVramGb 37, autoPull false, default false, cloud claude-opus-5-5 (is $($q.approxVramGb) / $($q.autoPull) / $($q.default) / $($q.cloud))"
+  Assert ($q.approxVramGb -eq 36 -and -not $q.autoPull -and -not $q.default -and "$($q.cloud)" -ceq 'claude-opus-5-5') "quality must be approxVramGb 36, autoPull false, default false, cloud claude-opus-5-5 (is $($q.approxVramGb) / $($q.autoPull) / $($q.default) / $($q.cloud))"
   $r = @($mf.models | Where-Object { $_.alias -eq 'rebel' })
   Assert ($r.Count -eq 1) "models.json has $($r.Count) 'rebel' entries, expected 1"
   $r = $r[0]
@@ -30444,6 +30444,37 @@ Test-Case "T85.6 S85 AC6 (docs): README, docs/GUIDE.md and CHEATSHEET.md each na
   Assert ($head -eq $first) "the S85 paragraph sits under '$($cl[$head])', not the top version heading '$($cl[$first])'"
 }
 
+# T83.2 (S83 AC1, AC6): the quality entry re-grounded on the 2026-12-14 record (owner answers Q1-Q5 of 2026-12-14).
+Test-Case "T83.2 S83 AC1 (one entry): models.json parses with no BOM and exactly one models entry has from qwen4:35b-a3b-q4_K_M, with alias, a -cc name, a role and an approxVramGb, and its minOllamaVersion parses as a version" {
+  $mp = Join-Path $kit "models.json"
+  $bytes = [System.IO.File]::ReadAllBytes($mp)
+  Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "models.json has a BOM"
+  $mf = Get-Content -LiteralPath $mp -Raw | ConvertFrom-Json
+  $e = @($mf.models | Where-Object { "$($_.from)" -ceq 'qwen4:35b-a3b-q4_K_M' })
+  Assert ($e.Count -eq 1) "models has $($e.Count) entries from qwen4:35b-a3b-q4_K_M, expected exactly 1 (aliases: $(@($e | ForEach-Object { $_.alias }) -join ', '))"
+  $e = $e[0]
+  Assert ("$($e.alias)" -and "$($e.name)" -match '-cc$' -and "$($e.role)" -and $null -ne $e.approxVramGb) "the entry needs alias, a -cc name, a role and approxVramGb"
+  $v = $null
+  Assert ([version]::TryParse("$($e.minOllamaVersion)", [ref]$v)) "minOllamaVersion '$($e.minOllamaVersion)' does not parse as a version"
+}
+
+Test-Case "T83.2 S83 AC1 (role): the qwen4:35b-a3b-q4_K_M entry's role names 16 GB, 65%, 35%, 67.7-73.8, 2026-12-14 and Ollama 0.40.22, and does not contain robit" {
+  $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+  $e = @($mf.models | Where-Object { "$($_.from)" -ceq 'qwen4:35b-a3b-q4_K_M' })
+  Assert ($e.Count -eq 1) "expected exactly one entry from qwen4:35b-a3b-q4_K_M, found $($e.Count)"
+  $r = "$($e[0].role)"
+  foreach ($s in '16 GB', '65%', '35%', '67.7-73.8', '2026-12-14', 'Ollama 0.40.22') { Assert ($r.Contains($s)) "role does not name '$s': $r" }
+  Assert ($r -notmatch '(?i)robit') "role still names robit: $r"
+}
+
+Test-Case "T83.2 S83 AC6 (default): the models entry with default true is dev, and the qwen4:35b-a3b-q4_K_M entry has default false and autoPull false" {
+  $mf = Get-Content -LiteralPath (Join-Path $kit "models.json") -Raw | ConvertFrom-Json
+  $d = @($mf.models | Where-Object { $_.default -eq $true })
+  Assert ($d.Count -eq 1 -and "$($d[0].alias)" -ceq 'dev') "the default entries are: $(@($d | ForEach-Object { $_.alias }) -join ', '), expected exactly dev"
+  $e = @($mf.models | Where-Object { "$($_.from)" -ceq 'qwen4:35b-a3b-q4_K_M' })
+  Assert ($e.Count -eq 1) "expected exactly one entry from qwen4:35b-a3b-q4_K_M, found $($e.Count)"
+  Assert ($e[0].default -eq $false -and $e[0].autoPull -eq $false) "the qwen4 entry must have default false and autoPull false (is $($e[0].default) / $($e[0].autoPull))"
+}
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip
