@@ -1747,7 +1747,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 "The context" and "The output cap": Basalt refuses prompt + max_tokens > context and never truncates; the generated config and the start command set `fit-max-tokens` (record: `output cap 48423`); the kit does not lower `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (64000). UNMEASURED: "a long session near 65536 tokens".
 - **Refs:** C12; S79 AC11; record step 5.
 
-### [ ] T79.11 - [human] the `rebel` pack measured on the owner's machine: the owner downloads an abliterated Qwen4 pack of their choice; the dated record names the pack, publisher, size, speed on the fixed prompt beside pack A's, a Claude Code tool round trip, the `quality` <-> `rebel` swap time, and whether the other model stays parked on Windows   (Story S79)
+### [x] T79.11 - [human] the `rebel` pack measured on the owner's machine: the owner downloads an abliterated Qwen4 pack of their choice; the dated record names the pack, publisher, size, speed on the fixed prompt beside pack A's, a Claude Code tool round trip, the `quality` <-> `rebel` swap time, and whether the other model stays parked on Windows   (Story S79)
 - **Goal:** the second Basalt model enters the manifest only on measured evidence (S79 Behavior "The second Basalt model `rebel`"; R65 (f); AC13).
 - **Touches:** `docs/measurements/basalt-rebel-<yyyymmdd>.md` (new dated record - name a proposal). No code; `models.json` is NOT touched here.
 - **Do (the owner at a console; the download and any config by hand are the owner's acts - the kit never downloads or converts a pack):**
