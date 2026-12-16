@@ -16210,7 +16210,7 @@ Test-Case "dad-run-summary: tokens measured branch dedupes by message.id, window
     Write-RsFile $fx.Dir "u.jsonl" ((Mk "z" "some-other-model" 1 1 1 $now.AddMinutes(-5)) + "`n")
     $r = Invoke-RunSummary ((Get-RsOverrideArgs $fx) + @("-TranscriptPath", ('"' + (Join-Path $fx.Dir "t.jsonl") + '"')))
     $t = @(Get-RsLine $r.Out "tokens")[0]
-    Assert ($t -match 'tokens: 15 in / 27 out / 3,000 cache read\s+\(source: transcript t\.jsonl, 2 assistant entries, Claude Code \d') "measured line wrong (dedupe/window/source): $t"
+    Assert ($t -match 'tokens: 15 in / 27 out / 3,000 cache read\s+\(source: transcript t\.jsonl \(no subagents folder: main transcript only\), 2 assistant entries, Claude Code \d') "measured line wrong (dedupe/window/source): $t"
     $r2 = Invoke-RunSummary ((Get-RsOverrideArgs $fx) + @("-TranscriptPath", ('"' + (Join-Path $fx.Dir "u.jsonl") + '"')))
     $t2 = @(Get-RsLine $r2.Out "tokens")[0]
     Assert ($t2 -match 'not available \(backend UNMEASURED') "unmeasured model did not fall back with a reason: $t2"
@@ -16275,7 +16275,7 @@ Test-Case "dad-run-summary: tokens dedupe (3x identical, growing output = max), 
     Assert ($x.R.Exit -eq 0) "exit $($x.R.Exit) with corrupt lines; stderr: $($x.R.Err)"
     # eq + a1 + g + nc = 4 messages: in 1+10+4+2=17, out 2+20+30+3=55, cache 3+1000+50+0=1053
     Assert ($x.Line -match 'tokens: 17 in / 55 out / 1,053 cache read') "wrong totals (want 17/55/1,053): $($x.Line)"
-    Assert ($x.Line -match 'source: transcript t\.jsonl, 4 assistant entries, Claude Code 2\.1\.285') "label wrong (file/count/version): $($x.Line)"
+    Assert ($x.Line -match 'source: transcript t\.jsonl \(no subagents folder: main transcript only\), 4 assistant entries, Claude Code 2\.1\.285') "label wrong (file/count/version): $($x.Line)"
     Assert ($x.Line -notmatch '\(local model\)') "cloud model labelled local: $($x.Line)"
     $after = Get-RsSnap $fx.Dir
     Assert ($before -eq $after) "run-summary modified files in the project dir (must be read-only)"
@@ -16306,7 +16306,7 @@ Test-Case "dad-run-summary: tokens label picks the right version constant for cl
     Write-RsFile $fx.Dir "empty.jsonl" ""
     $all = @()
     $c = Get-RsTokenLine $fx "cloud.jsonl";  $all += $c
-    Assert ($c.Line -match 'tokens: 3 in / 4 out / 5 cache read' -and $c.Line -match ('source: transcript cloud\.jsonl, 1 assistant entries, Claude Code ' + [regex]::Escape($vc) + '\)?\s*$') -and $c.Line -notmatch [regex]::Escape($vl)) "cloud label wrong (want $vc only): $($c.Line)"
+    Assert ($c.Line -match 'tokens: 3 in / 4 out / 5 cache read' -and $c.Line -match ('source: transcript cloud\.jsonl \(no subagents folder: main transcript only\), 1 assistant entries, Claude Code ' + [regex]::Escape($vc) + '\)?\s*$') -and $c.Line -notmatch [regex]::Escape($vl)) "cloud label wrong (want $vc only): $($c.Line)"
     $l = Get-RsTokenLine $fx "local.jsonl";  $all += $l
     Assert ($l.Line -match 'tokens: 3 in / 4 out / 5 cache read' -and $l.Line -match ('Claude Code ' + [regex]::Escape($vl) + ' \(local model\)') -and $l.Line -notmatch ('Claude Code ' + [regex]::Escape($vc) + '\b')) "local label wrong for $ln (want $vl local only): $($l.Line)"
     $k = Get-RsTokenLine $fx "unk.jsonl";    $all += $k
@@ -16400,6 +16400,104 @@ Test-Case "dad-run-summary: dad.cmd usage lists run-summary; .cmd wrapper has th
   $sh1 = & $norm $rs 'dad-run-summary'
   $sh2 = & $norm $gl 'dad-gates-log'
   Assert ($sh1 -ceq $sh2) "wrapper shape differs:`n$sh1`nvs`n$sh2"
+}
+
+# ---- T86.1 / S86 / C4e: subagent transcripts (counts-only fixture; no prompt or reply text) ----
+function New-S86Line([string]$id, [long]$in, [long]$out, [long]$cr, [datetime]$ts, [bool]$side) {
+  $u = '"usage":{"input_tokens":' + $in + ',"output_tokens":' + $out + ',"cache_read_input_tokens":' + $cr + '}'
+  $extra = if ($side) { ',"isSidechain":true,"agentId":"a1","attributionAgent":"dev-agent"' } else { '' }
+  return '{"type":"assistant"' + $extra + ',"version":"2.1.285","sessionId":"sess-86","timestamp":"' + $ts.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ") + '","message":{"id":"' + $id + '","model":"claude-sonnet-5-5",' + $u + '}}'
+}
+function New-S86Fixture([string]$dir, [datetime]$now) {
+  $t = $now.AddMinutes(-30)
+  Write-RsFile $dir "main.jsonl" ((@((New-S86Line "msg_a" 1000 200 50000 $t $false), (New-S86Line "msg_b" 500 100 0 $t $false)) -join "`n") + "`n")
+  $c = New-S86Line "msg_c" 2000 400 100000 $t $true
+  Write-RsFile $dir "main\subagents\agent-1.jsonl" ((@($c, $c, (New-S86Line "msg_d" 300 50 0 $t $true), (New-S86Line "msg_d" 300 80 0 $t $true)) -join "`n") + "`n")
+  Write-RsFile $dir "main\subagents\agent-2.jsonl" ((New-S86Line "msg_e" 100 20 0 $t $true) + "`n")
+  Write-RsFile $dir "main\subagents\agent-1.meta.json" ((New-S86Line "msg_meta" 9999 9999 9999 $t $true) + "`n")
+  Write-RsFile $dir "main\subagents\nested\agent-9.jsonl" ((New-S86Line "msg_nested" 9999 9999 9999 $t $true) + "`n")
+  return (Join-Path $dir "main.jsonl")
+}
+function Get-S86Run($fx, [string]$main) {
+  $r = Invoke-RunSummary ((Get-RsOverrideArgs $fx) + @("-TranscriptPath", ('"' + $main + '"')))
+  return [pscustomobject]@{ R = $r; Line = [string]@(Get-RsLine $r.Out "tokens")[0]; By = @(Get-RsLine $r.Out "tokens by source") }
+}
+$s86Total = 'tokens: 3,900 in / 800 out / 150,000 cache read\s+\(source: transcript main\.jsonl \+ 2 subagent file\(s\), 5 assistant entries, Claude Code 2\.1\.285\)'
+$s86By = "[run-summary] tokens by source: main 2 entries 1,500 in / 300 out / 50,000 cache read; subagents 3 entries 2,400 in / 500 out / 100,000 cache read"
+
+Test-Case "T86.1 S86 AC1 (C4e worked example): the fixture prints tokens: 3,900 in / 800 out / 150,000 cache read with (source: transcript main.jsonl + 2 subagent file(s), 5 assistant entries, Claude Code 2.1.285) and the by-source line; the .meta.json and the nested folder are not read" {
+  $fx = New-RsFixture; $od = Join-Path ([IO.Path]::GetTempPath()) ("dadkit_s86_" + [guid]::NewGuid().ToString("N"))
+  try {
+    $main = New-S86Fixture $od (Get-Date).ToUniversalTime()
+    $x = Get-S86Run $fx $main
+    Assert ($x.R.Exit -eq 0) "exit $($x.R.Exit)"
+    Assert ($x.Line -match $s86Total) "tokens line wrong: $($x.Line)"
+    Assert ($x.By.Count -eq 1 -and $x.By[0].Trim() -ceq $s86By) "by-source line wrong: $($x.By -join '|')"
+  } finally { Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test-Case "T86.1 S86 AC1 (one id in two files): msg_a written again into agent-2.jsonl with the same usage leaves the total 3,900 / 800 / 150,000 and 5 entries, and the by-source line still says main 2 entries 1,500 in" {
+  $fx = New-RsFixture; $od = Join-Path ([IO.Path]::GetTempPath()) ("dadkit_s86_" + [guid]::NewGuid().ToString("N"))
+  try {
+    $now = (Get-Date).ToUniversalTime()
+    $main = New-S86Fixture $od $now
+    $p2 = Join-Path $od "main\subagents\agent-2.jsonl"
+    [IO.File]::AppendAllText($p2, ((New-S86Line "msg_a" 1000 200 50000 $now.AddMinutes(-30) $true) + "`n"))
+    $x = Get-S86Run $fx $main
+    Assert ($x.Line -match $s86Total) "tokens line wrong: $($x.Line)"
+    Assert ($x.By.Count -eq 1 -and $x.By[0].Trim() -ceq $s86By) "by-source line wrong: $($x.By -join '|')"
+  } finally { Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test-Case "T86.1 S86 AC2 (no subagents folder): with main\subagents deleted the same main.jsonl prints tokens: 1,500 in / 300 out / 50,000 cache read with the no-subagents note and no tokens by source line; an empty subagents folder prints the same" {
+  $fx = New-RsFixture; $od = Join-Path ([IO.Path]::GetTempPath()) ("dadkit_s86_" + [guid]::NewGuid().ToString("N"))
+  try {
+    $main = New-S86Fixture $od (Get-Date).ToUniversalTime()
+    $want = 'tokens: 1,500 in / 300 out / 50,000 cache read\s+\(source: transcript main\.jsonl \(no subagents folder: main transcript only\), 2 assistant entries, Claude Code 2\.1\.285\)'
+    Remove-Item -LiteralPath (Join-Path $od "main\subagents") -Recurse -Force
+    $x = Get-S86Run $fx $main
+    Assert ($x.Line -match $want) "no-folder line wrong: $($x.Line)"
+    Assert ($x.By.Count -eq 0) "by-source line printed without a subagent entry: $($x.By -join '|')"
+    [void][IO.Directory]::CreateDirectory((Join-Path $od "main\subagents"))
+    $y = Get-S86Run $fx $main
+    Assert ($y.Line -match $want -and $y.By.Count -eq 0) "empty folder differs: $($y.Line) / $($y.By -join '|')"
+  } finally { Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test-Case "T86.1 S86 AC2 (missing main): -TranscriptPath to a missing main.jsonl beside an intact main\subagents folder prints tokens: not available (transcript path recorded but file missing), no subagent number and no tokens by source line, exit 0" {
+  $fx = New-RsFixture; $od = Join-Path ([IO.Path]::GetTempPath()) ("dadkit_s86_" + [guid]::NewGuid().ToString("N"))
+  try {
+    $main = New-S86Fixture $od (Get-Date).ToUniversalTime()
+    Remove-Item -LiteralPath $main -Force
+    $x = Get-S86Run $fx $main
+    Assert ($x.R.Exit -eq 0) "exit $($x.R.Exit)"
+    Assert ($x.Line -match 'tokens: not available \(transcript path recorded but file missing: ') "missing-main line wrong: $($x.Line)"
+    Assert ($x.Line -notmatch '\d in /' -and $x.By.Count -eq 0) "a subagent number leaked: $($x.R.Out)"
+  } finally { Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test-Case "T86.1 S86 AC3 (unreadable subagent file): with agent-2.jsonl held open FileShare None, run-summary exits 0, counts main plus agent-1 (3,800 / 780 / 150,000, 4 entries) and its source holds + 1 subagent file(s) and , 1 subagent file(s) unreadable" {
+  $fx = New-RsFixture; $od = Join-Path ([IO.Path]::GetTempPath()) ("dadkit_s86_" + [guid]::NewGuid().ToString("N"))
+  $h = $null
+  try {
+    $main = New-S86Fixture $od (Get-Date).ToUniversalTime()
+    $h = [System.IO.File]::Open((Join-Path $od "main\subagents\agent-2.jsonl"), 'Open', 'Read', 'None')
+    $x = Get-S86Run $fx $main
+    Assert ($x.R.Exit -eq 0) "exit $($x.R.Exit)"
+    Assert ($x.Line -match 'tokens: 3,800 in / 780 out / 150,000 cache read') "totals wrong: $($x.Line)"
+    Assert ($x.Line -match '\+ 1 subagent file\(s\), 4 assistant entries, 1 subagent file\(s\) unreadable, Claude Code') "source text wrong: $($x.Line)"
+  } finally { if ($h) { $h.Close() }; Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Test-Case "T86.1 S86 AC3 (window): an agent-2.jsonl entry msg_old (700 / 70 / 7000) timestamped one hour before the window start is not counted - totals stay 3,900 / 800 / 150,000 and 5 entries" {
+  $fx = New-RsFixture; $od = Join-Path ([IO.Path]::GetTempPath()) ("dadkit_s86_" + [guid]::NewGuid().ToString("N"))
+  try {
+    $now = (Get-Date).ToUniversalTime()
+    $main = New-S86Fixture $od $now
+    [IO.File]::AppendAllText((Join-Path $od "main\subagents\agent-2.jsonl"), ((New-S86Line "msg_old" 700 70 7000 $now.AddHours(-2) $true) + "`n"))
+    $x = Get-S86Run $fx $main
+    Assert ($x.Line -match $s86Total) "old entry counted or total wrong: $($x.Line)"
+  } finally { Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 Test-Case "T10.2: build.md records the scope baseline after Gate 3 and runs dad run-summary in End of scope (C4c)" {

@@ -6,6 +6,8 @@
 # mandatory: a forgotten baseline falls back to .claude\.dad-session.json (written by dad-guard.ps1's Stop
 # hook) and every figure is LABELLED with where its window came from.
 #
+# Tokens also read <M name>\subagents\agent-*.jsonl beside the main transcript (DESIGN C4e).
+#
 # C4 INVARIANT: every printed figure names its provenance as "(source: ...)". READ-ONLY: writes no project
 # state and never blocks anything. Exit 0, except exit 2 when -ProjectDir does not exist.
 [CmdletBinding()]
@@ -197,43 +199,59 @@ function Get-LocalModelNames {
   }
   return ,$names
 }
-function Get-TranscriptTokens([string]$path, $windowStart) {
+function Get-TranscriptTokens([string]$path, [string[]]$subPaths, $windowStart) {
+  # C4e: ONE $best table over the main file and every subagent file; each value carries its source.
   $local = Get-LocalModelNames
-  $best = @{}                                   # message.id -> @(in, out, cacheRead, backend)
-  $unmeasured = @{}; $nonCc = 0; $seq = 0
-  $sr = New-Object System.IO.StreamReader($path)
-  try {
-    while ($null -ne ($line = $sr.ReadLine())) {
-      if ($line.IndexOf('"type":"assistant"', [StringComparison]::Ordinal) -lt 0) { continue }
-      try { $o = $line | ConvertFrom-Json } catch { continue }
-      if ([string]$o.type -ne "assistant" -or -not $o.message) { continue }
-      if (-not $o.version -or -not $o.sessionId) { $nonCc++; continue }
-      if ($windowStart) {
-        $ts = $o.timestamp
-        if ($ts -isnot [datetime]) {
-          try { $ts = [DateTimeOffset]::Parse([string]$ts, $inv, [Globalization.DateTimeStyles]::AssumeUniversal).UtcDateTime } catch { continue }
+  $best = @{}                                   # message.id -> @(in, out, cacheRead, backend, source)
+  $unmeasured = @{}; $nonCc = 0; $seq = 0; $subRead = 0; $subUnreadable = 0
+  $files = @(@{ Path = $path; Src = "main" })
+  foreach ($sp in @($subPaths)) { if ($sp) { $files += @{ Path = $sp; Src = "subagents" } } }
+  foreach ($f in $files) {
+    $src = $f.Src
+    $sr = $null
+    try { $sr = New-Object System.IO.StreamReader($f.Path) }
+    catch { if ($src -eq "main") { throw }; $subUnreadable++; continue }
+    if ($src -eq "subagents") { $subRead++ }
+    try {
+      while ($null -ne ($line = $sr.ReadLine())) {
+        if ($line.IndexOf('"type":"assistant"', [StringComparison]::Ordinal) -lt 0) { continue }
+        try { $o = $line | ConvertFrom-Json } catch { continue }
+        if ([string]$o.type -ne "assistant" -or -not $o.message) { continue }
+        if (-not $o.version -or -not $o.sessionId) { $nonCc++; continue }
+        if ($windowStart) {
+          $ts = $o.timestamp
+          if ($ts -isnot [datetime]) {
+            try { $ts = [DateTimeOffset]::Parse([string]$ts, $inv, [Globalization.DateTimeStyles]::AssumeUniversal).UtcDateTime } catch { continue }
+          }
+          if ($ts.ToUniversalTime() -lt $windowStart) { continue }
         }
-        if ($ts.ToUniversalTime() -lt $windowStart) { continue }
+        $model = [string]$o.message.model
+        if ($model -eq "<synthetic>" -or -not $model) { continue }
+        $backend = ""
+        if ($model -like "claude-*") { $backend = "cloud" }
+        elseif ($model -like "*-cc" -or $local.Contains($model)) { $backend = "local" }
+        else { $unmeasured[$model] = $true; continue }
+        $u = $o.message.usage
+        if (-not $u) { continue }
+        $id = [string]$o.message.id
+        if (-not $id) { $seq++; $id = "noid-$seq" }
+        $v = @([long]$u.input_tokens, [long]$u.output_tokens, [long]$u.cache_read_input_tokens, $backend, $src)
+        if ($best.ContainsKey($id)) {
+          $p = $best[$id]
+          for ($i = 0; $i -lt 3; $i++) { if ($v[$i] -gt $p[$i]) { $p[$i] = $v[$i] } }
+          if ($src -eq "main") { $p[4] = "main" }       # C4e: an id present in both counts under main
+        } else { $best[$id] = $v }
       }
-      $model = [string]$o.message.model
-      if ($model -eq "<synthetic>" -or -not $model) { continue }
-      $backend = ""
-      if ($model -like "claude-*") { $backend = "cloud" }
-      elseif ($model -like "*-cc" -or $local.Contains($model)) { $backend = "local" }
-      else { $unmeasured[$model] = $true; continue }
-      $u = $o.message.usage
-      if (-not $u) { continue }
-      $id = [string]$o.message.id
-      if (-not $id) { $seq++; $id = "noid-$seq" }
-      $v = @([long]$u.input_tokens, [long]$u.output_tokens, [long]$u.cache_read_input_tokens, $backend)
-      if ($best.ContainsKey($id)) {
-        $p = $best[$id]
-        for ($i = 0; $i -lt 3; $i++) { if ($v[$i] -gt $p[$i]) { $p[$i] = $v[$i] } }
-      } else { $best[$id] = $v }
-    }
-  } finally { $sr.Close() }
-  $r = [ordered]@{ In = 0L; Out = 0L; Cache = 0L; Entries = $best.Count; Backends = @{}; Unmeasured = @($unmeasured.Keys); NonCc = $nonCc }
-  foreach ($v in $best.Values) { $r.In += $v[0]; $r.Out += $v[1]; $r.Cache += $v[2]; $r.Backends[$v[3]] = $true }
+    } finally { $sr.Close() }
+  }
+  $r = [ordered]@{ In = 0L; Out = 0L; Cache = 0L; Entries = $best.Count; Backends = @{}; Unmeasured = @($unmeasured.Keys); NonCc = $nonCc
+                   SubRead = $subRead; SubUnreadable = $subUnreadable
+                   MainN = 0; MainIn = 0L; MainOut = 0L; MainCache = 0L; SubN = 0; SubIn = 0L; SubOut = 0L; SubCache = 0L }
+  foreach ($v in $best.Values) {
+    $r.In += $v[0]; $r.Out += $v[1]; $r.Cache += $v[2]; $r.Backends[$v[3]] = $true
+    if ($v[4] -eq "main") { $r.MainN++; $r.MainIn += $v[0]; $r.MainOut += $v[1]; $r.MainCache += $v[2] }
+    else { $r.SubN++; $r.SubIn += $v[0]; $r.SubOut += $v[1]; $r.SubCache += $v[2] }
+  }
   return [pscustomobject]$r
 }
 
@@ -246,14 +264,29 @@ try {
       if (-not $start) {
         Emit "tokens" $noWindowMsg ""
       } else {
-        $tk = Get-TranscriptTokens $tp $start
+        # C4e: subagent files sit beside M, only looked up here (a missing M reads none), no recursion.
+        $subDir = Join-Path (Join-Path ([IO.Path]::GetDirectoryName($tp)) ([IO.Path]::GetFileNameWithoutExtension($tp))) "subagents"
+        $subFiles = @()
+        if (Test-Path -LiteralPath $subDir -PathType Container) {
+          $subFiles = @(Get-ChildItem -LiteralPath $subDir -Filter "agent-*.jsonl" -File | Sort-Object Name | ForEach-Object { $_.FullName })
+        }
+        $tk = Get-TranscriptTokens $tp $subFiles $start
         $bk = @($tk.Backends.Keys)
         if ($tk.Entries -gt 0) {
           $vers = @()
           if ($bk -contains "cloud") { $vers += "Claude Code $MeasuredClaudeCodeVersion" }
           if ($bk -contains "local") { $vers += "Claude Code $MeasuredLocalClaudeCodeVersion (local model)" }
           $txt = "{0} in / {1} out / {2} cache read" -f $tk.In.ToString("N0", $inv), $tk.Out.ToString("N0", $inv), $tk.Cache.ToString("N0", $inv)
-          Emit "tokens" $txt ("transcript " + [IO.Path]::GetFileName($tp) + ", $($tk.Entries) assistant entries, " + ($vers -join " + "))
+          $srcTxt = "transcript " + [IO.Path]::GetFileName($tp)
+          if ($tk.SubRead -gt 0) { $srcTxt += " + $($tk.SubRead) subagent file(s)" } else { $srcTxt += " (no subagents folder: main transcript only)" }
+          $srcTxt += ", $($tk.Entries) assistant entries"
+          if ($tk.SubUnreadable -gt 0) { $srcTxt += ", $($tk.SubUnreadable) subagent file(s) unreadable" }
+          Emit "tokens" $txt ($srcTxt + ", " + ($vers -join " + "))
+          if ($tk.SubN -gt 0) {
+            Emit "tokens by source" ("main {0} entries {1} in / {2} out / {3} cache read; subagents {4} entries {5} in / {6} out / {7} cache read" -f `
+              $tk.MainN, $tk.MainIn.ToString("N0", $inv), $tk.MainOut.ToString("N0", $inv), $tk.MainCache.ToString("N0", $inv), `
+              $tk.SubN, $tk.SubIn.ToString("N0", $inv), $tk.SubOut.ToString("N0", $inv), $tk.SubCache.ToString("N0", $inv)) ""
+          }
         } elseif ($tk.Unmeasured.Count -gt 0) {
           Emit "tokens" ("not available (backend UNMEASURED for model " + ($tk.Unmeasured -join ", ") + ": only claude-* cloud and the kit's local -cc models were measured, C4a)") ""
         } elseif ($tk.NonCc -gt 0) {
