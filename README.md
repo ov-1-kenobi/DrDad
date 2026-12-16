@@ -65,7 +65,13 @@ A few of the gates, each from a real incident:
 - **gate evidence** - `dad gates-smoke` provokes three gates (`loop-guard`, `ratchet-close-refusal`,
   `dad-guard-stop`) and reports whether each actually fired; every block a gate makes is written to a log
   committed with the project (`grades\gates-log.jsonl`); `dad run-summary` reports what a run cost (time,
-  files, findings, gate hits, tokens), each figure labelled with its source.
+  files, findings, gate hits, tokens), each figure labelled with its source. `dad spend-log` is the one verb
+  that writes the token-count journal `_tmp\spend\spend-raw.jsonl`: a SCRATCH file of token COUNTS (cloud
+  messages by model and agent from `dad spend-log`; `local_generate` calls by server from the server), swept
+  with `_tmp`. At every close `close-unit` rolls it up into one line per unit (and one per story) in the
+  COMMITTED `grades\spend-summary.jsonl`, with an ESTIMATED cost from `grades\spend-prices.json`, which ships
+  with every price `null` for the owner to fill (USD per million tokens; local compute counts as $0). No
+  file holds prompt or reply text; a report on them is a later story.
 
 20 slash commands and 19 sub-agents sit on top of these, but the gates are the point.
 

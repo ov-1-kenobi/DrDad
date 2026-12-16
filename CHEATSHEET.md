@@ -170,6 +170,7 @@ never via `local-tools`. If the model claims otherwise, it's confused - point it
 | `dad gates-smoke [-ProjectDir x]`              | prove the gates FIRE: provokes three gates (`loop-guard`, `ratchet-close-refusal`, `dad-guard-stop`), reports INTERCEPTED / SILENT-FAIL / SKIP for each |
 | `dad gates-log -Query [-Gate g] [-Decision block] [-Last n] [-Count]` | read the gate-decision log, `grades\gates-log.jsonl` |
 | `dad run-summary [-SinceCommit r] [-StartTime t]` | what a run cost: wall-clock, files, findings, gate hits, tokens - each with its source |
+| `dad spend-log` | append this session's cloud token counts to _tmp\spend\spend-raw.jsonl (close-unit runs it and writes grades\spend-summary.jsonl); fill grades\spend-prices.json for a cost estimate |
 | `LOCALTOOLS_AUTO_REINDEX=1` (in proj .mcp.json)| auto-refresh the index when docs change                 |
 | `/mcp` (inside Claude Code)                    | check `local-tools` is connected + its tools            |
 

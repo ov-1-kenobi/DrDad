@@ -30259,6 +30259,25 @@ Test-Case "T85.8 S85 AC4 (upgrade-project): upgrade-project on a sandbox project
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T85.6 S85 AC6 (docs): README, docs/GUIDE.md and CHEATSHEET.md each name spend-raw.jsonl, spend-summary.jsonl, spend-prices.json and dad spend-log, and CHANGELOG has an S85 paragraph naming spend-summary under the top version heading" {
+  foreach ($rel in 'README.md', 'docs\GUIDE.md', 'CHEATSHEET.md') {
+    $t = [IO.File]::ReadAllText((Join-Path $kit $rel))
+    foreach ($needle in 'spend-raw.jsonl', 'spend-summary.jsonl', 'spend-prices.json', 'dad spend-log') {
+      Assert ($t.Contains($needle)) "$rel does not name $needle"
+    }
+  }
+  $cl = [IO.File]::ReadAllLines((Join-Path $kit 'CHANGELOG.md'))
+  $para = -1
+  for ($i = 0; $i -lt $cl.Count; $i++) { if ($cl[$i] -match 'S85' -and $cl[$i] -match 'spend-summary') { $para = $i; break } }
+  Assert ($para -ge 0) "no S85 paragraph naming spend-summary in CHANGELOG.md"
+  $head = $null
+  for ($j = $para; $j -ge 0; $j--) { if ($cl[$j] -match '^## \d+\.\d+\.\d+ - ') { $head = $j; break } }
+  Assert ($null -ne $head) "no version heading above the S85 paragraph"
+  $first = $null
+  for ($k = 0; $k -lt $cl.Count; $k++) { if ($cl[$k] -match '^## \d+\.\d+\.\d+ - ') { $first = $k; break } }
+  Assert ($head -eq $first) "the S85 paragraph sits under '$($cl[$head])', not the top version heading '$($cl[$first])'"
+}
+
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

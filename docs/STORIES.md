@@ -2372,7 +2372,7 @@
 - **Dev notes:** every new Test-Case is shown FAILING against a seeded defect (e.g. make the script write the design), then restored (CLAUDE.md, retro of 2026-11-28). ASCII only, LF. Filtered run `.\test-kit.ps1 -SkipBuild -Only "S84\b|T84\."`.
 - **Out of scope:** applying, editing or archiving a proposal; changing `change-apply`'s prompt or output; any paging.
 
-### Story S85: The spend journal - raw token lines in `_tmp/spend/`, a committed per-unit and per-story summary with an estimated cost in `grades/spend-summary.jsonl`, and a price file the owner fills   (R38, C14)   <!-- Status: TODO -->
+### Story S85: The spend journal - raw token lines in `_tmp/spend/`, a committed per-unit and per-story summary with an estimated cost in `grades/spend-summary.jsonl`, and a price file the owner fills   (R38, C14)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** at the end of a project the owner can total tokens by model, backend (cloud, Basalt, Ollama) and task, and see an estimated dollar cost and what the local model took off the cloud budget - trends, not exact values (owner request 2026-12-15; amended by change `spend-log-tmp-summary`). The report itself is a LATER story.
 - **Behavior:**
   - **Gate first:** read DESIGN C14 as amended 2026-12-15 (changes `spend-log-journal` and `spend-log-tmp-summary`); every file, line shape, field and writer comes from it, and each **[P]** choice was approved when it was applied.
@@ -2393,3 +2393,21 @@
   - [ ] AC6: README, GUIDE and CHEATSHEET name the three files and the single writer verb; the secret scan and the inventory cases pass.
 - **Dev notes:** every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md, retro of 2026-11-28). A `local-tools` change needs `dotnet build` and `install.cmd` afterwards. The existing `local_generate` test helper must run in a sandbox so a test never writes into the kit's own `_tmp\spend\`.
 - **Out of scope:** the report / query verb; reading any of the three files in a gate, finding or grade; changing `dad run-summary`; estimating tokens from text length; an electricity cost for local compute (a later `/change` once a power draw is measured); any price the owner has not entered.
+
+### Story S86: `dad run-summary` counts SUBAGENT tokens - it reads the main transcript plus every `agent-*.jsonl` of the session, dedupes by `message.id`, and prints a by-source line   (R40, C4e)   <!-- Status: TODO -->
+- **Goal:** the token total `dad run-summary` prints at the end of a `/build` run includes dev, qa, grade and hygiene subagents, not only the main session, and says which part came from where (change `run-summary-subagent-tokens`, applied 2026-12-15).
+- **Behavior:**
+  - **Gate first:** read DESIGN C4e (it extends C4a; C4b and C4c are unchanged); every file, rule, printed line and string comes from it.
+  - **Files read:** the main transcript M plus `<M dir>\<M name>\subagents\agent-*.jsonl`, no recursion, never a `.meta.json`; a missing folder is not an error; a missing M reads no subagent file.
+  - **Counting:** C4a's per-field MAX per `message.id` across ALL files; the window applies to every entry's own timestamp; the skip rules apply per entry in every file.
+  - **Printed:** the C4a line with the source text `+ N subagent file(s)` (or the `no subagents folder: main transcript only` note), and the `tokens by source:` line only when a subagent entry was counted; an unreadable subagent file is counted, not fatal.
+  - **Consistency:** `spend-log.ps1` (C14) already reads the same file set; for one window its cloud totals equal this script's total.
+- **Data / interfaces:** `dad-run-summary.ps1`, `test-kit.ps1`, `CHANGELOG.md`, `docs/GUIDE.md` (the run-summary paragraph).
+- **Dependencies:** S85 (the shared file set and the fixture helpers).
+- **Acceptance (testable):** fixtures = a counts-only transcript with a `subagents` folder (C4e worked example).
+  - [ ] AC1 (C4e worked example): the fixture prints the 3,900 / 800 / 150,000 line and the by-source line exactly as pinned; an id in two files counts once; a sum-instead-of-MAX seed fails.
+  - [ ] AC2: no subagents folder prints the note and the C4a numbers; a missing main file prints C4a's line and reads no subagent file; reading only the main file fails the by-source case.
+  - [ ] AC3: an unreadable subagent file is counted not fatal; a subagent entry older than the window start is excluded; the two existing C4a drift cases pass unchanged.
+  - [ ] AC4: for one window the cloud totals of `spend-log.ps1`'s raw lines equal `dad run-summary`'s total on the same fixture.
+- **Dev notes:** every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md retro of 2026-11-28). No C# change, so the Story test suffices at close.
+- **Out of scope:** a per-agent breakdown in run-summary (it belongs to the spend journal); an older Claude Code layout; a subagent that launches a subagent.
