@@ -35,6 +35,11 @@
      "models": [{"alias": "quality", "serverName": "qwen4",
        "label": "Qwen4-35B-A3B MoE (35B total, 3B active), STQ 3.000bpw pack",
        "pack": "models\\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt",
+       "maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true},
+      {"alias": "rebel", "serverName": "qwen4-rebel",
+       "label": "Qwen4-35B-A3B MoE, abliterated NVFP4 pack",
+       "role": "A THIRD-PARTY community upload of Qwen4-35B-A3B with its refusal behaviour reduced by direct weight edits (abliteration). Safety filtering is reduced, and the kit makes no quality claim for it (docs/measurements/basalt-rebel-20261214.md). Opt-in: never a default, and no agent is mapped to it.",
+       "pack": "models\\Qwen4-35B-A3B-Abliterated-NVFP4.basalt",
        "maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}
   ],
   "_agentModelsComment": "Which model each agent runs on, by ALIAS of a 'models' entry below (never a model id). install.ps1 -Cloud / -Hybrid writes one 'model: <cloud id>' line into each INSTALLED agent copy (none for -Local, and never into global\\agents\\ itself); dad doctor compares the installed copies with this table. use-model and sync-models do not read it.",

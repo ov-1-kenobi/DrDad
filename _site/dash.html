@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">79/82</span> done <span class="bar done"><span style="width:96%"></span></span> 79/82</li>
-<li>Tasks: <span id="tasks">358/381</span> done <span class="bar done"><span style="width:93%"></span></span> 358/381</li>
+<li>Tasks: <span id="tasks">360/381</span> done <span class="bar done"><span style="width:94%"></span></span> 360/381</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
 <p id="next-unit">T79.8 (Story S79)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:61%"></span></span> 8/13</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:76%"></span></span> 10/13</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:11%"></span></span> 1/9</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 </ul>
@@ -134,9 +134,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
 <li><span class="badge blocked">BLOCKED</span> T79.10 needs T79.8</li>
-<li><span class="badge blocked">BLOCKED</span> T79.11 needs T79.8</li>
-<li><span class="badge blocked">BLOCKED</span> T79.12 needs T79.11</li>
-<li><span class="badge blocked">BLOCKED</span> T79.13 needs T79.8, T79.10, T79.12</li>
+<li><span class="badge blocked">BLOCKED</span> T79.13 needs T79.8, T79.10</li>
 <li><span class="badge blocked">BLOCKED</span> T80.3 needs T80.2</li>
 <li><span class="badge blocked">BLOCKED</span> T80.4 needs T80.3</li>
 <li><span class="badge blocked">BLOCKED</span> T80.5 needs T80.4</li>
@@ -158,7 +156,9 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.12</strong> after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel` <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.11</strong> [human] the `rebel` pack measured on the owner's machine: the owner downloads an abliterated Qwen4 pack of their choice; the dated record names the pack, publisher, size, speed on the fixed prompt beside pack A's, a Claude Code tool round trip, the `quality` &lt;-&gt; `rebel` swap time, and whether the other model stays parked on Windows <span class="muted">ff349ab 2026-12-16</span></li>
+<li><span class="badge done">DONE</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="muted">a88ea16 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.10</strong> [e2e] the built server end to end over MCP stdio: one `tools/call` of `ingest_url` on a stub link lands one provenance-headed file in a sandbox project's chosen folder, then `search_datasheets` finds it, and one `tools/call` of `web_search` answers per the contract; plus the S81 CHANGELOG paragraph <span class="muted">4d9562e 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">ae9b4d4 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">a585e8f 2026-12-16</span></li>
@@ -166,8 +166,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T80.1</strong> the fixture folder `harness-tests\opencode-marker\`: scratch `opencode.json` declaring `local-tools` under `mcp.servers`, one NAMED sub-agent file, the marker-log plugin, the prompt, a sentinel `CLAUDE.md` and a scratch global `AGENTS.md`; out of reach of the inventory cases <span class="muted">babb207 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>S83</strong> Qwen4-35B-A3B is listed as an Ollama manifest model, honestly - one manifest entry for the measured tag, the minimum Ollama version as a doctor WARNING, and the measured speed and offload in the listing   (R66, R65) <span class="muted">d35d4e3 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T83.5</strong> the documents state the measured listing honestly: README Local paragraph, CHEATSHEET Local model table and GUIDE name 36 GB, 65% / 35%, 67.7-73.8 t/s, 2026-12-14 on the RTX 5080, the minimum and its basis, the thinking level as recorded, no quality claim; plus the S83 CHANGELOG paragraph <span class="muted">f9645c2 2026-12-16</span></li>
-<li><span class="badge done">DONE</span> <strong>T83.4</strong> [e2e] `dad doctor` with a stub `ollama` reporting 0.40.20 prints a WARNING naming `qwen4-35b-a3b-cc`, `0.40.20` and the manifest minimum, with the exit status unchanged; 0.40.22 and an entry without the field print no such line <span class="muted">9040443 2026-12-16</span></li>
-<li><span class="badge done">DONE</span> <strong>T83.3</strong> the generated Modelfile for the entry is `FROM qwen4:35b-a3b-q4_K_M` + `PARAMETER num_ctx &lt;numCtx&gt;` with no thinking parameter; no `.ps1` names the tag; `install.ps1` gains no Ollama download or upgrade <span class="muted">eb5b0c2 2026-12-16</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -175,6 +173,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li>[design] DESIGN.md is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.</li>
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 54 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-16 (human; auth-keyword hits: 199)</li>
 <li>[design] DESIGN.md has grown to 341 KB (38 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
+<li>[site] the site page was written against 0.66.2, the project is at 0.66.3 - run /site</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>

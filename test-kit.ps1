@@ -3249,6 +3249,16 @@ Test-Case "models lineup 2026-12-13: quality is the Qwen4 build, rebel is opt-in
   Assert ("$($r.role)" -match '(?i)third-party' -and "$($r.role)" -match '(?i)abliteration' -and "$($r.role)" -match '(?i)safety filtering') "rebel's role text must say plainly it is a third-party abliterated upload with safety filtering reduced: $($r.role)"
   $mapped = @($mf.agentModels.PSObject.Properties | Where-Object { "$($_.Value)" -eq 'rebel' } | ForEach-Object { $_.Name })
   Assert ($mapped.Count -eq 0) "agentModels maps agent(s) to rebel: $($mapped -join ', ') - no agent runs on it"
+  # T79.12: rebel is the same opt-in alias on every server - never a default, never mapped (Basalt included)
+  $ollDef = @($mf.models | Where-Object { $_.default -eq $true } | ForEach-Object { $_.alias })
+  Assert ($ollDef -notcontains 'rebel') "rebel is the Ollama default:true entry"
+  $defIds = @($mf.servers | Where-Object { "$($_.defaultModel)" -eq 'rebel' } | ForEach-Object { $_.id })
+  Assert ($defIds.Count -eq 0) "server(s) with defaultModel rebel: $($defIds -join ', ')"
+  $bsrv = @($mf.servers | Where-Object { $_.id -eq 'basalt' })[0]
+  Assert ($bsrv.defaultModel -eq 'quality') "basalt defaultModel is $($bsrv.defaultModel), expected quality"
+  $brb = @($bsrv.models | Where-Object { $_.alias -eq 'rebel' })
+  Assert ($brb.Count -eq 1 -and "$($brb[0].serverName)" -ceq 'qwen4-rebel') "basalt must list exactly one rebel entry served as qwen4-rebel"
+  Assert ("$($brb[0].role)" -match '(?i)third-party' -and "$($brb[0].role)" -match '(?i)abliteration' -and "$($brb[0].role)" -match '(?i)safety filtering' -and "$($brb[0].role)" -match '(?i)opt-in' -and "$($brb[0].role)" -match '(?i)no agent') "basalt rebel role text must say third-party, abliterated, safety filtering reduced, opt-in, no agent mapped: $($brb[0].role)"
   $re = @($mf.retired | Where-Object { $_ -and "$($_.name)" -ceq $oldName })   # retired
   Assert ($re.Count -eq 1) "models.json 'retired' has $($re.Count) entries for the retired $oldName, expected 1"
   Assert ("$($re[0].from)" -ceq $oldFrom -and "$($re[0].retiredOn)" -ceq '2026-12-13' -and "$($re[0].why)") "the retired entry needs from $oldFrom, retiredOn 2026-12-13 and a why (is $($re[0].from) / $($re[0].retiredOn))"
@@ -12310,7 +12320,7 @@ Test-Case "T78.1 S78 AC1 (servers): models.json parses, has no BOM, and its serv
   foreach ($k in $want.Keys) { Assert ("$($b.$k)" -eq $want[$k]) "basalt.$k is '$($b.$k)', C12 says '$($want[$k])'" }
   Assert ($b.measured.date -eq '2026-12-14' -and $b.measured.record -eq 'docs/measurements/basalt-20261214.md') "basalt.measured differs from C12"
   $bm = @($b.models)
-  Assert ($bm.Count -eq 1) "basalt must have exactly one model, has $($bm.Count)"
+  Assert ($bm.Count -eq 2 -and $bm[1].alias -eq 'rebel' -and $bm[1].serverName -eq 'qwen4-rebel' -and $bm[1].pack -eq 'models\Qwen4-35B-A3B-Abliterated-NVFP4.basalt' -and $bm[1].maxContext -eq 65536 -and $bm[1].kv -eq 'nvfp4' -and $bm[1].gpu -eq 0 -and $bm[1].fitMaxTokens -eq $true) "basalt must have exactly quality then rebel (qwen4-rebel, record basalt-rebel-20261214), has $($bm.Count)"
   $m = $bm[0]
   Assert ($m.alias -eq 'quality' -and $m.serverName -eq 'qwen4' -and $m.pack -eq 'models\Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt' -and $m.maxContext -eq 65536 -and $m.kv -eq 'nvfp4' -and $m.gpu -eq 0 -and $m.fitMaxTokens -eq $true) "basalt quality model differs from C12"
 }
@@ -12975,12 +12985,13 @@ Test-Case "T79.4 S79 AC6 (Ollama as today): with no DRDAD_LOCAL_SERVER, use-mode
 # T79.5 (S79 AC6 listing, AC12 absent pack): use-model with no argument lists the recorded server (C12's exact lines).
 function Get-T795Lines([string]$o) { @(($o -split "`r?`n") | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' }) }
 $script:T795QualityBasalt = '  quality -> qwen4  Qwen4-35B-A3B MoE (35B total, 3B active), STQ 3.000bpw pack [default]'
+$script:T795RebelBasalt = '  rebel -> qwen4-rebel  Qwen4-35B-A3B MoE, abliterated NVFP4 pack [not downloaded]'
 # A fixture manifest: the kit's models.json with a SECOND Basalt entry (rebel) whose pack is absent from the stub folder.
 function Set-T795SecondEntry([string]$K) {
   $p = Join-Path $K "models.json"; $t = [System.IO.File]::ReadAllText($p)
   $old = '"maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}'
   Assert ($t.Contains($old)) "fixture: the basalt models tail was not found in models.json"
-  $new = '"maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}, {"alias": "rebel", "serverName": "qwen4-rebel", "label": "Fixture second model", "pack": "models\\absent-rebel.basalt", "maxContext": 32768, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}'
+  $new = '"maxContext": 65536, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}, {"alias": "second", "serverName": "qwen4-second", "label": "Fixture second model", "pack": "models\\absent-rebel.basalt", "maxContext": 32768, "kv": "nvfp4", "gpu": 0, "fitMaxTokens": true}]}'
   [System.IO.File]::WriteAllText($p, $t.Replace($old, $new), (New-Object System.Text.UTF8Encoding($false)))
 }
 
@@ -12994,7 +13005,7 @@ Test-Case "T79.5 S79 AC6 (listing on Basalt): use-model with no argument on a Ba
     $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
     $o = Invoke-T794UseModel $k $e.H $base @() ""
     Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
-    $want = @("server: Basalt ($base)", $script:T795QualityBasalt, 'not served here (Ollama only): dev, coder, oss, gemma, rebel, fast')
+    $want = @("server: Basalt ($base)", $script:T795QualityBasalt, $script:T795RebelBasalt, 'not served here (Ollama only): dev, coder, oss, gemma, fast')
     $got = Get-T795Lines $o
     Assert (($got -join "`n") -ceq ($want -join "`n")) "listing differs.`nGOT:`n$($got -join "`n")`nWANT:`n$($want -join "`n")"
     Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "the listing changed settings.json"
@@ -13036,7 +13047,8 @@ Test-Case "T79.5 S79 AC12 (absent pack): a fixture manifest with a second Basalt
     $o = Invoke-T794UseModel $k $e.H $base @() ""
     Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
     $want = @("server: Basalt ($base)", $script:T795QualityBasalt,
-      '  rebel -> qwen4-rebel  Fixture second model [not downloaded]',
+      $script:T795RebelBasalt,
+      '  second -> qwen4-second  Fixture second model [not downloaded]',
       'not served here (Ollama only): dev, coder, oss, gemma, fast')
     $got = Get-T795Lines $o
     Assert (($got -join "`n") -ceq ($want -join "`n")) "listing differs.`nGOT:`n$($got -join "`n")`nWANT:`n$($want -join "`n")"
@@ -13044,15 +13056,15 @@ Test-Case "T79.5 S79 AC12 (absent pack): a fixture manifest with a second Basalt
     $srv = @((Get-Content -LiteralPath (Join-Path $k "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0]
     . (Join-Path $k "install-mode.ps1")
     $cfg = Get-BasaltConfigJson $srv $e.Stub ''
-    Assert (-not $cfg.Contains('qwen4-rebel') -and -not $cfg.Contains('absent-rebel')) "the absent-pack entry is in the config: $cfg"
+    Assert (-not $cfg.Contains('qwen4-second') -and -not $cfg.Contains('qwen4-rebel') -and -not $cfg.Contains('absent-rebel')) "the absent-pack entry is in the config: $cfg"
     Assert ($cfg.Contains('"alias":"qwen4"')) "the default entry is missing from the config: $cfg"
     # with the pack present the entry IS listed, after the default (manifest order)
     New-Item -ItemType Directory -Force (Join-Path $e.Stub 'models') | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $e.Stub 'models\absent-rebel.basalt'), 'stub')
     $cfg2 = Get-BasaltConfigJson $srv $e.Stub ''
-    Assert ($cfg2.Contains('"alias":"qwen4-rebel"') -and $cfg2.IndexOf('"alias":"qwen4"') -lt $cfg2.IndexOf('"alias":"qwen4-rebel"')) "a present second pack is not listed after the default: $cfg2"
+    Assert ($cfg2.Contains('"alias":"qwen4-second"') -and $cfg2.IndexOf('"alias":"qwen4"') -lt $cfg2.IndexOf('"alias":"qwen4-second"')) "a present second pack is not listed after the default: $cfg2"
     $o2 = Invoke-T794UseModel $k $e.H $base @() ""
-    Assert ($o2 -notmatch 'not downloaded') "a present pack is still named not downloaded: $o2"
+    Assert ($o2 -notmatch 'second -> qwen4-second.*not downloaded') "a present pack is still named not downloaded: $o2"
   } finally { Remove-Sandbox $sb }
 }
 Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {

@@ -1450,3 +1450,6 @@
 {"v":1,"ts":"2026-12-16T22:46:35.411Z","gate":"close-unit-refusal","decision":"block","tool":"","reason":"story S81 not closed: tests failed (exit 1)","session":""}
 {"v":1,"ts":"2026-12-16T22:48:54.706Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1137, stories 82, tasks 381)","session":""}
 {"v":1,"ts":"2026-12-16T22:48:59.295Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: S81","session":""}
+{"v":1,"ts":"2026-12-16T23:03:11.994Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 1 code file(s) and nothing has verified them - models.json Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass -File \u0027D:\\Tools\\DrDad\\close-unit.ps1\u0027 -Id \u003ctask id\u003e","session":"94735d7a-a864-4acd-a68a-6d2e8b0cf77e"}
+{"v":1,"ts":"2026-12-16T23:07:20.912Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1137, stories 82, tasks 381)","session":""}
+{"v":1,"ts":"2026-12-16T23:07:22.169Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T79.12","session":""}

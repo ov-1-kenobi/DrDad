@@ -1760,7 +1760,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12: "The `rebel` entry on Basalt is NOT listed until a pack is MEASURED on the owner's machine (R65 (f)) ... The owner downloads the pack (the kit never does); the record names it, its publisher and its speed beside pack A's ... A swap's cost (load seconds, and whether Windows can keep the other model parked in RAM [S035] ...) is a to-measure item of that record." Pack A: `Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt`, 26.56 GiB, loaded 7.1 s (record). No credential or host name in the record.
 - **Refs:** C12; S79 AC13; `docs/measurements/basalt-20261214.md`.
 
-### [ ] T79.12 - after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel`   (Story S79)
+### [x] T79.12 - after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel`   (Story S79)
 - **Goal:** `rebel` is the same opt-in alias on Basalt as on Ollama, never a default, never mapped (S79 Behavior "The second Basalt model `rebel`"; AC12 second half; AC13 "Only then").
 - **Touches:** `models.json` (Basalt's `models` list in `servers` - one new entry, only if T79.11's record shows a pack that loaded), `test-kit.ps1` (the EXISTING case "models lineup 2026-12-13: ... rebel is opt-in and unmapped ..." - extended in place, not duplicated).
 - **Do:**
