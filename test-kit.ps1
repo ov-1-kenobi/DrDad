@@ -30639,6 +30639,67 @@ Test-Case "T83.4 S83 AC3 [e2e]: dad.cmd doctor in a sandbox with a stub ollama p
     foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed doctor run" }
   } finally { Remove-Sandbox $sb }
 }
+# T83.5 (S83 AC5, AC7, AC8): the documents state the measured listing honestly and nothing more.
+function Get-S83DocBlocks {
+  # Paragraphs (blank-line separated) of a document that name the Qwen4 `quality` model, excluding the rebel-only ones.
+  param([string]$Path)
+  $t = [IO.File]::ReadAllText($Path) -replace "`r`n", "`n"
+  @($t -split "`n\s*`n" | Where-Object { $_ -match 'qwen4-35b-a3b-cc|`quality`|Qwen4' -and $_ -notmatch '^\s*-\s*\*\*`rebel`' })
+}
+Test-Case "T83.5 S83 AC5 (listing): README and CHEATSHEET each state for qwen4-35b-a3b-cc that it does not fit a 16 GB card, 65% and 35%, 67.7-73.8, 2026-12-14 and the RTX 5080, and neither cites the robit upload as the basis" {
+  $readme = [IO.File]::ReadAllText((Join-Path $kit "README.md")) -replace "`r`n", "`n"
+  $i = $readme.IndexOf('The `quality` alias is `qwen4-35b-a3b-cc`')
+  Assert ($i -ge 0) "README has no Local paragraph naming the quality alias"
+  $j = $readme.IndexOf('`rebel` (`qwen4-35b-a3b-rebel-cc`)', $i)
+  Assert ($j -gt $i) "README Local paragraph: no rebel sentence after it"
+  $rd = $readme.Substring($i, $j - $i)
+  $ch = [IO.File]::ReadAllText((Join-Path $kit "CHEATSHEET.md")) -replace "`r`n", "`n"
+  $k = $ch.IndexOf('- **`quality` -> Qwen4 35B-A3B')
+  Assert ($k -ge 0) "CHEATSHEET has no quality bullet"
+  $k2 = $ch.IndexOf('- **`rebel`', $k)
+  Assert ($k2 -gt $k) "CHEATSHEET: no rebel bullet after the quality bullet"
+  $bullet = $ch.Substring($k, $k2 - $k)
+  $row = @($ch -split "`n" | Where-Object { $_.StartsWith('| `qwen4-35b-a3b-cc`') })
+  Assert ($row.Count -eq 1) "CHEATSHEET: expected one qwen4-35b-a3b-cc table row, found $($row.Count)"
+  foreach ($p in @(@('README Local paragraph', $rd), @('CHEATSHEET quality bullet', $bullet), @('CHEATSHEET qwen4-35b-a3b-cc row', $row[0]))) {
+    $n = $p[0]; $s = $p[1]
+    Assert ($s -match '(?i)does\s+not\s+fit') "$n lacks 'does not fit'"
+    Assert ($s -match '16\s+GB') "$n lacks '16 GB'"
+    Assert ($s.Contains('65%') -and $s.Contains('35%')) "$n lacks 65% / 35%"
+    Assert ($s.Contains('67.7-73.8')) "$n lacks 67.7-73.8"
+    Assert ($s.Contains('2026-12-14')) "$n lacks 2026-12-14"
+    Assert ($s.Contains('RTX 5080')) "$n lacks RTX 5080"
+    Assert ($s -notmatch '(?i)robit\s+upload|65\s+to\s+78') "$n still cites the robit upload / the 2026-12-13 figure as the basis"
+  }
+  Assert ($rd -match '(?i)NOT\s+measured') "README Local paragraph does not say the quality comparison was NOT measured"
+  Assert ($rd.Contains('0.40.22') -and $rd.Contains('0.40.21') -and $rd -match 'dad doctor' -and $rd -match '(?i)never updates Ollama') "README Local paragraph lacks the minimum, its basis, the doctor WARNING or the no-updater statement"
+}
+Test-Case "T83.5 S83 AC7 (thinking and gates): the README states think false for the raw-speed runs, the server's default for the Claude Code run and that the kit sets none, keeps the Local-is-weakest statement, and no README / CHEATSHEET / GUIDE passage about the quality model claims quality or a full loop" {
+  $readme = [IO.File]::ReadAllText((Join-Path $kit "README.md")) -replace "`r`n", "`n"
+  Assert ($readme.Contains('`think: false`')) "README lacks think: false for the raw-speed runs"
+  Assert ($readme -match "(?s)Claude Code run used a Modelfile with\s+no thinking setting, so the server's default") "README lacks the Claude Code run's default thinking"
+  Assert ($readme -match '(?s)kit sets no thinking level for this model on Ollama') "README lacks 'the kit sets no thinking level'"
+  Assert ($readme -match '\*\*Local mode is the weakest backend') "README lost the Local-is-weakest statement"
+  $bad = New-Object System.Collections.Generic.List[string]
+  foreach ($f in @('README.md', 'CHEATSHEET.md', 'docs/GUIDE.md')) {
+    foreach ($b in (Get-S83DocBlocks (Join-Path $kit $f))) {
+      if ($b -match '(?i)most capable|Local recommendation|Local default|best quality|better quality|highest quality') { $bad.Add("$f : a quality / recommendation claim: " + ($b.Substring(0, [Math]::Min(80, $b.Length)) -replace "`n", ' ')) }
+      if ($b -match 'full\s+`?/design\s+->\s+/build' -and $b -notmatch '(?i)\b(not|no|nothing|never|has not)\b') { $bad.Add("$f : a full-loop claim with no negation: " + ($b.Substring(0, [Math]::Min(80, $b.Length)) -replace "`n", ' ')) }
+    }
+  }
+  Assert ($bad.Count -eq 0) ("passages claim quality or a full loop: " + ($bad -join ' | '))
+}
+Test-Case "T83.5 S83 AC8 (changelog): CHANGELOG's open release section has an S83 paragraph naming docs/measurements/basalt-20261214.md" {
+  $cl = [IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md")) -replace "`r`n", "`n"
+  $m = [regex]::Match($cl, '(?m)^## (\d+\.\d+\.\d+) - in progress\s*$')
+  Assert $m.Success "CHANGELOG has no '## <version> - in progress' section"
+  $rest = $cl.Substring($m.Index + $m.Length)
+  $n = [regex]::Match($rest, '(?m)^## ')
+  $sec = if ($n.Success) { $rest.Substring(0, $n.Index) } else { $rest }
+  $hs = [regex]::Matches($sec, '(?ms)^### [^\n]*\(S83\b[^\n]*\n(.*?)(?=^### |\z)')
+  Assert ($hs.Count -eq 1) "expected one S83 heading in the open section, found $($hs.Count)"
+  Assert ($hs[0].Groups[1].Value.Contains('docs/measurements/basalt-20261214.md')) "the S83 paragraph does not name docs/measurements/basalt-20261214.md"
+}
 # ---------------------------------------------------------------- summary
 if ($Only) {
   $onlyRan = $script:pass + $script:fail + $script:skip

@@ -187,9 +187,10 @@ Backend modes).
 - **`coder`   -> Qwen3.8 27B** - tools, thinking, image input. About 18 GB of weights, so it partly
   offloads on a 16 GB card. Measured in the kit's loop on 2026-12-03: works, slow on 16 GB.
 - **`fast`    -> 14B (Qwen)** - snappy light edits.
-- **`quality` -> Qwen4 35B-A3B (MoE)** - most capable; **Local default for `/build`** and hard `/spec`. About 36 GB
-  loaded, so about two thirds sits in system memory on a 16 GB card; still the fastest large model measured
-  here (2026-12-13, on the robit upload of the same build: 65 to 78 tokens/s).
+- **`quality` -> Qwen4 35B-A3B (MoE)** - does NOT fit a 16 GB card: 36 GB loaded, 65% CPU / 35% GPU. Measured
+  2026-12-14 on an RTX 5080 16 GB (62 GB RAM, Ollama 0.40.22): 67.7-73.8 tokens/s warm, thinking off
+  (`docs/measurements/basalt-20261214.md`). Needs Ollama 0.40.22 or newer (`dad doctor` WARNs on older). Quality
+  against other builds was NOT measured.
 - **`rebel`   -> Qwen4 35B-A3B, abliterated** - opt-in only: a THIRD-PARTY community upload with its refusal
   behaviour reduced by weight edits (safety filtering reduced; Apache 2.0). Never pulled automatically,
   no agent mapped to it; same size and speed class as `quality`.
@@ -202,7 +203,7 @@ own; the kit has never verified it lists Ollama models, so the scripts are the s
 
 | Model (Ollama tag)     | What it is                         | Best at                          | Select with        |
 |------------------------|------------------------------------|----------------------------------|--------------------|
-| `qwen4-35b-a3b-cc`     | Qwen4 35B-A3B MoE, about 36 GB loaded (two thirds in system memory on 16 GB) | **Local DEFAULT for /build** + hard /spec; most capable | `use-quality.cmd`  |
+| `qwen4-35b-a3b-cc`     | Qwen4 35B-A3B MoE: does not fit 16 GB; 36 GB loaded, 65% CPU / 35% GPU; 67.7-73.8 t/s warm, thinking off; measured 2026-12-14 on an RTX 5080 16 GB (Ollama 0.40.22) | speed and offload measured; quality not measured | `use-quality.cmd`  |
 | `qwen4-35b-a3b-rebel-cc` | third-party abliterated Qwen4 35B-A3B (refusals reduced by weight edits) | opt-in only; safety filtering reduced, no agent uses it | `use-model.cmd rebel` |
 | `devstral-cc`          | Devstral 24B, fits GPU (EU/Apache) | **fast** iteration, /proto, quick /spec, no CJK | `use-model.cmd dev` |
 | `qwen3.8-27b-cc`       | Qwen3.8 27B, about 18 GB of weights (partly offloads on a 16 GB card) | tools + thinking + image input; measured 2026-12-03: works, slow on 16 GB | `use-model.cmd coder` |
@@ -214,11 +215,11 @@ own; the kit has never verified it lists Ollama models, so the scripts are the s
 Not chat models (don't switch to these - used automatically): `nomic-embed-text` (RAG embeddings),
 `gemma3:4b` (small/fast background helper).
 
-Rule of thumb: **Qwen4 (`quality`) for `/build` & hard `/spec`** - most capable, best tools, worth the
-offload when you fire-and-forget. **Devstral (`dev`)** for fast GPU-resident iteration. **gpt-oss (`oss`)**
+Rule of thumb: **Qwen4 (`quality`)** is the large Local model (36 GB, partly offloaded; speed measured, quality not).
+**Devstral (`dev`)** for fast GPU-resident iteration. **gpt-oss (`oss`)**
 for `/design`, `/stories`, `/audit`. **14B (`fast`)** for snappy light edits.
 
-Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Qwen4) for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
+Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Qwen4, large, offloaded) as an option for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
 
 Pinning the grader in Local: not possible - Local has no pins (the `agentModels` table is applied in Cloud and
 Hybrid only), so every agent, the grader included, runs on the session model. Switch the session with
@@ -226,7 +227,7 @@ Hybrid only), so every agent, the grader included, runs on the session model. Sw
 
 ### Switching
 ```
-use-quality.cmd          -> qwen4-35b-a3b-cc      (Local DEFAULT for /build + hard /spec: most capable)
+use-quality.cmd          -> qwen4-35b-a3b-cc      (large, partly offloaded; 2026-12-14 RTX 5080)
 use-model.cmd rebel      -> qwen4-35b-a3b-rebel-cc (opt-in: third-party abliterated Qwen4, safety filtering reduced)
 use-model.cmd dev        -> devstral-cc          (fast iteration coding, /proto, quick /spec)
 use-model.cmd coder      -> qwen3.8-27b-cc       (Qwen3.8 27B; measured 2026-12-03: works, slow on 16 GB)

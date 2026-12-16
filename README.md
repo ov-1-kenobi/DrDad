@@ -364,10 +364,18 @@ afternoon where you still want output. Two examples of the size of job it is for
 
 Do not expect it to carry a large build unattended; that ceiling is the reason Cloud is the default.
 
-The Local recommendation for `/build` is the `quality` alias (`qwen4-35b-a3b-cc`, Qwen4-35B-A3B): about 36 GB
-loaded, so about two thirds sits in system memory on a 16 GB card, and it is still the fastest large model
-measured here (65 to 78 tokens/s on an RTX 5080 16 GB on 2026-12-13, measured on the robit upload of the same
-Q4_K_M build). `rebel` (`qwen4-35b-a3b-rebel-cc`) is opt-in only: a third-party community upload of the same
+The `quality` alias is `qwen4-35b-a3b-cc` (Qwen4-35B-A3B, Ollama tag `qwen4:35b-a3b-q4_K_M`). It does not fit a
+16 GB card: loaded it is 36 GB, split 65% CPU / 35% GPU, so most of it runs from system memory. Measured on
+2026-12-14 on an RTX 5080 16 GB with 62 GB of RAM and Ollama 0.40.22 (`docs/measurements/basalt-20261214.md`):
+67.7-73.8 tokens/s warm on the fixed prompt with thinking off (71.4 / 67.7 / 73.8 over three runs), a cold
+load of 12.9 s, and through Claude Code one tool round trip in 32 s and a sub-agent with no model pin in 25 s.
+Thinking level, as recorded: the raw-speed runs used `think: false`; the Claude Code run used a Modelfile with
+no thinking setting, so the server's default; the kit sets no thinking level for this model on Ollama. The
+minimum Ollama version in `models.json` is 0.40.22, the version the measurement ran on: 0.40.21 is the first
+release that announced the model and no minimum is printed by its page, so 0.40.22 is the version that is known
+to work; `dad doctor` prints a WARNING when the installed Ollama is older and the kit never updates Ollama.
+Whether it matches another build of the same model in quality was NOT measured (the record compared speed only),
+and nothing here claims it carries a full `/design -> /build -> close`. `rebel` (`qwen4-35b-a3b-rebel-cc`) is opt-in only: a third-party community upload of the same
 model with its refusal behaviour reduced by weight edits, so its safety filtering is reduced; it is never
 pulled automatically and no agent is mapped to it. `coder` is Qwen3.8 27B (`qwen3.8-27b-cc`): about 18 GB of weights, so it partly offloads on a
 16 GB card; measured in the kit's loop on 2026-12-03, it works there, slowly. `CHEATSHEET.md` has the Local model table.
