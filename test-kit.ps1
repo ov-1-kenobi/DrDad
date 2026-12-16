@@ -14982,6 +14982,84 @@ if (-not $SkipBuild) {
     }
   }
 
+  # T81.10: the real entry point. Drives the built server over MCP stdio with tools/call; a loopback stub serves the
+  # link; the env overrides go to the CHILD only (EXA_API_KEY removed so web_search answers the C13 'none' line).
+  Test-Case "T81.10 S81 [e2e]: with LOCALTOOLS_DOCS_DIR on a sandbox project's docs, tools/call ingest_url on a loopback stub link writes one file with the provenance header into the chosen folder, tools/call search_datasheets returns a passage from it, and tools/call web_search returns the contract's answer (none) or the stub provider's results" {
+    $exe = Join-Path $kit "local-tools\bin\Release\net8.0\local-tools.exe"
+    if (-not (Test-Path $exe)) { Skip-Case "local-tools.exe not built" -NeedsBuild }
+    $sb = New-Sandbox
+    $l = $null; $proc = $null
+    try {
+      $docs = Join-Path $sb "docs"; New-Item -ItemType Directory -Force $docs | Out-Null
+      Set-Content -Path (Join-Path $docs "DESIGN.md") -Value "# Sandbox design`n`nStatus: DRAFT`n" -Encoding ASCII
+      foreach ($try in 1..30) {
+        $port = Get-Random -Minimum 20000 -Maximum 60000
+        $l = New-Object System.Net.HttpListener
+        $l.Prefixes.Add("http://127.0.0.1:$port/")
+        try { $l.Start(); break } catch { $l.Close(); $l = $null }
+      }
+      Assert ($null -ne $l) "no free port for the stub"
+      $url = "http://127.0.0.1:$port/page/t8110"
+      $psi = New-Object System.Diagnostics.ProcessStartInfo
+      $psi.FileName = $exe; $psi.UseShellExecute = $false; $psi.WorkingDirectory = $sb
+      $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+      foreach ($n in 'LOCALTOOLS_HYBRID','EXA_API_KEY','LOCALTOOLS_SEARCH_URL') { [void]$psi.EnvironmentVariables.Remove($n) }
+      $psi.EnvironmentVariables['LOCALTOOLS_DOCS_DIR'] = $docs
+      $psi.EnvironmentVariables['RAG_EMBED_MODEL'] = 'test-hash-embedding'
+      $psi.EnvironmentVariables['OLLAMA_HOST'] = 'http://127.0.0.1:1'
+      $proc = [System.Diagnostics.Process]::Start($psi)
+      $errTask = $proc.StandardError.ReadToEndAsync()
+      $stubLog = New-Object System.Collections.ArrayList
+      $state = @{ Ct = $null; Rd = $null }
+      # send one JSON-RPC request, return the parsed response with that id, serving the stub meanwhile
+      $call = {
+        param([int]$id, [string]$json)
+        $proc.StandardInput.WriteLine($json); $proc.StandardInput.Flush()
+        $deadline = [DateTime]::Now.AddSeconds(60)
+        while ([DateTime]::Now -lt $deadline) {
+          if ($null -eq $state.Ct) { $state.Ct = $l.GetContextAsync() }
+          if ($state.Ct.Wait(50)) {
+            $ctx = $state.Ct.Result; $state.Ct = $null
+            [void]$stubLog.Add("$($ctx.Request.HttpMethod) $($ctx.Request.RawUrl)")
+            $bytes = [Text.Encoding]::UTF8.GetBytes('<html><body><p>T8110 stub page body about zebrafish telemetry</p></body></html>')
+            $ctx.Response.ContentType = 'text/html'; $ctx.Response.ContentLength64 = $bytes.Length
+            $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
+          }
+          if ($null -eq $state.Rd) { $state.Rd = $proc.StandardOutput.ReadLineAsync() }
+          if ($state.Rd.Wait(50)) {
+            $line = $state.Rd.Result; $state.Rd = $null
+            if ($null -eq $line) { break }
+            if ($line -match "`"id`":$id[,}]") { return ($line | ConvertFrom-Json) }
+          }
+        }
+        throw "no response to request $id"
+      }
+      & $call 1 '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}' | Out-Null
+      $proc.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+      $ing = & $call 2 ('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ingest_url","arguments":{"url":"' + $url + '"}}}')
+      $ingText = [string]$ing.result.content[0].text
+      Assert ($ingText -match 'Ingested .* -> sources/') "ingest_url answer: [$ingText] err: $($errTask.IsCompleted)"
+      Assert ($stubLog.Count -eq 1 -and $stubLog[0] -ceq "GET /page/t8110") "stub saw: $($stubLog -join ' | ')"
+      Assert (-not (Test-Path (Join-Path $docs "web"))) "wrote into web\ (the old folder)"
+      $files = @(Get-ChildItem (Join-Path $docs "sources") -File)
+      Assert ($files.Count -eq 1 -and $files[0].Extension -ceq '.md') "expected ONE .md in docs\sources, got: $(($files | ForEach-Object Name) -join ', ')"
+      $lines = @(Get-Content $files[0].FullName)
+      Assert ($lines[0] -ceq "# Source: $url") "line 1: '$($lines[0])'"
+      Assert ($lines[1] -cmatch '^Fetched: \d{4}-\d{2}-\d{2}$') "line 2: '$($lines[1])'"
+      $srch = & $call 3 '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_datasheets","arguments":{"query":"zebrafish telemetry","k":5}}}'
+      $srchText = [string]$srch.result.content[0].text
+      Assert ($srchText -match 'zebrafish telemetry' -and $srchText -match [regex]::Escape($files[0].Name)) "search_datasheets did not return the capture: [$srchText]"
+      $ws = & $call 4 '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"web_search","arguments":{"query":"anything"}}}'
+      $wsText = ([string]$ws.result.content[0].text).Trim()
+      Assert ($wsText -ceq 'web_search: no search provider configured - give a link to ingest_url. (EXA_API_KEY is not set.)') "web_search answer: [$wsText]"
+      Assert ($stubLog.Count -eq 1) "web_search or search sent a request to the stub: $($stubLog -join ' | ')"
+    } finally {
+      try { if ($proc -and -not $proc.HasExited) { $proc.Kill() } } catch {}
+      try { if ($l) { $l.Close() } } catch {}
+      Remove-Sandbox $sb
+    }
+  }
+
   Test-Case "kit CLAUDE.md points its validation gate at this suite" {
     $claude = Get-Content (Join-Path $kit "CLAUDE.md") -Raw
     Assert ($claude -match 'test-kit\.ps1') "CLAUDE.md's validation gate does not reference test-kit.ps1"
