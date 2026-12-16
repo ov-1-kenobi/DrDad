@@ -42,3 +42,22 @@ eb5b0c2 T83.3: Modelfile for the qwen4 entry is generated; no tag in scripts; no
      harness-versions.ps1       | 20 ++++++++++++++
      test-kit.ps1               | 65 ++++++++++++++++++++++++++++++++++++++++++++++
 T83.5: not committed yet (this close)
+
+## Late close S83 (close-unit, 2026-12-16)
+
+Late close (close-unit, 2026-12-16): S83; tests exit 0, 40 ran
+
+f9645c2 T83.5: S83 documents state the measured Qwen4 listing honestly
+     CHANGELOG.md               |  3 +++
+     CHEATSHEET.md              | 17 +++++++------
+     README.md                  | 16 +++++++++---
+     _site/dash.html            | 12 ++++-----
+     docs/GUIDE.md              | 10 ++++----
+     docs/STATUS.md             |  5 ++--
+     docs/STORIES.md            |  2 +-
+     docs/TASKS.md              |  2 +-
+     grades/S83_EVIDENCE.md     | 44 +++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl     |  2 ++
+     grades/spend-summary.jsonl |  1 +
+     test-kit.ps1               | 61 ++++++++++++++++++++++++++++++++++++++++++++++
+Spend (estimate, no prices): cloud in/out 348/100242 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.

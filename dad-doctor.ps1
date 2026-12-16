@@ -247,7 +247,7 @@ if (-not (Test-Path $manifest)) {
         $minWarn = Get-OllamaMinVersionWarning -Model $mm -OllamaVersionText $ollamaVerText
         if ($minWarn) { Say "WARN" "model $($mm.alias)" $minWarn "update Ollama yourself, then re-run dad doctor (the kit never updates Ollama - R40)" }
       }
-    } catch { }
+    } catch { Say "WARN" "minimum Ollama version" "could not be checked: $($_.Exception.Message)" }
   }
   if ($installedModels -and -not $cloudMode -and -not $localBasalt) {
     $built = 0

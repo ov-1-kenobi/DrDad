@@ -30639,6 +30639,14 @@ Test-Case "T83.4 S83 AC3 [e2e]: dad.cmd doctor in a sandbox with a stub ollama p
     foreach ($k in $real.Keys) { Assert ("$($real[$k])" -ceq "$($after[$k])") "untouched: real $k changed during the sandboxed doctor run" }
   } finally { Remove-Sandbox $sb }
 }
+Test-Case "T83.4 S83 doctor: the minimum-Ollama-version block reports a failed check as a WARN instead of an empty catch" {
+  $src = Get-Content -LiteralPath (Join-Path $kit "dad-doctor.ps1") -Raw
+  $i = $src.IndexOf('Get-OllamaMinVersionWarning')
+  Assert ($i -ge 0) "dad-doctor.ps1 no longer calls Get-OllamaMinVersionWarning"
+  $tail = $src.Substring($i, [Math]::Min(700, $src.Length - $i))
+  Assert ($tail -notmatch 'catch\s*\{\s*\}') "the minimum-version block still has an empty catch"
+  Assert ($tail -match 'catch\s*\{\s*Say "WARN"') "the minimum-version block's catch does not Say WARN"
+}
 # T83.5 (S83 AC5, AC7, AC8): the documents state the measured listing honestly and nothing more.
 function Get-S83DocBlocks {
   # Paragraphs (blank-line separated) of a document that name the Qwen4 `quality` model, excluding the rebel-only ones.
@@ -30683,7 +30691,7 @@ Test-Case "T83.5 S83 AC7 (thinking and gates): the README states think false for
   $bad = New-Object System.Collections.Generic.List[string]
   foreach ($f in @('README.md', 'CHEATSHEET.md', 'docs/GUIDE.md')) {
     foreach ($b in (Get-S83DocBlocks (Join-Path $kit $f))) {
-      if ($b -match '(?i)most capable|Local recommendation|Local default|best quality|better quality|highest quality') { $bad.Add("$f : a quality / recommendation claim: " + ($b.Substring(0, [Math]::Min(80, $b.Length)) -replace "`n", ' ')) }
+      if ($b -match '(?i)most capable|Local recommendation|Local default|best quality|better quality|highest quality|hands-off|hardest|gnarly|hard\s+`?/spec') { $bad.Add("$f : a quality / recommendation claim: " + ($b.Substring(0, [Math]::Min(80, $b.Length)) -replace "`n", ' ')) }
       if ($b -match 'full\s+`?/design\s+->\s+/build' -and $b -notmatch '(?i)\b(not|no|nothing|never|has not)\b') { $bad.Add("$f : a full-loop claim with no negation: " + ($b.Substring(0, [Math]::Min(80, $b.Length)) -replace "`n", ' ')) }
     }
   }

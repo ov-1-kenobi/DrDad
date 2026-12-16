@@ -195,7 +195,7 @@ Backend modes).
   behaviour reduced by weight edits (safety filtering reduced; Apache 2.0). Never pulled automatically,
   no agent mapped to it; same size and speed class as `quality`.
 
-> Workflow: **gpt-oss (`oss`)** to design -> **Qwen4 (`quality`)** for hands-off `/build` & hard `/spec` ->
+> Workflow: **gpt-oss (`oss`)** to design -> **Qwen4 (`quality`)** only if you accept its measured limits (36 GB, partly offloaded; quality not measured) ->
 > drop to **Devstral (`dev`)** for fast iteration, **14B (`fast`)** for trivial edits.
 
 Switch with the scripts below, then **start a NEW Claude Code session**. (The built-in `/model` is Claude Code's
@@ -219,7 +219,7 @@ Rule of thumb: **Qwen4 (`quality`)** is the large Local model (36 GB, partly off
 **Devstral (`dev`)** for fast GPU-resident iteration. **gpt-oss (`oss`)**
 for `/design`, `/stories`, `/audit`. **14B (`fast`)** for snappy light edits.
 
-Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Qwen4, large, offloaded) as an option for /taskmap, /build and hard /spec; **dev** (Devstral) for fast /proto and iteration.
+Model per phase: **oss** (gpt-oss) for /design, /stories, /audit; **quality** (Qwen4, large, offloaded; quality not measured) is an option, not a recommendation; **dev** (Devstral) for fast /proto and iteration.
 
 Pinning the grader in Local: not possible - Local has no pins (the `agentModels` table is applied in Cloud and
 Hybrid only), so every agent, the grader included, runs on the session model. Switch the session with
@@ -239,7 +239,7 @@ Then start a new session / reload the VS Code extension. First message after a s
 model-load time; `OLLAMA_KEEP_ALIVE=30m` keeps it warm after.
 
 ### Quick decision guide
-- /build, hard /spec (hands-off, capability)       -> **quality** Qwen4 (`use-quality.cmd`)
+- Large Local model, speed measured only             -> **quality** Qwen4 (`use-quality.cmd`)
 - Fast coding iteration / /proto                   -> **dev** Devstral (`use-model.cmd dev`)
 - Design / /stories / /audit                       -> **oss** gpt-oss-20b (`use-model.cmd oss`)
 - Snappy light edits                               -> **fast** 14B (`use-fast.cmd`)
