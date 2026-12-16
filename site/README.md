@@ -134,3 +134,11 @@ Ran, 2026-12-16:
 - Print to PDF worked (548 KB). A no-JS screenshot was NOT captured (the screenshot call wrote no file).
 - Not run: a network-request capture and a keyboard-only pass.
 What no tool checked: whether it looks right.
+
+## Refresh 2026-12-16 (0.66.2)
+
+- Removed the "Biznatch" catchphrase from the Dr. Fubbs speech bubble and its text alternative (bubble now reads "BASALT, MEASURED").
+- Restamped `Written against: 0.66.2`; the suite figure now follows docs/STATUS.md (929 tests, 0 failed, S85 close).
+- `dad site-check` -> all rules PASS. `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING, reduced motion 0% (stops).
+- NOT re-run this refresh: the headless width / scripts-off / print / keyboard passes of 2026-12-02 (only one text string and the stamp changed).
+- No tool checked whether it looks right; that is the owner's call.
