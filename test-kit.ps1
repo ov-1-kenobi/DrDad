@@ -16500,6 +16500,72 @@ Test-Case "T86.1 S86 AC3 (window): an agent-2.jsonl entry msg_old (700 / 70 / 70
   } finally { Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+function Invoke-S86Dad([string]$sub, [string]$argLine) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $out = (& cmd /c "`"$kit\dad.cmd`" $sub $argLine 2>&1" | Out-String)
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = $prev
+  return [pscustomobject]@{ Out = $out; Code = $code }
+}
+
+Test-Case "T86.2 S86 AC4 [e2e]: dad.cmd run-summary -TranscriptPath main.jsonl -StartTime <start> prints 3,900 in / 800 out / 150,000 cache read and the tokens by source line, and dad.cmd spend-log over the same files appends raw cloud lines whose in / out / cache_read sums over the lines with ts at or after <start> are exactly 3,900 / 800 / 150,000 (msg_old is journaled but outside the window; msg_meta and msg_nested are not journaled)" {
+  $sb = New-Sandbox
+  try {
+    $proj = Join-Path $sb 'proj'; [void][IO.Directory]::CreateDirectory((Join-Path $proj '_tmp\spend')); [void][IO.Directory]::CreateDirectory((Join-Path $proj '.claude'))
+    $now = (Get-Date).ToUniversalTime()
+    $main = New-S86Fixture (Join-Path $sb 'tr') $now
+    $start = $now.AddHours(-1)
+    $startTxt = $start.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    [IO.File]::AppendAllText((Join-Path $sb 'tr\main\subagents\agent-2.jsonl'), ((New-S86Line "msg_old" 700 70 7000 $start.AddHours(-1) $true) + "`n"))
+    $rs = Invoke-S86Dad 'run-summary' "-ProjectDir `"$proj`" -TranscriptPath `"$main`" -StartTime $startTxt"
+    $m = [regex]::Match($rs.Out, '(?m)^\[run-summary\] tokens:\s*([\d,]+) in / ([\d,]+) out / ([\d,]+) cache read')
+    Assert $m.Success "no tokens line in dad run-summary output:`n$($rs.Out)"
+    $rIn = [long]($m.Groups[1].Value -replace ',', ''); $rOut = [long]($m.Groups[2].Value -replace ',', ''); $rCr = [long]($m.Groups[3].Value -replace ',', '')
+    Assert ($rIn -eq 3900 -and $rOut -eq 800 -and $rCr -eq 150000) "run-summary printed $rIn/$rOut/$rCr, expected 3900/800/150000"
+    Assert ($rs.Out -match 'tokens by source: main 2 entries .* subagents 3 entries') "no tokens by source line:`n$($rs.Out)"
+    $sl = Invoke-S86Dad 'spend-log' "-ProjectDir `"$proj`" -TranscriptPath `"$main`""
+    Assert ($sl.Code -eq 0) "dad spend-log exit $($sl.Code):`n$($sl.Out)"
+    $jp = Join-Path $proj '_tmp\spend\spend-raw.jsonl'
+    Assert (Test-Path -LiteralPath $jp) "no journal written:`n$($sl.Out)"
+    $rows = @([IO.File]::ReadAllText($jp) -split "`n" | Where-Object { $_ -match '^\{.*"kind":"cloud"' } | ForEach-Object {
+      $tsM = [regex]::Match($_, '"ts":"([^"]+)"')
+      [pscustomobject]@{ O = ($_ | ConvertFrom-Json); Ts = [datetime]::Parse($tsM.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal) } })
+    $ids = @($rows | ForEach-Object { $_.O.msg })
+    Assert ($ids -contains 'msg_old') "msg_old was not journaled (the window, not a missing line, must exclude it): $($ids -join ',')"
+    Assert (-not ($ids -contains 'msg_meta') -and -not ($ids -contains 'msg_nested')) "msg_meta or msg_nested journaled: $($ids -join ',')"
+    $win = @($rows | Where-Object { $_.Ts -ge $start })
+    $sIn = ($win | ForEach-Object { $_.O } | Measure-Object in -Sum).Sum; $sOut = ($win | ForEach-Object { $_.O } | Measure-Object out -Sum).Sum; $sCr = ($win | ForEach-Object { $_.O } | Measure-Object cache_read -Sum).Sum
+    Assert ($sIn -eq 3900 -and $sOut -eq 800 -and $sCr -eq 150000) "spend-log window sums $sIn/$sOut/$sCr, expected 3900/800/150000 (ids in window: $(@($win | ForEach-Object { $_.O.msg }) -join ','))"
+    Assert ($sIn -eq $rIn -and $sOut -eq $rOut -and $sCr -eq $rCr) "spend-log sums differ from run-summary"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T86.2 S86 docs: GUIDE's dad run-summary bullet names subagents and the subagents folder, and CHANGELOG's 0.66.1 in-progress section holds an S86 paragraph" {
+  $g = [IO.File]::ReadAllText((Join-Path $kit "docs\GUIDE.md")) -replace "`r`n", "`n"
+  $bullet = @($g -split "`n" | Where-Object { $_ -match '^- `dad run-summary`' })
+  Assert ($bullet.Count -eq 1) "expected one dad run-summary bullet start, got $($bullet.Count)"
+  $i = $g.IndexOf($bullet[0]); $j = $g.IndexOf("`n- ", $i + 3); if ($j -lt 0) { $j = $g.Length }
+  $body = $g.Substring($i, $j - $i)
+  Assert ($body -match 'subagent') "GUIDE's dad run-summary bullet does not mention subagents"
+  Assert ($body.Contains('subagents\agent-*.jsonl')) "GUIDE's bullet does not name the subagents folder"
+  $c = [IO.File]::ReadAllText((Join-Path $kit "CHANGELOG.md")) -replace "`r`n", "`n"
+  $a = $c.IndexOf("## 0.66.1 - in progress"); Assert ($a -ge 0) "no 0.66.1 in-progress section"
+  $b = $c.IndexOf("`n## ", $a + 5); if ($b -lt 0) { $b = $c.Length }
+  Assert ($c.Substring($a, $b - $a) -match '\bS86\b') "CHANGELOG 0.66.1 in-progress section has no S86 paragraph"
+}
+
+Test-Case "T86.2 S86 AC1 (synthetic): a <synthetic> entry inside a subagent file is skipped - agent-2.jsonl with an extra msg_syn (999 / 999 / 999) leaves the total 3,900 / 800 / 150,000 and 5 entries" {
+  $fx = New-RsFixture; $od = Join-Path ([IO.Path]::GetTempPath()) ("dadkit_s86_" + [guid]::NewGuid().ToString("N"))
+  try {
+    $now = (Get-Date).ToUniversalTime()
+    $main = New-S86Fixture $od $now
+    $syn = (New-S86Line "msg_syn" 999 999 999 $now.AddMinutes(-30) $true).Replace('"model":"claude-sonnet-5-5"', '"model":"<synthetic>"')
+    [IO.File]::AppendAllText((Join-Path $od "main\subagents\agent-2.jsonl"), ($syn + "`n"))
+    $x = Get-S86Run $fx $main
+    Assert ($x.Line -match $s86Total) "synthetic entry counted or total wrong: $($x.Line)"
+  } finally { Remove-Sandbox $fx.Dir; Remove-Item -LiteralPath $od -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 Test-Case "T10.2: build.md records the scope baseline after Gate 3 and runs dad run-summary in End of scope (C4c)" {
   $p = Join-Path $kit "global\commands\build.md"
   $bytes = [System.IO.File]::ReadAllBytes($p)
@@ -29776,7 +29842,7 @@ function Invoke-S85Dad([string]$sub, [string]$argLine) {
   $ErrorActionPreference = $prev
   return [pscustomobject]@{ Out = $out; Code = $code }
 }
-Test-Case "T85.3 S85 AC1 [e2e]: dad.cmd spend-log over the fixture appends 3 cloud lines to _tmp\spend\spend-raw.jsonl, their in/out/cache_read sums equal the numbers of dad run-summary -TranscriptPath -StartTime on the same fixture (MAIN-file entries only - run-summary reads no subagent files yet, C4e is the follow-up), and a second dad.cmd spend-log leaves the file byte-identical with the earlier bytes an exact prefix" {
+Test-Case "T85.3 S85 AC1 [e2e]: dad.cmd spend-log over the fixture appends 3 cloud lines to _tmp\spend\spend-raw.jsonl, their in/out/cache_read sums equal the numbers of dad run-summary -TranscriptPath -StartTime on the same fixture, and a second dad.cmd spend-log leaves the file byte-identical with the earlier bytes an exact prefix" {
   $sb = New-Sandbox
   try {
     $f = New-S85E2eFixture $sb   # NO subagents folder: spend-log's totals cover the MAIN file only, as run-summary's do

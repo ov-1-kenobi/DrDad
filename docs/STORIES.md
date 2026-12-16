@@ -2394,7 +2394,7 @@
 - **Dev notes:** every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md, retro of 2026-11-28). A `local-tools` change needs `dotnet build` and `install.cmd` afterwards. The existing `local_generate` test helper must run in a sandbox so a test never writes into the kit's own `_tmp\spend\`.
 - **Out of scope:** the report / query verb; reading any of the three files in a gate, finding or grade; changing `dad run-summary`; estimating tokens from text length; an electricity cost for local compute (a later `/change` once a power draw is measured); any price the owner has not entered.
 
-### Story S86: `dad run-summary` counts SUBAGENT tokens - it reads the main transcript plus every `agent-*.jsonl` of the session, dedupes by `message.id`, and prints a by-source line   (R40, C4e)   <!-- Status: TODO -->
+### Story S86: `dad run-summary` counts SUBAGENT tokens - it reads the main transcript plus every `agent-*.jsonl` of the session, dedupes by `message.id`, and prints a by-source line   (R40, C4e)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** the token total `dad run-summary` prints at the end of a `/build` run includes dev, qa, grade and hygiene subagents, not only the main session, and says which part came from where (change `run-summary-subagent-tokens`, applied 2026-12-15).
 - **Behavior:**
   - **Gate first:** read DESIGN C4e (it extends C4a; C4b and C4c are unchanged); every file, rule, printed line and string comes from it.

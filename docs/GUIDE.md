@@ -486,7 +486,10 @@ Three read-mostly tools answer "were we actually protected?" with computed evide
   becomes a reason a gate misbehaves.
 - `dad run-summary` - wall-clock, files touched, findings, gate interventions and tokens for a run, every
   figure tagged `(source: ...)`. `/build` and `/audit` print it at the end of a scope; pass `-SinceCommit` /
-  `-StartTime` for an exact window, otherwise it falls back to the session pointer and says so.
+  `-StartTime` for an exact window, otherwise it falls back to the session pointer and says so. The tokens
+  figure includes the subagents' messages (read from `<session>\subagents\agent-*.jsonl` beside the transcript,
+  deduped by message id); a second `tokens by source:` line splits main from subagents, and `(no subagents
+  folder: main transcript only)` in the source means only the main session was counted.
 - `dad spend-log` - the single writer verb for the spend journal: it appends this session's cloud token COUNTS
   (by model and agent) to `_tmp\spend\spend-raw.jsonl`, a SCRATCH file swept with `_tmp`; `local_generate`
   calls (by server) are appended to the same file by the server. At every close `close-unit` rolls the journal
