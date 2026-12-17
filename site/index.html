@@ -1252,6 +1252,11 @@ footer p{max-width:96ch}
         <p>Claude Code's first turn read 17,105 prompt tokens in 2.5 seconds; every later turn came from the cache in well under a second.</p>
       </li>
       <li class="panel">
+        <h3><span class="tag green">what we saw</span> In real sessions</h3>
+        <p>The 328-367 figure is one fixed prompt, warm, thinking off. Two whole Claude Code sessions on Local Basalt (2026-12-16) give the everyday picture. <strong>Fishtank</strong> (about 25 minutes, the server console logged): 104 answers decoded at a median 277 tokens per second, from 143 to 480, with 93-98% of each long prompt served from the cache. <strong>PhotoWall</strong> (about 20 minutes, 154 calls): the project built, 16 of 16 tests passed, the site served an upload; the server console was not kept, so its speed is not known.</p>
+        <p>The 65,536 window held. Claude Code assumes a much larger window for the model, so it compacts at or just past 65,000 tokens (five automatic compactions in the Fishtank run, two in PhotoWall). Basalt refused 22 requests that crossed the line, with <code>requests are never truncated</code>; the session carried on each time. The largest prompt it accepted was 65,420 tokens. The GPU drew 85 W on average and 316 W at the peak. Records: <code>docs/measurements/basalt-local-20261216.md</code> and <code>basalt-local-fishtank-20261216.md</code>.</p>
+      </li>
+      <li class="panel">
         <h3><span class="tag green">tests</span> What was run</h3>
         <p>The owner's own console, step by step: install and start, one fixed prompt three times on each server, Claude Code writing and reading a file, a named sub-agent, follow-up turns, both servers on one card, then two unlocked packs head to head on speed, swaps, three temperature-0 questions and a real build: a foggy, dancing photo gallery in ASP.NET Core.</p>
         <p>Records: <code>docs/measurements/basalt-20261214.md</code> and <code>basalt-rebel-20261214.md</code>.</p>
@@ -1264,10 +1269,10 @@ footer p{max-width:96ch}
       <li class="panel c">
         <h3><span class="tag">prophecies</span> What we think happens next</h3>
         <p>Hybrid on Basalt goes first: a cloud agent loop handing bounded drafts to a 330 token-per-second local co-processor sounds like a lot of cheap delegation. Then Local on Basalt, with <code>use-model</code> switching between the standard and the unlocked model.</p>
-        <p>Guesses, not promises. Not measured yet: <code>local_generate</code> against Basalt, a long session near the 65,536 context, and any card or Basalt version but these. We'll see.</p>
+        <p>Guesses, not promises. Not measured yet: a kit sub-agent finishing a unit on Local Basalt, and any card or Basalt version but these. A long session near the 65,536 context has now been seen (above). We'll see.</p>
       </li>
     </ul>
-    <p class="note">Status 2026-12-16: the design (C12, S78, S79, S83) is LOCKED. Hybrid on Basalt (S78) and the Qwen4 manifest entry (S83) are built; Local on Basalt and the live checks on the owner's machine (S79) are still waiting on the owner. The numbers are one machine on one evening, not a benchmark suite.</p>
+    <p class="note">Status 2026-12-16: the design (C12, S78, S79, S83) is LOCKED. Hybrid on Basalt (S78) and the Qwen4 manifest entry (S83) are built; Local on Basalt has had two real sessions on the owner's machine (2026-12-16) and the sign-off (S79) still waits on the owner. The numbers are one machine over two evenings, not a benchmark suite.</p>
   </div>
 </section>
 
