@@ -1735,7 +1735,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12: "Claude Code assumes 1M for the unknown name `qwen4` and will not compact before the server's 65536 (record). The kit STATES this in the install line and the README; it sets no Claude Code context setting (none is known from a source - a to-measure item)." UNMEASURED: "a Claude Code setting that declares the model's context". Record: `Model "qwen4" isn't recognized - context assumed to be 1m tokens`. Web search through `local-tools` `web_search` / `ingest_url` (CLAUDE.md).
 - **Refs:** C12; S79 AC11; record "Claude Code -> Basalt".
 
-### [ ] T79.10 - [human] a Local (Basalt) session driven toward 65536 tokens: whether Claude Code compacts, what Basalt answers; recorded   (Story S79)
+### [x] T79.10 - [human] a Local (Basalt) session driven toward 65536 tokens: whether Claude Code compacts, what Basalt answers; recorded   (Story S79)
 - **Goal:** C12's "long session near 65536" is observed, not assumed (S79 AC11).
 - **Touches:** `docs/measurements/basalt-local-<yyyymmdd>.md` (the same dated record as T79.8, or its own). No code.
 - **Do (the owner at a console; never the suite):**
@@ -1746,6 +1746,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T79.8, T79.9.
 - **Context:** C12 "The context" and "The output cap": Basalt refuses prompt + max_tokens > context and never truncates; the generated config and the start command set `fit-max-tokens` (record: `output cap 48423`); the kit does not lower `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (64000). UNMEASURED: "a long session near 65536 tokens".
 - **Refs:** C12; S79 AC11; record step 5.
+- **Record (ticked by the owner 2026-12-17):** `docs/measurements/basalt-local-fishtank-20261216.md` - Claude Code auto-compacted 5 times at 65.7k+ (plus 1 manual), Basalt refused 22 requests with the `requests are never truncated` text, largest prompt answered 65,527, output cap `47431` at pp=18097 shrinking to 72 at pp=65456; Basalt v0.7.3, Claude Code 2.1.335, kit 0.66.3. No T79.9-setting second run.
 
 ### [x] T79.11 - [human] the `rebel` pack measured on the owner's machine: the owner downloads an abliterated Qwen4 pack of their choice; the dated record names the pack, publisher, size, speed on the fixed prompt beside pack A's, a Claude Code tool round trip, the `quality` <-> `rebel` swap time, and whether the other model stays parked on Windows   (Story S79)
 - **Goal:** the second Basalt model enters the manifest only on measured evidence (S79 Behavior "The second Basalt model `rebel`"; R65 (f); AC13).

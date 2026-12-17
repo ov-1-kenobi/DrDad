@@ -36,6 +36,24 @@ re-run `basalt-local-20261216.md` asked for ("Re-run with Basalt's console redir
 - `power.csv`: 436 samples, average 84.9 W, minimum 19.8 W, maximum 316.3 W. The sampling interval is not in the
   file, so no energy figure is derived.
 
+## Versions and the output cap (added 2026-12-17 from the owner's pasted Basalt console)
+- Basalt v0.7.3 (confirmed 2026-12-17 by `.\bin\basalt.exe --version` -> `v0.7.3`), windows-x64 (install dir `d:\Tools\basalt\basalt-v0.7.3-windows-x64`), started with
+  `.\bin\basalt.exe serve --config "C:\Users\ov_1_\.claude\drdad\basalt_config.json" --fit-max-tokens`;
+  Claude Code 2.1.335; kit version: 0.66.3 (installed copy at `D:\Tools\DrDad`, per `dad doctor` on 2026-12-17; the repo's VERSION was 0.66.3 in progress). Doctor was run in a different project (`D:\scratch\pokerTest`), so this is the installed kit's version, not a stamp taken inside the fishtank run.
+- Output cap line, first request of the first run: `thinking budget 35558 tokens, output cap 47431 (answer-room auto)`
+  at pp=18097. The cap is recomputed per request as about (window - prompt - 8): pp=18097 -> 47431;
+  pp=65456 -> cap 72 (thinking budget 20, `end=length`). So the cap shrinks to nothing as the prompt nears 65536.
+- Largest prompt answered in the pasted console: pp=65527 (tg=1, `end=length`, a rebel-config run on `qwen4`).
+- Refusal text, verbatim, same form as the spec: `engine reported request exceeds the context window: prompt (N tokens)
+  leaves no room to answer in the context (65536); requests are never truncated`. N repeats at 65590 / 65589 / 65588
+  many times (and 65649-72924 otherwise), so N is not a precise size; the refusal threshold is "prompt + answer room
+  > 65536". Refusals come in pairs or triples (Claude Code retries the same request).
+- One more server line: `warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start
+  with --reasoning-budget-tokens)`, seen when the cap was 22 tokens.
+- The later console run used a two-model config (`qwen4` + `qwen4-rebel`); `swap: qwen4 ready in 11.8 s`; the same
+  window behaviour and refusal text. Not a T79.9 setting run - no reasoning-budget flag was set; this is one
+  unlabelled run at the T79.8 install, so T79.10 has no second, labelled result.
+
 ## Gaps and findings
 - Not recorded: wall-clock seconds per turn from Claude Code's side; the sampler's interval.
 - Candidate follow-ups for the owner (none acted on): (1) a hint in the install line or `dad doctor` that Basalt
