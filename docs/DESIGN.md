@@ -3450,7 +3450,7 @@ story that needs one must first get it measured and amended into C5 via `/design
   `[feel]` gate of T5.4 stays open either way until the person types the sign-off at a console.
 
 ### C12: R65-R67 Basalt as a named local server - the servers manifest, selection, the readiness check, the generated config, teardown
-- Amended 2026-12-14 (human), change basalt-ollama-models-switch.
+- Amended 2026-12-17 (human), change c12-long-session-measured.
 - **Status: DECIDED 2026-12-14 (human, `/design`; `-WithOllamaModels` by change
   `basalt-ollama-models-switch`).** Not yet implemented.
 - **Evidence:** `docs/measurements/basalt-20261214.md` (the owner's verdict WORKS, 2026-12-14). Measured
@@ -3517,9 +3517,19 @@ story that needs one must first get it measured and amended into C5 via `/design
 - **The output cap:** Basalt refuses prompt + max_tokens > context and never truncates (record step 5;
   the kit's own `CLAUDE_CODE_MAX_OUTPUT_TOKENS` is 64000). The generated config sets `fit-max-tokens` AND the
   start command passes `--fit-max-tokens`; the kit does not lower `CLAUDE_CODE_MAX_OUTPUT_TOKENS`.
+  Measured 2026-12-16 (`docs/measurements/basalt-local-fishtank-20261216.md`): Basalt recomputes the cap on
+  every request ("answer-room auto", about window - prompt - 8): `thinking budget 35558 tokens, output cap
+  47431` at pp=18097, and cap 72 (thinking budget 20, `end=length`) at pp=65456.
 - **The context:** Claude Code assumes 1M for the unknown name `qwen4` and will not compact before the
   server's 65536 (record). The kit STATES this in the install line and the README; it sets no Claude Code
   context setting (none is known from a source - a to-measure item).
+  Measured 2026-12-16 (Claude Code 2.1.335, Basalt v0.7.3, kit 0.66.3; `docs/measurements/basalt-local-fishtank-20261216.md`):
+  compaction fires AT or AFTER the window, not before it - 5 automatic compactions at 65,704 / 65,719 / 67,222 /
+  65,938 / 47,529 tokens and 1 manual at 65,717. Basalt refused 22 requests with
+  `engine reported request exceeds the context window: prompt (N tokens) leaves no room to answer in the context (65536); requests are never truncated`
+  (N repeats at 65588-65590 and otherwise runs to 72924, so it is not a precise size; refusals come in pairs or
+  triples as Claude Code retries). The largest prompt answered was 65,527. The refusals and retries are the measured
+  cost of Claude Code assuming 1M; the session still finished.
 - **What install writes, per selection** (beside what C6 and C10 already write; C10's pins are unchanged -
   Local writes none):
   - Local + Basalt: `ANTHROPIC_BASE_URL` = Basalt's `baseUrl`; the conversation model (where Local writes
@@ -3633,11 +3643,13 @@ story that needs one must first get it measured and amended into C5 via `/design
   the config-file `fit-max-tokens` switch alone (the CLI flag is measured); a config outside the Basalt
   folder and an absolute pack path; a Claude Code setting that declares the model's context; the thinking
   level through Claude Code (pinned as "the server's default; the kit sets none"); quality between pack A
-  and Ollama's q4_K_M; a long session near 65536 tokens; vision on Basalt (`images=off`); pack B (the
-  official NVFP4); `max-running` above 1; Basalt beside an Ollama draft model; any Basalt version but
+  and Ollama's q4_K_M; working vision on Basalt (`images=off`; measured 2026-12-16 only as the failure form
+  without `--vision`: `API Error: 400 this server was started without image input (--vision), so it cannot read images`);
+  pack B (the official NVFP4); `max-running` above 1; Basalt beside an Ollama draft model; any Basalt version but
   v0.7.3; any card but the RTX 5080 16 GB.
 - **Out of scope:** the kit installs Basalt, CUDA, Python or a pack, or starts or stops a server; an
   automatic choice of Basalt; Basalt in Cloud mode; embeddings or vision on Basalt; OpenCode (R68, R69).
+
 ### C13: R61 web grounding - the search provider, the capture folder, the provenance header, committed, no cache
 - Added 2026-12-15 (human), change web-search-rework-contract.
 - **Status: DECIDED 2026-12-15 (human, `/design` session; this contract by change
