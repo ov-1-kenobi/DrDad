@@ -15462,6 +15462,36 @@ Test-Case "T79.7 S79 AC8 (not over-removing): with Basalt recorded, an Ollama ba
   }
 }
 
+Test-Case "T79.14 S79 (vision hint): a -LocalBasalt install prints the vision line after the mode: Local (Basalt) line and dad doctor prints the [INFO] basalt vision line; a plain -Local install and its dad doctor print neither" {
+  $const = 'this server was started without image input (--vision), so it cannot read images'
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    $o = Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub)
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt install exit $script:LastInstallExit : $o"
+    $mode = Get-T792ModeLine $e
+    $iMode = $o.IndexOf($mode)
+    Assert ($iMode -ge 0) "the mode: Local (Basalt) line is missing: $o"
+    $iVis = $o.IndexOf('vision: a Basalt started without --vision cannot read images')
+    Assert ($iVis -gt $iMode) "the vision line is missing or not after the mode line: $o"
+    Assert ($o.IndexOf($const) -gt $iMode) "the install output lacks the image-input constant after the mode line: $o"
+    $e = New-T796LocalBasalt $sb
+    $base = "http://127.0.0.1:$(Get-T787FreePort)"
+    $d1 = Invoke-T787Doctor (Get-T796Json $e $base) $e.H $base ""
+    Assert ($d1 -match '\[INFO\s*\] basalt vision') "doctor printed no [INFO] basalt vision line on Local (Basalt): $d1"
+    Assert ($d1.Contains($const)) "doctor vision line lacks the constant: $d1"
+    $sb2 = New-Sandbox
+    try {
+      $e2 = New-T785Env $sb2
+      $o2 = Invoke-SandboxInstall $e2.H $e2.M @('-Local')
+      Assert ($script:LastInstallExit -eq 0) "-Local install exit $script:LastInstallExit"
+      Assert (-not $o2.Contains($const) -and $o2 -notmatch 'vision: a Basalt') "the -Local (Ollama) install printed the vision line: $o2"
+      $d2 = Invoke-T787Doctor ([System.IO.File]::ReadAllText($e2.Set)) $e2.H $base ""
+      Assert ($d2 -notmatch 'basalt vision' -and -not $d2.Contains($const)) "the -Local (Ollama) doctor printed the vision line: $d2"
+    } finally { Remove-Sandbox $sb2 }
+  } finally { Remove-Sandbox $sb }
+}
+
 Test-Case "T78.11 S78 AC9 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name -Server Basalt, say the owner starts Basalt, name about 12 GiB, and say the draft is still a draft" {
   foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
     $t = Get-Content -LiteralPath (Join-Path $PSScriptRoot $f) -Raw

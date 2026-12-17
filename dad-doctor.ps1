@@ -318,6 +318,7 @@ if (($hybridMode -or $localBasalt) -and $recordedServer -eq "basalt") {
         if ($served -ccontains $pair[1]) { Say "OK" "basalt $($pair[0])" $pair[1] }
         else { Say "FAIL" "basalt $($pair[0])" "'$($pair[1])' is not a name Basalt serves ($($served -join ', '))" "use-model.cmd <alias> (a Basalt alias), or re-run $bReinstall" }
       }
+      Say "INFO" "basalt vision" "a Basalt started without --vision cannot read images (API Error: 400 this server was started without image input (--vision), so it cannot read images); the kit does not add --vision - working vision on Basalt is UNMEASURED"
     }
     # C12 I3: the generated config exists and regenerating it from the manifest and env gives the same bytes.
     $cfgFile = Get-BasaltConfigPath

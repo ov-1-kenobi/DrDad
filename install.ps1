@@ -565,6 +565,7 @@ if ($basaltHybrid -or $basaltLocal) {
     Write-Host $ollamaLineBasalt -ForegroundColor Green
   } else {
     Write-Host "mode: Local (Basalt) - Basalt v$($ready.Version) at $($basaltEntry.baseUrl), model $($dm5.serverName) [$($dm5.alias)]. Start it: $startCmd. Context $($dm5.maxContext): Claude Code assumes 1M and will not compact before it." -ForegroundColor Green
+    Write-Host "vision: a Basalt started without --vision cannot read images - an image read fails with `"API Error: 400 this server was started without image input (--vision), so it cannot read images`" (docs/measurements/basalt-local-fishtank-20261216.md). The kit does not add --vision; working vision on Basalt is UNMEASURED." -ForegroundColor Green
   }
 }
 if ($Hybrid) {
