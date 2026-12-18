@@ -1,4 +1,4 @@
-# Local (Basalt) session record - 2026-12-17 (DRAFT, owner to confirm)
+# Local (Basalt) session record - 2026-12-17 (confirmed by the owner 2026-12-18 as T79.8 evidence)
 
 - **Date / machine:** 2026-12-17, `Angus-00`, Microsoft Windows 11 Pro (NT 10.0.26300.0),
   NVIDIA GeForce RTX 5080 16 GB, .NET SDK 10.0.202, Node v24.18.0, ollama 0.40.22 on :11434.
@@ -7,6 +7,7 @@
 - **Claude Code:** 2.1.335.
 - **Kit:** DrDad 0.66.3 at `D:\Tools\DrDad` (junction to `D:\Tools\DrDad-v0.66.3`).
 - **Install line (kit README:209):** `powershell -ExecutionPolicy Bypass -File .\install.ps1`
+- **Owner confirmation (2026-12-18):** accepted as T79.8 evidence; the install line is plain `install.ps1` (not `-LocalBasalt`), so Result 1 and 2 measure the kit sub-agents against Basalt, not the `-LocalBasalt` wiring itself.
 - **Source session:** the owner's `/build` run in `D:\scratch\pokerTest` (blackjack SVG table,
   ASP.NET Core + SignalR + vanilla JS), scope "ollama is running and can read images, use it in
   local basalt mode". Transcript under `C:\Users\ov_1_\.claude\projects\D--scratch-pokerTest\`.

@@ -1712,7 +1712,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12 Teardown: "`uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the `LOCALTOOLS_DRAFT_MODEL` value the install wrote for Basalt, and the generated config ... It never removes the Basalt folder, its `.venv`, a pack, CUDA or anything else the owner installed. Tested against a sandbox." S79 adds the Local values (`ANTHROPIC_BASE_URL`, the two model values) on top of S78's. ASCII only.
 - **Refs:** C12; S79 AC8; T78.8; `uninstall.ps1:77-117`.
 
-### [ ] T79.8 - [human] a real `-LocalBasalt` install on the owner's machine: one Claude Code session in which a tool call round-trips and a kit sub-agent (unpinned, as Local installs it) completes one unit on Basalt; the dated record   (Story S79)
+### [x] T79.8 - [human] a real `-LocalBasalt` install on the owner's machine: one Claude Code session in which a tool call round-trips and a kit sub-agent (unpinned, as Local installs it) completes one unit on Basalt; the dated record   (Story S79)
 - **Goal:** C12's Local wiring is measured end to end on real Basalt (S79 AC10).
 - **Touches:** `docs/measurements/basalt-local-<yyyymmdd>.md` (new dated record - name a proposal; one file shared with T79.10 if run the same day). No code.
 - **Do (the owner at a console, on the `## Measured on` machine; never the suite):**

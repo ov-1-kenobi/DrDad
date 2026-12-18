@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">79/82</span> done <span class="bar done"><span style="width:96%"></span></span> 79/82</li>
-<li>Tasks: <span id="tasks">362/382</span> done <span class="bar done"><span style="width:94%"></span></span> 362/382</li>
+<li>Tasks: <span id="tasks">363/382</span> done <span class="bar done"><span style="width:95%"></span></span> 363/382</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T79.8 (Story S79)</p></section>
+<p id="next-unit">T79.13 (Story S79)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:85%"></span></span> 12/14</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:92%"></span></span> 13/14</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:11%"></span></span> 1/9</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 </ul>
@@ -133,7 +133,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T79.13 needs T79.8</li>
 <li><span class="badge blocked">BLOCKED</span> T80.3 needs T80.2</li>
 <li><span class="badge blocked">BLOCKED</span> T80.4 needs T80.3</li>
 <li><span class="badge blocked">BLOCKED</span> T80.5 needs T80.4</li>
@@ -155,7 +154,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T79.14</strong> Local (Basalt) vision hint: `install.ps1 -LocalBasalt` prints one extra `vision:` line after the mode line and `dad doctor` prints one `[INFO] basalt vision` line, both saying a Basalt started without `--vision` cannot read images; no existing pinned line changes <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.8</strong> [human] a real `-LocalBasalt` install on the owner's machine: one Claude Code session in which a tool call round-trips and a kit sub-agent (unpinned, as Local installs it) completes one unit on Basalt; the dated record <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.14</strong> Local (Basalt) vision hint: `install.ps1 -LocalBasalt` prints one extra `vision:` line after the mode line and `dad doctor` prints one `[INFO] basalt vision` line, both saying a Basalt started without `--vision` cannot read images; no existing pinned line changes <span class="muted">b4b311a 2026-12-17</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.10</strong> [human] a Local (Basalt) session driven toward 65536 tokens: whether Claude Code compacts, what Basalt answers; recorded <span class="muted">a875c38 2026-12-17</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.12</strong> after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel` <span class="muted">0ba8382 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.11</strong> [human] the `rebel` pack measured on the owner's machine: the owner downloads an abliterated Qwen4 pack of their choice; the dated record names the pack, publisher, size, speed on the fixed prompt beside pack A's, a Claude Code tool round trip, the `quality` &lt;-&gt; `rebel` swap time, and whether the other model stays parked on Windows <span class="muted">ff349ab 2026-12-16</span></li>
@@ -164,50 +164,50 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">ae9b4d4 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">a585e8f 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">3b12ec1 2026-12-16</span></li>
-<li><span class="badge done">DONE</span> <strong>T80.1</strong> the fixture folder `harness-tests\opencode-marker\`: scratch `opencode.json` declaring `local-tools` under `mcp.servers`, one NAMED sub-agent file, the marker-log plugin, the prompt, a sentinel `CLAUDE.md` and a scratch global `AGENTS.md`; out of reach of the inventory cases <span class="muted">babb207 2026-12-16</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
 <li>[design] DESIGN.md is LOCKED and has no '## Versioning' section - /design step 4c (the versioning strategy) never landed. Add it with Scheme, Version file, A bump means and Bumped when.</li>
-<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 55 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-17 (human; auth-keyword hits: 200)</li>
+<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 55 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-18 (human; auth-keyword hits: 200)</li>
 <li>[design] DESIGN.md has grown to 342 KB (38 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
+<li>[site] the site page was written against 0.66.3, the project is at 0.67.0 - run /site</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-17: 0.66.3 dated and tagged (the Beta candidate) on the owner's call, with S79 (T79.8, T79.13), the OpenCode gates and the contract status restamp still open and carried forward (CHANGELOG says so). Full suite before the tag: 954 passed, 1 failed, 2 skipped; the one failure (T85.6, a case pinned to the top CHANGELOG heading) was re-pointed and passes.
-- 2026-12-17: site page refreshed: Basalt section on top with screenshots, the &quot;since&quot; lists folded into the core sections, stamped 0.66.3.
-- 2026-12-17: T79.14 (Local (Basalt) vision hint on the install line and dad doctor) closed, commit b4b311a; it is the rework task from change c12-long-session-measured.
-- 2026-12-17: change c12-long-session-measured applied by the owner. C12 now states the long-session, output-cap and vision-failure measurements; the proposal is archived under docs/changes/archive/.
-- 2026-12-17: T79.10 ticked by the owner. Record docs/measurements/basalt-local-fishtank-20261216.md: Claude Code auto-compacted 5x at 65.7k+ plus 1 manual, Basalt refused 22 requests at the 65536 window, largest prompt answered 65,527 (Basalt v0.7.3, Claude Code 2.1.335, kit 0.66.3).
-- 2026-12-16: T79.11 (rebel record, basalt-rebel-20261214.md) ticked by the owner; T79.12 (Basalt rebel entry, extended lineup case) closed.
-- 2026-12-16: S81 (B+, web grounding: Exa when EXA_API_KEY is set, captures in docs/sources, link-first ingest_url, C13) closed; 0.66.3 opened as the Beta candidate.
+<pre>- 2026-12-17: 0.67.0 opened (in progress): VERSION, README banner, CHANGELOG heading; it carries forward T79.8, T79.13, the OpenCode gates (S80, S82), the contract status restamp, the DESIGN Versioning section, the security waiver re-confirmation and the DESIGN compaction.
+- 2026-12-17: README Basalt blurb with the measured numbers; draft record docs/measurements/basalt-local-20261217.md (pokerTest /build on Basalt: kit sub-agents carried T3.7 and story S3 to close, graded A; sub-agent image reads failed with API Error 400 because Basalt ran without --vision).
+- 2026-12-17: 0.66.3 dated and tagged v0.66.3 (the Beta candidate). Full suite before the tag: 954 passed, 1 failed (T85.6, re-pointed, now passes), 2 skipped.
+- 2026-12-17: T79.14 (Local (Basalt) vision hint on the install line and dad doctor) closed, commit b4b311a; change c12-long-session-measured applied by the owner and archived.
+- 2026-12-17: T79.10 ticked by the owner (record basalt-local-fishtank-20261216.md).
+- 2026-12-16: T79.11 ticked by the owner; T79.12 closed; S81 (B+) closed.
 - 2026-12-15/16: S86 (A-), S85 (B+), S84 (A), S83 (A-) closed.
-- S79 T79.1-T79.7, T79.9-T79.12, T79.14 done; S80 T80.1 done. Earlier stories through S78 are done (see grades/).</pre>
+- S79 T79.1-T79.7 and T79.9-T79.12, T79.14 done; S80 T80.1 done. Every story through S78 is done (see grades/).</pre>
 <h3>In progress / next ready</h3>
-<pre>- Next task: T79.8 [human] - the only part still open is an unpinned kit sub-agent completing one unit on Basalt. Both records (basalt-local-20261216.md, basalt-local-fishtank-20261216.md) show no kit sub-agent ran.
-- Then T79.13 (README/GUIDE/CHEATSHEET + S79 CHANGELOG paragraph; needs T79.8), then the S79 close.
-- Open stories: S79 (12/14 tasks), S80, S82. Every open task waits on the owner's machine or on a gate; none can be built by an agent alone.
-- OpenCode (S80/S82) stays in scope for the Beta (decision 2026-12-16).</pre>
+<pre>- Next task: T79.8 [human]. The draft record basalt-local-20261217.md shows kit sub-agents completing units on Basalt; the owner must confirm it (its install line is plain install.ps1, not -LocalBasalt) or run T79.8 fresh.
+- Then T79.13 (README/GUIDE/CHEATSHEET + the S79 CHANGELOG paragraph; needs T79.8), then the S79 close.
+- Open stories: S79 (12/14 tasks), S80, S82. Every open task waits on the owner's machine or a gate.
+- OpenCode (S80/S82) stays in scope (decision 2026-12-16).</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- [human] 2026-12-17: T79.8 - run one kit sub-agent (no model pin) to complete one unit on the Local (Basalt) install, and record it. T79.13 is blocked on it.
-- [human] 2026-12-16: T80.2, T80.7 - the live OpenCode marker test on the owner's machine. T80.3-T80.6 build on the T80.2 capture, then T80.8 and T80.9; T82.1 is gated on S80's record; T82.10 is last.
-- [human] 2026-12-16: DEFAULT TAKEN items to confirm or reverse (docs/TASKS.md &quot;## Open questions&quot;): S83/S85/S86 grade follow-ups; S85 subagent token spend; S84 start order; S79 doctor on Local (Basalt), use-model list output, closing text; the T79.4 AC6 timing flake; S86 unreadable-subagent-file handling.
-- [human] 2026-12-16: fill in prices in grades/spend-prices.json (all null, so usd stays null); set the source tiers for S081-S084 (dad source-tier).
-- [design] 2026-12-17: contract status lines are stale - C12 (amended 2026-12-17) and C13 still read &quot;Not yet implemented&quot; (S81 is DONE); C14 and C4e still read PROPOSED / &quot;Not yet implemented&quot; (S85 and S86 are DONE); the [P] strings of C13/C14 are undecided. One /change restamps them while DESIGN is LOCKED.
+<pre>- [human] 2026-12-18: T79.8 - confirm the draft record basalt-local-20261217.md as T79.8's evidence or run a -LocalBasalt session; T79.13 is blocked on it.
+- [human] 2026-12-16: T80.2, T80.7 - the live OpenCode marker test on the owner's machine; T80.3-T80.6, T80.8, T80.9 follow; T82.1 is gated on S80's record; T82.10 is last.
+- [human] 2026-12-16: DEFAULT TAKEN items in docs/TASKS.md &quot;## Open questions&quot; to confirm or reverse (S83/S85/S86 grade follow-ups, S85 subagent spend, S84 start order, S79 doctor/use-model/closing text, the T79.4 AC6 timing flake, S86 unreadable-subagent-file handling).
+- [human] 2026-12-16: fill prices in grades/spend-prices.json (all null); set source tiers for S081-S084 (dad source-tier).
+- [design] 2026-12-17: contract status lines stale - C12 and C13 read &quot;Not yet implemented&quot;; C14 and C4e read PROPOSED; the [P] strings of C13/C14 are undecided. One /change restamps them.
 - [design] 2026-12-17: DESIGN.md has no '## Versioning' section.
-- [design] 2026-12-17: the security waiver needs re-confirming (55 new auth-keyword mentions).
+- [design] 2026-12-17: the security waiver needs re-confirming.
 - [design] 2026-12-17: DESIGN.md is 342 KB; fold the amendments in at the next /design unlock.
-- [scribe] 2026-12-16: S86 is tagged R40 (install harness-version report); its requirement is R38(c) (C4). Retag it.</pre>
+- [human] 2026-12-18: the project site still shows 0.66.3; the kit is at 0.67.0 in progress (/site).
+- [scribe] 2026-12-16: S86 is tagged R40; its requirement is R38(c) (C4). Retag it.</pre>
 <h3>Notes for the next session</h3>
-<pre>- 0.66.3 is tagged v0.66.3 (2026-12-17). dad doctor reported the installed kit at D:\Tools\DrDad as 0.66.3 on 2026-12-17. Deploy from a clean worktree of the tag, never from the repo.
-- The local-tools MCP server was disconnected in the 2026-12-17 session (close-unit killed it to free a build lock); restart the session before using search_datasheets.
-- Not verified: whether local-call spend lines are now written on the installed copy (the older note said they start after the D:\Tools re-deploy and a session restart).
-- A story whose tasks edit local-tools\*.cs closes with close-unit -Full. The last full suite ran 929 tests, 0 failed (S85 close, 2026-12-16).
-- The full suite must run clean once more before any Beta tag.</pre>
+<pre>- 0.66.3 is tagged and deployed at D:\Tools\DrDad; 0.67.0 is open in the repo. Deploy from a clean worktree of a tag, never from the repo.
+- The local-tools index answered searches on 2026-12-18 (it includes the 12-17 record).
+- The 12-17 record has a lesson for T79.13: Basalt needs --vision for sub-agent image reads, and stub-backed tests prove self-consistency, not the external contract.
+- Not verified: whether local-call spend lines are written on the installed copy.
+- A story whose tasks edit local-tools\*.cs closes with close-unit -Full. Last full suite: 954 passed, 1 failed (re-pointed), 2 skipped (2026-12-17); it must run clean before the next tag.</pre>
 </section>
 </main>
 </body>
