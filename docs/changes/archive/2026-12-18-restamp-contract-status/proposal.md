@@ -528,3 +528,8 @@ Tasks citing them: none
 DONE work to review: S81, S85, S86
 No story covers: none
 <!-- change-impact:end -->
+
+## Follow-up
+- 2026-12-18 S81: no rework - status line only
+- 2026-12-18 S85: no rework - status line only
+- 2026-12-18 S86: no rework - status line only
