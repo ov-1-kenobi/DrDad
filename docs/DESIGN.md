@@ -2107,8 +2107,8 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
   individual subagents (R32 - a subagent is an unobservable region; the summary is per SCOPE); a
   cross-run trend view of these figures (that is `/retro`'s territory, R27, once the data exists).
 #### C4e: Tokens from SUBAGENT transcripts - the files read, the dedupe, what is printed (extends C4a)
-- Added 2026-12-15 (human), change run-summary-subagent-tokens.
-- **Status: PROPOSED 2026-12-15 (change `run-summary-subagent-tokens`).** Not yet implemented. It EXTENDS C4a and
+- Amended 2026-12-18 (human), change restamp-contract-status.
+- **Status: IMPLEMENTED in S86 (proposed 2026-12-15, change `run-summary-subagent-tokens`).** It EXTENDS C4a and
   supersedes it in ONE place only: C4a says the script "streams the session transcript" (one file); from this
   contract on it reads the main transcript AND the subagent files below. Everything else in C4a stands: the
   per-`message.id` MAX counting rule, the mixed-and-foreign-transcript rules, the three printed fields (in / out /
@@ -3459,9 +3459,9 @@ story that needs one must first get it measured and amended into C5 via `/design
   `[feel]` gate of T5.4 stays open either way until the person types the sign-off at a console.
 
 ### C12: R65-R67 Basalt as a named local server - the servers manifest, selection, the readiness check, the generated config, teardown
-- Amended 2026-12-17 (human), change c12-long-session-measured.
+- Amended 2026-12-18 (human), change restamp-contract-status.
 - **Status: DECIDED 2026-12-14 (human, `/design`; `-WithOllamaModels` by change
-  `basalt-ollama-models-switch`).** Not yet implemented.
+  `basalt-ollama-models-switch`); IMPLEMENTED in S79.**
 - **Evidence:** `docs/measurements/basalt-20261214.md` (the owner's verdict WORKS, 2026-12-14). Measured
   versions: Basalt v0.7.3 (`basalt-v0.7.3-windows-x64.zip`), Ollama 0.40.22, Claude Code 2.1.335, NVIDIA
   driver 610.88, CUDA toolkit 13.5 (cuBLAS 13), uv 0.11.6, CPython 3.12.13; RTX 5080 16 GB, 62 GB system
@@ -3660,9 +3660,9 @@ story that needs one must first get it measured and amended into C5 via `/design
   automatic choice of Basalt; Basalt in Cloud mode; embeddings or vision on Basalt; OpenCode (R68, R69).
 
 ### C13: R61 web grounding - the search provider, the capture folder, the provenance header, committed, no cache
-- Added 2026-12-15 (human), change web-search-rework-contract.
+- Amended 2026-12-18 (human), change restamp-contract-status.
 - **Status: DECIDED 2026-12-15 (human, `/design` session; this contract by change
-  `web-search-rework-contract`).** Not yet implemented (S81).
+  `web-search-rework-contract`); IMPLEMENTED in S81.**
 - **Owner's decisions (2026-12-15):** (a) provider: NONE by default; Exa when the environment variable
   `EXA_API_KEY` is set. (b) ONE capture folder: `docs/sources`. (c) captures are COMMITTED, not ignored.
   (d) NO direct-link cache. Existing captures: pages already under `docs/web` in a project are LEFT IN
@@ -3781,9 +3781,10 @@ story that needs one must first get it measured and amended into C5 via `/design
   line and the one retry; no answer or log carries the key's value; `ingest_url` writes ONE file with the two
   header lines, and a PDF its sidecar; a repeat overwrites; the answer line says `sources/`; no `web/` write;
   the advertised tool list names `web_search` and `ingest_url` and no built-in web tool.
+
 ### C14: spend journal - raw lines in `_tmp/spend/`, a committed summary in `grades/spend-summary.jsonl`, estimated cost from a price file; counts only, append-only
-- Amended 2026-12-15 (human), change spend-log-tmp-summary.
-- **Status: PROPOSED 2026-12-15 (change `spend-log-journal`, amended by change `spend-log-tmp-summary`).** Not yet implemented (S85).
+- Amended 2026-12-18 (human), change restamp-contract-status.
+- **Status: IMPLEMENTED in S85 (proposed 2026-12-15, change `spend-log-journal`, amended by change `spend-log-tmp-summary`).**
 - **Owner's request (2026-12-15):** record where each token came from and went, keep the raw detail in scratch
   and purge it like `_tmp`, and keep a SUMMARY at each close - tokens in and out by model and backend, plus an
   estimated dollar cost ("as close as we can get; trends matter more than exact values"). **Only the files, their
@@ -3884,6 +3885,8 @@ story that needs one must first get it measured and amended into C5 via `/design
   reply text (seed: a prompt string, then search all three files for it); all `null` prices give `null` costs
   and name the missing models; a filled table gives the pinned arithmetic on a fixture; the story-level close
   writes the story line and the EVIDENCE line; files are ASCII, LF, no BOM.
+
+## Components
 
 ## Components
 ### local-tools (C# MCP server)
