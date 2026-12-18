@@ -180,7 +180,7 @@ Changed (text only): the version stamps in the title, meta description and top b
 against:" line stays 0.66.3, the last dated release, because T75.3 requires a dated one (so `dad doc-stats` keeps its
 [site] note until the 0.67.0 release). The Basalt panel and status note now record the 2026-12-17 sub-agent
 session, the plain-install caveat, the --vision limit and S79 closed (A-); #road gives 80 of 82 stories and
-364 of 382 tasks (dad doc-stats, 2026-12-18), S79 as done, the restamp-contract-status proposal as waiting, and the
+364 of 382 tasks (dad doc-stats, 2026-12-18), S79 as done, the restamp-contract-status proposal as applied (2026-12-18, follow-up recorded), and the
 DESIGN size / Versioning note as it now stands.
 NOT refreshed: #what, #why, #how, #flow, #feel, the Basalt measurement panels' figures and the cheat sheet.
 The prompt was read from templates/_common/site/PROMPT.md; no copy was made in the kit root (T75.4).
