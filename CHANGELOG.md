@@ -2,9 +2,24 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
-## 0.66.3 - in progress
+## 0.66.3 - 2026-12-17
 
-The Beta candidate. Opened 2026-12-16 after 0.66.2 was dated, tagged v0.66.2 and pushed; it carries the sign-offs 0.66.2 left open (S79 Local on Basalt, S80 and S82 OpenCode, the contract status restamp and the owner housekeeping).
+The Beta candidate. Opened 2026-12-16 after 0.66.2 was dated, tagged v0.66.2 and pushed; dated and tagged 2026-12-17 on the owner's call, with part of its planned sign-offs still open. NOT done in this version and carried to the next: S79's T79.8 (a kit sub-agent, not pinned to a model, completing one unit on a real `-LocalBasalt` install) and T79.13 (the README / GUIDE / CHEATSHEET passages and the S79 paragraph of this file), so S79 is not closed; the OpenCode human gates of S80 and S82; the contract status restamp and the owner housekeeping listed in `docs/STATUS.md`.
+
+### Measured - Local on Basalt near the 65536-token window (S79, C12; T79.10)
+The owner drove a real Local (Basalt) session toward the window (`docs/measurements/basalt-local-fishtank-20261216.md`, Basalt v0.7.3, Claude Code 2.1.335, kit 0.66.3). Claude Code compacted five times on its own at 65,704 / 65,719 / 67,222 / 65,938 / 47,529 tokens and once by hand at 65,717: it compacts at or after the window, not before it, because it assumes a 1M window for the unknown model name. Basalt refused 22 requests with `engine reported request exceeds the context window: prompt (N tokens) leaves no room to answer in the context (65536); requests are never truncated` (N is not an exact size; refusals come in pairs or triples as Claude Code retries); the largest prompt it answered was 65,527. Basalt recomputes the output cap on every request (about the window minus the prompt minus 8): 47,431 at a prompt of 18,097 tokens, 72 at 65,456. The session finished and the site was built; the refusals cost retries, not the run. The same record shows an image read failing without `--vision` (`API Error: 400 this server was started without image input (--vision), so it cannot read images`).
+
+### Changed - C12 states those measurements (change `c12-long-session-measured`, applied 2026-12-17)
+C12's context and output-cap bullets carry the measured figures and its UNMEASURED list loses "a long session near 65536 tokens"; "vision on Basalt" stays unmeasured as working vision, with the failure form recorded. The proposal is archived under `docs/changes/archive/`.
+
+### Added - a vision hint for Local on Basalt (S79; T79.14, the rework task of that change)
+`install.ps1 -LocalBasalt` prints one extra `vision:` line after its `mode: Local (Basalt)` line, and `dad doctor` prints one `[INFO] basalt vision` line in its Local (Basalt) block: a Basalt started without `--vision` cannot read images, with the measured error text. The kit still does not add `--vision`; working vision on Basalt is unmeasured. No existing line changed. One new case, `T79.14 S79 (vision hint)`, shown failing against two seeded defects (the doctor line removed; the install line printed on the plain `-Local` path).
+
+### Recorded - the second Basalt model (S79; T79.11, T79.12)
+The abliterated pack was measured on the owner's machine (`docs/measurements/basalt-rebel-20261214.md`, ticked by the owner 2026-12-16) and T79.12 added its `rebel` entry to Basalt's `models` list with the extended lineup case.
+
+### Changed - the site page
+`site/index.html` now opens with "Recently added: Basalt" (with two screenshots of pages the model built, each embedded as a data URI in an SVG), the older "since" lists are folded into the core sections, and the stamp is 0.66.3. It is a draft for the owner's review.
 
 ## 0.66.2 - 2026-12-16
 

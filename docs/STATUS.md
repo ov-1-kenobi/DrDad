@@ -7,6 +7,8 @@
 - Narrative sections below last refreshed (/audit status): 2026-12-17; units closed since: 0
 
 ## Done (recent, newest first)
+- 2026-12-17: 0.66.3 dated and tagged (the Beta candidate) on the owner's call, with S79 (T79.8, T79.13), the OpenCode gates and the contract status restamp still open and carried forward (CHANGELOG says so). Full suite before the tag: 954 passed, 1 failed, 2 skipped; the one failure (T85.6, a case pinned to the top CHANGELOG heading) was re-pointed and passes.
+- 2026-12-17: site page refreshed: Basalt section on top with screenshots, the "since" lists folded into the core sections, stamped 0.66.3.
 - 2026-12-17: T79.14 (Local (Basalt) vision hint on the install line and dad doctor) closed, commit b4b311a; it is the rework task from change c12-long-session-measured.
 - 2026-12-17: change c12-long-session-measured applied by the owner. C12 now states the long-session, output-cap and vision-failure measurements; the proposal is archived under docs/changes/archive/.
 - 2026-12-17: T79.10 ticked by the owner. Record docs/measurements/basalt-local-fishtank-20261216.md: Claude Code auto-compacted 5x at 65.7k+ plus 1 manual, Basalt refused 22 requests at the 65536 window, largest prompt answered 65,527 (Basalt v0.7.3, Claude Code 2.1.335, kit 0.66.3).
@@ -30,11 +32,10 @@
 - [design] 2026-12-17: DESIGN.md has no '## Versioning' section.
 - [design] 2026-12-17: the security waiver needs re-confirming (55 new auth-keyword mentions).
 - [design] 2026-12-17: DESIGN.md is 342 KB; fold the amendments in at the next /design unlock.
-- [dev] 2026-12-17: site/index.html is still written against 0.66.2 (the project is 0.66.3); restamp it with /site.
 - [scribe] 2026-12-16: S86 is tagged R40 (install harness-version report); its requirement is R38(c) (C4). Retag it.
 
 ## Notes for the next session
-- dad doctor reports the installed kit at D:\Tools\DrDad as 0.66.3 (2026-12-17). Deploy from a clean worktree of the tag, never from the repo.
+- 0.66.3 is tagged v0.66.3 (2026-12-17). dad doctor reported the installed kit at D:\Tools\DrDad as 0.66.3 on 2026-12-17. Deploy from a clean worktree of the tag, never from the repo.
 - The local-tools MCP server was disconnected in the 2026-12-17 session (close-unit killed it to free a build lock); restart the session before using search_datasheets.
 - Not verified: whether local-call spend lines are now written on the installed copy (the older note said they start after the D:\Tools re-deploy and a session restart).
 - A story whose tasks edit local-tools\*.cs closes with close-unit -Full. The last full suite ran 929 tests, 0 failed (S85 close, 2026-12-16).

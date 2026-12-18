@@ -30603,9 +30603,11 @@ Test-Case "T85.6 S85 AC6 (docs): README, docs/GUIDE.md and CHEATSHEET.md each na
   $head = $null
   for ($j = $para; $j -ge 0; $j--) { if ($cl[$j] -match '^## \d+\.\d+\.\d+ - ') { $head = $j; break } }
   Assert ($null -ne $head) "no version heading above the S85 paragraph"
-  $first = $null
-  for ($k = 0; $k -lt $cl.Count; $k++) { if ($cl[$k] -match '^## \d+\.\d+\.\d+ - ') { $first = $k; break } }
-  Assert ($head -eq $first) "the S85 paragraph sits under '$($cl[$head])', not the top version heading '$($cl[$first])'"
+  # Re-pointed 2026-12-17 (the 0.66.3 release): a newer version heading opening above the entry that carried S85
+  # made "the top version heading" fail on a release that did nothing to S85. The paragraph must sit under the
+  # version that shipped S85 (0.66.2) or a later one.
+  $hv = [regex]::Match($cl[$head], '^## (\d+\.\d+\.\d+) - ').Groups[1].Value
+  Assert ([version]$hv -ge [version]'0.66.2') "the S85 paragraph sits under '$($cl[$head])', an older version than 0.66.2"
 }
 
 # T83.2 (S83 AC1, AC6): the quality entry re-grounded on the 2026-12-14 record (owner answers Q1-Q5 of 2026-12-14).

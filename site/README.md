@@ -142,3 +142,34 @@ What no tool checked: whether it looks right.
 - `dad site-check` -> all rules PASS. `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING, reduced motion 0% (stops).
 - NOT re-run this refresh: the headless width / scripts-off / print / keyboard passes of 2026-12-02 (only one text string and the stamp changed).
 - No tool checked whether it looks right; that is the owner's call.
+
+## Refresh 2026-12-17 (against 0.66.3, in progress)
+
+Changed: version stamps (title, meta description, topbar say 0.66.3; the "Written against:" line stays 0.66.2, the last dated release, because T75.3 requires a dated one, so doc-stats keeps its [site] note until the 0.66.3 release); #new heading and source note (0.66.2 is
+dated and tagged, 0.66.3 is open); #road rewritten from docs/STATUS.md and `dad doc-stats` (79 of 82 stories,
+S79 measured results, S81 moved to done, four stale contract status lines, DESIGN.md 342 KB).
+NOT refreshed: #what, #why, #how, #flow, the Basalt measurement panels and the cheat sheet.
+The prompt was read straight from templates/_common/site/PROMPT.md; no copy was made in the kit root
+(the T75.4 case requires site/PROMPT.md to be absent from it).
+
+Ran, 2026-12-17:
+- `dad site-check` -> exit 0, all 8 rules PASS.
+- `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING (3 of 3 pairs), reduced motion 0% - stops (Edge 159).
+- Not run: widths 360 / 390 / 768 / 1280, scripts off, print, a network capture and a keyboard pass (this refresh edited text only).
+What no tool checked: whether it looks right.
+
+## Refresh 2026-12-17, second pass (0.66.3 released)
+
+Changed: the Basalt section moved to the top as "01 Recently added" and gained two screenshots of pages the
+model built (Fishtank, and the PhotoWall upload panel with the owner's photos cropped out); the "Since 0.64.x /
+0.65 / 0.66.2" lists were removed and folded into a "What the kit covers today" list under #what; the old
+"New since 0.64" section is now "06 The feel gate" (same incident, diagram and four panels); sections renumbered;
+the stamp is `Written against: 0.66.3` (dated 2026-12-17).
+The two screenshots are JPEGs embedded as base64 in an SVG `<image>` (about 22 KB each). site-check allows a data:
+URI and has no rule against `<image>`, but site/PROMPT.md says "no raster image", so this page departs from its own
+prompt on purpose, at the owner's request; the template is unchanged.
+Ran: `dad site-check` exit 0 (8 PASS); `dad motion-check` MOVING, reduced motion stops; 44 filtered suite cases
+(parse, ASCII, line endings, version, site, T75, CHANGELOG, T85.6) 0 failed. Headless Edge screenshots at 1280 and
+at a 420 window (Edge clamps small windows, so 360 / 390 were NOT tested at their own width). Not run: a network
+capture, a keyboard-only pass, print.
+What no tool checked: whether it looks right.
