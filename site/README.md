@@ -173,3 +173,20 @@ Ran: `dad site-check` exit 0 (8 PASS); `dad motion-check` MOVING, reduced motion
 at a 420 window (Edge clamps small windows, so 360 / 390 were NOT tested at their own width). Not run: a network
 capture, a keyboard-only pass, print.
 What no tool checked: whether it looks right.
+
+## Refresh 2026-12-18 (against 0.67.0, in progress)
+
+Changed (text only): the version stamps in the title, meta description and top bar now say 0.67.0; the "Written
+against:" line stays 0.66.3, the last dated release, because T75.3 requires a dated one (so `dad doc-stats` keeps its
+[site] note until the 0.67.0 release). The Basalt panel and status note now record the 2026-12-17 sub-agent
+session, the plain-install caveat, the --vision limit and S79 closed (A-); #road gives 80 of 82 stories and
+364 of 382 tasks (dad doc-stats, 2026-12-18), S79 as done, the restamp-contract-status proposal as waiting, and the
+DESIGN size / Versioning note as it now stands.
+NOT refreshed: #what, #why, #how, #flow, #feel, the Basalt measurement panels' figures and the cheat sheet.
+The prompt was read from templates/_common/site/PROMPT.md; no copy was made in the kit root (T75.4).
+
+Ran, 2026-12-18:
+- `dad site-check` -> exit 0, all 8 rules PASS.
+- `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING (3 of 3 pairs), reduced motion 0% - stops (Edge 159).
+- Not run: widths 360 / 390 / 768 / 1280, scripts off, print, a network capture and a keyboard pass (text edits only).
+What no tool checked: whether it looks right.

@@ -2,8 +2,8 @@
 <!--
   DrDad - what / why / how + cheat sheet. One self-contained page: inline CSS, inline SVG, inline JS.
   No external requests of any kind; open it from the folder (file://). ASCII only, LF line endings.
-  Written against: 0.66.3 (dated 2026-12-17). The content reflects the 0.66.2 and 0.66.3 sections of the
-  CHANGELOG and docs/STATUS.md (refreshed 2026-12-17); restamp at the release. #what, #why, #how, #flow and the #basalt diagrams are
+  Written against: 0.66.3 (dated 2026-12-17). The content reflects the 0.66.2, 0.66.3 and 0.67.0 (in progress) sections of the
+  CHANGELOG and the state of 2026-12-18 (dad doc-stats); restamp at the release. #what, #why, #how, #flow and the #basalt diagrams are
   unchanged from 0.64.3 / 2026-12-14.
 
   OUTSIDE the kit's design contract: not a kit feature, not installed, no story or task (see site/README.md).
@@ -30,8 +30,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="DrDad 0.66.3: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
-<title>DrDad 0.66.3 - what, why, how, cheat sheet</title>
+<meta name="description" content="DrDad 0.67.0: a design-first, gated loop for building with Claude Code. What it is, why the gates exist, how the workflow runs, and a cheat sheet of which command to use when.">
+<title>DrDad 0.67.0 - what, why, how, cheat sheet</title>
 <script>document.documentElement.className += ' js';</script>
 <style>
 /* ---------- tokens ---------- */
@@ -567,10 +567,10 @@ footer p{max-width:96ch}
       <li class="panel c">
         <h3><span class="tag">prophecies</span> What we think happens next</h3>
         <p>Hybrid on Basalt goes first: a cloud agent loop handing bounded drafts to a 330 token-per-second local co-processor sounds like a lot of cheap delegation. Then Local on Basalt, with <code>use-model</code> switching between the standard and the unlocked model.</p>
-        <p>Guesses, not promises. Not measured yet: a kit sub-agent finishing a unit on Local Basalt, and any card or Basalt version but these. A long session near the 65,536 context has now been seen (above). We'll see.</p>
+        <p>Guesses, not promises. Measured since: kit sub-agents finishing a unit on Basalt (2026-12-17, below). Not measured yet: the -LocalBasalt install itself on the owner's machine, working vision on Basalt, and any card or Basalt version but these. A long session near the 65,536 context has now been seen (above). We'll see.</p>
       </li>
     </ul>
-    <p class="note">Status 2026-12-17 (0.66.3): the design (C12, S78, S79, S83) is LOCKED. Hybrid on Basalt (S78) and the Qwen4 manifest entry (S83) are built; Local on Basalt has had two real sessions on the owner's machine (2026-12-16) and the sign-off (S79) still waits on the owner. The numbers are one machine over two evenings, not a benchmark suite.</p>
+    <p class="note">Status 2026-12-18 (0.67.0, in progress): the design (C12, S78, S79, S83) is LOCKED. Hybrid on Basalt (S78), the Qwen4 manifest entry (S83) and Local on Basalt (S79, closed 2026-12-18, graded A-) are built. Local on Basalt has had two real sessions on the owner's machine (2026-12-16 and 2026-12-17): kit sub-agents carried one task and one story to close, but the 2026-12-17 install was a plain install.ps1, and a Basalt started without --vision cannot read images (API Error 400). The numbers are one machine over two evenings, not a benchmark suite.</p>
   </div>
 </section>
 
@@ -583,7 +583,7 @@ footer p{max-width:96ch}
         <h1 id="h-what">A design-first, gated loop for building with Claude Code.</h1>
         <p class="lead">DrDad wraps the real Claude Code agent loop in scripts the model cannot skip. The design document is the contract. A unit is done when a script has built it, tested it and committed it - not when a model says so.</p>
         <p class="idea"><span class="lab">The single idea</span>The gates are real, tested, and each one was earned from a measured failure.</p>
-        <p class="up amber" style="font-size:13px">Version 0.66.3 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
+        <p class="up amber" style="font-size:13px">Version 0.67.0 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
         <p class="cta">
           <a class="btn pri" href="#sheet">Cheat sheet</a>
           <a class="btn" href="#how">How it runs</a>
@@ -1273,14 +1273,14 @@ footer p{max-width:96ch}
 <section id="road" class="reveal" aria-labelledby="h-road">
   <div class="wrap">
     <h2 id="h-road"><span class="n">07</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
-    <p class="lead">Current work: <strong>0.66.3</strong>, the Beta candidate, dated and tagged on 2026-12-17 with S79 and the OpenCode gates still open. As of 2026-12-17, 79 of 82 stories are done; the full-suite figure is in the release record. The previous release is 0.66.2 (2026-12-16). Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
+    <p class="lead">Current work: <strong>0.67.0</strong>, in progress. The last dated release is 0.66.3, the Beta candidate (2026-12-17). As of 2026-12-18, 80 of 82 stories and 364 of 382 tasks are done; the full-suite figure is in the release record. Only the OpenCode stories (S80, S82) are open. Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
 
     <h3>Being worked on</h3>
-    <p class="note">Every open task needs the owner: a console, a real network call or a sign-off. Nothing is left that an agent can build alone.</p>
+    <p class="note">Every open task needs the owner: a console, a real network call or a sign-off. Nothing is left that an agent can build alone. The next task is T80.2.</p>
     <ul class="new">
       <li class="panel">
-        <h3><span class="tag green">next</span> Local on Basalt, the last live check (S79)</h3>
-        <p>Built and mostly measured: a long session near the 65536-token window (Claude Code compacted at or after the window and Basalt refused 22 requests, recorded 2026-12-16 in <code>docs/measurements/</code>) and the second, abliterated model entry. Still open: one kit sub-agent, not pinned to a model, completing one unit on Basalt (T79.8), then the documents and the changelog paragraph (T79.13).</p>
+        <h3><span class="tag green">done</span> Local on Basalt (S79)</h3>
+        <p>Built and mostly measured: a long session near the 65536-token window (Claude Code compacted at or after the window and Basalt refused 22 requests, recorded 2026-12-16 in <code>docs/measurements/</code>) and the second, abliterated model entry. Closed 2026-12-18 (graded A-): kit sub-agents carried one task and one story to close on Basalt (record of 2026-12-17, confirmed by the owner), and the README, guide and cheat sheet now say what was and was not measured. Still unmeasured: a real -LocalBasalt install on the owner's machine, and working vision on Basalt.</p>
       </li>
       <li class="panel c">
         <h3><span class="tag">check</span> OpenCode, the third harness (S80, S82)</h3>
@@ -1297,7 +1297,7 @@ footer p{max-width:96ch}
     </ul>
 
     <h3>Proposed <span class="muted">(written, not applied)</span></h3>
-    <p class="note">None to show. The proposals the earlier page listed (ux-gate-harness, web-search-rework) were applied, and so were C13, C14 and C4e. Four contract status lines in the design (C12, C13, C14, C4e) still read "not yet implemented" or PROPOSED and need one change to restamp them.</p>
+    <p class="note">One proposal waits. The proposals the earlier page listed (ux-gate-harness, web-search-rework) were applied, and so were C13, C14 and C4e. One proposal is written and waits for the owner to apply it: restamp-contract-status, which changes the stale status lines of C12, C13, C14 and C4e to IMPLEMENTED.</p>
 
     <h3>Direction</h3>
     <ul class="new">
@@ -1310,7 +1310,7 @@ footer p{max-width:96ch}
         <p>The kit stays a Windows-first, local-first toolset with one compiled server. It is pre-1.0 and has one author, so the scope stays small and each change goes through the same gates as the work it governs.</p>
       </li>
     </ul>
-    <p class="note">Parked: folding DESIGN.md's amendments back into its text (it has grown to 342 KB). The owner decided on 2026-12-05 not to fold it yet; the design also still lacks a Versioning section. Source: the proposals under <code>docs/changes/</code>, <code>docs/STATUS.md</code> and <code>docs/TASKS.md</code>.</p>
+    <p class="note">Parked: folding DESIGN.md's amendments back into its text (it has grown to 344 KB). The analysis of 2026-12-18 found that folding saves only about 4 percent, so the owner chose to leave it. The design now has a Versioning section (semantic versioning, chosen 2026-12-18). Source: the proposals under <code>docs/changes/</code>, <code>docs/STATUS.md</code> and <code>docs/TASKS.md</code>.</p>
   </div>
 </section>
 
