@@ -1573,242 +1573,46 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - archived: docs/archive/TASKS-S78.md (commit 18dc99b)
 
 ### [x] T79.1 - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`): the switch, the usage errors (`-LocalBasalt` with `-Cloud`, `-Hybrid`, `-Server Ollama`), `-BasaltDir` required the first time, and a Local Basalt failing the readiness check REFUSED before anything is written   (Story S79)
-- **Goal:** Local on Basalt can be named, and a wrong or unready selection changes nothing (S79 Behavior "The install", "Selection rules", "Refusal"; AC2, AC4).
-- **Touches:** `install.ps1` (the `param(...)` line 23, the usage comment lines 5-9, the selection block T78.4 added after line 31 - before the sandbox directory at line 54 and every write), `install-mode.ps1` (`Resolve-InstallServer` from T78.4, if the rule lives there), `test-kit.ps1` (new cases after the last `T78.11` case).
-- **Do:**
-  1. Add `[switch]$LocalBasalt`. It is EXACTLY `-Local -Server Basalt`: rebind `$Local = $true` and `$Server = 'Basalt'` BEFORE `Resolve-InstallMode` (line 31) runs, so C6 resolves the mode as Local (NOT a fourth mode).
-  2. Usage errors, one `ERROR:` line, exit with the code T78.1 confirmed (`1` at sharding, as `install.ps1:32`), nothing changed: `-LocalBasalt` with `-Cloud`; with `-Hybrid`; with `-Server Ollama`. (`-Server` with `-Cloud` is T78.4's.)
-  3. Remove T78.4's interim refusal of `-Local -Server Basalt` (Open question "S78 `-Local -Server Basalt` before S79", now superseded): Local now resolves the server like Hybrid - named, else the recorded `DRDAD_LOCAL_SERVER`, else Ollama. Update any T78 case that pinned the interim refusal and name it in the report.
-  4. Basalt resolved in Local: `-BasaltDir` not given and no `DRDAD_BASALT_DIR` recorded -> refused on check 1; then `Test-BasaltReady` (T78.2) with the resolved dir and `-BasaltPack`; on failure print `Get-BasaltRefusalLine` (T78.2) and exit with the same code BEFORE line 54's sandbox `New-Item`, before the settings `.bak` (line 243), before any copy. No fallback to Ollama.
-  5. Fixture: the suite's sandbox install (`DAD_INSTALL_SANDBOX`, sandbox `USERPROFILE`), the T78.2 stub Basalt folder (stub `bin\basalt.exe` printing a version / exit code from sibling files, stub `.venv\Scripts\python.exe`, stub pack).
-  6. Cases:
-     a. `T79.1 S79 AC2 (usage errors): -LocalBasalt with -Cloud, with -Hybrid and with -Server Ollama each exit non-zero with settings.json hash-equal to before` (seed the sandbox profile with a plain `-Local` install first).
-     b. `T79.1 S79 AC2 (no dir): -LocalBasalt without -BasaltDir on a sandbox where Basalt was never named is refused, settings.json hash-equal to before`.
-     c. `T79.1 S79 AC4 (refused): -LocalBasalt -BasaltDir <stub> with a stub basalt.exe failing --version prints C12's refusal line exactly, exits non-zero, and settings.json and the generated config are hash-equal to before` (the expected line is C12's text with the stub folder in place of `D:\Basalt`).
-  7. SEEDS, each shown FAILING and then restored: accept `-LocalBasalt -Server Ollama` (a. fails); run the readiness check after the `.bak` copy (c. fails); fall back to Ollama on a refusal (c. fails).
-  8. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.[1-5]|T79\.1|install|Resolve-InstallMode|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
-- **Acceptance:** the three `T79.1` cases PASS, each seeded one failed against its seed, and the T78 install cases pass (any changed one named in the report).
-- **Depends on:** T78.11 (S78 closed: the manifest, `Test-BasaltReady`, the generated config, `-Server` / `-BasaltDir` / `-BasaltPack`; one `test-kit.ps1` editor at a time).
-- **Context:** C12 Decision: "`install.ps1 -Local -Server Basalt` and its shortcut `install.ps1 -LocalBasalt` (exactly equal; NOT a fourth mode - the mode is Local)"; "Usage errors (non-zero exit, nothing changed): `-Server` or `-LocalBasalt` with `-Cloud`; `-LocalBasalt` with `-Hybrid` or with `-Server Ollama`"; "`-BasaltDir` is required the first time Basalt is named". Refusal worked example: `install refused: Basalt not ready - D:\Basalt\bin\basalt.exe --version failed (cuBLAS 13 DLLs on PATH?). Nothing was changed; -Server Ollama selects Ollama.` `Resolve-InstallMode` (`install-mode.ps1:8`) reads Local back from a non-empty `ANTHROPIC_BASE_URL` (`install-mode.ps1:33`). Basalt is never chosen automatically (R65 (d)). No suite case runs a real Basalt. PowerShell 5.1, ASCII only.
-- **Refs:** C12; C6; S79 AC2, AC4; `install.ps1:23`, `:31-58`, `:243`; `install-mode.ps1:8`, `:33`.
+- archived: docs/archive/TASKS-S79.md (commit e7e9dce)
 
 ### [x] T79.2 - [e2e] `install.ps1 -LocalBasalt -BasaltDir <folder>` writes the generated config FIRST, then `ANTHROPIC_BASE_URL`, the model and `ANTHROPIC_SMALL_FAST_MODEL` = `qwen4`, the dummy token, `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`; prints C12's `mode: Local (Basalt)` line; both spellings equal; a second run changes no byte   (Story S79)
-- **Goal:** the real entry point names Basalt for the Local agent loop (S79 Behavior "The install"; AC1, AC5).
-- **Touches:** `install.ps1` (step 7's env edit, lines 258-299 - a Local + Basalt branch beside the Cloud block at 261-283; the Local closing lines at 496-514), `test-kit.ps1` (new cases after the last `T79.1` case).
-- **Do:**
-  1. Basalt resolved in Local: `Write-BasaltConfig (Get-BasaltConfigPath) (Get-BasaltConfigJson ...)` (T78.3) BEFORE step 7 writes `settings.json` (crash rule: config first, env last).
-  2. In the env, with `Add-Member -Force` for a key the template lacks (comment at `install.ps1:288-291`): `ANTHROPIC_BASE_URL` = Basalt's `baseUrl` (`http://127.0.0.1:8080`); `ANTHROPIC_MODEL` AND `ANTHROPIC_SMALL_FAST_MODEL` = the served name of the server's `defaultModel` (`quality` -> `qwen4`); `ANTHROPIC_AUTH_TOKEN` kept as the template's dummy value (`settings.json:4`, `ollama`) - the same token Local writes today; `DRDAD_LOCAL_SERVER` = `basalt`; `DRDAD_BASALT_DIR` = the folder; `DRDAD_BASALT_PACK` ONLY with `-BasaltPack`. No agent pins (C10 unchanged - step 6's pin loop at :229-236 already pins nothing in Local).
-  3. The Local closing output gains C12's line, exactly: `mode: Local (Basalt) - Basalt v<ver> at <baseUrl>, model <served> [<alias>]. Start it: Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config path>" --fit-max-tokens. Context <maxContext>: Claude Code assumes 1M and will not compact before it.` (`<ver>` from `Test-BasaltReady`), plus the `INFO:` line when the version is newer than `measuredVersion`.
-  4. Ollama keeps embeddings and vision: the embed / vision pulls stay as Local does them today. Whether the Ollama chat-model pulls still run on a Local (Basalt) install follows the Open-questions DEFAULT "S79 Ollama pulls on Local (Basalt)" (unchanged).
-  5. Cases (sandbox profile + T78.2 stub folder, through `install.ps1` itself - the [e2e] entry point):
-     a. `T79.2 S79 AC1 (install): -LocalBasalt -BasaltDir <stub> writes the generated config byte-equal to S78's (Get-BasaltConfigJson for the stub folder), the env holds ANTHROPIC_BASE_URL http://127.0.0.1:8080, ANTHROPIC_MODEL and ANTHROPIC_SMALL_FAST_MODEL qwen4, the dummy token, DRDAD_LOCAL_SERVER basalt, DRDAD_BASALT_DIR, no DRDAD_BASALT_PACK, no agent pin, prints C12's mode: Local (Basalt) line exactly, exits 0, and Resolve-InstallMode reads Local back`.
-     b. `T79.2 S79 AC1 (same): -LocalBasalt -BasaltDir <stub> and -Local -Server Basalt -BasaltDir <stub> on two fresh sandboxes give settings.json files equal to each other`.
-     c. `T79.2 S79 AC5 (idempotent): a second identical -LocalBasalt run changes no byte of settings.json or the generated config (hash compare)`.
-     d. `T79.2 S79 AC5 (crash rule): with the sandbox settings.json made read-only the install fails AFTER the generated config is written; clearing the attribute and re-running repairs the install to the case-a. state`.
-  6. SEEDS, each shown FAILING and then restored: leave `ANTHROPIC_SMALL_FAST_MODEL` at the template's `gemma3:4b` (a. fails); write the env before the config (d. fails); drop the period after `[quality]` in the mode line (a. fails); always write `DRDAD_BASALT_PACK` (a. fails).
-  7. E2E: paste the sandbox install's `mode: Local (Basalt)` line into the report.
-  8. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.[1-5]|T79\.[12]|install|Resolve-InstallMode|agentModels|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only|command echo matches"` prints `0 failed`.
-- **Acceptance:** the four `T79.2` cases PASS, each seeded one failed against its seed, the existing install cases pass, and the report shows the real `mode: Local (Basalt)` line from the sandbox run.
-- **Depends on:** T79.1.
-- **Context:** C12 "What install writes" - Local + Basalt: "`ANTHROPIC_BASE_URL` = Basalt's `baseUrl`; the conversation model (where Local writes it today) AND `ANTHROPIC_SMALL_FAST_MODEL` = the served name of the server's `defaultModel`; the same dummy auth token Local writes today; `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`." Today Local takes these from the template `settings.json:3-7` (`ANTHROPIC_BASE_URL` `http://localhost:11434`, `ANTHROPIC_AUTH_TOKEN` `ollama`, `ANTHROPIC_MODEL` `devstral-cc`, `ANTHROPIC_SMALL_FAST_MODEL` `gemma3:4b` - an Ollama model Basalt does not serve). Worked example: `mode: Local (Basalt) - Basalt v0.7.3 at http://127.0.0.1:8080, model qwen4 [quality]. Start it: Set-Location "D:\Basalt"; .\bin\basalt.exe serve --config "C:\Users\<you>\.claude\drdad\basalt_config.json" --fit-max-tokens. Context 65536: Claude Code assumes 1M and will not compact before it.` C12 "Idempotence", "Crash rule", "Agent model pins" (every model name written is a name the server serves). The kit does not lower `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (64000, `settings.json:12`). `settings.json` is written by `Write-NoBom` (`install.ps1:299`). ASCII only.
-- **Refs:** C12; C6; C10; S79 AC1, AC5; `install.ps1:229-236`, `:258-299`, `:496-514`; `settings.json:3-12`.
+- archived: docs/archive/TASKS-S79.md (commit bfdd6c5)
 
 ### [x] T79.3 - selection kept and switched: a fresh `-Local` prints `mode: Local (Ollama) - model devstral-cc [dev].` and writes no `DRDAD_*`; after `-LocalBasalt`, `-Local` and a no-flag run stay on Basalt; a Cloud install leaves the record alone; `-Local -Server Ollama` restores today's Ollama values   (Story S79)
-- **Goal:** Basalt answers only where named, and the record survives a re-install as C6 keeps the mode (S79 Behavior "Selection rules"; AC3).
-- **Touches:** `install.ps1` (the Local closing lines at 496-514; the Local + Ollama env path of step 7; the Cloud block at 261-283 only to keep `DRDAD_*`), `test-kit.ps1` (new cases after the last `T79.2` case).
-- **Do:**
-  1. Local resolved to Ollama: the closing output gains `mode: Local (Ollama) - model <default name> [<default alias>].` - name and alias from the manifest's `"default": true` entry (as `install.ps1:501-504` reads them), no literal. No `DRDAD_*` value is written; settings bytes equal to the pre-change Local install.
-  2. Recorded Basalt + plain `-Local` or no flag: stays on Basalt (T79.1's resolution), the `mode: Local (Basalt)` line is printed.
-  3. `-Cloud` keeps `DRDAD_LOCAL_SERVER` / `DRDAD_BASALT_DIR` / `DRDAD_BASALT_PACK` (as T78.5 does for Cloud) so a later `-Local` is back on Basalt.
-  4. `-Local -Server Ollama` after Basalt: the template's Ollama values for `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`, `DRDAD_LOCAL_SERVER` removed; `DRDAD_BASALT_DIR` and the generated config follow the Open-questions DEFAULT "S79 `-Server Ollama` keeps or removes" (kept).
-  5. Baseline: before editing, capture the hash of a sandbox plain `-Local` install's `settings.json` with the pre-change script and record how in the report (as T78.5 case c.).
-  6. Cases:
-     a. `T79.3 S79 AC3 (fresh Local): on a fresh sandbox -Local prints mode: Local (Ollama) - model devstral-cc [dev]. and writes no DRDAD_* value, settings.json byte-identical to the pre-change install`.
-     b. `T79.3 S79 AC3 (kept): after -LocalBasalt, plain -Local and a no-flag run both print mode: Local (Basalt) and keep the Basalt env`.
-     c. `T79.3 S79 AC3 (Cloud leaves it): -Cloud then -Local is back on Basalt`.
-     d. `T79.3 S79 AC3 (switch back): -Local -Server Ollama after -LocalBasalt restores ANTHROPIC_BASE_URL http://localhost:11434, ANTHROPIC_MODEL devstral-cc and ANTHROPIC_SMALL_FAST_MODEL gemma3:4b and removes DRDAD_LOCAL_SERVER`.
-  7. SEEDS, each shown FAILING and then restored: let `-Cloud` remove `DRDAD_LOCAL_SERVER` (c. fails); write `DRDAD_LOCAL_SERVER=ollama` on a fresh Local (a. fails); leave `ANTHROPIC_SMALL_FAST_MODEL` at `qwen4` on the switch back (d. fails).
-  8. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.5|T79\.[1-3]|install|Resolve-InstallMode|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
-- **Acceptance:** the four `T79.3` cases PASS, each seeded one failed against its seed, and the existing install cases pass.
-- **Depends on:** T79.2.
-- **Context:** C12 Decision: "No server named: the RECORDED server if one is recorded, else Ollama. A machine where Basalt was never named never gets it. A re-install with no server named keeps the recorded server, as C6 keeps the mode (so `-Local` typed after an earlier `-LocalBasalt` stays on Basalt and the install line says so; `-Server Ollama` switches back)"; "A Cloud install does not change the recorded server." `DRDAD_LOCAL_SERVER` absent = Ollama, so an existing install behaves as today (R67 (b)). Worked example: "On a fresh machine, `install.ps1 -Local` prints `mode: Local (Ollama) - model devstral-cc [dev].` and writes no `DRDAD_*` value." Template values `settings.json:3-7`. ASCII only.
-- **Refs:** C12; C6; S79 AC3; `install.ps1:261-283`, `:496-514`; `settings.json:3-7`.
+- archived: docs/archive/TASKS-S79.md (commit 8649c48)
 
 ### [x] T79.4 - `use-model <alias>` on the recorded server: on Basalt it writes served names only and names Basalt; an alias the server does not serve is an error naming the ones it does; `-Server` is rejected; Basalt not answering `/health` -> C12's start command   (Story S79)
-- **Goal:** the owner switches among the models the recorded server serves, with no second server and no re-install (S79 Behavior "`use-model`"; AC6 switch part).
-- **Touches:** `use-model.ps1` (the switch path; dot-source `install-mode.ps1` for the manifest server entry, `Get-BasaltConfigPath` and the start command), `test-kit.ps1` (new cases after the last `T79.3` case).
-- **Do:**
-  1. Read the recorded server from the installed `settings.json` env (`DRDAD_LOCAL_SERVER` = `basalt`, absent = Ollama). On Ollama every path is today's, untouched.
-  2. On Basalt: the alias must be in Basalt's `models` list (C12 "The same aliases on every server"); write its `serverName` where Local writes the model today (`ANTHROPIC_MODEL`); write served names ONLY - never an Ollama `-cc` name, never an alias. Print a line naming Basalt and the served name.
-  3. An alias Basalt does not serve (e.g. an Ollama-only alias): non-zero exit, a line naming the aliases Basalt DOES serve (today `quality`), nothing written.
-  4. `-Server` (any value): rejected as an unknown parameter or a usage error, non-zero exit, nothing written.
-  5. Basalt recorded: run the run-time check - `GET <baseUrl>/health` within 5 s with `loaded` true, `model` = the configured served name, `max_context` >= `maxContext`. Not answering: print the start command (`Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config path>" --fit-max-tokens`). Whether the switch is still written then follows the Open-questions DEFAULT "S79 `use-model` with `/health` silent" (written, then the start command).
-  6. Fixture: sandbox `USERPROFILE` with a `settings.json` from a T79.2 sandbox install; an `HttpListener` stub `/health` on a free port answering the record's reading (`{"status":"ok","max_context":65536,"model":"qwen4","images":false,"api_key":false,"loaded":true}`), the manifest's `baseUrl` pointed at it through a scratch copy of `models.json` - never port 8080 of the real machine.
-  7. Cases:
-     a. `T79.4 S79 AC6 (switch on Basalt): sandbox use-model quality with Basalt recorded names Basalt and writes ANTHROPIC_MODEL qwen4 and no non-served name`.
-     b. `T79.4 S79 AC6 (not served): use-model <an Ollama-only alias> with Basalt recorded exits non-zero, names quality, and leaves settings.json hash-equal`.
-     c. `T79.4 S79 AC6 (no -Server): use-model -Server Basalt quality exits non-zero and changes nothing`.
-     d. `T79.4 S79 AC6 (not answering): with no stub listening, use-model quality prints C12's start command`.
-     e. `T79.4 S79 AC6 (Ollama as today): with no DRDAD_LOCAL_SERVER, use-model switching behaves as today` - the existing use-model cases pass unchanged; this case pins one Ollama switch end to end.
-  8. SEEDS, each shown FAILING and then restored: write the alias `quality` instead of the served name (a. fails); accept an Ollama-only alias on Basalt (b. fails); accept `-Server` (c. fails).
-  9. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T79\.[1-4]|use-model|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
-- **Acceptance:** the five `T79.4` cases PASS, each seeded one failed against its seed, and the existing `use-model` cases pass unchanged.
-- **Depends on:** T79.3.
-- **Context:** C12: "`-Server` is install-time only. `use-model` does not take it; it switches among the models the recorded server serves and names the server it talks to. An alias that server does not serve is an error naming the aliases it does serve." "`use-model <alias>` on Basalt writes the served name where Local writes the model today; Basalt loads ONE model at a time and swaps when a request names another [S035], so no second server and no re-install is involved." Run time: "`GET <baseUrl>/health` answers within 5 s with `loaded` true, `model` equal to the configured served name, and `max_context` >= the configured `maxContext`." I4 / R67 (h): the kit never starts a server; it prints the command. Whether `ANTHROPIC_SMALL_FAST_MODEL` follows the switch is not pinned - see Open question "S79 small-fast on a switch" (DEFAULT: left at the install's value, which is already a served name). No suite case runs a real Basalt. ASCII only.
-- **Refs:** C12; S79 AC6; `use-model.ps1:13` (`$which`), `:40` (today it writes `ANTHROPIC_MODEL` only), `:44`; record "Pack and config" (`/health`).
+- archived: docs/archive/TASKS-S79.md (commit 4744e81)
 
 ### [x] T79.5 - `use-model` with no argument lists the recorded server's aliases (`<alias> -> <served name>  <what it is>`, the default marked, then `not served here (<other server> only): <aliases>`); a Basalt entry whose pack is absent is left out of the generated config and listed `not downloaded`   (Story S79)
-- **Goal:** the owner sees what the recorded server serves and what it does not (S79 Behavior "`use-model`"; AC6 listing part; AC12 first half).
-- **Touches:** `use-model.ps1` (the no-argument path), `install-mode.ps1` (`Get-BasaltConfigJson` from T78.3: list EVERY Basalt `models` entry whose pack exists, not only `defaultModel`), `test-kit.ps1` (new cases after the last `T79.4` case).
-- **Do:**
-  1. BLOCKED until the owner answers Open question "S79 listing line" (the default marker, the `<what it is>` text and its source, the `not served here` line when the list is empty or Basalt was never named). Take every unpinned string from that answer, verbatim; invent none.
-  2. `$which` is `[Parameter(Mandatory)]` today (`use-model.ps1:13`): make it optional so no argument reaches the listing (a prompt for it is today's behaviour - say in the report that it is gone). No argument: print the recorded server, then one line per alias it serves in manifest order - `<alias> -> <served name>  <what it is>`, the default marked (Ollama: the `"default": true` entry; Basalt: `defaultModel`) - then `not served here (<other server> only): <aliases>`.
-  3. A Basalt entry whose pack file does not exist under `DRDAD_BASALT_DIR` (or `DRDAD_BASALT_PACK` for the default): left out of the generated config and listed as `not downloaded`.
-  4. `Get-BasaltConfigJson` lists every Basalt entry whose pack exists, in manifest order; with today's one-entry manifest its bytes stay C12's worked example exactly (T78.3 case a. keeps passing).
-  5. Cases:
-     a. `T79.5 S79 AC6 (listing on Basalt): use-model with no argument on a Basalt-recorded sandbox prints exactly the expected lines`.
-     b. `T79.5 S79 AC6 (listing on Ollama): use-model with no argument on an Ollama-recorded sandbox prints exactly the expected lines`.
-     c. `T79.5 S79 AC12 (absent pack): a fixture manifest with a second Basalt entry whose stub pack is absent gives a generated config without it and a listing naming it not downloaded`.
-  6. SEEDS, each shown FAILING and then restored: drop the default marker (a. fails); list an absent-pack entry in the config (c. fails).
-  7. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.3|T79\.[1-5]|use-model|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
-- **Acceptance:** the three `T79.5` cases PASS, each seeded one failed against its seed, and `T78.3`'s config-bytes case still passes.
-- **Depends on:** T79.4; the owner's answer to Open question "S79 listing line".
-- **Context:** C12: "`use-model` with no argument prints the recorded server, then one line per alias it serves - `<alias> -> <served name>  <what it is>`, the default marked - then one line `not served here (<other server> only): <aliases>`." "The generated config lists every Basalt entry whose pack file exists; an entry whose pack is absent is left out and `use-model` names it as `not downloaded`." A model keeps ONE alias on every server (`quality`, `rebel`). The fixture's second entry is a FIXTURE manifest only - the kit's `models.json` gains no `rebel` Basalt entry here (that is T79.12, after the record). ASCII only.
-- **Refs:** C12; S79 AC6, AC12; T78.3.
+- archived: docs/archive/TASKS-S79.md (commit fbd3c76)
 
 ### [x] T79.6 - `dad doctor` for Local: the mode line `Local (Basalt)` / `Local (Ollama)`; I2 (base URL equals `baseUrl`, both model values served names); I3 (the generated config regenerates to the same bytes); I4 as S78; I5 unchanged   (Story S79)
-- **Goal:** `dad doctor` catches a Local (Basalt) install that drifted from the manifest (S79 Behavior "`dad doctor`"; C12 I1-I5; AC7).
-- **Touches:** `dad-doctor.ps1` (the mode read at :108-118 and the Basalt block T78.7 added; dot-sourcing `install-mode.ps1`), `test-kit.ps1` (new cases after the last `T79.5` case).
-- **Do:**
-  1. I1: in Local the line reads `mode: Local (Basalt) ...` when `DRDAD_LOCAL_SERVER` = `basalt`, else `mode: Local (Ollama) ...`; keep today's text after it. Update any existing case that matches today's Local wording in this task and name it in the report.
-  2. I2 (Local part): `ANTHROPIC_BASE_URL` equals Basalt's `baseUrl`, and `ANTHROPIC_MODEL` and `ANTHROPIC_SMALL_FAST_MODEL` are each a `serverName` in Basalt's `models` list - a FAIL otherwise.
-  3. I3 (Basalt recorded, Local or Hybrid): the generated config exists and `Get-BasaltConfigJson` from the manifest and the env gives the same bytes - a FAIL otherwise.
-  4. I4: T78.7's install-time check and run-time `/health` check run for Local too (C12's WARNING with the start command, not a failure). I5: Ollama's embedding and vision checks stay as they are.
-  5. Cases (sandbox profile from a T79.2 install; stub `/health` as T79.4):
-     a. `T79.6 S79 AC7 (mode line): sandbox dad doctor prints Local (Basalt) with Basalt recorded and Local (Ollama) without`.
-     b. `T79.6 S79 AC7 (I2): an ANTHROPIC_SMALL_FAST_MODEL edited to a name Basalt does not serve fails I2`.
-     c. `T79.6 S79 AC7 (I3): a generated config edited by one byte fails I3`.
-     d. `T79.6 S79 AC7 (I4, I5): with no stub listening doctor prints C12's WARNING and does not fail on it, and the embedding and vision checks still run`.
-  6. SEEDS, each shown FAILING and then restored: check only `ANTHROPIC_MODEL` in I2 (b. fails); compare the config ignoring whitespace (c. fails); count the not-answering case as a FAIL (d. fails).
-  7. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.7|T79\.[1-6]|doctor|install-mode|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
-- **Acceptance:** the four `T79.6` cases PASS, each seeded one failed against its seed, and the existing doctor cases pass (updated only where they pinned today's Local wording, listed in the report).
-- **Depends on:** T79.5.
-- **Context:** C12 Invariants: "(I1) the mode line is `Cloud`, `Local (Ollama)`, `Local (Basalt)`, `Hybrid (Ollama)` or `Hybrid (Basalt)`, read from the installed env; (I2) Local (Basalt): `ANTHROPIC_BASE_URL` equals Basalt's `baseUrl`, and the conversation model and `ANTHROPIC_SMALL_FAST_MODEL` are served names of that server; (I3) the generated config exists and regenerating it from the manifest and env gives the same bytes; (I4) when Basalt is recorded, the install-time check passes and the run-time check runs - if `/health` does not answer, the start command is printed (a WARNING, not a failure); (I5) Ollama's embedding and vision models are checked as before." Worked example: `WARNING: Basalt not answering at http://127.0.0.1:8080/health - start it: Set-Location "D:\Basalt"; .\bin\basalt.exe serve --config "C:\Users\<you>\.claude\drdad\basalt_config.json" --fit-max-tokens`. ASCII only.
-- **Refs:** C12; S79 AC7; T78.7; `dad-doctor.ps1:108-118`.
+- archived: docs/archive/TASKS-S79.md (commit eb4e6a8)
 
 ### [x] T79.7 - `uninstall.ps1` after `-LocalBasalt` removes every value S79 wrote and the generated config; the Basalt folder, `.venv` and pack are hash-equal after   (Story S79)
-- **Goal:** the teardown takes back what Local on Basalt wrote and nothing the owner installed (S79 Behavior "Teardown"; R67 (f); AC8).
-- **Touches:** `uninstall.ps1` (the "Restoring settings.json" section at :77-117 that T78.8 extended - only if the Local path is not already covered), `test-kit.ps1` (new cases after the last `T79.6` case).
-- **Do:**
-  1. Run T78.8's removal after a sandbox `-LocalBasalt` install and a `-LocalBasalt` re-install (so the `.bak` also holds the Basalt values). It must leave no `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, no `ANTHROPIC_BASE_URL` equal to Basalt's `baseUrl`, no model value equal to a Basalt `serverName`, and no generated config. If it does, fix it in the same section - both branches (with and without `.bak`).
-  2. Never touch the Basalt folder, its `.venv`, a pack, CUDA.
-  3. Cases (sandbox `-ClaudeDir`, the T78.2 stub folder):
-     a. `T79.7 S79 AC8 (removed): after a sandbox -LocalBasalt install and re-install, uninstall.ps1 -ClaudeDir <sandbox> leaves no DRDAD_* value, no Basalt base URL or served model name in the env, and no generated config`.
-     b. `T79.7 S79 AC8 (owner's files kept): the stub Basalt folder, its .venv and the pack are hash-equal after the uninstall (a recursive hash)`.
-  4. SEEDS, each shown FAILING and then restored: skip the env clean-up in the `.bak` branch (a. fails); delete the stub pack (b. fails).
-  5. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T78\.8|T79\.[1-7]|uninstall|all \.ps1 parse|if-EXPRESSION|variable is READ|ASCII-only"` prints `0 failed`.
-- **Acceptance:** both `T79.7` cases PASS, each seeded one failed against its seed, and the existing uninstall cases pass.
-- **Depends on:** T79.6.
-- **Context:** C12 Teardown: "`uninstall.ps1` removes `DRDAD_LOCAL_SERVER`, `DRDAD_BASALT_DIR`, `DRDAD_BASALT_PACK`, `LOCALTOOLS_DRAFT_URL`, the `LOCALTOOLS_DRAFT_MODEL` value the install wrote for Basalt, and the generated config ... It never removes the Basalt folder, its `.venv`, a pack, CUDA or anything else the owner installed. Tested against a sandbox." S79 adds the Local values (`ANTHROPIC_BASE_URL`, the two model values) on top of S78's. ASCII only.
-- **Refs:** C12; S79 AC8; T78.8; `uninstall.ps1:77-117`.
+- archived: docs/archive/TASKS-S79.md (commit 314fee7)
 
 ### [x] T79.8 - [human] a real `-LocalBasalt` install on the owner's machine: one Claude Code session in which a tool call round-trips and a kit sub-agent (unpinned, as Local installs it) completes one unit on Basalt; the dated record   (Story S79)
-- **Goal:** C12's Local wiring is measured end to end on real Basalt (S79 AC10).
-- **Touches:** `docs/measurements/basalt-local-<yyyymmdd>.md` (new dated record - name a proposal; one file shared with T79.10 if run the same day). No code.
-- **Do (the owner at a console, on the `## Measured on` machine; never the suite):**
-  1. After T79.7 is closed: re-run `install.cmd -LocalBasalt -BasaltDir <the owner's folder>` from the INSTALLED copy; note the `mode: Local (Basalt)` line.
-  2. Start Basalt with the printed command; `dad doctor` shows `Local (Basalt)` and no Basalt WARNING.
-  3. In a Claude Code session: one tool round trip (as the record: write a file, read it back); one kit sub-agent (an installed `global\agents` agent, which Local leaves unpinned) completes one unit. Note seconds and PASS / FAIL.
-  4. Write the record: date, machine, Basalt / Claude Code / kit versions, the install line, the two results, the server lines if useful, any error. Commit; reindex (`index_datasheets`).
-  5. Restore the install the owner wants afterwards.
-- **Acceptance:** the dated record exists under `docs/measurements/` with the versions and both results (a FAIL is also a result).
-- **Depends on:** T79.7 (the Local wiring complete and green).
-- **Context:** C12 UNMEASURED; the record of 2026-12-14 measured Claude Code against Basalt with process env variables on a Cloud install, and its sub-agent carried a Cloud pin (INFERRED: Basalt answered the pinned name with its loaded model). C12 "Agent model pins": the kit relies on no INFERRED behaviour - this run uses an UNPINNED sub-agent. C12's UNMEASURED list is updated through `/design` or `/change` by the owner, not by the dev. No credential or host name in the record.
-- **Refs:** C12; S79 AC10; `docs/measurements/basalt-20261214.md` ("Claude Code -> Basalt").
+- archived: docs/archive/TASKS-S79.md (commit 9c87201)
 
 ### [x] T79.9 - [research] whether Claude Code has a setting that declares a model's context size (for `qwen4` at 65536), through `/research`, sourced - never guessed   (Story S79)
-- **Goal:** the long-session measurement knows whether any Claude Code context setting exists before it is tried (S79 AC11: "any Claude Code context setting is researched through `/research` first, not guessed").
-- **Touches:** what `/research` writes (`docs/SOURCES.md` entries and captured pages under its source folder). No kit script, no `settings.json`, no DESIGN edit.
-- **Do (the orchestrator through `/research`):**
-  1. Question: does Claude Code 2.1.335 (or later) read a setting or environment variable that declares an unknown model's context window or makes it compact before a given size? Cite the source for every yes; "none found" is a valid result.
-  2. Report the setting's exact name and source, or "none found", in the task report; add an Open question if a setting exists (adopting it is a `/change` to C12, not this story).
-- **Acceptance:** `docs/SOURCES.md` holds the sourced answer (or the "none found" finding with what was searched), and the report states it in one line.
-- **Depends on:** none (may run any time before T79.10).
-- **Context:** C12: "Claude Code assumes 1M for the unknown name `qwen4` and will not compact before the server's 65536 (record). The kit STATES this in the install line and the README; it sets no Claude Code context setting (none is known from a source - a to-measure item)." UNMEASURED: "a Claude Code setting that declares the model's context". Record: `Model "qwen4" isn't recognized - context assumed to be 1m tokens`. Web search through `local-tools` `web_search` / `ingest_url` (CLAUDE.md).
-- **Refs:** C12; S79 AC11; record "Claude Code -> Basalt".
+- archived: docs/archive/TASKS-S79.md (commit 493341a)
 
 ### [x] T79.10 - [human] a Local (Basalt) session driven toward 65536 tokens: whether Claude Code compacts, what Basalt answers; recorded   (Story S79)
-- **Goal:** C12's "long session near 65536" is observed, not assumed (S79 AC11).
-- **Touches:** `docs/measurements/basalt-local-<yyyymmdd>.md` (the same dated record as T79.8, or its own). No code.
-- **Do (the owner at a console; never the suite):**
-  1. On the T79.8 install, with Basalt started by the printed command: drive one session toward 65536 tokens (read large files, keep the conversation going); watch the server's `pp=` lines.
-  2. Record: the prompt size at each turn near the limit, whether Claude Code compacted (and at what size), Basalt's answer at the limit (its refusal text if any - the record's step 5 form is `prompt (...) + max tokens (...) exceeds the context (65536); requests are never truncated`), and the output cap line. If T79.9 found a setting, a second run with it is a separate, labelled result.
-  3. Commit; reindex. C12's UNMEASURED list is updated by the owner through `/design` or `/change`.
-- **Acceptance:** the record states whether Claude Code compacted, the token count at which Basalt refused or answered, and the versions.
-- **Depends on:** T79.8, T79.9.
-- **Context:** C12 "The context" and "The output cap": Basalt refuses prompt + max_tokens > context and never truncates; the generated config and the start command set `fit-max-tokens` (record: `output cap 48423`); the kit does not lower `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (64000). UNMEASURED: "a long session near 65536 tokens".
-- **Refs:** C12; S79 AC11; record step 5.
-- **Record (ticked by the owner 2026-12-17):** `docs/measurements/basalt-local-fishtank-20261216.md` - Claude Code auto-compacted 5 times at 65.7k+ (plus 1 manual), Basalt refused 22 requests with the `requests are never truncated` text, largest prompt answered 65,527, output cap `47431` at pp=18097 shrinking to 72 at pp=65456; Basalt v0.7.3, Claude Code 2.1.335, kit 0.66.3. No T79.9-setting second run.
+- archived: docs/archive/TASKS-S79.md (commit a875c38)
 
 ### [x] T79.11 - [human] the `rebel` pack measured on the owner's machine: the owner downloads an abliterated Qwen4 pack of their choice; the dated record names the pack, publisher, size, speed on the fixed prompt beside pack A's, a Claude Code tool round trip, the `quality` <-> `rebel` swap time, and whether the other model stays parked on Windows   (Story S79)
-- **Goal:** the second Basalt model enters the manifest only on measured evidence (S79 Behavior "The second Basalt model `rebel`"; R65 (f); AC13).
-- **Touches:** `docs/measurements/basalt-rebel-<yyyymmdd>.md` (new dated record - name a proposal). No code; `models.json` is NOT touched here.
-- **Do (the owner at a console; the download and any config by hand are the owner's acts - the kit never downloads or converts a pack):**
-  1. The owner picks and downloads a pack (S79 sources: the published abliterated packs are NVFP4 of about 32 GiB or more whose experts partly stay in system RAM on a 16 GB card [S068-S072]; none is reported on v0.7.3 with Windows and an RTX 5080; pack A's STQ method is not a published converter [S073]).
-  2. Run it on Basalt with a hand-written config beside pack A (both models, the record's start form with `--fit-max-tokens`).
-  3. Measure and record: the pack file name, its publisher, its size in bytes / GiB; speed on the same fixed prompt as the 2026-12-14 record (`/v1/chat/completions`, `reasoning_effort: none`, 512 tokens max, three runs, server `tg` t/s) beside pack A's 328-367 t/s; one tool round trip through Claude Code naming the `rebel` served name; the swap time `quality` -> `rebel` -> `quality` (load seconds from the server log); whether the other model stays parked in RAM on Windows (the v0.7.3 configuration page says `model-cache-mib` is Linux only - record what was observed); the served name used.
-  4. Commit; reindex. A pack that does not load or does not fit is a complete result (T79.12 then adds no entry).
-- **Acceptance:** the dated record exists with every item of step 3 (or the failure), and names the machine and Basalt version.
-- **Depends on:** none in code (the owner's act; may run any time, ideally after T79.8 so the Local install is known good).
-- **Context:** C12: "The `rebel` entry on Basalt is NOT listed until a pack is MEASURED on the owner's machine (R65 (f)) ... The owner downloads the pack (the kit never does); the record names it, its publisher and its speed beside pack A's ... A swap's cost (load seconds, and whether Windows can keep the other model parked in RAM [S035] ...) is a to-measure item of that record." Pack A: `Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt`, 26.56 GiB, loaded 7.1 s (record). No credential or host name in the record.
-- **Refs:** C12; S79 AC13; `docs/measurements/basalt-20261214.md`.
+- archived: docs/archive/TASKS-S79.md (commit ff349ab)
 
 ### [x] T79.12 - after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel`   (Story S79)
-- **Goal:** `rebel` is the same opt-in alias on Basalt as on Ollama, never a default, never mapped (S79 Behavior "The second Basalt model `rebel`"; AC12 second half; AC13 "Only then").
-- **Touches:** `models.json` (Basalt's `models` list in `servers` - one new entry, only if T79.11's record shows a pack that loaded), `test-kit.ps1` (the EXISTING case "models lineup 2026-12-13: ... rebel is opt-in and unmapped ..." - extended in place, not duplicated).
-- **Do:**
-  1. Read T79.11's record. If the pack did not load or fit: add NO entry; this task then only extends the case, and the report cites the record.
-  2. Otherwise add `{"alias": "rebel", "serverName": <the served name the record used>, "pack": <models\<file> per the record>, "maxContext": <the record's>, "kv": <the record's>, "gpu": 0, "fitMaxTokens": true}` plus a role text matching the Ollama `rebel` entry's today (a third-party upload with refusal behaviour reduced, opt-in, never a default, no agent mapped to it) under the same field name the Ollama entry uses. Every value from the record; nothing guessed - a value the record lacks is an Open question.
-  3. `defaultModel` stays `quality`; `agentModels` maps nothing to `rebel`.
-  4. Extend the existing lineup case: no `agentModels` entry maps to `rebel` on any server, `rebel` is not the Ollama `"default": true` entry, and no `servers[].defaultModel` is `rebel`.
-  5. SEEDS, each shown FAILING and then restored: set Basalt's `defaultModel` to `rebel` (the extended case fails); map an agent to `rebel` (it fails).
-  6. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "models lineup|T78\.[13]|T79\.[1-7]|models\.json is valid|agentModels|config JSON parses|ASCII-only"` prints `0 failed` (with a second entry, the T78.3 bytes case still checks the one-entry worked example against a fixture or the manifest as T79.5 left it - say which in the report).
-- **Acceptance:** the extended lineup case PASSES and failed against both seeds; `models.json` holds a Basalt `rebel` entry only if T79.11's record shows a working pack, with every value traceable to that record.
-- **Depends on:** T79.11 (the record), T79.7 (one `test-kit.ps1` editor at a time; T79.5's absent-pack handling is in).
-- **Context:** C12: "`rebel` is the abliterated Qwen4 on Ollama today and MAY be a second entry of Basalt's `models` list"; "the entry's role text says what the manifest's Ollama `rebel` entry says today - a third-party upload with refusal behaviour reduced, opt-in, never a default, no agent mapped to it". An entry whose pack file is absent on a machine is left out of that machine's generated config (T79.5). JSON = UTF-8 without BOM. ASCII only.
-- **Refs:** C12; S79 AC12, AC13; `models.json`; `test-kit.ps1:3230` ("models lineup 2026-12-13: quality is the Qwen4 build, rebel is opt-in and unmapped, ...").
+- archived: docs/archive/TASKS-S79.md (commit 0ba8382)
 
 ### [x] T79.13 - README, GUIDE and CHEATSHEET: "Local on Basalt", the owner starts it, C12's context statement, the thinking level, R34 (b) stands, the measured warm speed with no quality claim, the "standard and unlocked model" passage; the S79 CHANGELOG paragraph   (Story S79)
-- **Goal:** Local on Basalt is documented exactly as measured, and 0.66.0 records S79 (S79 Behavior "The documents"; AC9).
-- **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (an S79 paragraph in `## 0.66.0 - in progress`), `test-kit.ps1` (new case after the last `T79.7` case). `VERSION` is NOT touched.
-- **Do:**
-  1. In each of the three documents, where install modes are described: `install.ps1 -LocalBasalt -BasaltDir <folder>` is "Local on Basalt" and plain `-Local` is Ollama; the owner starts Basalt with the printed command (`Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config>" --fit-max-tokens`); C12's context statement (65536; Claude Code assumes 1M and will not compact before it); the thinking level through Claude Code is the server's default and the kit sets none (UNMEASURED); R34 (b)'s statement that Local is the weakest backend still stands; the measured warm speed - Basalt 328-367 t/s against Ollama 68-74 t/s on the fixed prompt, RTX 5080 16 GB, Basalt pack `Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt` against Ollama `qwen4:35b-a3b-q4_K_M` - and that quality between them was NOT measured; nothing claims quality.
-  2. The short "standard and unlocked model" passage: the two aliases `quality` and `rebel`; how to switch (`use-model`); `rebel` is a third-party abliterated upload with reduced refusals and no quality claim, opt-in; its purpose in the owner's words - "offline work on the owner's own lab hardware - old PCs and drives whose passwords are lost" - and nothing more about what it is for. If T79.12 added no Basalt entry, the passage says `rebel` is served by Ollama only.
-  3. The T79.8 / T79.10 results stated where they settle an UNMEASURED item; the rest stated as unmeasured.
-  4. CHANGELOG: the S79 paragraph - what shipped, cases added, the T79.8 / T79.10 / T79.11 results, the Story test's count and time - before the story-level close.
-  5. Case: `T79.13 S79 AC9 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name -LocalBasalt as Local on Basalt, the context 65536 statement, 328-367 t/s with quality not measured, and the owner's purpose sentence for rebel`.
-  6. SEED, shown FAILING and then restored: remove the "quality ... NOT measured" sentence from GUIDE.
-  7. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T79\.|prose never|ASCII-only|line endings are consistent|VERSION is semver|version banner matches|uninstall\.ps1 lists every|frontmatter"` prints `0 failed`; the story-level close then runs the Story test (`S79\b|T79\.` plus the Fast test pattern); re-run `install.cmd` after, on the owner's say.
-- **Acceptance:** the `T79.13` case PASSES and failed against its seed, every `T79.` case passes, the inventory and ASCII cases pass, and the CHANGELOG paragraph carries the T79.8 / T79.10 / T79.11 results.
-- **Depends on:** T79.8, T79.10, T79.12 (the paragraph and the passage carry their results).
-- **Context:** S79 Behavior "The documents" verbatim (the speed figures, the pack names, the owner's purpose sentence). C12 "The context", "Thinking level (R66 (c))"; R34 (b) / R66 (f). Record "Raw speed": "Warm: Basalt 328-367 t/s against Ollama 68-74 t/s ... quality between them was NOT measured." CLAUDE.md: the CHANGELOG entry is written as the release is built. ASCII only (straight quotes), LF.
-- **Refs:** C12; S79 AC9; `docs/measurements/basalt-20261214.md` ("Raw speed").
+- archived: docs/archive/TASKS-S79.md (commit 6360068)
 
 ### [x] T79.14 - Local (Basalt) vision hint: `install.ps1 -LocalBasalt` prints one extra `vision:` line after the mode line and `dad doctor` prints one `[INFO] basalt vision` line, both saying a Basalt started without `--vision` cannot read images; no existing pinned line changes   (Story S79)
-- **Goal:** the owner learns at install and at `dad doctor` that a Basalt started without `--vision` fails an image read with `API Error: 400 this server was started without image input (--vision), so it cannot read images` - stated, not fixed (rework added 2026-12-17 by change c12-long-session-measured; C12 UNMEASURED "working vision on Basalt").
-- **Touches:** `install.ps1` (the Local (Basalt) `else` branch of the closing output, today lines 566-568 - the `Write-Host "mode: Local (Basalt) ..."` at :567), `dad-doctor.ps1` (the Local half of the Basalt block - the `else` branch at :312-321 that runs the I2 checks), `test-kit.ps1` (ONE new case after the last `T79.7` case, `T79.7 S79 AC8 (not over-removing)`, today at :15440; before any `T79.13` case if one exists by then).
-- **Do:**
-  1. `install.ps1`: in the Local (Basalt) branch only (NOT the Hybrid (Basalt) branch at :563-565, NOT the Ollama path), add ONE `Write-Host` line directly AFTER the `mode: Local (Basalt)` line, same colour, exactly: `vision: a Basalt started without --vision cannot read images - an image read fails with "API Error: 400 this server was started without image input (--vision), so it cannot read images" (docs/measurements/basalt-local-fishtank-20261216.md). The kit does not add --vision; working vision on Basalt is UNMEASURED.` The mode line itself (:567) is NOT edited - not one byte.
-  2. `dad-doctor.ps1`: in the Local `else` branch at :312, after the `foreach` of the I2 model checks (:317-320), add ONE line through the existing `Say` helper (`dad-doctor.ps1:86`; a state other than OK / WARN / FAIL prints gray and counts nothing): `Say "INFO" "basalt vision" "a Basalt started without --vision cannot read images (API Error: 400 this server was started without image input (--vision), so it cannot read images); the kit does not add --vision - working vision on Basalt is UNMEASURED"`. Nothing in the Hybrid branch (:308-311); the `mode: Local (Basalt)` line at :129 is NOT edited.
-  3. Do NOT add `--vision` to the start command, to `models.json` `startArgs`, or to the generated config; do NOT read `/health`'s `images` field for this (C12 does not pin it) - the line is static text, printed whenever the branch runs. No new WARN / FAIL.
-  4. No existing pinned line changes: the install mode line is pinned through `Get-T792ModeLine` (`test-kit.ps1:12606`) by `$o.Contains(...)`, and a separate following line leaves that substring intact; the doctor case `T79.6 S79 AC7 (mode line)` asserts `notmatch 'mode: (CLOUD|Hybrid|Local \(Ollama\))'` and `notmatch '\[FAIL\] basalt'`, which an `[INFO] basalt vision` line does not match. Report any existing case that needed a change (expected: none).
-  5. Case (reuse the existing helpers: `New-T785Env` + `Invoke-SandboxInstall` for install, `New-T796LocalBasalt` + `Get-T796Json` + `Invoke-T787Doctor` for doctor; no real Basalt, the stub folder only): `T79.14 S79 (vision hint): a -LocalBasalt install prints the vision line after the mode: Local (Basalt) line and dad doctor prints the [INFO] basalt vision line; a plain -Local install and its dad doctor print neither`. Assert on the constant substring `this server was started without image input (--vision), so it cannot read images` and on `[INFO] basalt vision`; assert the vision line comes AFTER `Get-T792ModeLine`'s text in the install output; assert both are absent on the `-Local` (Ollama) sandbox.
-  6. SEED, shown FAILING and then restored (CLAUDE.md: a new Test-Case that passes on its first run proves nothing yet): remove the doctor `Say "INFO" "basalt vision"` line, run the case, see it FAIL, restore. Optional second seed: print the install line on the Ollama path too (the absence assertion fails).
-  7. Verification: `powershell -NoProfile -ExecutionPolicy Bypass -File .\test-kit.ps1 -SkipBuild -Only "T79\.|ASCII-only|line endings are consistent"` prints `0 failed`.
-- **Acceptance:** the new install line and doctor line exist for Local (Basalt) only and are absent for Local on Ollama; every existing `T79.` case still passes unchanged; `T79.14 S79 (vision hint): ...` PASSES and the report shows it FAILING against the seed in step 6.
-- **Depends on:** T79.2 (owns the `mode: Local (Basalt)` install line), T79.6 (owns the doctor Local (Basalt) block), T79.7 (the case goes after its last case; one `test-kit.ps1` editor at a time - never beside T79.13).
-- **Context:** Measured 2026-12-16 (`docs/measurements/basalt-local-fishtank-20261216.md`): "One API error reached the session as text: `API Error: 400 this server was started without image input (--vision), so it cannot read images` (the model tried to read a screenshot; Basalt printed `images=off`)." C12 UNMEASURED (amended by change c12-long-session-measured): "working vision on Basalt (`images=off`; measured 2026-12-16 only as the failure form without `--vision`: ...)". C12 Out of scope: "the kit installs Basalt ... or starts or stops a server"; "embeddings or vision on Basalt" - so the kit only STATES the fact. Ollama keeps `describe_image` (I5 unchanged). T79.13's documents may cite this line; T79.13 itself is not edited by this task. The case name starts `T79.14` so the Story test's `T79\.` pattern selects it. ASCII only (straight quotes, `-` not dashes); no credential or host name.
-- **Refs:** change c12-long-session-measured; C12; S79; `docs/measurements/basalt-local-fishtank-20261216.md`; `install.ps1:563-568`; `dad-doctor.ps1:86`, `:312-321`; `test-kit.ps1:12606`, `:15246`, `:15440`.
+- archived: docs/archive/TASKS-S79.md (commit b4b311a)
 
 ### [x] T80.1 - the fixture folder `harness-tests\opencode-marker\`: scratch `opencode.json` declaring `local-tools` under `mcp.servers`, one NAMED sub-agent file, the marker-log plugin, the prompt, a sentinel `CLAUDE.md` and a scratch global `AGENTS.md`; out of reach of the inventory cases   (Story S80)
 - **Goal:** the throwaway test config the marker test runs from exists in the kit, ASCII, LF, no credential (S80 Behavior "The fixture"; R68 (a), (b); R37 (d)).

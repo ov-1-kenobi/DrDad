@@ -99,3 +99,22 @@ b4b311a T79.14: Local (Basalt) vision hint on the install line and dad doctor
      grades/spend-summary.jsonl |  1 +
      install.ps1                |  1 +
      test-kit.ps1               | 30 ++++++++++++++++++++++++++++++
+
+## Late close S79 (close-unit, 2026-12-18)
+
+Late close (close-unit, 2026-12-18): S79; tests exit 0, 60 ran
+
+6360068 T79.13: README/GUIDE/CHEATSHEET Local on Basalt + S79 CHANGELOG
+     CHANGELOG.md               |   4 ++
+     CHEATSHEET.md              |   3 ++
+     README.md                  |   9 +++-
+     _site/dash.html            |  12 +++---
+     docs/GUIDE.md              |   3 ++
+     docs/STATUS.md             |   7 ++--
+     docs/STORIES.md            |   2 +-
+     docs/TASKS.md              |   2 +-
+     grades/S79_EVIDENCE.md     | 101 +++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl     |   3 ++
+     grades/spend-summary.jsonl |   1 +
+     test-kit.ps1               |  15 +++++++
+Spend (estimate, no prices): cloud in/out 496/107700 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.
