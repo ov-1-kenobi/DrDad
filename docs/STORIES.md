@@ -2412,7 +2412,7 @@
 - **Dev notes:** every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md retro of 2026-11-28). No C# change, so the Story test suffices at close.
 - **Out of scope:** a per-agent breakdown in run-summary (it belongs to the spend journal); an older Claude Code layout; a subagent that launches a subagent.
 
-### Story S87: `use-model <alias>` on Basalt refuses an alias whose pack file is missing, naming the pack, and writes nothing   (R67 (b), (c), C12)   <!-- Status: TODO -->
+### Story S87: `use-model <alias>` on Basalt refuses an alias whose pack file is missing, naming the pack, and writes nothing   (R67 (b), (c), C12)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** a Basalt alias that is `[not downloaded]` can no longer be selected, so the next session never starts on a served name the running Basalt does not serve (grades/S79_GRADE.md, Suggestion 2).
 - **Context:** `use-model.ps1` (around :82-89, S79) accepts any alias in Basalt's `models` list, including one whose pack is absent. `use-model rebel` without its pack writes `qwen4-rebel`, which the generated config leaves out (C12: "lists every Basalt entry whose pack file exists"), so the next session fails. `Get-BasaltEntryPacks` (already called around :48 for the listing) returns each entry's `Exists`.
 - **Behavior:**
