@@ -129,6 +129,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><strong>S84</strong>: A</li>
 <li><strong>S85</strong>: B+</li>
 <li><strong>S86</strong>: A-</li>
+<li><strong>S87</strong>: A-</li>
 </ul>
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
@@ -154,7 +155,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T87.2</strong> the S87 paragraph in CHANGELOG's open `## 0.67.0 - in progress` section, with the measured numbers (cases added, the Story test's count and time); VERSION and the README banner untouched <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S87</strong> `use-model &lt;alias&gt;` on Basalt refuses an alias whose pack file is missing, naming the pack, and writes nothing   (R67 (b), (c), C12) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T87.2</strong> the S87 paragraph in CHANGELOG's open `## 0.67.0 - in progress` section, with the measured numbers (cases added, the Story test's count and time); VERSION and the README banner untouched <span class="muted">9f6239f 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T87.1</strong> [e2e] `use-model &lt;alias&gt;` on a Basalt-recorded sandbox REFUSES an alias whose pack file is absent (`Get-BasaltEntryPacks` `Exists` false): one line naming the alias and the missing pack file, a non-zero exit, `settings.json` hash-equal; a present-pack alias and the no-argument listing behave as today <span class="muted">0d8704b 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="muted">5e5aedf 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.13</strong> README, GUIDE and CHEATSHEET: &quot;Local on Basalt&quot;, the owner starts it, C12's context statement, the thinking level, R34 (b) stands, the measured warm speed with no quality claim, the &quot;standard and unlocked model&quot; passage; the S79 CHANGELOG paragraph <span class="muted">6360068 2026-12-18</span></li>
@@ -163,7 +165,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T79.10</strong> [human] a Local (Basalt) session driven toward 65536 tokens: whether Claude Code compacts, what Basalt answers; recorded <span class="muted">a875c38 2026-12-17</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.12</strong> after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel` <span class="muted">0ba8382 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.11</strong> [human] the `rebel` pack measured on the owner's machine: the owner downloads an abliterated Qwen4 pack of their choice; the dated record names the pack, publisher, size, speed on the fixed prompt beside pack A's, a Claude Code tool round trip, the `quality` &lt;-&gt; `rebel` swap time, and whether the other model stays parked on Windows <span class="muted">ff349ab 2026-12-16</span></li>
-<li><span class="badge done">DONE</span> <strong>S81</strong> Web grounding reaches the source directly - `ingest_url` answers a known link without a search, `web_search` no longer rests on scraping DuckDuckGo's HTML, and captured pages land in ONE folder with provenance   (R61, C13) <span class="muted">a88ea16 2026-12-16</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -171,9 +172,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 1 new auth-keyword mention(s) since the 2026-12-18 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-18 (human; auth-keyword hits: 201)</li>
 <li>[design] DESIGN.md has grown to 344 KB (40 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[site] the site page was written against 0.66.3, the project is at 0.67.0 - run /site</li>
-<li>[grade] S87 (no card)</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
-<li>[dev] S87 is done but no commit mentions it - missed checkpoint</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>

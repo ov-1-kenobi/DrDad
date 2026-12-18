@@ -19,3 +19,18 @@ cannot be graded above B whatever the code looks like now. "none" means no cap.
      test-kit.ps1               | 58 ++++++++++++++++++++++++++++++++++++++++++++++
      use-model.ps1              |  8 +++++++
 T87.2: not committed yet (this close)
+
+## Late close S87 (close-unit, 2026-12-18)
+
+Late close (close-unit, 2026-12-18): S87; tests exit 0, 31 ran
+
+9f6239f T87.2: S87 CHANGELOG paragraph
+     CHANGELOG.md               |  4 ++++
+     _site/dash.html            | 11 ++++++-----
+     docs/STATUS.md             |  5 +++--
+     docs/STORIES.md            |  2 +-
+     docs/TASKS.md              |  2 +-
+     grades/S87_EVIDENCE.md     | 21 +++++++++++++++++++++
+     grades/gates-log.jsonl     |  2 ++
+     grades/spend-summary.jsonl |  1 +
+Spend (estimate, no prices): cloud in/out 340/80830 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.

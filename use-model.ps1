@@ -24,11 +24,12 @@ $json = Get-Content $settings -Raw | ConvertFrom-Json
 
 # S79: is Basalt the recorded server of a LOCAL install? (-Cloud leaves the record but drops the base URL: cloud path then.)
 $envNames = @(); try { $envNames = @($json.env.PSObject.Properties.Name) } catch { }
-$isBasalt = $false; $basaltDir = ""
+$isBasalt = $false; $basaltDir = ""; $pk = ""
 if (($envNames -contains 'DRDAD_LOCAL_SERVER') -and ("$($json.env.DRDAD_LOCAL_SERVER)".ToLowerInvariant() -eq 'basalt') -and
     ($envNames -contains 'ANTHROPIC_BASE_URL') -and "$($json.env.ANTHROPIC_BASE_URL)") {
   $isBasalt = $true
   if ($envNames -contains 'DRDAD_BASALT_DIR') { $basaltDir = "$($json.env.DRDAD_BASALT_DIR)" }
+  if ($envNames -contains 'DRDAD_BASALT_PACK') { $pk = "$($json.env.DRDAD_BASALT_PACK)" }
 }
 
 # S79 / C12 (T79.5): no argument -> list what the recorded server serves, then what it does not (the other server only).
@@ -44,7 +45,6 @@ if (-not $which) {
   if ($isBasalt) {
     if (-not $bs0) { Write-Host "use-model: models.json has no 'basalt' entry under servers - nothing was changed." -ForegroundColor Red; exit 1 }
     . (Join-Path $PSScriptRoot "install-mode.ps1")
-    $pk = ""; if ($envNames -contains 'DRDAD_BASALT_PACK') { $pk = "$($json.env.DRDAD_BASALT_PACK)" }
     $lines += "server: Basalt ($($bs0.baseUrl))"
     foreach ($p in @(Get-BasaltEntryPacks $bs0 $basaltDir $pk)) {
       $l = "  $($p.Entry.alias) -> $($p.Entry.serverName)  $($p.Entry.label)"
@@ -87,7 +87,6 @@ if ($isBasalt) {
     exit 1
   }
   # S87 / C12: an alias whose pack file is absent is refused (Exists only - no separate Test-Path); nothing is written.
-  $pk = ""; if ($envNames -contains 'DRDAD_BASALT_PACK') { $pk = "$($json.env.DRDAD_BASALT_PACK)" }
   $pe = @(Get-BasaltEntryPacks $bs $basaltDir $pk | Where-Object { [string]$_.Entry.alias -eq $which })[0]
   if ($pe -and -not $pe.Exists) {
     Write-Host "use-model: '$which' is not downloaded - its pack file is missing: $($pe.PackPath). Nothing was changed." -ForegroundColor Red

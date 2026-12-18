@@ -12,7 +12,7 @@ Results: T79.8 (confirmed by the owner 2026-12-18, `docs/measurements/basalt-loc
 
 ### S87 - use-model refuses a Basalt alias whose pack is missing (C12; T87.1)
 On a Basalt record `use-model <alias>` for an entry whose pack file is absent (listed `[not downloaded]`) now exits non-zero with one line naming the alias and the missing pack and writes nothing (`settings.json` is hash-equal), so a session can no longer start on a served name the running Basalt does not serve (`grades/S79_GRADE.md`, Suggestion 2). It uses `Get-BasaltEntryPacks`' `Exists`. A present-pack alias, the no-argument listing and Ollama are unchanged. DEFAULT TAKEN: REFUSE, not warn - the owner confirms it, or a `/change` to C12 pins WARN instead.
-Results: T87.1 added 3 cases. The new AC1 case was shown FAILING against the shipped `use-model.ps1` (exit 0, and it wrote `qwen4-second`), and failed again in qa against a seeded Exists-skip (restored afterwards). Filtered run `-Only "S87\b|T87\.|T79\."`: 35 of 929 cases in 1 minute 58 seconds (about 118 s), 35 passed, 0 failed, 0 skipped. No C# change. The Story test's count and time will be stated at the story close.
+Results: T87.1 added 3 cases. The new AC1 case was shown FAILING against the shipped `use-model.ps1` (exit 0, and it wrote `qwen4-second`), and failed again in qa against a seeded Exists-skip (restored afterwards). Filtered run `-Only "S87\b|T87\.|T79\."`: 35 of 929 cases in 1 minute 58 seconds (about 118 s), 35 passed, 0 failed, 0 skipped. No C# change. The story-level close ran the Story test: 31 cases, 0 failed.
 
 ## 0.66.3 - 2026-12-17
 
