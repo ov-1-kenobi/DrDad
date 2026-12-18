@@ -8,6 +8,37 @@ real Claude Code agent loop in scripts the model cannot skip, so that "done" has
 than asserted. The design document is the contract; every mode aligns to it. Cloud is the default way to run
 it; Local (your own GPU, no network) is kept as a resilience mode, and Hybrid adds your GPU to the cloud loop.
 
+> ### New in 0.66: run it on Basalt, a fast local model server
+>
+> The kit can now run its Local and Hybrid modes on [Basalt](https://github.com/jesdga95/basalt) (v0.7.3), a
+> second local model server for the same GPU, as well as on Ollama. It is opt-in: you name it
+> (`install.ps1 -LocalBasalt`, or `-Hybrid -Server Basalt`), and Ollama stays the default. The kit never
+> installs Basalt or downloads a model for you.
+>
+> **The numbers** (one machine: RTX 5080 16 GB, Qwen4-35B-A3B, 65,536-token window; records in
+> [docs/measurements](docs/measurements/)):
+>
+> | What | Measured |
+> |---|---|
+> | Same model, same prompt, thinking off | **328-367 tokens/s** on Basalt, against **68-74** on Ollama |
+> | A 25-minute Claude Code session on Basalt (building a small site) | median **277 tokens/s** while decoding (range 143-480), prompt cache hit 93-98% |
+> | A `/build` loop on Basalt in a scratch project | one task and one story closed, story graded **A**, 33 of 33 tests passing |
+> | Fits the card | 14.1 GiB placed, loaded in 6.9 s |
+>
+> **What the records also say, so you are not surprised.** Long sessions hit the window: in the 25-minute run
+> Basalt refused 22 requests as too long (it never truncates) and Claude Code compacted five times; the
+> session still finished, and the cost was retries. Start Basalt with `--vision` or sub-agents that read
+> images die with an API 400 (the install line and `dad doctor` now say so). And a stub-backed test passed
+> over a real bug that only a person looking at the live page caught. Quality was judged by the owner, not
+> scored; the page at the top of [site/index.html](site/index.html) shows two pages the model wrote, one
+> with a visible flaw.
+>
+> **Want to try it?** Windows, an NVIDIA card with 16 GB, a Basalt download of your own, then
+> `install.ps1 -LocalBasalt` and start Basalt where the installer tells you. If you only want to see
+> whether the speed is real on your own card, the Hybrid mode (`local_generate` on Basalt, with a cloud
+> model still doing the thinking) is the gentler first step. One live check on Local-on-Basalt is still open
+> (T79.8, the owner's sign-off), so call it a Beta candidate.
+
 I built this to understand how agent loops work, and it turned out to be useful. It is a show-and-tell, not
 a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest record of how it got here.
 
