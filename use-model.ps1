@@ -13,6 +13,7 @@
 # Basalt recorded (S79, contract C12): DRDAD_LOCAL_SERVER=basalt in a Local install - an alias must be one Basalt serves,
 # ANTHROPIC_MODEL gets its served name, and the run-time /health check runs. -Server is NOT a parameter: an unknown
 # parameter is an error (CmdletBinding), so the server is changed only by install.ps1.
+# An alias whose pack file is absent is refused (S87, C12): one line, non-zero exit, nothing written.
 [CmdletBinding()]
 param([Parameter(Position = 0)][string]$which = "")
 $ErrorActionPreference = "Stop"
@@ -83,6 +84,13 @@ if ($isBasalt) {
   if ($entry.Count -eq 0) {
     $served = @($bs.models | ForEach-Object { $_.alias })
     Write-Host "use-model: '$which' is not served by Basalt. Basalt serves: $($served -join ', '). Nothing was changed." -ForegroundColor Red
+    exit 1
+  }
+  # S87 / C12: an alias whose pack file is absent is refused (Exists only - no separate Test-Path); nothing is written.
+  $pk = ""; if ($envNames -contains 'DRDAD_BASALT_PACK') { $pk = "$($json.env.DRDAD_BASALT_PACK)" }
+  $pe = @(Get-BasaltEntryPacks $bs $basaltDir $pk | Where-Object { [string]$_.Entry.alias -eq $which })[0]
+  if ($pe -and -not $pe.Exists) {
+    Write-Host "use-model: '$which' is not downloaded - its pack file is missing: $($pe.PackPath). Nothing was changed." -ForegroundColor Red
     exit 1
   }
   $served = [string]$entry[0].serverName

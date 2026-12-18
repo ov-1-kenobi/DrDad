@@ -2394,7 +2394,7 @@
 - **Dev notes:** every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md, retro of 2026-11-28). A `local-tools` change needs `dotnet build` and `install.cmd` afterwards. The existing `local_generate` test helper must run in a sandbox so a test never writes into the kit's own `_tmp\spend\`.
 - **Out of scope:** the report / query verb; reading any of the three files in a gate, finding or grade; changing `dad run-summary`; estimating tokens from text length; an electricity cost for local compute (a later `/change` once a power draw is measured); any price the owner has not entered.
 
-### Story S86: `dad run-summary` counts SUBAGENT tokens - it reads the main transcript plus every `agent-*.jsonl` of the session, dedupes by `message.id`, and prints a by-source line   (R40, C4e)   <!-- Status: DONE closed:close-unit -->
+### Story S86: `dad run-summary` counts SUBAGENT tokens - it reads the main transcript plus every `agent-*.jsonl` of the session, dedupes by `message.id`, and prints a by-source line   (R38 (c), C4e)   <!-- Status: DONE closed:close-unit -->
 - **Goal:** the token total `dad run-summary` prints at the end of a `/build` run includes dev, qa, grade and hygiene subagents, not only the main session, and says which part came from where (change `run-summary-subagent-tokens`, applied 2026-12-15).
 - **Behavior:**
   - **Gate first:** read DESIGN C4e (it extends C4a; C4b and C4c are unchanged); every file, rule, printed line and string comes from it.
@@ -2411,3 +2411,20 @@
   - [ ] AC4: for one window the cloud totals of `spend-log.ps1`'s raw lines equal `dad run-summary`'s total on the same fixture.
 - **Dev notes:** every new Test-Case is shown FAILING against a seeded defect, then restored (CLAUDE.md retro of 2026-11-28). No C# change, so the Story test suffices at close.
 - **Out of scope:** a per-agent breakdown in run-summary (it belongs to the spend journal); an older Claude Code layout; a subagent that launches a subagent.
+
+### Story S87: `use-model <alias>` on Basalt refuses an alias whose pack file is missing, naming the pack, and writes nothing   (R67 (b), (c), C12)   <!-- Status: TODO -->
+- **Goal:** a Basalt alias that is `[not downloaded]` can no longer be selected, so the next session never starts on a served name the running Basalt does not serve (grades/S79_GRADE.md, Suggestion 2).
+- **Context:** `use-model.ps1` (around :82-89, S79) accepts any alias in Basalt's `models` list, including one whose pack is absent. `use-model rebel` without its pack writes `qwen4-rebel`, which the generated config leaves out (C12: "lists every Basalt entry whose pack file exists"), so the next session fails. `Get-BasaltEntryPacks` (already called around :48 for the listing) returns each entry's `Exists`.
+- **Behavior:**
+  - **Gate first:** read DESIGN C12 ("The same aliases on every server", "Agent model pins", and the `use-model` bullet under the selection decision); every string and rule comes from it.
+  - On the recorded server Basalt, `use-model <alias>` where the alias's entry has `Exists` false is REFUSED: one line naming the alias and the missing pack file, a non-zero exit, nothing written (C12: an alias the server does not serve is an error naming the aliases it does serve; every model name the kit writes for a Basalt selection is a name the server serves).
+  - An alias whose pack exists behaves exactly as today; `use-model` with no argument (the listing, `[not downloaded]`) is unchanged; Ollama is unchanged.
+- **Data / interfaces:** `use-model.ps1`, `test-kit.ps1`, `CHANGELOG.md` (the open release's paragraph).
+- **Dependencies:** S79 (DONE).
+- **Acceptance (testable):** fixtures = a sandbox profile recorded on Basalt, a fixture `models.json` with two Basalt entries, one pack file present and one absent. No case starts Basalt.
+  - [ ] AC1 (C12): `use-model <alias>` for the absent-pack entry exits non-zero, prints one line naming the alias and the missing pack file, and the installed `settings.json` hash is unchanged; the case is shown FAILING against the current `use-model.ps1` first.
+  - [ ] AC2 (C12): `use-model <alias>` for the present-pack entry writes its served name as today; the existing T79 use-model cases pass unchanged.
+  - [ ] AC3: the no-argument listing still prints ` [not downloaded]` for the absent entry; the Fast test cases pass.
+- **Dev notes:** use `Get-BasaltEntryPacks`' `Exists`; do not re-test the file path separately. Every new Test-Case is shown FAILING against the current behaviour (the seeded defect is the shipped code), then passes (CLAUDE.md, retro of 2026-11-28). No C# change; Story test at close. Filtered run `.\test-kit.ps1 -SkipBuild -Only "S87\b|T87\.|T79\."`. ASCII only, LF.
+- **Open question:** C12 says `use-model` NAMES an absent pack as `not downloaded` in the listing but does not say, for `use-model <alias>`, whether to REFUSE or only WARN. This story writes REFUSE (from C12's "not served = error" and "Agent model pins" rules); the owner confirms, or a `/change` to C12 pins WARN.
+- **Out of scope:** downloading a pack; listing changes; `-BasaltPack` overrides beyond what `Get-BasaltEntryPacks` already resolves; the start-command dedupe (S79 Suggestion 4); Ollama aliases.

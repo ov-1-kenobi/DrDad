@@ -13067,6 +13067,64 @@ Test-Case "T79.5 S79 AC12 (absent pack): a fixture manifest with a second Basalt
     Assert ($o2 -notmatch 'second -> qwen4-second.*not downloaded') "a present pack is still named not downloaded: $o2"
   } finally { Remove-Sandbox $sb }
 }
+
+# T87.1 (S87, C12): use-model <alias> on a Basalt-recorded sandbox refuses an alias whose pack file is absent.
+Test-Case "T87.1 S87 AC1 [e2e] (absent pack refused): use-model rebel on a -LocalBasalt sandbox whose stub folder holds no rebel pack exits non-zero, prints one line naming rebel and the missing pack file, and leaves settings.json hash-equal" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    Set-T795SecondEntry $k
+    $srv = @((Get-Content -LiteralPath (Join-Path $k "models.json") -Raw | ConvertFrom-Json).servers | Where-Object { $_.id -eq 'basalt' })[0]
+    $rebelPack = Split-Path -Leaf ([string]@($srv.models | Where-Object { $_.alias -eq 'rebel' })[0].pack)
+    $s1 = (Get-FileHash $e.Set -Algorithm SHA1).Hash
+    foreach ($c in @(@('second', 'absent-rebel.basalt'), @('rebel', $rebelPack))) {
+      $o = Invoke-T794UseModel $k $e.H $base @($c[0]) ""
+      Assert ($script:LastUseModelExit -ne 0) "use-model $($c[0]) with an absent pack exited 0: $o"
+      Assert ($o -match [regex]::Escape($c[0])) "the output does not name $($c[0]): $o"
+      Assert ($o -match [regex]::Escape($c[1])) "the output does not name the pack file $($c[1]): $o"
+      Assert ($o -match 'not downloaded') "the output does not say not downloaded: $o"
+      Assert ((Get-T795Lines $o).Count -eq 1) "expected exactly one output line: $o"
+      Assert ((Get-FileHash $e.Set -Algorithm SHA1).Hash -eq $s1) "settings.json changed for $($c[0])"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T87.1 S87 AC2 (present pack as today): use-model quality on the same sandbox, whose default pack exists in the stub, exits 0 and writes ANTHROPIC_MODEL qwen4; with the second pack file created, use-model second exits 0 and writes qwen4-second" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    Set-T795SecondEntry $k
+    $o = Invoke-T794UseModel $k $e.H $base @('quality') $script:T794Health
+    Assert ($script:LastUseModelExit -eq 0) "use-model quality exit $script:LastUseModelExit : $o"
+    Assert ((Get-T785Env $e.Set).ANTHROPIC_MODEL -ceq 'qwen4') "ANTHROPIC_MODEL is not qwen4"
+    Assert ($o -notmatch 'not answering') "a healthy stub was reported as not answering: $o"
+    New-Item -ItemType Directory -Force (Join-Path $e.Stub 'models') | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $e.Stub 'models\absent-rebel.basalt'), 'stub')
+    $o2 = Invoke-T794UseModel $k $e.H $base @('second') ""
+    Assert ($script:LastUseModelExit -eq 0) "use-model second with its pack present exit $script:LastUseModelExit : $o2"
+    Assert ((Get-T785Env $e.Set).ANTHROPIC_MODEL -ceq 'qwen4-second') "ANTHROPIC_MODEL is not qwen4-second"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T87.1 S87 AC3 (listing unchanged): use-model with no argument on the same sandbox still prints the second entry as not downloaded and exits 0" {
+  $sb = New-Sandbox
+  try {
+    $e = New-T785Env $sb
+    Invoke-SandboxInstall $e.H $e.M @('-LocalBasalt', '-BasaltDir', $e.Stub) | Out-Null
+    Assert ($script:LastInstallExit -eq 0) "-LocalBasalt exit $script:LastInstallExit"
+    $base = "http://127.0.0.1:$(Get-T794FreePort)"; $k = New-T794Kit $sb $base
+    Set-T795SecondEntry $k
+    $o = Invoke-T794UseModel $k $e.H $base @() ""
+    Assert ($script:LastUseModelExit -eq 0) "exit $script:LastUseModelExit : $o"
+    Assert (@(Get-T795Lines $o) -ccontains '  second -> qwen4-second  Fixture second model [not downloaded]') "the listing lost the not-downloaded line: $o"
+  } finally { Remove-Sandbox $sb }
+}
 Test-Case "T78.5 S78 AC3 (install): -Hybrid -Server Basalt -BasaltDir <stub> writes the generated config byte-equal to C12's bytes with the pack under the stub folder, the four env values and no DRDAD_BASALT_PACK, prints C12's Hybrid (Basalt) line, exits 0" {
   $sb = New-Sandbox
   try {
