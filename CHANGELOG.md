@@ -2,6 +2,10 @@
 
 All notable changes to DrDad. Versions follow semver; the requirement ids (R<n>) are in `docs/DESIGN.md`.
 
+## 0.67.0 - in progress
+
+Opened 2026-12-17 after 0.66.3 was dated, tagged v0.66.3 and pushed. Carried forward from 0.66.3: T79.8 (owner sign-off), T79.13, the OpenCode gates (S80, S82), the contract status restamp, the DESIGN `## Versioning` section, the security waiver re-confirmation and the DESIGN compaction.
+
 ## 0.66.3 - 2026-12-17
 
 The Beta candidate. Opened 2026-12-16 after 0.66.2 was dated, tagged v0.66.2 and pushed; dated and tagged 2026-12-17 on the owner's call, with part of its planned sign-offs still open. NOT done in this version and carried to the next: S79's T79.8 (a kit sub-agent, not pinned to a model, completing one unit on a real `-LocalBasalt` install) and T79.13 (the README / GUIDE / CHEATSHEET passages and the S79 paragraph of this file), so S79 is not closed; the OpenCode human gates of S80 and S82; the contract status restamp and the owner housekeeping listed in `docs/STATUS.md`.
