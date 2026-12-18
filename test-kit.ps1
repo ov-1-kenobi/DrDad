@@ -15492,6 +15492,21 @@ Test-Case "T79.14 S79 (vision hint): a -LocalBasalt install prints the vision li
   } finally { Remove-Sandbox $sb }
 }
 
+Test-Case "T79.13 S79 AC9 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name -LocalBasalt as Local on Basalt, the context 65536 statement, 328-367 t/s with quality not measured, and the owner's purpose sentence for rebel" {
+  foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
+    $t = Get-Content -LiteralPath (Join-Path $PSScriptRoot $f) -Raw
+    Assert ($t -match '-LocalBasalt -BasaltDir <folder>` is "Local on Basalt"') "$f does not name -LocalBasalt as Local on Basalt"
+    Assert ($t -match 'plain `-Local` is Ollama') "$f does not say plain -Local is Ollama"
+    Assert ($t -match 'window is 65536 tokens') "$f lacks the context 65536 statement"
+    Assert ($t -match 'assumes 1M') "$f does not say Claude Code assumes 1M"
+    Assert ($t -match '328-367 t/s') "$f does not state 328-367 t/s"
+    Assert ($t -match '68-74 t/s') "$f does not state 68-74 t/s"
+    Assert ($t -match 'Quality between them was NOT measured') "$f does not say quality between them was NOT measured"
+    Assert ($t -match 'offline work on the owner''s own lab hardware - old PCs and drives whose passwords are lost') "$f lacks the owner's purpose sentence for rebel"
+    Assert ($t -match 'R34 \(b\) stands') "$f does not say R34 (b) stands"
+  }
+}
+
 Test-Case "T78.11 S78 AC9 (documents): README.md, docs/GUIDE.md and CHEATSHEET.md each name -Server Basalt, say the owner starts Basalt, name about 12 GiB, and say the draft is still a draft" {
   foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
     $t = Get-Content -LiteralPath (Join-Path $PSScriptRoot $f) -Raw

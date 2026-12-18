@@ -36,8 +36,10 @@ it; Local (your own GPU, no network) is kept as a resilience mode, and Hybrid ad
 > **Want to try it?** Windows, an NVIDIA card with 16 GB, a Basalt download of your own, then
 > `install.ps1 -LocalBasalt` and start Basalt where the installer tells you. If you only want to see
 > whether the speed is real on your own card, the Hybrid mode (`local_generate` on Basalt, with a cloud
-> model still doing the thinking) is the gentler first step. One live check on Local-on-Basalt is still open
-> (T79.8, the owner's sign-off), so call it a Beta candidate.
+> model still doing the thinking) is the gentler first step. Kit sub-agents carried one task and one story
+> to close on Basalt (graded A; the owner confirmed it 2026-12-18), but that install was a plain `install.ps1`,
+> not `-LocalBasalt`, so the `-LocalBasalt` wiring itself is not measured end to end: call it a Beta candidate.
+> Quality against Ollama was NOT measured. Details: "Local on Basalt" below.
 
 I built this to understand how agent loops work, and it turned out to be useful. It is a show-and-tell, not
 a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest record of how it got here.
@@ -421,6 +423,9 @@ the mode and confirms `local_generate` is actually exposed.
 
 **What 0.66.0 is for (R65).** 0.66.0 is measured first and wired second: a newer local model, a second local model server (Basalt) and a third harness are each measured on the owner's machine before any of them is wired in. Basalt is opt-in and used only by name; no default moves in this release; and a phase may end in a recorded "no", which is a result, not a failure. The Basalt record is `docs/measurements/basalt-20261214.md`.
 
+**Local on Basalt.** `install.ps1 -LocalBasalt -BasaltDir <folder>` is "Local on Basalt"; plain `-Local` is Ollama. Nothing picks Basalt for you. The owner starts Basalt, never the kit: run the printed command, `Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config>" --fit-max-tokens`. The window is 65536 tokens; Claude Code assumes 1M for an unknown model name and will not compact before it, so a long session meets the window first (measured 2026-12-16, `docs/measurements/basalt-local-fishtank-20261216.md`: five automatic compactions at or after the window, and 22 requests Basalt refused as too long - it never truncates; the session still finished). The thinking level through Claude Code is the server's default and the kit sets none (UNMEASURED). R34 (b) stands: Local is the weakest backend, on Basalt as on Ollama. Measured warm speed on the fixed prompt, RTX 5080 16 GB: Basalt 328-367 t/s (pack `Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt`) against Ollama 68-74 t/s (`qwen4:35b-a3b-q4_K_M`). Quality between them was NOT measured, and nothing here claims it. Kit sub-agents carried one task (T3.7) and one story (S3) to close on Basalt, graded A (`docs/measurements/basalt-local-20261217.md`, confirmed by the owner 2026-12-18); that install was a plain `install.ps1`, so it measures sub-agents on Basalt, not the `-LocalBasalt` wiring. A Basalt started without `--vision` cannot read images: the sub-agent image reads failed with `API Error: 400`, and `install.ps1 -LocalBasalt` and `dad doctor` now print a vision hint saying so; the kit does not add `--vision`, and working vision on Basalt is UNMEASURED.
+
+**The standard and unlocked model.** Two aliases: `quality` (the standard model, the Qwen4 build) and `rebel` (the unlocked one). Switch with `dad use-model <alias>`. `rebel` is a third-party abliterated upload with reduced refusals; the kit makes no quality claim for it; it is opt-in, never a default, and no agent is mapped to it. Its purpose, in the owner's words: "offline work on the owner's own lab hardware - old PCs and drives whose passwords are lost". Basalt serves it as `qwen4-rebel` beside `quality`; Ollama serves it too (`qwen4-35b-a3b-rebel-cc`).
 **Basalt, a second local model server (measured and designed; the Hybrid half is built, the Local half is not yet).** On 2026-12-13 and 14 the
 owner ran [Basalt](https://github.com/jesdga95/basalt) v0.7.3 by hand on the same RTX 5080 16 GB: Qwen4-35B-A3B
 at 328-367 tokens/s warm against Ollama's 68-74 on the same model (different quantisations; quality not

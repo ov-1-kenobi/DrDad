@@ -1778,7 +1778,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Context:** C12: "`rebel` is the abliterated Qwen4 on Ollama today and MAY be a second entry of Basalt's `models` list"; "the entry's role text says what the manifest's Ollama `rebel` entry says today - a third-party upload with refusal behaviour reduced, opt-in, never a default, no agent mapped to it". An entry whose pack file is absent on a machine is left out of that machine's generated config (T79.5). JSON = UTF-8 without BOM. ASCII only.
 - **Refs:** C12; S79 AC12, AC13; `models.json`; `test-kit.ps1:3230` ("models lineup 2026-12-13: quality is the Qwen4 build, rebel is opt-in and unmapped, ...").
 
-### [ ] T79.13 - README, GUIDE and CHEATSHEET: "Local on Basalt", the owner starts it, C12's context statement, the thinking level, R34 (b) stands, the measured warm speed with no quality claim, the "standard and unlocked model" passage; the S79 CHANGELOG paragraph   (Story S79)
+### [x] T79.13 - README, GUIDE and CHEATSHEET: "Local on Basalt", the owner starts it, C12's context statement, the thinking level, R34 (b) stands, the measured warm speed with no quality claim, the "standard and unlocked model" passage; the S79 CHANGELOG paragraph   (Story S79)
 - **Goal:** Local on Basalt is documented exactly as measured, and 0.66.0 records S79 (S79 Behavior "The documents"; AC9).
 - **Touches:** `README.md`, `docs/GUIDE.md`, `CHEATSHEET.md`, `CHANGELOG.md` (an S79 paragraph in `## 0.66.0 - in progress`), `test-kit.ps1` (new case after the last `T79.7` case). `VERSION` is NOT touched.
 - **Do:**

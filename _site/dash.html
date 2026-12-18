@@ -35,14 +35,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="design"><h2>Design status</h2>
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
-<li>Stories: <span id="stories">79/82</span> done <span class="bar done"><span style="width:96%"></span></span> 79/82</li>
-<li>Tasks: <span id="tasks">363/382</span> done <span class="bar done"><span style="width:95%"></span></span> 363/382</li>
+<li>Stories: <span id="stories">80/82</span> done <span class="bar done"><span style="width:97%"></span></span> 80/82</li>
+<li>Tasks: <span id="tasks">364/382</span> done <span class="bar done"><span style="width:95%"></span></span> 364/382</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T79.13 (Story S79)</p></section>
+<p id="next-unit">T80.2 (Story S80)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="bar in-progress"><span style="width:92%"></span></span> 13/14</li>
 <li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:11%"></span></span> 1/9</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 </ul>
@@ -154,7 +153,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T79.8</strong> [human] a real `-LocalBasalt` install on the owner's machine: one Claude Code session in which a tool call round-trips and a kit sub-agent (unpinned, as Local installs it) completes one unit on Basalt; the dated record <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.13</strong> README, GUIDE and CHEATSHEET: &quot;Local on Basalt&quot;, the owner starts it, C12's context statement, the thinking level, R34 (b) stands, the measured warm speed with no quality claim, the &quot;standard and unlocked model&quot; passage; the S79 CHANGELOG paragraph <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T79.8</strong> [human] a real `-LocalBasalt` install on the owner's machine: one Claude Code session in which a tool call round-trips and a kit sub-agent (unpinned, as Local installs it) completes one unit on Basalt; the dated record <span class="muted">9c87201 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.14</strong> Local (Basalt) vision hint: `install.ps1 -LocalBasalt` prints one extra `vision:` line after the mode line and `dad doctor` prints one `[INFO] basalt vision` line, both saying a Basalt started without `--vision` cannot read images; no existing pinned line changes <span class="muted">b4b311a 2026-12-17</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.10</strong> [human] a Local (Basalt) session driven toward 65536 tokens: whether Claude Code compacts, what Basalt answers; recorded <span class="muted">a875c38 2026-12-17</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.12</strong> after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel` <span class="muted">0ba8382 2026-12-16</span></li>
@@ -163,7 +163,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T81.10</strong> [e2e] the built server end to end over MCP stdio: one `tools/call` of `ingest_url` on a stub link lands one provenance-headed file in a sandbox project's chosen folder, then `search_datasheets` finds it, and one `tools/call` of `web_search` answers per the contract; plus the S81 CHANGELOG paragraph <span class="muted">4d9562e 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">ae9b4d4 2026-12-16</span></li>
 <li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">a585e8f 2026-12-16</span></li>
-<li><span class="badge done">DONE</span> <strong>T81.9</strong> [human] the owner re-runs `install.cmd` and, in a real session, gives `ingest_url` one known link and asks `web_search` one question; the capture's folder and header and the search answer are written into this task's report <span class="muted">3b12ec1 2026-12-16</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -172,6 +171,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 55 new auth-keyword mention(s) since the 2026-10-01 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-18 (human; auth-keyword hits: 200)</li>
 <li>[design] DESIGN.md has grown to 342 KB (38 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[site] the site page was written against 0.66.3, the project is at 0.67.0 - run /site</li>
+<li>[grade] S79 (no card)</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>
