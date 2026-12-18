@@ -2,7 +2,7 @@
 
 Status: LOCKED
 Security review: NOT-REQUIRED (FOUNDATIONAL and permanent, not a per-release waiver - the kit handles NO security: it authenticates no one and stores, reads or brokers no credential; at most it passes a harness's or tool's own auth through untouched. See ## Out of scope "Handling security". A dev CLI that runs on the user's own machine in every mode; no user data stored, no exposed service; the kit stores and reads no credentials - a harness's login is its own, including R34's cloud/hybrid Anthropic key, and the Local path (R1; R37's BYOK to local Ollama) needs no account at all, so the kit itself never asks for one. Re-confirmed 2026-09-29 against doc-stats' auth-keyword WARN: the hits are LLM token counts - R38c/C4a, harness session ids - C3b/C4b, the harness's own login and dummy local-Ollama auth token, and the secret scanner's detection patterns; none is this kit authenticating anyone)
-Security waiver confirmed: 2026-10-01 (human; auth-keyword hits: 145)
+Security waiver confirmed: 2026-12-18 (human; auth-keyword hits: 200)
 <!-- This describes the kit AS IT SHOULD WORK; implement/maintain it via /spec or /build.
      Flip to DRAFT (and use /design or /proto) only to change the design itself. -->
 
@@ -1311,6 +1311,15 @@ starting point and is not a pursuit. *(Reworded 2026-10-06, Story S28: this sect
           its contract was measured against, and what is and is not at parity.
       Added 2026-12-12 (human), change runtime-and-harness-reach.
       DEFERRED 2026-12-13 (human, `/design`): out of release 0.66.0 by R65 (e), with R68.
+
+## Versioning (the strategy - required before lock)
+<!-- Drafted by the architect-agent 2026-12-18 per R63 (e); scheme chosen by the owner 2026-12-18. It records
+     what the kit already does; the kit's own epics are not renumbered (R63 (f)), so the release train is
+     the version line itself, not an E0/E1 layout. -->
+- Scheme: semantic versioning, `MAJOR.MINOR.PATCH` (chosen by the owner 2026-12-18); the kit is pre-1.0 (0.67.0 at the time of writing).
+- Version file: `VERSION` at the repo root, one line holding only the version; the README banner (`**Version <v>**`) and the top `## <v>` heading of `CHANGELOG.md` must equal it (cases "VERSION is semver and matches the CHANGELOG's top entry" and "README's version banner matches VERSION").
+- A bump means: MINOR - a release that ships new or changed requirements or stories (for example 0.66.0 -> 0.67.0); PATCH - a release of fixes, measurements, document passes or a redeploy on the same scope (for example 0.66.2 -> 0.66.3); MAJOR - leaving 0.x for 1.0.0, or after 1.0.0 a release that breaks an installed project's commands, agents or config shape; a major bump is the owner's call only.
+- Bumped when: the FIRST story of a release bumps `VERSION` and the README banner and opens `## <version> - in progress` at the top of `CHANGELOG.md`; every later story close in that release adds its paragraph with its measured numbers; the release replaces `in progress` with the date and is tagged `v<version>` (the CLAUDE.md CHANGELOG rule, retro of 2026-11-25).
 
 ## Contracts (pin BEFORE locking - architect-agent writes these)
 ### C1: R36 planning-cost ratchet - thresholds, pricing message shape, worked examples
