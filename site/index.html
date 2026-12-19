@@ -3,7 +3,7 @@
   DrDad - what / why / how + cheat sheet. One self-contained page: inline CSS, inline SVG, inline JS.
   No external requests of any kind; open it from the folder (file://). ASCII only, LF line endings.
   Written against: 0.66.3 (dated 2026-12-17). The content reflects the 0.66.2, 0.66.3 and 0.67.0 (in progress) sections of the
-  CHANGELOG and the state of 2026-12-18 (dad doc-stats); restamp at the release. #what, #why, #how, #flow and the #basalt diagrams are
+  CHANGELOG and the state of 2026-12-18 (dad doc-stats: 81 of 83 stories, 366 of 384 tasks); restamp at the release. #what, #why, #how, #flow and the #basalt diagrams are
   unchanged from 0.64.3 / 2026-12-14.
 
   OUTSIDE the kit's design contract: not a kit feature, not installed, no story or task (see site/README.md).
@@ -1273,7 +1273,7 @@ footer p{max-width:96ch}
 <section id="road" class="reveal" aria-labelledby="h-road">
   <div class="wrap">
     <h2 id="h-road"><span class="n">07</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
-    <p class="lead">Current work: <strong>0.67.0</strong>, in progress. The last dated release is 0.66.3, the Beta candidate (2026-12-17). As of 2026-12-18, 80 of 82 stories and 364 of 382 tasks are done; the full-suite figure is in the release record. Only the OpenCode stories (S80, S82) are open. Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
+    <p class="lead">Current work: <strong>0.67.0</strong>, in progress. The last dated release is 0.66.3, the Beta candidate (2026-12-17). As of 2026-12-18, 81 of 83 stories and 366 of 384 tasks are done; the full-suite figure is in the release record. Only the OpenCode stories (S80, S82) are open. Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
 
     <h3>Being worked on</h3>
     <p class="note">Every open task needs the owner: a console, a real network call or a sign-off. Nothing is left that an agent can build alone. The next task is T80.2.</p>
@@ -1293,6 +1293,10 @@ footer p{max-width:96ch}
       <li class="panel c">
         <h3><span class="tag green">done</span> Qwen4 entry, spend journal, run-summary, change-view, web grounding</h3>
         <p>S83 (Qwen4 manifest entry and a minimum Ollama version), S84 (<code>dad change-view</code>), S85 (spend journal), S86 (run-summary counts subagent tokens) and S81 (web grounding, run live) are closed and graded. See "New since 0.64".</p>
+      </li>
+      <li class="panel c">
+        <h3><span class="tag green">done</span> use-model refuses a missing Basalt pack (S87)</h3>
+        <p>Closed 2026-12-18 (graded A-): <code>use-model &lt;alias&gt;</code> on Basalt now stops with one line, naming the alias and the missing pack, and writes no setting. The owner has not yet confirmed refuse over warn; it is an open question in <code>docs/TASKS.md</code>.</p>
       </li>
     </ul>
 

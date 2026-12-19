@@ -178,36 +178,36 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-17: 0.67.0 opened (in progress): VERSION, README banner, CHANGELOG heading; it carries forward T79.8, T79.13, the OpenCode gates (S80, S82), the contract status restamp, the DESIGN Versioning section, the security waiver re-confirmation and the DESIGN compaction.
-- 2026-12-17: README Basalt blurb with the measured numbers; draft record docs/measurements/basalt-local-20261217.md (pokerTest /build on Basalt: kit sub-agents carried T3.7 and story S3 to close, graded A; sub-agent image reads failed with API Error 400 because Basalt ran without --vision).
-- 2026-12-17: 0.66.3 dated and tagged v0.66.3 (the Beta candidate). Full suite before the tag: 954 passed, 1 failed (T85.6, re-pointed, now passes), 2 skipped.
-- 2026-12-17: T79.14 (Local (Basalt) vision hint on the install line and dad doctor) closed, commit b4b311a; change c12-long-session-measured applied by the owner and archived.
-- 2026-12-17: T79.10 ticked by the owner (record basalt-local-fishtank-20261216.md).
-- 2026-12-16: T79.11 ticked by the owner; T79.12 closed; S81 (B+) closed.
-- 2026-12-15/16: S86 (A-), S85 (B+), S84 (A), S83 (A-) closed.
-- S79 T79.1-T79.7 and T79.9-T79.12, T79.14 done; S80 T80.1 done. Every story through S78 is done (see grades/).</pre>
+<pre>- 2026-12-18: S87 (use-model refuses a Basalt alias whose pack file is missing) closed A- (23d1dcf): T87.1 0d8704b, T87.2 CHANGELOG 9f6239f; the close ran 31 cases, 0 failed. Open from its card: no case covers the DRDAD_BASALT_PACK override pointing at a missing file.
+- 2026-12-18: Site refreshed against 0.67.0 (in progress) (f1a1923); the roadmap marks restamp-contract-status as applied (9c91a6f).
+- 2026-12-18: Change restamp-contract-status applied by the owner (e0878a1: C4e, C12, C13, C14 restamped); follow-up recorded (3e34ad1).
+- 2026-12-18: DESIGN got `## Versioning` (semver); security waiver re-confirmed; relocked (c103722).
+- 2026-12-18: S79 (Local on Basalt) closed A- (5e5aedf). Its card's use-model gap (a not-downloaded Basalt alias was accepted) is fixed by S87.
+- 2026-12-18: T79.13 (README/GUIDE/CHEATSHEET Local on Basalt + the S79 CHANGELOG paragraph) closed (6360068).
+- 2026-12-18: T79.8 confirmed by the owner from docs/measurements/basalt-local-20261217.md (9c87201).
+- 2026-12-18: Retro recorded: the owner approved 0 of 3 proposals, all tracked (3d08aea).
+- 2026-12-18: S86 retagged to R38(c).
+- 2026-12-17: 0.67.0 opened (in progress); 0.66.3 dated and tagged v0.66.3 (Beta candidate).
+- Every story except S80 and S82 is done (see grades/).</pre>
 <h3>In progress / next ready</h3>
-<pre>- Next task: T79.8 [human]. The draft record basalt-local-20261217.md shows kit sub-agents completing units on Basalt; the owner must confirm it (its install line is plain install.ps1, not -LocalBasalt) or run T79.8 fresh.
-- Then T79.13 (README/GUIDE/CHEATSHEET + the S79 CHANGELOG paragraph; needs T79.8), then the S79 close.
-- Open stories: S79 (12/14 tasks), S80, S82. Every open task waits on the owner's machine or a gate.
-- OpenCode (S80/S82) stays in scope (decision 2026-12-16).</pre>
+<pre>- Next task: T80.2 [human] - the live OpenCode marker test on the owner's machine. T80.7 [human] is also the owner's.
+- After them: T80.3-T80.6, T80.8 and T80.9, then the S80 close. S82 is gated on S80's record (T82.1 first, T82.10 last).
+- Open stories: S80 and S82. Every open task waits on the owner's machine or on the S80 gate.
+- 0.67.0 stays in progress until the owner dates it.</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- [human] 2026-12-18: T79.8 - confirm the draft record basalt-local-20261217.md as T79.8's evidence or run a -LocalBasalt session; T79.13 is blocked on it.
-- [human] 2026-12-16: T80.2, T80.7 - the live OpenCode marker test on the owner's machine; T80.3-T80.6, T80.8, T80.9 follow; T82.1 is gated on S80's record; T82.10 is last.
-- [human] 2026-12-16: DEFAULT TAKEN items in docs/TASKS.md &quot;## Open questions&quot; to confirm or reverse (S83/S85/S86 grade follow-ups, S85 subagent spend, S84 start order, S79 doctor/use-model/closing text, the T79.4 AC6 timing flake, S86 unreadable-subagent-file handling).
-- [human] 2026-12-16: fill prices in grades/spend-prices.json (all null); set source tiers for S081-S084 (dad source-tier).
-- [design] 2026-12-17: contract status lines stale - C12 and C13 read &quot;Not yet implemented&quot;; C14 and C4e read PROPOSED; the [P] strings of C13/C14 are undecided. One /change restamps them.
-- [design] 2026-12-17: DESIGN.md has no '## Versioning' section.
-- [design] 2026-12-17: the security waiver needs re-confirming.
-- [design] 2026-12-17: DESIGN.md is 342 KB; fold the amendments in at the next /design unlock.
-- [human] 2026-12-18: the project site still shows 0.66.3; the kit is at 0.67.0 in progress (/site).
-- [scribe] 2026-12-16: S86 is tagged R40; its requirement is R38(c) (C4). Retag it.</pre>
+<pre>- [human] 2026-12-16: T80.2, T80.7 - the live OpenCode runs on the owner's machine block the rest of S80 and all of S82.
+- [human] 2026-12-18: S87 refuse vs warn - the DEFAULT TAKEN was REFUSE. Confirm it, or pin WARN with a /change to C12 (docs/TASKS.md &quot;## Open questions&quot;).
+- [human] 2026-12-16: the other DEFAULT TAKEN items in docs/TASKS.md &quot;## Open questions&quot; still need confirming or reversing (S83/S85/S86 grade follow-ups, S85 subagent spend, S84 start order, S79 doctor/use-model/closing text, the T79.4 AC6 timing flake, S86 handling of an unreadable subagent file).
+- [human] 2026-12-16: grades/spend-prices.json prices are all null; source tiers for S081-S084 are still unset (dad source-tier).
+- [human] 2026-12-18: a real `install.ps1 -LocalBasalt` session has not been measured; T79.8's record was a plain install.ps1.
+- [human] 2026-12-18: working vision on Basalt (started with --vision) has not been measured; the 12-17 record shows API Error 400 without it.
+- [design] 2026-12-18: DESIGN.md is about 344 KB. The owner declined folding it; Pass F (move DONE contracts' cases and worked examples to the archive) would need its own /change proposal.
+- [site] 2026-12-18: the doc-stats site note stands until 0.67.0 is dated.</pre>
 <h3>Notes for the next session</h3>
-<pre>- 0.66.3 is tagged and deployed at D:\Tools\DrDad; 0.67.0 is open in the repo. Deploy from a clean worktree of a tag, never from the repo.
-- The local-tools index answered searches on 2026-12-18 (it includes the 12-17 record).
-- The 12-17 record has a lesson for T79.13: Basalt needs --vision for sub-agent image reads, and stub-backed tests prove self-consistency, not the external contract.
-- Not verified: whether local-call spend lines are written on the installed copy.
-- A story whose tasks edit local-tools\*.cs closes with close-unit -Full. Last full suite: 954 passed, 1 failed (re-pointed), 2 skipped (2026-12-17); it must run clean before the next tag.</pre>
+<pre>- 0.66.3 is tagged and deployed at D:\Tools\DrDad; 0.67.0 is in progress in the repo. Deploy from a clean worktree of a tag, never from the repo.
+- Grade-trend recurring suggestions are tracked for the next retro (owner decision 2026-12-18: re-prioritize then).
+- A story whose tasks edit local-tools\*.cs closes with close-unit -Full. Last full suite: 954 passed, 1 failed (re-pointed), 2 skipped (2026-12-17); it must run clean before the 0.67.0 tag (the filtered closes since then all passed, but no full run has happened).
+- Not verified: whether local-call spend lines are written on the installed copy.</pre>
 </section>
 </main>
 </body>

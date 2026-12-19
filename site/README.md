@@ -190,3 +190,8 @@ Ran, 2026-12-18:
 - `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING (3 of 3 pairs), reduced motion 0% - stops (Edge 159).
 - Not run: widths 360 / 390 / 768 / 1280, scripts off, print, a network capture and a keyboard pass (text edits only).
 What no tool checked: whether it looks right.
+
+## Refresh of 2026-12-18 (second, after S87)
+Changed: #road gives 81 of 83 stories and 366 of 384 tasks (dad doc-stats), and a "Done since 0.65.0" panel for S87 (use-model refuses a missing Basalt pack, graded A-; refuse-over-warn still the owner's to confirm). The "Written against:" line stays 0.66.3 (T75.3 needs a dated release).
+Ran: `dad site-check` -> exit 0, all 8 rules PASS; `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING (3 of 3 pairs), reduced motion 0% - stops (Edge 159). Not run: widths, scripts off, print, network, keyboard (text edits only).
+Dashboard: `dad doc-stats -UpdateStatus` (Snapshot already current: 81/83, 366/384, next T80.2) and `dad dashboard` (regenerated _site/dash.html).
