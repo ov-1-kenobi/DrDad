@@ -7,6 +7,12 @@
 - Narrative sections below last refreshed (/audit status): 2026-12-23; units closed since: 0
 
 ## Done (recent, newest first)
+- 2026-12-23: a new docs/RECIPES.md entry: when you dry-run a .cmd against a stub from Git Bash, use `where` to prove the stub is first on PATH. In a dry run that day the stub was not found, so the real `opencode --version`, `--help`, `run --help` and `models` ran once. No model ran, the profile folder was a throwaway one, and the owner was told.
+- 2026-12-23: the probe for the second OpenCode measurement round was added in 70cf4b0, under harness-tests\opencode-probe\. It holds run-probe.cmd (the ONE script the owner runs), prepare-probe.ps1, check-probe.ps1 (it writes docs/measurements/opencode-probe-<yyyymmdd>.md), the plugin probe-log.js, probe agents and commands, and two opencode.json variants (Ollama, Basalt). The phases are A, B (only with -Pin), P, C, C2, D1, E and E2 (only with -RealFolder). It has not been run against OpenCode yet. So far it was tested only against a fake context under Node and with a stub in place of OpenCode.
+- 2026-12-23: the owner answered T82.1's questions (70cf4b0; docs/TASKS.md Open questions "S82 scope and names" and "S82 project opt-in"):
+  - Scope: MEASURE FIRST. A second measurement round and a change to C15 come before T82.2.
+  - The proposed names are confirmed: opencode-gen.ps1/.cmd, dad-guard-opencode.ps1/.cmd, opencode\dad-gates.js, and the switch -OpenCode on install.ps1, new-project.ps1 and upgrade-project.ps1.
+  - new-project.ps1 and upgrade-project.ps1 write the project's OpenCode MCP entry only with an explicit -OpenCode.
 - 2026-12-23: the owner applied the change opencode-basalt-route (2c6d66f). C15 (h) now states the Basalt route, and C15 (i) item 8 lists what is still unmeasured on Basalt under OpenCode. The follow-up found nothing to do: no ADDED id, no DONE work to review, and S82 already cites C15. No commit was needed for it.
 - 2026-12-23: the owner's marker run with Basalt as the model server under OpenCode (7ca328c). The record is docs/measurements/opencode-basalt-20261223.md, "Verdict: ADMITTED-WITH-LIMITS no working directory in the payload, no Ollama route" (OpenCode v2.6.7, Basalt v0.7.3, basalt/qwen4, marker MK-20261223-D1). "No Ollama route" is the checker's name for a provider other than Ollama. Every measured point matched the Ollama run. The commit also holds the procedure section, a RECIPES.md entry and a CHANGELOG paragraph.
 - 2026-12-23: the owner applied the change opencode-harness-contract (84a9663), so C15 is in DESIGN. Its follow-up (ce90825) makes S82 cite C15 in four places: the heading, "Gate first", Dependencies, and one bullet listing what C15 pins and what it leaves unmeasured. No DONE work needed review.
@@ -22,8 +28,12 @@
 - Every story except S82 is done (see grades/).
 
 ## In progress / next ready
-- Next task: T82.1 [human], the first task of S82. C15 is applied, so it no longer waits on an apply. At T82.1 the owner answers what S82 can build on C15. The open points for it:
-  - No turn-end hook was measured. This blocks the Stop guard half of "Gates travel" and of AC4.
+- Next step: the OWNER runs harness-tests\opencode-probe\run-probe.cmd. After that:
+  - check-probe.ps1 writes the record docs/measurements/opencode-probe-<yyyymmdd>.md.
+  - A /change to C15 is drafted, and the owner applies it with dad change-apply.
+  - T82.1 [human] closes with the list of facts, and T82.2 starts.
+- The open points C15 does not pin are now what the probe measures:
+  - No turn-end hook was measured. This blocks the Stop guard half of "Gates travel" and of AC4. The pinned capture (harness-tests\opencode-marker\fixtures\captured-marker-log.jsonl) shows a session.execution.succeeded event at the end of each turn, and events carry the session id with location.directory. That is not in any contract yet; the probe measures whether a plugin can act on it.
   - Where an adapter gets the working directory. This is also the gate-log half of AC4.
   - No command folder or command file format was measured, and no user-level agent, plugin or command folder (an install writes there).
   - Frontmatter translation was not measured (the model pin, and the tool list as permission rules), nor were OpenCode's built-in tool names.
@@ -32,8 +42,8 @@
 - 0.67.0 stays in progress until the owner dates it.
 
 ## Issues & blockers (dated; clear them when resolved)
-- [human] 2026-12-23: T82.1 waits for the owner's answer on S82's scope (measure the missing facts first, or build only what C15 pins) and on the proposed names.
-- [human] 2026-12-23: 17 commits, from bf0efc3 to 2c6d66f, and this STATUS refresh are not pushed to origin.
+- [human] 2026-12-23: T82.1 waits for two things: the owner's run of harness-tests\opencode-probe\run-probe.cmd, and then the owner's apply (dad change-apply) of the /change to C15 drafted from its record.
+- [human] 2026-12-23: 19 commits, from bf0efc3 to 70cf4b0, and this STATUS refresh are not pushed to origin.
 - [human] 2026-12-23: the tracked harness-tests\opencode-marker\run-marker.cmd is Ollama-only; the Basalt run used a scratch copy kept outside the repo.
 - [human] 2026-12-23: confirm or shorten the DEFAULT TAKEN list of "hooks files" that the T80.9 case guards (docs/TASKS.md Open questions "S80 hooks files").
 - [human] 2026-12-23: three open suggestions on grades/S80_GRADE.md: a guard in check-marker.ps1 that is always true; run-marker.cmd does not pass the config and agent folders; and whether to pin the 2026-12-23 raw capture as a fixture (it is kept only outside the repo).
@@ -56,6 +66,8 @@
 - OpenCode loads opencode.json, .opencode\agents and .opencode\plugins from the folder it is STARTED in.
 - Basalt under OpenCode is a hand-declared OpenAI-compatible provider in opencode.json (docs/RECIPES.md); the checker's "no Ollama route" limit on such a record is expected.
 - The S80 fixtures come from marker MK-20261222-B1 (the Ollama run of 2026-12-22); the live record of T80.7 is MK-20261223-C3.
+- A dry run of a .cmd against a stub must first prove with `where` that the stub is first on PATH (docs/RECIPES.md). On 2026-12-23 the real opencode ran instead of the stub.
+- The probe's plugin (harness-tests\opencode-probe probe-log.js) is inert unless the environment variable OPENCODE_PROBE_LOG is set.
 - A subagent's scratch PowerShell must never name a function after a built-in alias (rd, rm, del ...). Brief every dev and qa agent with that rule (the incident of 2026-12-22).
 - A story whose tasks edit local-tools\*.cs closes with close-unit -Full.
 - Grade-trend recurring suggestions wait for the next retro (owner decision 2026-12-18).
