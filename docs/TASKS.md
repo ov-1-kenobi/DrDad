@@ -1733,7 +1733,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T80.6 (the checker and the procedure complete).
 - **Context:** R68 (a)-(c), R65 (g), (h), R37 (d). S80 AC4 verbatim: "`docs/measurements/opencode-<date>.md` exists with every field filled, names the machine and the OpenCode version, answers each listed open point with what was observed, and carries a `Verdict:` line; the procedure file exists beside it." The run settles SOURCES.md Q6-Q9: sub-agent hook firing, a turn-end block, the payload fields, the plugin runtime and `powershell.exe`, the Windows config path. CLAUDE.md: never record secrets in RECIPES.md.
 
-### [ ] T80.8 - [human] `/change` drafts one proposal from the OpenCode record under `docs/changes/<name>/`; `dad change-impact` exits 0; not applied   (Story S80)
+### [x] T80.8 - [human] `/change` drafts one proposal from the OpenCode record under `docs/changes/<name>/`; `dad change-impact` exits 0; not applied   (Story S80)
 - **Goal:** the result reaches the owner as a contract proposal (S80 Behavior "The hand-off"; R65 (f), (g); AC5).
 - **Touches:** `docs/changes/<name>/` (drafted by `/change`). Nothing edits `docs/DESIGN.md`.
 - **Do (the orchestrator or the owner, through `/change`):**

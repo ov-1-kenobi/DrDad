@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">81/83</span> done <span class="bar done"><span style="width:97%"></span></span> 81/83</li>
-<li>Tasks: <span id="tasks">372/384</span> done <span class="bar done"><span style="width:96%"></span></span> 372/384</li>
+<li>Tasks: <span id="tasks">373/384</span> done <span class="bar done"><span style="width:97%"></span></span> 373/384</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T80.8 (Story S80)</p></section>
+<p id="next-unit">T80.9 (Story S80)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:77%"></span></span> 7/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:88%"></span></span> 8/9</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 </ul>
 </section>
@@ -134,8 +134,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T80.9 needs T80.8</li>
-<li><span class="badge blocked">BLOCKED</span> T82.1 needs T80.9, T80.8</li>
+<li><span class="badge blocked">BLOCKED</span> T82.1 needs T80.9</li>
 <li><span class="badge blocked">BLOCKED</span> T82.2 needs T82.1, T80.9</li>
 <li><span class="badge blocked">BLOCKED</span> T82.3 needs T82.2</li>
 <li><span class="badge blocked">BLOCKED</span> T82.4 needs T82.3</li>
@@ -149,7 +148,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T80.7</strong> [human] the live marker test: the owner follows `docs/measurements/opencode-marker.md` on the `## Measured on` machine and `check-marker.ps1` writes `docs/measurements/opencode-&lt;date&gt;.md`; the commands that worked go to RECIPES.md <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T80.8</strong> [human] `/change` drafts one proposal from the OpenCode record under `docs/changes/&lt;name&gt;/`; `dad change-impact` exits 0; not applied <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T80.7</strong> [human] the live marker test: the owner follows `docs/measurements/opencode-marker.md` on the `## Measured on` machine and `check-marker.ps1` writes `docs/measurements/opencode-&lt;date&gt;.md`; the commands that worked go to RECIPES.md <span class="muted">acf43dc 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="muted">0ccc290 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.6</strong> the written procedure `docs/measurements/opencode-marker.md`: scratch project and scratch `XDG_CONFIG_HOME`, the placeholder rewrite, a fresh marker, `opencode run --standalone --format json --auto`, keep log and output, `check-marker.ps1`; the owner's acts marked as the owner's <span class="muted">bf9e4ca 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.5</strong> [e2e] `check-marker.ps1 -Log ... -RunOutput ... -Marker ...` writes `docs/measurements/opencode-&lt;yyyymmdd&gt;.md` in S78's conventions: ASCII, LF, no BOM, the machine, the OpenCode version, model and provider, the marker, every field, `Verdict:`; the secret scan passes on the fixture folder and the record <span class="muted">efa7162 2026-12-22</span></li>
@@ -158,7 +158,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T80.2</strong> [human] capture a marker log and run output on the measuring machine: the fixture copied into a scratch project and a scratch `XDG_CONFIG_HOME`, one `opencode run --standalone --format json --auto` with an Ollama model, the payload field names written down <span class="muted">bf0efc3 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>S87</strong> `use-model &lt;alias&gt;` on Basalt refuses an alias whose pack file is missing, naming the pack, and writes nothing   (R67 (b), (c), C12) <span class="muted">23d1dcf 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T87.2</strong> the S87 paragraph in CHANGELOG's open `## 0.67.0 - in progress` section, with the measured numbers (cases added, the Story test's count and time); VERSION and the README banner untouched <span class="muted">9f6239f 2026-12-18</span></li>
-<li><span class="badge done">DONE</span> <strong>T87.1</strong> [e2e] `use-model &lt;alias&gt;` on a Basalt-recorded sandbox REFUSES an alias whose pack file is absent (`Get-BasaltEntryPacks` `Exists` false): one line naming the alias and the missing pack file, a non-zero exit, `settings.json` hash-equal; a present-pack alias and the no-argument listing behave as today <span class="muted">0d8704b 2026-12-18</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
