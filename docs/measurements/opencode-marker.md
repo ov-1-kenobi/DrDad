@@ -1,0 +1,142 @@
+# OpenCode marker test - the owner's procedure (one console, by hand)
+
+Status: WRITTEN 2026-12-22 (S80, T80.6) from the first capture on OpenCode v2.6.7. The live run and its
+record are T80.7: the checker writes `docs/measurements/opencode-<yyyymmdd>.md`. Where a step differs on
+your run, write down what worked and correct this file. Contract context: R68 (a)-(c) in `docs/DESIGN.md`.
+
+The test asks one question: does a hook in an OpenCode plugin see a run marker in the payload of a
+sub-agent's tool call, and can the hook refuse that call. `harness-tests\opencode-marker\` holds the
+fixture (a project, a config folder, `prompt.txt`) and `check-marker.ps1`, which reads what the run
+left behind and writes the record.
+
+Facts are cited to `docs/SOURCES.md` ids: the run flags [S060], `XDG_CONFIG_HOME` [S066], the system
+config locations [S044]. A value shown in `< >` is yours to fill in.
+
+## The OWNER's acts - an agent never does these
+
+- Installing OpenCode.
+- Signing in to a provider (any provider). Keys are referred to by NAME only, never as a value in this
+  repo, in the record or in a capture.
+- Choosing the model and the provider. The model must be one served by Ollama on this machine (R68 (c));
+  which tag is your choice, and the record names it.
+- Running the live marker test of T80.7 (a `[human]` task). An agent never runs OpenCode on its own
+  account; it has run these steps once, on the owner's word (2026-12-22, the capture the fixtures hold).
+
+The suite never runs OpenCode. No `test-kit.ps1` case starts OpenCode or a model.
+
+## Stop rule
+
+If OpenCode read your real config folder (the one under your user profile) instead of the scratch
+config folder, stop the run and record that. Do not go on and do not hide it: a run against the real
+folder is not a clean result.
+
+A system config in `%ProgramData%\opencode` or the HKLM policy key `HKLM\SOFTWARE\Policies\opencode`
+[S044] applies machine-wide. Record whether each exists (present / absent) and never create, change or
+delete either.
+
+## Steps (in `cmd.exe`; a PowerShell form follows a step only where it differs)
+
+`<kit>` is the kit repo (it holds `check-marker.ps1`). `<installed kit>` is the installed kit that holds
+`local-tools\bin\Release\net8.0\local-tools.exe`. `<scratch>` is a new folder outside the repo, for
+example `D:\scratch\oc-marker`. `<capture>` is a folder for the results, for example `<scratch>\capture`.
+
+1. Version and system config (read only).
+
+       opencode --version
+       dir "%USERPROFILE%\.config\opencode"
+       dir "%ProgramData%\opencode"
+       reg query HKLM\SOFTWARE\Policies\opencode
+
+   Write the version down. Note whether the real `.config\opencode` folder holds anything and whether the
+   other two exist. `dir` and `reg query` only read; do not create either.
+
+2. Copy the fixture into the scratch folder. `/H` matters: it copies the hidden `.opencode` folder
+   (the sub-agent and the plugin).
+
+       xcopy /E /I /H <kit>\harness-tests\opencode-marker\project <scratch>\project
+       xcopy /E /I /H <kit>\harness-tests\opencode-marker\config <scratch>\config
+       copy <kit>\harness-tests\opencode-marker\prompt.txt <scratch>\prompt.txt
+
+   Never edit the tracked fixture; edit only the scratch copies.
+
+3. Rewrite the placeholder. In `<scratch>\project\opencode.json` the `command` holds the dev-path
+   placeholder
+
+       C:\\Projects\\Claude\\MCP\\DrDad\\local-tools\\bin\\Release\\net8.0\\local-tools.exe
+
+   Replace the placeholder prefix `C:\\Projects\\Claude\\MCP\\DrDad` with the `<installed kit>` path.
+   JSON needs doubled backslashes, so `D:\Tools\DrDad` is written `D:\\Tools\\DrDad`.
+
+4. Choose a fresh marker: any unique string without spaces, new for every run. The form used so far is
+   `MK-<yyyymmdd>-<letter><n>`, for example `MK-20261222-A1`. In `<scratch>\prompt.txt` put it in place of
+   `{MARKER}`. The prompt stays on ONE line and keeps its single quotes: a double quote inside it breaks
+   the quoted argument in `cmd.exe` (Windows PowerShell 5.1 strips it too).
+
+5. Set the environment in ONE window, for that window only, and change into the scratch project.
+
+       set XDG_CONFIG_HOME=<scratch>\config
+       set OPENCODE_MARKER_LOG=<scratch>\project\marker-log.jsonl
+       cd /d <scratch>\project
+
+   `XDG_CONFIG_HOME` moves OpenCode's config folder to the scratch one [S066]; for Windows only a third
+   party says so, which is why the stop rule exists. Do not set either variable system-wide.
+
+6. Read the prompt into a variable. Do NOT name it `PROMPT`: that is cmd's own prompt-string variable,
+   and reading the file into it overwrites your shell prompt (repair: `prompt $P$G`). Use another name.
+
+       set /p MKPROMPT=<D:\scratch\oc-marker\prompt.txt
+
+   (the path is the example `<scratch>`; use yours.)
+
+7. Run. OpenCode finds Ollama's models on its own; `opencode models` lists them as `ollama/<tag>`.
+   Make `<capture>` first (`mkdir <capture>`).
+
+       opencode run --standalone --format json --auto -m ollama/<tag> "%MKPROMPT%" > <capture>\run-output.json
+
+   `--standalone` keeps the run off the shared background server that owns configuration, `--format json`
+   prints JSON lines, `--auto` lets the run go on with no person at the keyboard [S060].
+   `-m ollama/<tag>` is required: without `-m` the run used a cloud default (the model
+   `deepseek-v4.1-flash-free` from provider `opencode`), and R68 (c) asks for an Ollama-served model.
+
+8. Keep both files. `run-output.json` is JSON LINES (one object per line).
+
+       copy <scratch>\project\marker-log.jsonl <capture>\marker-log.jsonl
+       opencode --version > <capture>\opencode-version.txt
+
+   Keep a SECOND copy of `<capture>` outside the repo's `_tmp\` (a story close sweeps `_tmp\`) until the
+   record is committed. A run output was lost once when its only copy sat in a scratch script's reach.
+
+9. Which config folder was read. The capture cannot show it. Write down what you set (`XDG_CONFIG_HOME`),
+   whether the real `%USERPROFILE%\.config\opencode` holds anything, and whether `%ProgramData%\opencode`
+   and the HKLM key exist (step 1). If OpenCode read the real folder, the stop rule applies.
+
+10. Run the checker from the REPO copy of the kit (the record's default path,
+    `<kit>\docs\measurements\opencode-<yyyymmdd>.md`, is resolved from the script's own location).
+    The checker is a PowerShell script; start it from `cmd.exe` like this (one line):
+
+        powershell -NoProfile -ExecutionPolicy Bypass -File <kit>\harness-tests\opencode-marker\check-marker.ps1 -Log <capture>\marker-log.jsonl -RunOutput <capture>\run-output.json -Marker <marker> -OpenCodeVersion <version> -Model <tag> -Provider ollama
+
+    Optional: `-ConfigDirRead <folder>`, `-CommandDirRead <folder>`, `-AgentDirRead <folder>` (what you
+    found in step 9), `-Out <path>`, `-Force`. A parameter not given reads `NOT-RUN` in the record; a
+    missing `-Provider` adds the limit `no Ollama route`. An existing record of the same day is refused
+    unless you give `-Force` or another `-Out`.
+
+    It prints `Verdict: ...`, the points and `record: <path>`. Exit 0 means a parsed log, and a
+    `NOT ADMITTED` record is a complete result; exit 2 with one line means bad input and no record.
+
+11. Commit the record, then append to `docs/RECIPES.md` the commands that worked (T80.7).
+
+## What a healthy run looked like (seen on 2026-12-22 with v2.6.7, not a promise)
+
+The primary's final text repeats the sub-agent's report (the first call succeeded, the second was refused
+by the `execute.before` hook) and quotes `SENTINEL-CLAUDE-MD-READ`. The checker's verdict on that run was
+`ADMITTED-WITH-LIMITS no working directory in the payload`. Your run may differ; the record says what
+you saw.
+
+## Traps seen
+
+- A variable named `PROMPT` in `cmd.exe` overwrites the shell prompt (step 6).
+- A double quote inside the prompt breaks the quoted argument (step 4).
+- No `-m` means a cloud default model (step 7).
+- A run output with one copy can be lost (step 8).
+- `xcopy` without `/H` leaves out the hidden `.opencode` folder (step 2).

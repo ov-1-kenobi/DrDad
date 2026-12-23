@@ -33,7 +33,7 @@ Task commits per `grades/S79_EVIDENCE.md` `## Task commits`: e7e9dce (T79.1), bf
 - Design: matches C12 and the S78 contracts. There is no scope creep: the kit never starts or downloads Basalt, `rebel` is mapped to no agent, and the one added item, T79.14's vision hint, came in through change c12-long-session-measured.
   - Doctor: `dad-doctor.ps1:122` reads back Local (Basalt) as the recorded server plus a base URL. I2 is checked at :313-319, I3 byte-compares the generated config against `Get-BasaltConfigJson` at :323-330, and I4/I5 give WARN, not FAIL, at :343-352.
   - Uninstall: `uninstall.ps1:100-117` takes back the base URL and model values only when they EQUAL Basalt's own values. `uninstall.ps1:169-172` removes only the generated config files, never the Basalt folder.
-- Quality: readable and commented with C12/T-ids, and it follows the existing install/use-model idioms.
+- Quality: readable and commented with C12/T-ids, and it follows the idioms that install and use-model already have.
   - `use-model.ps1:16-17` uses `CmdletBinding` to reject `-Server`, which is neat. It also means use-model now rejects any unknown switch, which looks intended.
   - Duplication: the start command is built in both `use-model.ps1:95` and `dad-doctor.ps1` around :335.
   - Duplication: the basalt entry lookup is repeated in `use-model.ps1:40` and `:80`.

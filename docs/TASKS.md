@@ -1706,7 +1706,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T80.4.
 - **Context:** R68 (a), R65 (g), (h). S80 AC3 verbatim: "the record is ASCII, LF, no BOM, names the machine, the OpenCode version, the model and provider and the marker; the secret scan passes on the fixture folder and the record." AC1: "each writes a complete record". Story acceptance: "fixtures = recorded marker logs and run output in a sandbox; no suite case runs OpenCode or a model." docs/ is indexed - keys by NAME only, no host names. PowerShell 5.1, ASCII only, LF.
 
-### [ ] T80.6 - the written procedure `docs/measurements/opencode-marker.md`: scratch project and scratch `XDG_CONFIG_HOME`, the placeholder rewrite, a fresh marker, `opencode run --standalone --format json --auto`, keep log and output, `check-marker.ps1`; the owner's acts marked as the owner's   (Story S80)
+### [x] T80.6 - the written procedure `docs/measurements/opencode-marker.md`: scratch project and scratch `XDG_CONFIG_HOME`, the placeholder rewrite, a fresh marker, `opencode run --standalone --format json --auto`, keep log and output, `check-marker.ps1`; the owner's acts marked as the owner's   (Story S80)
 - **Goal:** the marker test is repeatable from a written procedure (S80 Behavior "The procedure"; R68 (a)-(c); AC4 procedure part).
 - **Touches:** `docs/measurements/opencode-marker.md` (new), `test-kit.ps1` (new case after the last `T80.5` case).
 - **Do:**

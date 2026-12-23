@@ -117,6 +117,9 @@ function Get-ProseAliasFindings($files, [string[]]$aliases) {
   foreach ($f in $files) {
     if ($f.Name -eq "CHANGELOG.md") { continue }   # history: 'plan' WAS an alias before 0.10.0
     if (Test-GeneratedEvidence $f) { continue }    # generated close evidence: quotes git --stat file names
+    # docs\archive holds closed task bodies: history, and a closed task may name a FIXTURE alias in a command it
+    # quotes (TASKS-S87.md: `use-model second`, an alias of that task's sandbox manifest). Seen 2026-12-22.
+    if ($f.FullName -match '\\docs\\archive\\') { continue }
     $text = Get-Content $f.FullName -Raw
     foreach ($m in [regex]::Matches($text, '(?i)use-model(?:\.cmd|\.ps1)?\s+([a-z0-9|<> \-]+)')) {
       foreach ($tok in ($m.Groups[1].Value -split '\|')) {
@@ -903,6 +906,12 @@ Test-Case "T46.35b: the prose alias check skips generated grades\*_EVIDENCE.md b
     $hit = @(Get-ProseAliasFindings $plain $aliases)
     Assert ($hit.Count -eq 1 -and $hit[0] -match "NOTES\.md: '3'") "an ordinary .md holding 'use-model.cmd | 3' was not flagged: $($hit -join '; ')"
     Assert (-not (Test-GeneratedEvidence (Get-Item (Join-Path $sb "NOTES.md")))) "an ordinary .md was treated as generated evidence"
+    # a closed task body under docs\archive is history and is skipped; the same line beside it in docs\ is still flagged
+    $arch = Join-Path $sb "docs\archive"; New-Item -ItemType Directory -Force $arch | Out-Null
+    Set-Content (Join-Path $arch "TASKS-S99.md") $line -Encoding ASCII
+    Set-Content (Join-Path $sb "docs\GUIDE.md") $line -Encoding ASCII
+    Assert (@(Get-ProseAliasFindings @(Get-ChildItem $arch -File) $aliases).Count -eq 0) "a closed task body under docs\archive was scanned as prose"
+    Assert (@(Get-ProseAliasFindings @(Get-Item (Join-Path $sb "docs\GUIDE.md")) $aliases).Count -eq 1) "a docs\ file outside archive was not flagged"
   } finally { Remove-Sandbox $sb }
 }
 Test-Case "S48 AC7: SUBAGENTS.md states the number of agents the kit installs and names every one of them" {
@@ -15951,6 +15960,36 @@ Test-Case "T80.5 S80 AC3 (secrets): scan-secrets.ps1 -Path passes on harness-tes
     & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $cp -Quiet | Out-Null
     Assert ($LASTEXITCODE -eq 1) "the scan did not flag a planted token in the sandbox copy (exit $LASTEXITCODE)"
   } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
+# T80.6: the written procedure. A text check only; no case runs OpenCode or a model.
+Test-Case "T80.6 S80 AC4 (procedure): docs/measurements/opencode-marker.md names XDG_CONFIG_HOME, --standalone, --format json, --auto, check-marker.ps1, the stop rule and the owner's acts (installing OpenCode, provider sign-in)" {
+  $p = Join-Path $kit 'docs\measurements\opencode-marker.md'
+  Assert (Test-Path -LiteralPath $p) "docs\measurements\opencode-marker.md is missing"
+  $t = [System.IO.File]::ReadAllText($p)
+  foreach ($w in @('XDG_CONFIG_HOME', '--standalone', '--format json', '--auto', 'check-marker.ps1', '-m ollama/', 'set /p MKPROMPT=')) {
+    Assert ($t.Contains($w)) "the procedure does not name $w"
+  }
+  # the real trap: the prompt must never be read into cmd's own PROMPT variable as an instruction
+  Assert ($t -notmatch '(?i)set\s+/p\s+PROMPT\s*=') "the procedure tells the reader to read the prompt into the variable PROMPT (it overwrites cmd's prompt)"
+  # a section body = from its '## ' heading to the next '## ' heading
+  $sec = {
+    param([string]$pattern)
+    $m = [regex]::Match($t, '(?ms)^##\s+' + $pattern + '[^\n]*\n(.*?)(?=^##\s|\z)')
+    if ($m.Success) { $m.Groups[1].Value } else { $null }
+  }
+  $acts = & $sec "The OWNER's acts"
+  Assert ($null -ne $acts) "no section '## The OWNER's acts' (the marked list of the owner's acts)"
+  $bul = @($acts -split "`n" | Where-Object { $_ -match '^- ' })
+  Assert ($bul.Count -ge 3) "the owner's-acts list has fewer than 3 bullets"
+  Assert (@($bul | Where-Object { $_ -match '(?i)^- Installing OpenCode' }).Count -eq 1) "the owner's-acts list does not name installing OpenCode"
+  Assert (@($bul | Where-Object { $_ -match '(?i)^- Signing in to a provider' }).Count -eq 1) "the owner's-acts list does not name provider sign-in"
+  Assert (@($bul | Where-Object { $_ -match '(?i)^- Choosing the model and the provider' }).Count -eq 1) "the owner's-acts list does not name choosing the model and provider"
+  Assert ($acts -match '(?i)never') "the owner's-acts section does not say an agent never does these"
+  $stop = & $sec 'Stop rule'
+  Assert ($null -ne $stop) "no section '## Stop rule'"
+  Assert ($stop -match '(?i)\bstop the run\b' -and $stop -match '(?i)real config folder') "the stop rule does not say to stop when OpenCode read the real config folder"
+  Assert ($t -match '(?i)suite never runs OpenCode') "the procedure does not say the suite never runs OpenCode"
 }
 
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
