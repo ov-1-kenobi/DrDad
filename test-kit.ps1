@@ -15843,10 +15843,10 @@ function Get-T805Forged {
   return (Format-MarkerRecord -Observation $obs -Verdict $ver -Machine 'm' -Given $given -Date '2026-01-01')
 }
 
-# NB the case name keeps the task map's wording ("Verdict: ADMITTED"), but the REAL capture (OpenCode v2.6.7) has no working directory
-# in any hook payload, so its honest verdict is ADMITTED-WITH-LIMITS (Open questions "S80 captured verdict"). Plain ADMITTED is
-# asserted on a SYNTHETIC all-points variant built at test time (New-T804Log -Dir).
-Test-Case "T80.5 S80 AC1 (record): the captured fixture gives a complete record with Verdict: ADMITTED, and the absent fixture a complete record with Verdict: NOT ADMITTED - <reason>" {
+# The REAL capture (OpenCode v2.6.7) has no working directory in any hook payload, so its honest verdict is
+# ADMITTED-WITH-LIMITS (Open questions "S80 captured verdict"). Plain ADMITTED is asserted on a SYNTHETIC all-points
+# variant built at test time (New-T804Log -Dir). The case was renamed on 2026-12-22 to say so (audit, owner-approved).
+Test-Case "T80.5 S80 AC1 (record): the captured fixture gives a complete record with Verdict: ADMITTED-WITH-LIMITS naming the working directory, a synthetic all-points variant Verdict: ADMITTED, and the absent fixture a complete record with Verdict: NOT ADMITTED - <reason>" {
   $tmp = Join-Path $env:TEMP ("t805a-" + [guid]::NewGuid().ToString('N'))
   try {
     [void][System.IO.Directory]::CreateDirectory($tmp)

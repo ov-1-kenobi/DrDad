@@ -68,7 +68,7 @@ example `D:\scratch\oc-marker`. `<capture>` is a folder for the results, for exa
    JSON needs doubled backslashes, so `D:\Tools\DrDad` is written `D:\\Tools\\DrDad`.
 
 4. Choose a fresh marker: any unique string without spaces, new for every run. The form used so far is
-   `MK-<yyyymmdd>-<letter><n>`, for example `MK-20261222-A1`. In `<scratch>\prompt.txt` put it in place of
+   `MK-<yyyymmdd>-<letter><n>`, for example `MK-20270105-C1`. In `<scratch>\prompt.txt` put it in place of
    `{MARKER}`. The prompt stays on ONE line and keeps its single quotes: a double quote inside it breaks
    the quoted argument in `cmd.exe` (Windows PowerShell 5.1 strips it too).
 
