@@ -222,6 +222,13 @@
 - **Gotcha:** write the PATH entry in the `/c/...` form. With `PATH="C:/path/to/stub:$PATH"` the colon after the drive letter is read as a list separator, the entry is lost, and the REAL tool runs (seen 2026-12-23: the real `opencode --version`, `--help` and `models` ran once that way; no model run). Check with `where` every time, not once.
 - **Verified:** 2026-12-23, Claude Fable 5.2 (Git Bash on Windows 11; `harness-tests\opencode-probe\run-probe.cmd` against a stub)
 
+### The OpenCode probe in one go: run-probe.cmd (round 2 - directory, turn end, tool names, user-level folders, commands)
+- **Command:** `<kit>\harness-tests\opencode-probe\run-probe.cmd <scratch> <model> <marker> [-Pin <second model>] [-RealFolder] [-Force]`, e.g. `run-probe.cmd D:\scratch\oc-probe1 basalt/qwen4 MK-20261223-P1 -Pin ollama/qwen3-14b-cc:latest -RealFolder`
+- **Does:** prepares `<scratch>` itself, makes one headless `opencode run` per phase (A, B, P, C, D1, C2, and E, E2 with `-RealFolder`), keeps every run's output and the plugin's log under `<scratch>\capture\`, and has `check-probe.ps1` write `docs\measurements\opencode-probe-<yyyymmdd>.md` (observations and `ANSWER` lines, no verdict).
+- **When:** before a story wires the kit into OpenCode, or again on a new OpenCode version: it measures what the marker test does not (C15 (i)). Starting OpenCode is the owner's act; the suite reads the pinned capture under `harness-tests\opencode-probe\fixtures\` instead.
+- **Gotcha:** (1) `-RealFolder` writes three probe files into `%USERPROFILE%\.config\opencode` and removes them at the end; after a broken run, `prepare-probe.ps1 -RealRemove` removes them (the plugin is inert without `OPENCODE_PROBE_LOG`). (2) `/name args` as the message of `opencode run` is NOT expanded into the command's template - it reaches the model as typed; a command runs through the plugin call `ctx.session.command`. (3) `executed: false` stands on successful tool events too; read a refusal from `session.tool.failed`. (4) The run used a `-Pin` model that `opencode models` listed, with its server up (Ollama, beside Basalt for the primary); a pin to a model that is not listed was not tried.
+- **Verified:** 2026-12-23, the owner at `cmd.exe` (OpenCode v2.6.7, `basalt/qwen4`, pin `ollama/qwen3-14b-cc:latest`, about eight minutes; record `docs/measurements/opencode-probe-20261223.md`)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |

@@ -16097,6 +16097,179 @@ Test-Case "T80.9 S80 AC6 (unchanged): no commit of S80 touches global, install, 
   } finally { if (Test-Path -LiteralPath $fx) { Remove-Item -LiteralPath $fx -Recurse -Force -ErrorAction SilentlyContinue } }
 }
 
+# T82.1 (S82's gate): the second OpenCode measurement round. check-probe.ps1 reads the owner's capture of 2026-12-23,
+# stored SANITIZED under harness-tests\opencode-probe\fixtures\ (the profile path, the user name and the host name
+# replaced; non-ASCII replaced by '?'; phase E2 is not pinned). No case starts OpenCode or a model. Each case carries
+# its own control: the same reading on a tampered copy of the capture must come out the other way.
+# The checker is dot-sourced INSIDE a function whose own names differ from the script's params ($Capture, $Marker ...).
+$t821Dir = Join-Path $PSScriptRoot 'harness-tests\opencode-probe'
+$t821Fix = Join-Path $t821Dir 'fixtures'
+$t821Mk = 'MK-20261223-P1'
+$t821PinSel = 'ollama/qwen3-14b-cc:latest'
+function Get-T821Lines([string]$capDir, [string]$phaseName) {
+  . (Join-Path $t821Dir 'check-probe.ps1')
+  $d = Get-ProbePhaseData $capDir $phaseName
+  return @(@(Get-ProbeCommonLines $d $t821Mk) + @(Get-ProbeAnswerLines $d $t821Mk $t821PinSel))
+}
+# A copy of the fixture in which ONE phase log went line by line through $edit (a line it returns $null for is dropped).
+function New-T821Tampered([string]$phaseName, [scriptblock]$edit) {
+  $dir = New-Sandbox
+  foreach ($f in Get-ChildItem -LiteralPath $t821Fix -File) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dir $f.Name) }
+  $p = Join-Path $dir "probe-log-$phaseName.jsonl"
+  $kept = New-Object System.Collections.Generic.List[string]
+  foreach ($line in [System.IO.File]::ReadAllLines($p)) { $n = & $edit $line; if ($null -ne $n) { $kept.Add([string]$n) } }
+  [System.IO.File]::WriteAllText($p, (($kept.ToArray() -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+  return $dir
+}
+function Test-T821Has([string[]]$lines, [string]$needle) { return (@($lines | Where-Object { $_.Contains($needle) }).Count -gt 0) }
+function Invoke-T821Check([string]$capDir, [string]$outPath, [string[]]$extra = @()) {
+  $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $t821Dir 'check-probe.ps1') -Capture $capDir -Marker $t821Mk -Model 'basalt/qwen4' -Pin $t821PinSel -Out $outPath @extra 2>&1)
+  return [pscustomobject]@{ Exit = $LASTEXITCODE; Text = ($o -join "`n") }
+}
+# One string per problem: a file that is not ASCII / LF (CRLF for .cmd) / BOM-free, or that names a user folder.
+function Get-T821ByteProblems([string]$root) {
+  $problems = @()
+  foreach ($f in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
+    $b = [System.IO.File]::ReadAllBytes($f.FullName)
+    $rel = $f.FullName.Substring($root.TrimEnd('\').Length + 1)
+    if ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { $problems += "${rel}: starts with a BOM" }
+    $text = [System.Text.Encoding]::GetEncoding(28591).GetString($b)
+    if ($text -match '[^\x09\x0A\x0D\x20-\x7E]') { $problems += "${rel}: holds a byte outside printable ASCII" }
+    $cr = ([regex]::Matches($text, "`r")).Count
+    $lf = ([regex]::Matches($text, "`n")).Count
+    if ($f.Extension -eq '.cmd') { if ($cr -ne $lf) { $problems += "${rel}: a batch file that is not CRLF throughout" } }
+    elseif ($cr -gt 0) { $problems += "${rel}: holds a CR" }
+    if ($text -match '(?i)\\Users\\+(?!<USER>|<USERPROFILE>)[^\\"<\s]') { $problems += "${rel}: names a folder under \Users\" }
+  }
+  return $problems
+}
+
+Test-Case "T82.1 S82 (probe: directory and turn end): on the pinned capture a plugin has the project directory from ctx.location and from session.get, sees the final end of a turn, and the prompt it sends there makes the session go on" {
+  $a = Get-T821Lines $t821Fix 'A'
+  Assert (Test-T821Has $a 'plugin loaded, side project: file D:\scratch\oc-probe1\project\.opencode\plugins\probe-log.js; ctx.location.directory: D:\scratch\oc-probe1\project;') "the project plugin's ctx.location.directory is not read from the capture"
+  Assert (Test-T821Has $a 'plugin loaded, side user: file D:\scratch\oc-probe1\config\opencode\plugins\probe-user.js; ctx.location.directory: D:\scratch\oc-probe1\project;') "the user-level plugin's ctx.location.directory is not read from the capture"
+  Assert (Test-T821Has $a '- ANSWER session.get: ok; result.location.directory: D:\scratch\oc-probe1\project') "session.get's directory is not read from the capture"
+  Assert (Test-T821Has $a '- ANSWER end of turn seen: event session.execution.succeeded, sub-agents still open 1, final False') "the end of the primary's turn while its sub-agent is open is not told apart"
+  Assert (Test-T821Has $a '- ANSWER end of turn seen: event session.execution.succeeded, sub-agents still open 0, final True') "the final end of the turn is not seen"
+  Assert (Test-T821Has $a '- ANSWER prompt sent at the end of the turn (ctx.session.prompt): accepted, delivery steer') "the prompt sent at the end of the turn does not read accepted"
+  Assert (Test-T821Has $a "a new execution started: yes; the prompt text was admitted: yes; the run output holds CONTINUED-${t821Mk}: yes") "the session does not read as going on after the prompt"
+  # control 1: without the plugin's action line the answer reads 'not tried'
+  $t1 = New-T821Tampered 'A' { param($l) if ($l.Contains('"kind":"turn-end-action"')) { $null } else { $l } }
+  # control 2: without any admitted PROBE-CONTINUE text the answer reads 'admitted: no'
+  $t2 = New-T821Tampered 'A' { param($l) if ($l.Contains('PROBE-CONTINUE') -and -not $l.Contains('"kind":"turn-end-action"')) { $null } else { $l } }
+  try {
+    Assert (Test-T821Has (Get-T821Lines $t1 'A') '- ANSWER prompt sent at the end of the turn: not tried') "the control: a capture with no action line still reads as a prompt sent"
+    Assert (Test-T821Has (Get-T821Lines $t2 'A') 'the prompt text was admitted: no') "the control: a capture with no admitted PROBE-CONTINUE text still reads admitted"
+  } finally { foreach ($d in @($t1, $t2)) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue } } }
+}
+
+Test-Case "T82.1 S82 (probe: tool names, model pin, allow-list): the primary is offered OpenCode's own tool names and local-tools_<tool>, a model pin in agent frontmatter is honoured, and an allow-list of permission rules offers the sub-agent that one tool only" {
+  $a = Get-T821Lines $t821Fix 'A'
+  $build = @($a | Where-Object { $_.StartsWith('- ANSWER tool names offered to agent build: ') }) | Select-Object -First 1
+  Assert ($build) "no tool list of the primary agent is read from the capture"
+  $names = @(($build -replace '^- ANSWER tool names offered to agent build: ', '') -split ', ')
+  foreach ($want in @('read', 'write', 'edit', 'grep', 'glob', 'shell', 'subagent', 'webfetch', 'websearch', 'local-tools_search_datasheets', 'local-tools_web_search')) {
+    Assert ($names -ccontains $want) "the primary's tool list lacks '$want': $($names -join ', ')"
+  }
+  Assert (-not ($names -ccontains 'bash') -and -not ($names -ccontains 'task')) "the primary's tool list holds a V1 name (bash / task)"
+  $b = Get-T821Lines $t821Fix 'B'
+  Assert (Test-T821Has $b "- ANSWER model pin: the frontmatter asked for $t821PinSel, the sub-agent session ran on $t821PinSel - honoured: yes") "the model pin does not read honoured"
+  Assert (Test-T821Has $b '- sub-agent session: agent probe-pin-agent, model ollama/qwen3-14b-cc:latest') "the pinned sub-agent's session model is not read"
+  $p = Get-T821Lines $t821Fix 'P'
+  Assert (@($p | Where-Object { $_ -ceq '- ANSWER tool names offered to agent probe-perm-agent: local-tools_search_datasheets' }).Count -eq 1) "the allow-listed sub-agent's tool list is not exactly the one allowed tool"
+  Assert (Test-T821Has $p 'tool local-tools_list_datasheets: execute.before lines 0, evaluate lines 0') "a call of the tool that was not allowed is read from the capture"
+  Assert (@($p | Where-Object { $_.StartsWith('- tool outcome: local-tools_search_datasheets: success') }).Count -ge 1) "the allowed tool's call does not read as a success"
+  # control: a capture whose pinned sub-agent session ran on another model reads 'honoured: no'
+  $t = New-T821Tampered 'B' { param($l) if ($l.Contains('"type":"session.created"')) { $l.Replace('qwen3-14b-cc:latest', 'other-model:latest') } else { $l } }
+  try {
+    Assert (Test-T821Has (Get-T821Lines $t 'B') 'honoured: no') "the control: a session on another model still reads honoured"
+  } finally { if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
+Test-Case "T82.1 S82 (probe: user-level folders): an agent and a plugin load from <config>\opencode and from the real <USERPROFILE>\.config\opencode, the user-level plugin's throw refuses its designated call, and the project plugin never sees that call" {
+  foreach ($row in @(@{ P = 'C'; Who = 'user'; File = 'D:\scratch\oc-probe1\config\opencode\plugins\probe-user.js' }, @{ P = 'E'; Who = 'real'; File = '<USERPROFILE>\.config\opencode\plugins\probe-real.js' })) {
+    $x = Get-T821Lines $t821Fix $row.P
+    $who = $row.Who
+    Assert (Test-T821Has $x "plugin loaded, side ${who}: file $($row.File); ctx.location.directory: D:\scratch\oc-probe1\project;") "phase $($row.P): the $who plugin's file and directory are not read"
+    Assert (Test-T821Has $x "- ANSWER agent file in the $who folder was loaded (a session of probe-$who-agent was created): yes") "phase $($row.P): the $who agent does not read loaded"
+    Assert (Test-T821Has $x "- ANSWER plugin file in the $who folder was loaded: yes") "phase $($row.P): the $who plugin does not read loaded"
+    Assert (Test-T821Has $x "- ANSWER that plugin's execute.before saw tool calls: 3; of the sub-agent: 2") "phase $($row.P): the $who plugin's sightings are not 3 and 2"
+    Assert (Test-T821Has $x '- ANSWER that plugin refused the designated call: it threw: yes; the event session.tool.failed carries its message: yes') "phase $($row.P): the refusal does not read as thrown and failed"
+    Assert (Test-T821Has $x "- ANSWER for the refused call, the project plugin (loaded after the $who one) logged: execute.before lines 0, evaluate lines 0, execute.after lines 0") "phase $($row.P): the project plugin reads as having seen the refused call"
+    Assert (Test-T821Has $x "- ANSWER catalog ctx.command.list(), side ${who}: ok; probe names in it: probe-cmd, probe-$who-cmd") "phase $($row.P): the $who command is not in the command catalog"
+  }
+  # a successful call carries 'executed False' too: that field is not the mark of a refused call
+  Assert (Test-T821Has (Get-T821Lines $t821Fix 'C') '- tool outcome: local-tools_search_datasheets: success, executed False') "a successful call no longer reads 'executed False' - the note in C15 (f) rests on it"
+  # control: a capture with no line of the user-level plugin reads 'loaded: no'
+  $t = New-T821Tampered 'C' { param($l) if ($l.Contains('"side":"user"')) { $null } else { $l } }
+  try {
+    $x = Get-T821Lines $t 'C'
+    Assert (Test-T821Has $x '- ANSWER plugin file in the user folder was loaded: no') "the control: a capture without the user-level plugin still reads loaded"
+    Assert (Test-T821Has $x 'it threw: no') "the control: a capture without the user-level plugin still reads a throw"
+  } finally { if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
+Test-Case "T82.1 S82 (probe: commands): a command file is listed from the project and the user-level folder and expands its arguments when the plugin runs it, while '/name args' given to opencode run is admitted as typed, and run has no --command flag" {
+  $d = Get-T821Lines $t821Fix 'D1'
+  Assert (Test-T821Has $d "- ANSWER the message '/probe-cmd alpha beta' given to opencode run was admitted exactly as typed (not expanded): yes") "the typed project command does not read as admitted literally"
+  Assert (Test-T821Has $d "admitted): no; the run output holds CMD-SEEN-PROJECT: no") "the typed project command reads as expanded"
+  Assert (Test-T821Has $d '- ANSWER command sent by the plugin (ctx.session.command, probe-user-cmd): accepted; expanded text admitted: yes; the run output holds CMD-SEEN-USER: yes') "the command sent by the plugin does not read as expanded"
+  Assert (Test-T821Has $d '- text admitted (prompt hook): PROBE-CMD-USER args=[gamma delta] one=[gamma] two=[delta]. Make no tool call.') "the expanded text with all three placeholders filled is not read"
+  $c2 = Get-T821Lines $t821Fix 'C2'
+  Assert (Test-T821Has $c2 "- ANSWER the message '/probe-user-cmd gamma delta' given to opencode run was admitted exactly as typed (not expanded): yes") "the typed user-level command does not read as admitted literally"
+  Assert (Test-T821Has (Get-T821Lines $t821Fix 'A') '- ANSWER catalog ctx.command.list(), side project: ok; probe names in it: probe-cmd, probe-user-cmd') "the command catalog does not list both probe commands"
+  $s = New-Sandbox
+  # control: a capture in which the plugin's command was admitted with its placeholder unfilled reads 'admitted: no'
+  $t = New-T821Tampered 'D1' { param($l) $l.Replace('PROBE-CMD-USER args=[gamma delta]', 'PROBE-CMD-USER args=[$ARGUMENTS]') }
+  try {
+    Assert (Test-T821Has (Get-T821Lines $t 'D1') 'accepted; expanded text admitted: no') "the control: an unexpanded command text still reads expanded"
+    $r = Invoke-T821Check $t821Fix (Join-Path $s 'record.md')
+    Assert ($r.Exit -eq 0) "check-probe.ps1 on the pinned capture exits $($r.Exit): $($r.Text)"
+    $rec = [System.IO.File]::ReadAllText((Join-Path $s 'record.md'))
+    Assert ($rec.Contains('- OpenCode version: v2.6.7')) "the record does not state the version"
+    Assert ($rec.Contains("a --command flag among them: no")) "the record does not state that run lists no --command flag"
+    Assert ($rec.Contains('--model, --agent, --format')) "the record does not list the flags of opencode run"
+  } finally { foreach ($x in @($s, $t)) { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue } } }
+}
+
+Test-Case "T82.1 S82 (probe: record and bytes): check-probe.ps1 writes an ASCII, LF, BOM-free record, refuses to overwrite one and refuses an empty capture; every probe file is ASCII with the right line ends, names no user folder, and scan-secrets passes" {
+  $s = New-Sandbox
+  try {
+    $out = Join-Path $s 'record.md'
+    $r = Invoke-T821Check $t821Fix $out
+    Assert ($r.Exit -eq 0 -and (Test-Path -LiteralPath $out)) "check-probe.ps1 exits $($r.Exit) and wrote no record: $($r.Text)"
+    Assert (@(Get-T821ByteProblems $s).Count -eq 0) "the record: $((Get-T821ByteProblems $s) -join '; ')"
+    $rec = [System.IO.File]::ReadAllText($out)
+    Assert ($rec.Contains('## Phase E2') -and $rec -match '(?m)^## Phase E2 .*\n\n- NOT-RUN ') "a phase with no files (E2 is not pinned) does not read NOT-RUN"
+    $before = [System.IO.File]::ReadAllBytes($out)
+    $again = Invoke-T821Check $t821Fix $out
+    Assert ($again.Exit -eq 2 -and $again.Text -match 'the record exists already') "a second run without -Force exits $($again.Exit): $($again.Text)"
+    Assert ([System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($out)) -ceq [System.Convert]::ToBase64String($before)) "the refused run changed the record"
+    $empty = Join-Path $s 'empty'; [void][System.IO.Directory]::CreateDirectory($empty)
+    $none = Invoke-T821Check $empty (Join-Path $s 'none.md')
+    Assert ($none.Exit -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $s 'none.md'))) "an empty capture folder exits $($none.Exit) or wrote a record"
+    $bad = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $t821Dir 'check-probe.ps1') -Capture $t821Fix -Markr x -Out (Join-Path $s 'typo.md') 2>&1)
+    Assert ($LASTEXITCODE -ne 0 -and -not (Test-Path -LiteralPath (Join-Path $s 'typo.md'))) "a mistyped parameter was accepted"
+  } finally { if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force -ErrorAction SilentlyContinue } }
+  $problems = @(Get-T821ByteProblems $t821Dir)
+  Assert ($problems.Count -eq 0) "harness-tests\opencode-probe: $($problems -join '; ')"
+  foreach ($v in @('opencode.ollama.json', 'opencode.basalt.json')) {
+    Assert ([System.IO.File]::ReadAllText((Join-Path $t821Dir "variants\$v")).Contains('C:\\Projects\\Claude\\MCP\\DrDad\\local-tools\\bin\\Release\\net8.0\\local-tools.exe')) "variants\${v} lost the dev-path placeholder"
+  }
+  Assert ([System.IO.File]::ReadAllText((Join-Path $t821Dir 'project\.opencode\plugins\probe-log.js')).Contains('if (!LOG) return')) "the probe plugin is no longer inert without OPENCODE_PROBE_LOG"
+  $scan = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'scan-secrets.ps1') -Path $t821Dir 2>&1)
+  Assert ($LASTEXITCODE -eq 0) "scan-secrets on harness-tests\opencode-probe: $($scan -join ' ')"
+  # control: the byte check reads a planted user folder, a non-ASCII byte and an LF-only batch file
+  $c = New-Sandbox
+  try {
+    [System.IO.File]::WriteAllText((Join-Path $c 'a.jsonl'), "{`"p`":`"C:\\Users\\somebody\\x`"}`n")
+    [System.IO.File]::WriteAllBytes((Join-Path $c 'b.md'), [byte[]](0x61, 0xC3, 0xA9, 0x0A))
+    [System.IO.File]::WriteAllText((Join-Path $c 'c.cmd'), "@echo off`n")
+    $got = (@(Get-T821ByteProblems $c) -join '; ')
+    Assert ($got -match 'a\.jsonl: names a folder under' -and $got -match 'b\.md: holds a byte outside printable ASCII' -and $got -match 'c\.cmd: a batch file that is not CRLF') "the control: the byte check missed a planted problem: $got"
+  } finally { if (Test-Path -LiteralPath $c) { Remove-Item -LiteralPath $c -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 

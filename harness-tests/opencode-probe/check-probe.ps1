@@ -176,10 +176,25 @@ function Get-ProbeAnswerLines($Data, [string]$Marker, [string]$Pin) {
   $events = @(Select-ProbeRows $Data 'event' $side)
   $children = @($events | Where-Object { (Get-ProbeProp $_.Obj 'type') -eq 'session.created' -and (Get-ProbeProp $_.Obj 'parentID') })
   $failed = @($events | Where-Object { (Get-ProbeProp $_.Obj 'type') -eq 'session.tool.failed' })
+  # The tool names an agent is offered (the model request): the primary's long list in phase A only.
+  foreach ($c in @(Select-ProbeRows $Data 'context-hook' 'project')) {
+    if ($phase -ne 'A' -and (Get-ProbeProp $c.Obj 'agent') -eq 'build') { continue }
+    $L.Add("- ANSWER tool names offered to agent $(Get-ProbeProp $c.Obj 'agent'): $(@(Get-ProbeProp $c.Obj 'tools') -join ', ')")
+  }
+  # What the catalogs list under a probe name, as the plugin of this phase's own side saw them.
+  $catSide = $(if ($phase -eq 'C') { 'user' } elseif ($phase -eq 'E') { 'real' } else { 'project' })
+  if (@('A', 'C', 'E') -contains $phase) {
+    foreach ($c in @(Select-ProbeRows $Data 'catalog' $catSide | Where-Object { (Get-ProbeProp $_.Obj 'when') -eq 'first-hook' })) {
+      $o = $c.Obj
+      if ((Get-ProbeProp $o 'list') -ne 'ok') { $L.Add("- ANSWER catalog ctx.$(Get-ProbeProp $o 'domain').list(), side ${catSide}: failed - $(Get-ProbeShort (Get-ProbeProp $o 'error') 160)"); continue }
+      $found = @([regex]::Matches($c.Raw, '"(?:id|name)":"(probe-[a-z-]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+      $L.Add("- ANSWER catalog ctx.$(Get-ProbeProp $o 'domain').list(), side ${catSide}: ok; probe names in it: $(if ($found.Count) { $found -join ', ' } else { 'none' })")
+    }
+  }
   if ($phase -eq 'A') {
     foreach ($g in @(Select-ProbeRows $Data 'session-get' 'project')) {
-      $hasDir = $g.Raw -match '"directory":"((?:[^"\\]|\\.)+)"'
-      $L.Add("- ANSWER session.get: $(if (Get-ProbeProp $g.Obj 'ok') { 'ok; the result holds a directory: ' + (Get-ProbeYesNo $hasDir) } else { 'failed - ' + (Get-ProbeShort (Get-ProbeProp $g.Obj 'error') 160) })")
+      $gotDir = Get-ProbeProp (Get-ProbeProp (Get-ProbeProp $g.Obj 'result') 'location') 'directory'
+      $L.Add("- ANSWER session.get: $(if (Get-ProbeProp $g.Obj 'ok') { 'ok; result.location.directory: ' + $(if ($gotDir) { $gotDir } else { 'absent' }) } else { 'failed - ' + (Get-ProbeShort (Get-ProbeProp $g.Obj 'error') 160) })")
     }
     $ends = @(Select-ProbeRows $Data 'turn-end' 'project')
     foreach ($t in $ends) {
@@ -189,7 +204,8 @@ function Get-ProbeAnswerLines($Data, [string]$Marker, [string]$Pin) {
     $act = @(Select-ProbeRows $Data 'turn-end-action' 'project') | Select-Object -First 1
     if ($act) {
       $ok = [bool](Get-ProbeProp $act.Obj 'ok')
-      $L.Add("- ANSWER prompt sent at the end of the turn (ctx.session.prompt): $(if ($ok) { 'accepted' } else { 'failed - ' + (Get-ProbeShort (Get-ProbeProp $act.Obj 'error') 200) })")
+      $delivery = Get-ProbeProp (Get-ProbeProp $act.Obj 'result') 'delivery'
+      $L.Add("- ANSWER prompt sent at the end of the turn (ctx.session.prompt): $(if ($ok) { 'accepted' + $(if ($delivery) { ', delivery ' + $delivery } else { '' }) } else { 'failed - ' + (Get-ProbeShort (Get-ProbeProp $act.Obj 'error') 200) })")
       $finalEnd = @($ends | Where-Object { Get-ProbeProp $_.Obj 'final' }) | Select-Object -First 1
       $endT = $(if ($finalEnd) { Get-ProbeProp $finalEnd.Obj 't' } else { Get-ProbeProp $act.Obj 't' })
       $after = @($events | Where-Object { (Get-ProbeProp $_.Obj 'type') -eq 'session.execution.started' -and (Get-ProbeProp $_.Obj 'sessionID') -eq (Get-ProbeProp $act.Obj 'sessionID') -and (Get-ProbeProp $_.Obj 't') -ge $endT })
@@ -197,19 +213,10 @@ function Get-ProbeAnswerLines($Data, [string]$Marker, [string]$Pin) {
     } else {
       $L.Add('- ANSWER prompt sent at the end of the turn: not tried (no final end of turn was seen while the run lived)')
     }
-    foreach ($c in @(Select-ProbeRows $Data 'context-hook' 'project')) {
-      $L.Add("- ANSWER tool names offered to agent $(Get-ProbeProp $c.Obj 'agent'): $(@(Get-ProbeProp $c.Obj 'tools') -join ', ')")
-    }
     $setup = @(Select-ProbeRows $Data 'setup' 'project') | Select-Object -First 1
     if ($setup) {
       $shape = Get-ProbeProp $setup.Obj 'ctx_shape'
       if ($shape) { $L.Add("- ANSWER ctx top-level keys: $(@($shape.PSObject.Properties | ForEach-Object { $_.Name }) -join ', ')") }
-    }
-    foreach ($c in @(Select-ProbeRows $Data 'catalog' 'project' | Where-Object { (Get-ProbeProp $_.Obj 'when') -eq 'first-hook' })) {
-      $o = $c.Obj
-      if ((Get-ProbeProp $o 'list') -ne 'ok') { $L.Add("- ANSWER catalog ctx.$(Get-ProbeProp $o 'domain').list(): failed - $(Get-ProbeShort (Get-ProbeProp $o 'error') 160)"); continue }
-      $found = @('probe-agent', 'probe-perm-agent', 'probe-user-agent', 'probe-cmd', 'probe-user-cmd', 'probe-log', 'probe-user') | Where-Object { $c.Raw -match ('"' + [regex]::Escape($_) + '["./\\]') }
-      $L.Add("- ANSWER catalog ctx.$(Get-ProbeProp $o 'domain').list(): ok; probe names found in it: $(if (@($found).Count) { @($found) -join ', ' } else { 'none' })")
     }
     $absent = @(Select-ProbeRows $Data 'catalog-absent' 'project') | Select-Object -Last 1
     if ($absent) { $L.Add("- ANSWER ctx domains without a list(): $(@(Get-ProbeProp $absent.Obj 'domains') -join ', ')") }
@@ -241,7 +248,18 @@ function Get-ProbeAnswerLines($Data, [string]$Marker, [string]$Pin) {
     $L.Add("- ANSWER that plugin's execute.before saw tool calls: $($seen.Count); of the sub-agent: $(@($seen | Where-Object { (Get-ProbeProp $_.Obj 'agent') -eq $agent }).Count)")
     $threw = @($seen | Where-Object { Get-ProbeProp $_.Obj 'refused_by' }).Count -gt 0
     $notRun = @($failed | Where-Object { (Get-ProbeProp $_.Obj 'executed') -eq $false -and $_.Raw.Contains("probe-${who}: refused") }).Count -gt 0
-    $L.Add("- ANSWER that plugin refused the designated call: it threw: $(Get-ProbeYesNo $threw); the call failed unexecuted with its message: $(Get-ProbeYesNo $notRun)")
+    $L.Add("- ANSWER that plugin refused the designated call: it threw: $(Get-ProbeYesNo $threw); the event session.tool.failed carries its message: $(Get-ProbeYesNo $notRun)")
+    $refused = @($seen | Where-Object { Get-ProbeProp $_.Obj 'refused_by' }) | Select-Object -First 1
+    if ($refused) {
+      $call = Get-ProbeProp $refused.Obj 'call'
+      $later = { param($kind) @(Select-ProbeRows $Data $kind 'project' | Where-Object { (Get-ProbeProp $_.Obj 'call') -eq $call }).Count }
+      $L.Add("- ANSWER for the refused call, the project plugin (loaded after the $who one) logged: execute.before lines $(& $later 'execute.before'), evaluate lines $(& $later 'evaluate'), execute.after lines $(& $later 'execute.after')")
+    }
+  }
+  $typed = @{ 'D1' = '/probe-cmd alpha beta'; 'C2' = '/probe-user-cmd gamma delta'; 'E2' = '/probe-real-cmd epsilon zeta' }
+  if ($typed.ContainsKey($phase)) {
+    $literal = @($Data.Rows | Where-Object { ([string](Get-ProbeProp $_.Obj 'text')) -ceq $typed[$phase] }).Count -gt 0
+    $L.Add("- ANSWER the message '$($typed[$phase])' given to opencode run was admitted exactly as typed (not expanded): $(Get-ProbeYesNo $literal)")
   }
   if ($phase -eq 'D1') {
     $L.Add("- ANSWER project command expanded (text 'PROBE-CMD-PROJECT args=[alpha beta] one=[alpha] two=[beta]' admitted): $(Get-ProbeYesNo (Test-ProbeAdmitted $Data 'PROBE-CMD-PROJECT args=[alpha beta] one=[alpha] two=[beta]')); the run output holds CMD-SEEN-PROJECT: $(Get-ProbeYesNo ($Data.Output.Contains('CMD-SEEN-PROJECT')))")

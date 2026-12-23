@@ -177,6 +177,37 @@ The same test ran with Basalt v0.7.3 answering instead of Ollama. Three things d
 the three changes above. The run took about 9 seconds. Not measured: `qwen4-rebel`, a session near the
 65536-token window, the `limit.output` value (8192 was given, not tuned).
 
+## The second round: the probe (measured 2026-12-23, record `docs/measurements/opencode-probe-20261223.md`)
+
+The marker test answers "is OpenCode admitted". The probe answers what a story that WIRES the kit into
+OpenCode needs first (C15 (i)): where a plugin gets the working directory, what marks the end of a turn,
+the tool names, a model pin and a tool list in agent frontmatter, the user-level folders, commands. It is
+one script, and the owner's acts and the stop rule above apply to it unchanged.
+
+    <kit>\harness-tests\opencode-probe\run-probe.cmd <scratch> <model> <marker> [-Pin <model>] [-RealFolder] [-Force]
+
+- `<scratch>` is a NEW folder outside the repo; the script prepares it (no steps 1 to 3 by hand).
+  `<model>` is the selector `opencode models` lists (`basalt/qwen4`, `ollama/<tag>`); the scratch
+  `opencode.json` gets the Basalt provider entry when the selector starts with `basalt/`.
+- `-Pin <model>` names a SECOND, different model for the model-pin phase (B); without it B is not run.
+- `-RealFolder` adds phases E and E2: three files are written into the real
+  `%USERPROFILE%\.config\opencode` (`agents\probe-real-agent.md`, `commands\probe-real-cmd.md`,
+  `plugins\probe-real.js`), two runs are made without `XDG_CONFIG_HOME`, and the three files are removed
+  again, with any of the three folders the script itself created. Nothing else there is touched. The
+  plugin does nothing unless `OPENCODE_PROBE_LOG` is set, so a file left behind by a broken run is inert;
+  `prepare-probe.ps1 -RealRemove` removes the three by hand.
+- Each phase is one `opencode run`; a phase that fails does not stop the others. The capture lands in
+  `<scratch>\capture\`, and `check-probe.ps1` writes the record: observations and `ANSWER` lines, no
+  verdict. A record of the same day is refused without `-Force`.
+
+The run of 2026-12-23 (`basalt/qwen4`, pin `ollama/qwen3-14b-cc:latest`) took about eight minutes: the two
+phases whose sub-agent ran on a second model or with one tool (B, P) took over three minutes each, every
+other phase under a minute. Keep a copy of `<scratch>\capture\` before anything else reads it.
+
+Seen in that run, not explained: `session.step.failed` followed by `session.retry.scheduled` in phases B
+and P (both phases finished); one model request of the primary listed `local-tools_local_generate` and a
+later one of the same session did not.
+
 ## What a healthy run looked like (seen on 2026-12-22 and 2026-12-23 with v2.6.7, not a promise)
 
 The primary's final text repeats the sub-agent's report (the first call succeeded, the second was refused
