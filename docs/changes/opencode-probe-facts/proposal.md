@@ -87,8 +87,8 @@ Base: 72afe92c601b
     event `session.tool.input.started` carries `data.name` (the tool name) with the call id, and
     `session.inbox.enqueued` carries the admitted text (`data.item.payload.text`).
   - **Plugin order.** The user-level plugin's `execute.before` ran before the project plugin's. When the
-    user-level one threw, the project plugin logged nothing for that call: no `execute.before`, no
-    `evaluate`, no `execute.after`.
+    user-level one threw, none of the project plugin's hooks ran for that call (no `execute.before`, no
+    `evaluate`, no `execute.after`); it saw the call only as events, the last of them `session.tool.failed`.
 - **(f) Refusing a call.** A `throw` inside the `execute.before` hook stopped the designated call before it
   ran: the event `session.tool.failed` has `executed: false` and the thrown message, the sub-agent received
   that message as the tool's error and did not retry, and there is no `evaluate` and no `execute.after`
