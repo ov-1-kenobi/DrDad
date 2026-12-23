@@ -26,7 +26,6 @@
 ## Issues & blockers (dated; clear them when resolved)
 - [human] 2026-12-22: T80.7, the owner's live marker run, blocks the rest of S80 and all of S82.
 - [human] 2026-12-22: the commits from bf0efc3 on are not pushed to origin.
-- [human] 2026-12-22: confirm or reverse the four S80 DEFAULT TAKEN items in docs/TASKS.md "## Open questions": "S80 captured verdict", "S80 turn-end evidence", "S80 deny not observed", "S80 fixture size".
 - [human] 2026-12-22: incident during the T80.3 QA. A qa-agent scratch function named Rd ran the Remove-Item alias and deleted the owner's first run-output.json (marker MK-20261222-A1), which cannot be recovered. The marker log was restored, the fixtures were regenerated, and a copy of the surviving captures is kept outside the repo. Recorded in T80.2's Result line ("AMENDED 2026-12-22").
 - [design] 2026-12-22: the security waiver needs re-confirming (one new auth-keyword mention since the 2026-12-18 confirmation).
 - [human] 2026-12-18: S87 refuse vs warn - DEFAULT TAKEN was REFUSE. Confirm it, or pin WARN with a /change to C12.
