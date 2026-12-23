@@ -1,8 +1,9 @@
 # OpenCode marker test - the owner's procedure (one console, by hand)
 
-Status: WRITTEN 2026-12-22 (S80, T80.6) from the first capture on OpenCode v2.6.7. The live run and its
-record are T80.7: the checker writes `docs/measurements/opencode-<yyyymmdd>.md`. Where a step differs on
-your run, write down what worked and correct this file. Contract context: R68 (a)-(c) in `docs/DESIGN.md`.
+Status: WRITTEN 2026-12-22 (S80, T80.6) from the first capture on OpenCode v2.6.7; CORRECTED 2026-12-23
+(T80.7) after the owner's live run, whose record is `docs/measurements/opencode-20261223.md`. The checker
+writes `docs/measurements/opencode-<yyyymmdd>.md`. Where a step differs on your run, write down what worked
+and correct this file. Contract context: R68 (a)-(c) in `docs/DESIGN.md`.
 
 The test asks one question: does a hook in an OpenCode plugin see a run marker in the payload of a
 sub-agent's tool call, and can the hook refuse that call. `harness-tests\opencode-marker\` holds the
@@ -33,6 +34,23 @@ folder is not a clean result.
 A system config in `%ProgramData%\opencode` or the HKLM policy key `HKLM\SOFTWARE\Policies\opencode`
 [S044] applies machine-wide. Record whether each exists (present / absent) and never create, change or
 delete either.
+
+## The short way: steps 1 to 3 by hand once, then one script
+
+Steps 4 to 10 below are also in `harness-tests\opencode-marker\run-marker.cmd`, so that they happen
+together in one go (the live run of 2026-12-23 went wrong twice when the steps were typed one at a time
+and an interruption fell between them). Read the script first; it is short. It is still the OWNER who
+runs it.
+
+    <kit>\harness-tests\opencode-marker\run-marker.cmd <scratch> <tag> <marker> [-Force]
+
+It sets the two variables for itself only, changes into `<scratch>\project`, moves the files of an earlier
+attempt into `<scratch>\capture\earlier\` (it deletes nothing), rebuilds `<scratch>\prompt.txt` from the
+fixture with the marker put in, checks that `opencode models` lists `ollama/<tag>`, runs, and starts the
+checker. It prints `Folder`, `Config`, `Marker` and `Model`, then `[1/3]` to `[3/3]`, then the checker's
+output; a line starting `STOP:` says why it went no further. `-Force` is handed to the checker (replace a
+record of the same day). Step 9 (which config folder was read) and the second copy of `<capture>` (step 8)
+remain yours.
 
 ## Steps (in `cmd.exe`; a PowerShell form follows a step only where it differs)
 
@@ -80,6 +98,9 @@ example `D:\scratch\oc-marker`. `<capture>` is a folder for the results, for exa
 
    `XDG_CONFIG_HOME` moves OpenCode's config folder to the scratch one [S066]; for Windows only a third
    party says so, which is why the stop rule exists. Do not set either variable system-wide.
+   The `cd` matters as much as the variables: OpenCode loads the sub-agent and the plugin from the folder
+   it is started in. Check with `cd` (no argument) and `echo %XDG_CONFIG_HOME%` right before step 7. A
+   new window has neither the variables nor the folder.
 
 6. Read the prompt into a variable. Do NOT name it `PROMPT`: that is cmd's own prompt-string variable,
    and reading the file into it overwrites your shell prompt (repair: `prompt $P$G`). Use another name.
@@ -88,8 +109,9 @@ example `D:\scratch\oc-marker`. `<capture>` is a folder for the results, for exa
 
    (the path is the example `<scratch>`; use yours.)
 
-7. Run. OpenCode finds Ollama's models on its own; `opencode models` lists them as `ollama/<tag>`.
-   Make `<capture>` first (`mkdir <capture>`).
+7. Run. OpenCode finds Ollama's models on its own; run `opencode models` first and see that it lists
+   `ollama/<tag>`. Make `<capture>` first (`mkdir <capture>`). A marker log or run output left by an
+   earlier attempt must not stay where this run's files go: move it away first.
 
        opencode run --standalone --format json --auto -m ollama/<tag> "%MKPROMPT%" > <capture>\run-output.json
 
@@ -106,9 +128,12 @@ example `D:\scratch\oc-marker`. `<capture>` is a folder for the results, for exa
    Keep a SECOND copy of `<capture>` outside the repo's `_tmp\` (a story close sweeps `_tmp\`) until the
    record is committed. A run output was lost once when its only copy sat in a scratch script's reach.
 
-9. Which config folder was read. The capture cannot show it. Write down what you set (`XDG_CONFIG_HOME`),
-   whether the real `%USERPROFILE%\.config\opencode` holds anything, and whether `%ProgramData%\opencode`
-   and the HKLM key exist (step 1). If OpenCode read the real folder, the stop rule applies.
+9. Which config folder was read. No field of the capture states it. Write down what you set
+   (`XDG_CONFIG_HOME`), whether the real `%USERPROFILE%\.config\opencode` holds anything, and whether
+   `%ProgramData%\opencode` and the HKLM key exist (step 1). On 2026-12-23 the marker log gave indirect
+   evidence: the model's reasoning text named its instruction files by path, the scratch
+   `config\opencode\AGENTS.md` and the project `CLAUDE.md` (search the log for `AGENTS.md`). A model
+   need not do that. If OpenCode read the real folder, the stop rule applies.
 
 10. Run the checker from the REPO copy of the kit (the record's default path,
     `<kit>\docs\measurements\opencode-<yyyymmdd>.md`, is resolved from the script's own location).
@@ -123,15 +148,17 @@ example `D:\scratch\oc-marker`. `<capture>` is a folder for the results, for exa
 
     It prints `Verdict: ...`, the points and `record: <path>`. Exit 0 means a parsed log, and a
     `NOT ADMITTED` record is a complete result; exit 2 with one line means bad input and no record.
+    A log and a run output that share no session id are bad input: the one line then says they
+    `are from different runs`.
 
 11. Commit the record, then append to `docs/RECIPES.md` the commands that worked (T80.7).
 
-## What a healthy run looked like (seen on 2026-12-22 with v2.6.7, not a promise)
+## What a healthy run looked like (seen on 2026-12-22 and 2026-12-23 with v2.6.7, not a promise)
 
 The primary's final text repeats the sub-agent's report (the first call succeeded, the second was refused
-by the `execute.before` hook) and quotes `SENTINEL-CLAUDE-MD-READ`. The checker's verdict on that run was
-`ADMITTED-WITH-LIMITS no working directory in the payload`. Your run may differ; the record says what
-you saw.
+by the `execute.before` hook) and quotes `SENTINEL-CLAUDE-MD-READ`. The checker's verdict on both runs was
+`ADMITTED-WITH-LIMITS no working directory in the payload`. The run took about four minutes on
+`ollama/qwen3.8-27b-cc:latest`. Your run may differ; the record says what you saw.
 
 ## Traps seen
 
@@ -140,3 +167,11 @@ you saw.
 - No `-m` means a cloud default model (step 7).
 - A run output with one copy can be lost (step 8).
 - `xcopy` without `/H` leaves out the hidden `.opencode` folder (step 2).
+- A run started outside `<scratch>\project` loads no sub-agent and no plugin: the run output says
+  `Unknown agent: marker-agent` and no marker log is written (step 5). Seen 2026-12-23.
+- A marker log left by an earlier attempt, checked with a new run output, once gave a `NOT ADMITTED`
+  record that described neither run. The checker now refuses such a pair (`are from different runs`),
+  and `run-marker.cmd` moves earlier files aside (step 7).
+- One attempt ended within seconds with `provider.no-route` and `Model unavailable: ollama/<tag>`. The
+  cause was not established; the next attempt, after `opencode models` had listed the model, ran (step 7).
+- In a batch file, `opencode` is started with `call`: it is a `.cmd` shim, and `run-marker.cmd` does so.

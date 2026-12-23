@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">81/83</span> done <span class="bar done"><span style="width:97%"></span></span> 81/83</li>
-<li>Tasks: <span id="tasks">371/384</span> done <span class="bar done"><span style="width:96%"></span></span> 371/384</li>
+<li>Tasks: <span id="tasks">372/384</span> done <span class="bar done"><span style="width:96%"></span></span> 372/384</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T80.7 (Story S80)</p></section>
+<p id="next-unit">T80.8 (Story S80)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:66%"></span></span> 6/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:77%"></span></span> 7/9</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 </ul>
 </section>
@@ -134,7 +134,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T80.8 needs T80.7</li>
 <li><span class="badge blocked">BLOCKED</span> T80.9 needs T80.8</li>
 <li><span class="badge blocked">BLOCKED</span> T82.1 needs T80.9, T80.8</li>
 <li><span class="badge blocked">BLOCKED</span> T82.2 needs T82.1, T80.9</li>
@@ -150,7 +149,9 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T80.6</strong> the written procedure `docs/measurements/opencode-marker.md`: scratch project and scratch `XDG_CONFIG_HOME`, the placeholder rewrite, a fresh marker, `opencode run --standalone --format json --auto`, keep log and output, `check-marker.ps1`; the owner's acts marked as the owner's <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T80.7</strong> [human] the live marker test: the owner follows `docs/measurements/opencode-marker.md` on the `## Measured on` machine and `check-marker.ps1` writes `docs/measurements/opencode-&lt;date&gt;.md`; the commands that worked go to RECIPES.md <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="muted">0ccc290 2026-12-23</span></li>
+<li><span class="badge done">DONE</span> <strong>T80.6</strong> the written procedure `docs/measurements/opencode-marker.md`: scratch project and scratch `XDG_CONFIG_HOME`, the placeholder rewrite, a fresh marker, `opencode run --standalone --format json --auto`, keep log and output, `check-marker.ps1`; the owner's acts marked as the owner's <span class="muted">bf9e4ca 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.5</strong> [e2e] `check-marker.ps1 -Log ... -RunOutput ... -Marker ...` writes `docs/measurements/opencode-&lt;yyyymmdd&gt;.md` in S78's conventions: ASCII, LF, no BOM, the machine, the OpenCode version, model and provider, the marker, every field, `Verdict:`; the secret scan passes on the fixture folder and the record <span class="muted">efa7162 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.4</strong> the verdict: `ADMITTED`, `ADMITTED-WITH-LIMITS &lt;limits&gt;` naming each missing point, `NOT ADMITTED - &lt;reason&gt;`, and `NOT-RUN` for a point with no observation <span class="muted">8d0b158 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.3</strong> `check-marker.ps1` parses the marker log and run output: marker in a refusing hook's payload of the CHILD session, the designated call refused, the marker only in lifecycle events or absent - pinned on the T80.2 capture stored as fixtures <span class="muted">b8b8473 2026-12-22</span></li>
@@ -158,13 +159,11 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>S87</strong> `use-model &lt;alias&gt;` on Basalt refuses an alias whose pack file is missing, naming the pack, and writes nothing   (R67 (b), (c), C12) <span class="muted">23d1dcf 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T87.2</strong> the S87 paragraph in CHANGELOG's open `## 0.67.0 - in progress` section, with the measured numbers (cases added, the Story test's count and time); VERSION and the README banner untouched <span class="muted">9f6239f 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T87.1</strong> [e2e] `use-model &lt;alias&gt;` on a Basalt-recorded sandbox REFUSES an alias whose pack file is absent (`Get-BasaltEntryPacks` `Exists` false): one line naming the alias and the missing pack file, a non-zero exit, `settings.json` hash-equal; a present-pack alias and the no-argument listing behave as today <span class="muted">0d8704b 2026-12-18</span></li>
-<li><span class="badge done">DONE</span> <strong>S79</strong> Local on Basalt - `install.ps1 -LocalBasalt` (= `-Local -Server Basalt`), `use-model` on the recorded server, the Local doctor invariants, teardown   (R67, R66, R65) <span class="muted">5e5aedf 2026-12-18</span></li>
-<li><span class="badge done">DONE</span> <strong>T79.13</strong> README, GUIDE and CHEATSHEET: &quot;Local on Basalt&quot;, the owner starts it, C12's context statement, the thinking level, R34 (b) stands, the measured warm speed with no quality claim, the &quot;standard and unlocked model&quot; passage; the S79 CHANGELOG paragraph <span class="muted">6360068 2026-12-18</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
 <ul>
-<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 1 new auth-keyword mention(s) since the 2026-12-18 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-22 (human; auth-keyword hits: 201)</li>
+<li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 1 new auth-keyword mention(s) since the 2026-12-18 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-23 (human; auth-keyword hits: 201)</li>
 <li>[design] DESIGN.md has grown to 344 KB (40 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[site] the site page was written against 0.66.3, the project is at 0.67.0 - run /site</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
@@ -173,36 +172,41 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-18: S87 (use-model refuses a Basalt alias whose pack file is missing) closed A- (23d1dcf): T87.1 0d8704b, T87.2 CHANGELOG 9f6239f; the close ran 31 cases, 0 failed. Open from its card: no case covers the DRDAD_BASALT_PACK override pointing at a missing file.
-- 2026-12-18: Site refreshed against 0.67.0 (in progress) (f1a1923); the roadmap marks restamp-contract-status as applied (9c91a6f).
-- 2026-12-18: Change restamp-contract-status applied by the owner (e0878a1: C4e, C12, C13, C14 restamped); follow-up recorded (3e34ad1).
-- 2026-12-18: DESIGN got `## Versioning` (semver); security waiver re-confirmed; relocked (c103722).
-- 2026-12-18: S79 (Local on Basalt) closed A- (5e5aedf). The gap its card named in use-model (a not-downloaded Basalt alias was accepted) is fixed by S87.
-- 2026-12-18: T79.13 (README/GUIDE/CHEATSHEET Local on Basalt + the S79 CHANGELOG paragraph) closed (6360068).
-- 2026-12-18: T79.8 confirmed by the owner from docs/measurements/basalt-local-20261217.md (9c87201).
-- 2026-12-18: Retro recorded: the owner approved 0 of 3 proposals, all tracked (3d08aea).
-- 2026-12-18: S86 retagged to R38(c).
-- 2026-12-17: 0.67.0 opened (in progress); 0.66.3 dated and tagged v0.66.3 (Beta candidate).
+<pre>- 2026-12-22: T80.6 closed (bf9e4ca): docs/measurements/opencode-marker.md, the owner's marker procedure (cmd.exe first); the fixture prompt.txt now uses single quotes. Also fixed the suite case &quot;prose never names a model alias or roster count that is not real&quot;, failing since 2026-12-18 and never picked by a filtered close: its alias check now skips docs\archive\ (assertion added to T46.35b) and two prose lines were reworded.
+- 2026-12-22: T80.5 closed (efa7162): check-marker.ps1 writes the record (default docs/measurements/opencode-&lt;yyyymmdd&gt;.md; refuses an existing file without -Force); new parameters -ConfigDirRead, -CommandDirRead, -AgentDirRead, -Force.
+- 2026-12-22: T80.4 closed (8d0b158): the verdict. The real capture reads ADMITTED-WITH-LIMITS no working directory in the payload (hook payloads carry the session id but no working directory). Task text amended; four DEFAULT TAKEN entries added to docs/TASKS.md &quot;## Open questions&quot;.
+- 2026-12-22: T80.3 closed (b8b8473): harness-tests\opencode-marker\check-marker.ps1 parses the marker log and run output; fixtures pinned on the Ollama run (marker MK-20261222-B1), about 880 KB.
+- 2026-12-22: T80.2 [human] closed (bf0efc3): the owner ran the OpenCode marker test (OpenCode v2.6.7) from cmd.exe; marked tested WITH A DEVIATION on the owner's word (cloud model deepseek-v4.1-flash-free via provider opencode). A second run on the owner's instruction (ollama/qwen3.8-27b-cc:latest, marker MK-20261222-B1) gave the same shape and outcome.
+- 2026-12-18: Site refreshed (a729948); GitHub release v0.66.3 published with DrDad-v0.66.3.zip; main pushed through a729948.
+- 2026-12-18: S87 closed A- (23d1dcf): S87's refusal in use-model.ps1 for a Basalt alias whose pack file is missing.
+- 2026-12-18: S79 (Local on Basalt) closed A- (5e5aedf).
 - Every story except S80 and S82 is done (see grades/).</pre>
 <h3>In progress / next ready</h3>
-<pre>- Next task: T80.2 [human] - the live OpenCode marker test on the owner's machine. T80.7 [human] is also the owner's.
-- After them: T80.3-T80.6, T80.8 and T80.9, then the S80 close. S82 is gated on S80's record (T82.1 first, T82.10 last).
-- Open stories: S80 and S82. Every open task waits on the owner's machine or on the S80 gate.
+<pre>- Next task: T80.7 [human]. The owner follows docs/measurements/opencode-marker.md with an Ollama-served model (-m ollama/&lt;tag&gt;), and check-marker.ps1 writes docs/measurements/opencode-&lt;date&gt;.md.
+- Then T80.8 [human] (the /change proposal, drafted, not applied), then T80.9 (the AC6 guard case and the S80 CHANGELOG paragraph), then the S80 close.
+- S82 is gated on S80's record and the owner's apply of the T80.8 proposal (T82.1 first, T82.10 last).
 - 0.67.0 stays in progress until the owner dates it.</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- [human] 2026-12-16: T80.2, T80.7 - the live OpenCode runs on the owner's machine block the rest of S80 and all of S82.
-- [human] 2026-12-18: S87 refuse vs warn - the DEFAULT TAKEN was REFUSE. Confirm it, or pin WARN with a /change to C12 (docs/TASKS.md &quot;## Open questions&quot;).
-- [human] 2026-12-16: the other DEFAULT TAKEN items in docs/TASKS.md &quot;## Open questions&quot; still need confirming or reversing (S83/S85/S86 grade follow-ups, S85 subagent spend, S84 start order, S79 doctor/use-model/closing text, the T79.4 AC6 timing flake, S86 handling of an unreadable subagent file).
-- [human] 2026-12-16: grades/spend-prices.json prices are all null; source tiers for S081-S084 are still unset (dad source-tier).
-- [human] 2026-12-18: a real `install.ps1 -LocalBasalt` session has not been measured; T79.8's record was a plain install.ps1.
-- [human] 2026-12-18: working vision on Basalt (started with --vision) has not been measured; the 12-17 record shows API Error 400 without it.
-- [design] 2026-12-18: DESIGN.md is about 344 KB. The owner declined folding it; Pass F (move DONE contracts' cases and worked examples to the archive) would need its own /change proposal.
-- [site] 2026-12-18: the doc-stats site note stands until 0.67.0 is dated.</pre>
+<pre>- [human] 2026-12-22: T80.7, the owner's live marker run, blocks the rest of S80 and all of S82.
+- [human] 2026-12-22: the commits from bf0efc3 on are not pushed to origin.
+- [human] 2026-12-22: incident during the T80.3 QA. A qa-agent scratch function named Rd ran the Remove-Item alias and deleted the owner's first run-output.json (marker MK-20261222-A1), which cannot be recovered. The marker log was restored, the fixtures were regenerated, and a copy of the surviving captures is kept outside the repo. Recorded in T80.2's Result line (&quot;AMENDED 2026-12-22&quot;).
+- [design] 2026-12-22: the security waiver needs re-confirming (one new auth-keyword mention since the 2026-12-18 confirmation).
+- [human] 2026-12-18: S87 refuse vs warn - DEFAULT TAKEN was REFUSE. Confirm it, or pin WARN with a /change to C12.
+- [human] 2026-12-16: the other DEFAULT TAKEN items in docs/TASKS.md &quot;## Open questions&quot; still need confirming or reversing.
+- [human] 2026-12-16: grades/spend-prices.json prices are all null; source tiers for S081-S084 are unset (dad source-tier).
+- [human] 2026-12-18: a real install.ps1 -LocalBasalt session has not been measured.
+- [human] 2026-12-18: working vision on Basalt (started with --vision) has not been measured.
+- [design] 2026-12-18: DESIGN.md is 344 KB; the owner declined folding it.
+- [site] 2026-12-18: the site page was written against 0.66.3; its stamp stays until 0.67.0 is dated.
+- [feel] 2026-12-22: 11 tasks are exempt through grades\feel-exempt.txt (the owner's file).</pre>
 <h3>Notes for the next session</h3>
-<pre>- 0.66.3 is tagged and deployed at D:\Tools\DrDad; 0.67.0 is in progress in the repo. Deploy from a clean worktree of a tag, never from the repo.
-- Grade-trend recurring suggestions are tracked for the next retro (owner decision 2026-12-18: re-prioritize then).
-- A story whose tasks edit local-tools\*.cs closes with close-unit -Full. Last full suite: 954 passed, 1 failed (re-pointed), 2 skipped (2026-12-17); it must run clean before the 0.67.0 tag (the filtered closes since then all passed, but no full run has happened).
-- Not verified: whether local-call spend lines are written on the installed copy.</pre>
+<pre>- 0.66.3 is tagged, released and deployed at D:\Tools\DrDad; 0.67.0 is in progress in the repo. Deploy from a clean worktree of a tag, never from the repo.
+- No full suite run since the 0.66.3 tag (954 passed, 1 failed re-pointed, 2 skipped on 2026-12-17). The last filtered run (2026-12-22) was 36 passed, 0 failed. A clean full run is needed at the end of S80 and before the 0.67.0 tag.
+- In the procedure, -m ollama/&lt;tag&gt; is required; without it the run used a cloud default model.
+- The S80 fixtures and the captured verdict come from marker MK-20261222-B1 (the Ollama run), not A1.
+- A subagent's scratch PowerShell must never name a function after a built-in alias (rd, rm, del ...): brief every dev and qa agent with that rule (the incident of 2026-12-22).
+- Grade-trend recurring suggestions are tracked for the next retro (owner decision 2026-12-18).
+- A story whose tasks edit local-tools\*.cs closes with close-unit -Full.</pre>
 </section>
 </main>
 </body>

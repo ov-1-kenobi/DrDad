@@ -15623,7 +15623,13 @@ Test-Case "T80.1 S80 AC3 (bytes): every fixture file is ASCII, LF and has no BOM
     $b = [System.IO.File]::ReadAllBytes($f.FullName)
     Assert (-not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) "$($f.Name) starts with a BOM"
     Assert (@($b | Where-Object { $_ -gt 127 }).Count -eq 0) "$($f.Name) has non-ASCII bytes"
-    Assert (-not ($b -contains 13)) "$($f.Name) has a CR (must be LF)"
+    if ($f.Extension -ieq '.cmd') {
+      # a batch file is CRLF by the kit's own rule (.gitattributes; "line endings are consistent"): run-marker.cmd, T80.7
+      $t = [System.Text.Encoding]::ASCII.GetString($b)
+      Assert ($t -notmatch '(?<!\r)\n' -and $t -notmatch '\r(?!\n)') "$($f.Name) is not CRLF throughout (a batch file must be)"
+    } else {
+      Assert (-not ($b -contains 13)) "$($f.Name) has a CR (must be LF)"
+    }
   }
   $oc = Get-Content -LiteralPath (Join-Path $t801Dir 'project\opencode.json') -Raw
   Assert ($oc.Contains($kitDevPath.Replace('\', '\\') + '\\')) "opencode.json lost the dev-path placeholder ($kitDevPath)"
@@ -15990,6 +15996,63 @@ Test-Case "T80.6 S80 AC4 (procedure): docs/measurements/opencode-marker.md names
   Assert ($null -ne $stop) "no section '## Stop rule'"
   Assert ($stop -match '(?i)\bstop the run\b' -and $stop -match '(?i)real config folder') "the stop rule does not say to stop when OpenCode read the real config folder"
   Assert ($t -match '(?i)suite never runs OpenCode') "the procedure does not say the suite never runs OpenCode"
+}
+
+# T80.7: what the owner's live run of 2026-12-23 showed. Two attempts went wrong before the good one: a run started
+# outside the scratch project (no sub-agent, no plugin, no log), and a log left by an earlier attempt that the checker
+# paired with the new run output and wrote a record from. No case runs OpenCode or a model.
+Test-Case "T80.7 S80 AC4 (same run): check-marker refuses a marker log paired with the run output of another run (one line, exit 2, no record) and accepts the captured pair" {
+  $tmp = Join-Path $env:TEMP ("t807a-" + [guid]::NewGuid().ToString('N'))
+  try {
+    [void][System.IO.Directory]::CreateDirectory($tmp)
+    $log = Join-Path $t803Fix 'captured-marker-log.jsonl'
+    # the run output of ANOTHER run: the captured one with every session id changed
+    $txt = [System.IO.File]::ReadAllText($t805Run)
+    Assert ($txt -match '"sessionID":"ses_[A-Za-z0-9]{6}') "the captured run output carries no session id to change"
+    $txt = [regex]::Replace($txt, 'ses_[A-Za-z0-9]{6}', 'ses_zzzzzz')
+    Assert (-not ([System.IO.File]::ReadAllText($log)).Contains('ses_zzzzzz')) "the changed session id is in the captured log"
+    $other = Join-Path $tmp 'other-run-output.jsonl'
+    [System.IO.File]::WriteAllText($other, $txt, (New-Object System.Text.UTF8Encoding($false)))
+    $rec = Join-Path $tmp 'r.md'
+    $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $t803Check -Log $log -RunOutput $other -Marker $t803Marker -Out $rec @t805Given 2>&1)
+    $code = $LASTEXITCODE
+    Assert ($code -eq 2) "a log and a run output of different runs exited ${code}: $($o -join ' | ')"
+    Assert (@($o).Count -eq 1 -and ([string]$o[0]) -match '^check-marker: the log and the run output are from different runs') "the refusal is not the one line: $($o -join ' | ')"
+    Assert (-not (Test-Path -LiteralPath $rec)) "a record was written from a mismatched pair"
+    # control: the captured pair is one run and is accepted
+    $x = Invoke-T805Check $log $rec $t805Given
+    Assert ($x.Exit -eq 0 -and (Test-Path -LiteralPath $rec)) "the captured pair was refused (exit $($x.Exit)): $($x.Text)"
+    # a run output with no session id cannot be judged: it is not refused as 'different runs'
+    $bare = Join-Path $tmp 'bare.jsonl'
+    [System.IO.File]::WriteAllText($bare, "{`"type`":`"text`"}`n", (New-Object System.Text.UTF8Encoding($false)))
+    $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $t803Check -Log $log -RunOutput $bare -Marker $t803Marker -Out (Join-Path $tmp 'r2.md') @t805Given 2>&1)
+    Assert (($o -join "`n") -notmatch 'different runs') "a run output without a session id was refused as another run: $($o -join ' | ')"
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
+Test-Case "T80.7 S80 AC4 (run-marker): run-marker.cmd sets the scratch config and the log, changes into the scratch project BEFORE it starts OpenCode, moves an earlier attempt's files aside without deleting, and stops with a usage line or a STOP line before OpenCode when its arguments are wrong; the procedure names it and both traps" {
+  $rm = Join-Path $t801Dir 'run-marker.cmd'
+  Assert (Test-Path -LiteralPath $rm) "harness-tests\opencode-marker\run-marker.cmd is missing"
+  $c = [System.IO.File]::ReadAllText($rm)
+  foreach ($w in @('set "XDG_CONFIG_HOME=%MKSCRATCH%\config"', 'set "OPENCODE_MARKER_LOG=%MKSCRATCH%\capture\marker-log.jsonl"', 'cd /d "%MKSCRATCH%\project"', 'call opencode models', 'call opencode run --standalone --format json --auto -m ollama/%MKMODEL% "%MKPROMPT%"', 'check-marker.ps1', '%~dp0', 'set /p MKPROMPT=')) {
+    Assert ($c.Contains($w)) "run-marker.cmd does not hold: $w"
+  }
+  Assert ($c.IndexOf('cd /d "%MKSCRATCH%\project"') -lt $c.IndexOf('call opencode')) "run-marker.cmd starts OpenCode before it changes into the scratch project"
+  Assert ($c.IndexOf('set "XDG_CONFIG_HOME=') -lt $c.IndexOf('call opencode')) "run-marker.cmd starts OpenCode before it sets XDG_CONFIG_HOME"
+  Assert ($c.IndexOf('move /y "%MKSCRATCH%\capture\marker-log.jsonl"') -ge 0 -and $c.IndexOf('move /y "%MKSCRATCH%\capture\marker-log.jsonl"') -lt $c.IndexOf('call opencode run')) "run-marker.cmd does not move an earlier marker log aside before the run"
+  Assert ($c -notmatch '(?im)^\s*(del|erase|rd|rmdir)\s') "run-marker.cmd deletes something"
+  Assert ($c -notmatch '(?i)set\s+/p\s+PROMPT\s*=') "run-marker.cmd reads the prompt into cmd's own PROMPT variable"
+  Assert ($c -notmatch '(?i)[A-Z]:\\(projects|Tools|scratch)\\') "run-marker.cmd hard-codes a machine path"
+  # wrong arguments stop it BEFORE OpenCode: no arguments, and a scratch folder that was never prepared
+  $o = @(& $rm 2>&1); $code = $LASTEXITCODE
+  Assert ($code -eq 2 -and ($o -join "`n") -match 'Usage: run-marker\.cmd') "no arguments: exit $code, output: $($o -join ' | ')"
+  $nope = Join-Path $env:TEMP ("t807b-" + [guid]::NewGuid().ToString('N'))
+  $o = @(& $rm $nope 'no-such-tag' 'MK-T807-X1' 2>&1); $code = $LASTEXITCODE
+  Assert ($code -eq 2 -and ($o -join "`n") -match 'STOP: .*opencode\.json is missing') "an unprepared scratch folder: exit $code, output: $($o -join ' | ')"
+  Assert (-not (Test-Path -LiteralPath $nope)) "run-marker.cmd created the unprepared scratch folder"
+  # the procedure names the script and the two traps of 2026-12-23
+  $t = [System.IO.File]::ReadAllText((Join-Path $kit 'docs\measurements\opencode-marker.md'))
+  foreach ($w in @('run-marker.cmd', 'Unknown agent: marker-agent', 'different runs')) { Assert ($t.Contains($w)) "the procedure does not name: $w" }
 }
 
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)

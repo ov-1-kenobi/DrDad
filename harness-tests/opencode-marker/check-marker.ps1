@@ -8,6 +8,7 @@
   docs/measurements/opencode-<yyyymmdd>.md under the kit root. An existing record file is never overwritten
   without -Force (one-line reason, exit 2). The record is ASCII, LF, no BOM; a host name, user name or user
   profile path is replaced by a placeholder and any other non-ASCII character by '?'.
+  A log and a run output that share no session id are refused (one line, exit 2, nothing written): T80.7.
   The parsing lives in functions; dot-sourcing this file defines them and runs nothing.
   Field names are the REAL ones from the T80.2 capture (OpenCode v2.6.7):
     hook lines (execute.before / execute.after): payload.sessionID, payload.tool, payload.input, payload.id (call id)
@@ -63,6 +64,18 @@ function Read-MarkerJsonLines([string]$Path, [string]$What) {
 
 function Read-MarkerLog([string]$Path) { $rows = Read-MarkerJsonLines $Path 'marker log'; return , $rows }
 function Read-MarkerRunOutput([string]$Path) { $rows = Read-MarkerJsonLines $Path 'run output'; return , $rows }
+
+function Test-MarkerSameRun {
+  # T80.7: $true when the log and the run output can be of ONE run. Every run output line carries the run's
+  # top-level sessionID; a log of another run (a stale file left by an earlier attempt) names none of them.
+  # A run output with no session id at all cannot be judged and passes.
+  param($LogRows, $RunRows)
+  $ids = @{}
+  foreach ($r in $RunRows) { $s = [string](Get-MarkerProp $r.Obj 'sessionID'); if ($s) { $ids[$s] = $true } }
+  if ($ids.Count -eq 0) { return $true }
+  foreach ($r in $LogRows) { foreach ($s in $ids.Keys) { if ($r.Raw.Contains($s)) { return $true } } }
+  return $false
+}
 
 function Get-MarkerObservation {
   # $LogRows / $RunRows come from Read-MarkerLog / Read-MarkerRunOutput.
@@ -368,6 +381,8 @@ try {
   if ([string]::IsNullOrWhiteSpace($Marker)) { throw 'no -Marker given' }
   $logRows = Read-MarkerLog $Log
   $runRows = Read-MarkerRunOutput $RunOutput
+  # a log left by an earlier attempt must never be paired with a new run output (seen 2026-12-23)
+  if (-not (Test-MarkerSameRun -LogRows $logRows -RunRows $runRows)) { throw 'the log and the run output are from different runs (no session id of the run output is in the log); nothing written' }
   $obs = Get-MarkerObservation -LogRows $logRows -RunRows $runRows -Marker $Marker
   if ([string]::IsNullOrWhiteSpace($recordPath)) { $recordPath = Join-Path $kitRoot ('docs\measurements\opencode-' + $today.ToString('yyyyMMdd') + '.md') }
   # never silently destroy an earlier record: stop, nothing written, unless -Force
