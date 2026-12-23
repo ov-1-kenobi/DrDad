@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "local-tools": {
+        "type": "local",
+        "command": ["C:\\Projects\\Claude\\MCP\\DrDad\\local-tools\\bin\\Release\\net8.0\\local-tools.exe"],
+        "environment": {
+          "LOCALTOOLS_DOCS_DIR": "docs",
+          "OLLAMA_HOST": "http://localhost:11434",
+          "RAG_EMBED_MODEL": "nomic-embed-text"
+        },
+        "codemode": false
+      }
+    }
+  }
+}

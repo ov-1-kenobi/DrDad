@@ -215,6 +215,13 @@
 - **Gotcha:** Basalt must already be running with the model loaded - check `curl -s http://127.0.0.1:8080/health` for `"loaded": true` (the owner starts Basalt, never the kit). `modelID` is the name Basalt serves (`qwen4`), the key before it is the name OpenCode shows. No key is needed while `/health` reads `api_key: false`. `check-marker.ps1 -Provider basalt` adds the limit `no Ollama route` to its verdict: its name for any provider other than Ollama. The `limit.output` value was given, not tuned.
 - **Verified:** 2026-12-23, the owner at `cmd.exe` (OpenCode v2.6.7, Basalt v0.7.3, `basalt/qwen4`; record `docs/measurements/opencode-basalt-20261223.md`)
 
+### Dry-run a .cmd that calls a real tool, with a STUB in its place (Git Bash): prove the stub is first on PATH
+- **Command:** `export PATH="/c/path/to/stub:$PATH"; first=$(cmd //c "where opencode" | head -1 | tr -d '\r'); case "$first" in *stub*opencode.cmd) ;; *) echo "STUB NOT FIRST"; exit 1;; esac; USERPROFILE="$(cygpath -w /c/path/to/throwaway-home)" cmd //c "D:\kit\the-script.cmd" <args>`
+- **Does:** runs the batch file end to end against a stub `opencode.cmd` (it only echoes its arguments), with a throwaway profile folder, and refuses to start when the stub is not the first `opencode` that `where` finds.
+- **When:** before handing the owner a script that starts a tool an agent must not run itself (OpenCode, a model server), or one that writes under the user profile.
+- **Gotcha:** write the PATH entry in the `/c/...` form. With `PATH="C:/path/to/stub:$PATH"` the colon after the drive letter is read as a list separator, the entry is lost, and the REAL tool runs (seen 2026-12-23: the real `opencode --version`, `--help` and `models` ran once that way; no model run). Check with `where` every time, not once.
+- **Verified:** 2026-12-23, Claude Fable 5.2 (Git Bash on Windows 11; `harness-tests\opencode-probe\run-probe.cmd` against a stub)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |
