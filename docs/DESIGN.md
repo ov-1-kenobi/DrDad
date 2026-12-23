@@ -3886,14 +3886,15 @@ story that needs one must first get it measured and amended into C5 via `/design
   and name the missing models; a filled table gives the pinned arithmetic on a fixture; the story-level close
   writes the story line and the EVIDENCE line; files are ASCII, LF, no BOM.
 ### C15: R68 OpenCode harness admission - the marker test's measured facts, the one limit, the unmeasured boundary
-- Added 2026-12-23 (human), change opencode-harness-contract.
-- **Status: MEASURED 2026-12-23 against OpenCode v2.6.7 on Windows 11 (change `opencode-harness-contract`).**
+- Amended 2026-12-23 (human), change opencode-basalt-route.
+- **Status: MEASURED 2026-12-23 against OpenCode v2.6.7 on Windows 11 (change `opencode-harness-contract`; the Basalt route in (h) by change `opencode-basalt-route`).**
   The record's verdict is `ADMITTED-WITH-LIMITS no working directory in the payload`. Per R37 (c) every fact
   below is a measurement against that binary, not vendor documentation. **Version stamp: these facts are
   true OF OpenCode v2.6.7.** A reader on any later version runs the procedure again before trusting them.
   **This contract wires nothing:** R68 (d), R68 (e) and R69 are built by later stories, on these facts only.
 - **Evidence:** `docs/measurements/opencode-20261223.md` (the owner's run: marker `MK-20261223-C3`, model
-  `ollama/qwen3.8-27b-cc:latest`, plugin runtime `Bun 1.4.4`); the procedure
+  `ollama/qwen3.8-27b-cc:latest`, plugin runtime `Bun 1.4.4`); `docs/measurements/opencode-basalt-20261223.md`
+  (the owner's run with Basalt v0.7.3 as the model server: marker `MK-20261223-D1`, model `basalt/qwen4`); the procedure
   `docs/measurements/opencode-marker.md`; the capture of 2026-12-22 pinned under
   `harness-tests\opencode-marker\fixtures\` (marker `MK-20261222-B1`, the same version and model, the same
   shape and the same verdict). The machine is R65 (h)'s.
@@ -3948,12 +3949,28 @@ story that needs one must first get it measured and amended into C5 via `/design
   `location.directory` (and `data.location.directory` on `session.created`). The gate log of R38 (b) needs
   both, so an adapter must take the directory from somewhere other than the hook payload, and from where
   is NOT measured: the story that builds the adapter measures that first and says so (R37 (c)).
-- **(h) No person at the keyboard, and the Ollama route (R68 (a), (c)).**
+- **(h) No person at the keyboard, the Ollama route and the Basalt route (R68 (a), (c)).**
   `opencode run --standalone --format json --auto -m ollama/<tag> "<prompt>"` ran to the end unattended
   and printed JSON LINES (`step_start`, `tool_use`, `text`, `step_finish`, `background_wait`). OpenCode
   listed Ollama's models on its own (`opencode models` shows `ollama/<tag>`), and the hooks fired with the
   Ollama-served model. Without `-m` a run used a cloud default model (2026-12-22). `test-kit.ps1` never
   starts OpenCode; its cases read the pinned capture.
+  **Basalt (R68 (c), second half; measured 2026-12-23).** Basalt was declared by hand: with Basalt
+  running and the entry below in `opencode.json`, `opencode models` listed `basalt/qwen4` and no other
+  Basalt model (whether OpenCode would list one with no entry is (i) 8). The same run with
+  `-m basalt/qwen4` gave the same result on every point: the named sub-agent's marker arrived in
+  `execute.before` and `evaluate`, the throw refused the designated call, `powershell.exe` started, the
+  payloads carry the session id and no working directory. The extra limit `no Ollama route` in that
+  record's verdict is the checker's name for a provider other than Ollama, not a finding against Basalt.
+  Basalt needed no key (`/health` reads `api_key: false`) and was started by the owner as C12 says.
+  ```
+  { "providers": { "basalt": { "name": "Basalt (local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:8080/v1" },
+      "models": { "qwen4": { "modelID": "qwen4",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 65536, "output": 8192 } } } } } }
+  ```
 - **(i) The UNMEASURED boundary - no story may rely on any of these (R37 (c), R65 (f)).** Each is measured
   with the procedure, and pinned by a change to this contract, before a story builds on it:
   1. A hook when a turn ENDS, and a refusal there. No `session.idle` event and no turn-end hook appeared
@@ -3969,7 +3986,9 @@ story that needs one must first get it measured and amended into C5 via `/design
   6. Sub-agents that launch sub-agents (nesting).
   7. A system configuration in `%ProgramData%\opencode` or under `HKLM\SOFTWARE\Policies\opencode` (both
      absent on the machine), and the real user-level folder with `XDG_CONFIG_HOME` unset.
-  8. Basalt as the model server under OpenCode (R68 (c)'s second half).
+  8. On Basalt under OpenCode: any way to reach it without the hand-written entry of (h), the model
+     `qwen4-rebel`, a session near the 65536-token window, and the `limit.output` value (8192 was given,
+     not tuned). The one Basalt run lasted about 9 seconds; no speed or quality comparison was made.
   9. Any OpenCode version other than v2.6.7, and any operating system other than Windows 11.
 - **(j) Not in this contract.** The `harnesses.json` manifest of R68 (e), the `install.ps1` switch, the
   plugin adapter, teardown in `uninstall.ps1` (R37 (e)) and R69's generated files are not created or shaped
