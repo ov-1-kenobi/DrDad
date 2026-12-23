@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">82/83</span> done <span class="bar done"><span style="width:98%"></span></span> 82/83</li>
-<li>Tasks: <span id="tasks">375/384</span> done <span class="bar done"><span style="width:97%"></span></span> 375/384</li>
+<li>Tasks: <span id="tasks">376/384</span> done <span class="bar done"><span style="width:97%"></span></span> 376/384</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T82.2 (Story S82)</p></section>
+<p id="next-unit">T82.3 (Story S82)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65, C15) <span class="bar in-progress"><span style="width:10%"></span></span> 1/10</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65, C15) <span class="bar in-progress"><span style="width:20%"></span></span> 2/10</li>
 </ul>
 </section>
 <section id="grades"><h2>Grades</h2>
@@ -134,7 +134,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T82.3 needs T82.2</li>
 <li><span class="badge blocked">BLOCKED</span> T82.4 needs T82.3</li>
 <li><span class="badge blocked">BLOCKED</span> T82.5 needs T82.4</li>
 <li><span class="badge blocked">BLOCKED</span> T82.6 needs T82.5</li>
@@ -146,7 +145,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T82.1</strong> [human] the gate: S80's record `docs/measurements/opencode-&lt;date&gt;.md` reads ADMITTED or ADMITTED-WITH-LIMITS and DESIGN `## Contracts` holds the applied OpenCode contract; its id and the facts S82 needs are written into this task's report - otherwise stop with a question <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T82.2</strong> `opencode-gen.ps1` + `.cmd`: one OpenCode file per `global\commands\*.md` and `global\agents\*.md` into a target folder, frontmatter translated per the contract, the argument placeholder mapped, and a &quot;generated from &lt;file&gt;&quot; note in the first lines <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T82.1</strong> [human] the gate: S80's record `docs/measurements/opencode-&lt;date&gt;.md` reads ADMITTED or ADMITTED-WITH-LIMITS and DESIGN `## Contracts` holds the applied OpenCode contract; its id and the facts S82 needs are written into this task's report - otherwise stop with a question <span class="muted">b90deaa 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="muted">49dce4c 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.9</strong> a guard case that no S80 commit touches `global\`, `install.ps1`, `uninstall.ps1`, `dad-guard.ps1`, `dad-loopguard.ps1`, the hooks files, `models.json`, `harness-versions.ps1` or `dad-doctor.ps1`, and the S80 CHANGELOG paragraph with its verdict <span class="muted">af36b19 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.8</strong> [human] `/change` drafts one proposal from the OpenCode record under `docs/changes/&lt;name&gt;/`; `dad change-impact` exits 0; not applied <span class="muted">c2d2f32 2026-12-23</span></li>
@@ -155,7 +155,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T80.6</strong> the written procedure `docs/measurements/opencode-marker.md`: scratch project and scratch `XDG_CONFIG_HOME`, the placeholder rewrite, a fresh marker, `opencode run --standalone --format json --auto`, keep log and output, `check-marker.ps1`; the owner's acts marked as the owner's <span class="muted">bf9e4ca 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.5</strong> [e2e] `check-marker.ps1 -Log ... -RunOutput ... -Marker ...` writes `docs/measurements/opencode-&lt;yyyymmdd&gt;.md` in S78's conventions: ASCII, LF, no BOM, the machine, the OpenCode version, model and provider, the marker, every field, `Verdict:`; the secret scan passes on the fixture folder and the record <span class="muted">efa7162 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.4</strong> the verdict: `ADMITTED`, `ADMITTED-WITH-LIMITS &lt;limits&gt;` naming each missing point, `NOT ADMITTED - &lt;reason&gt;`, and `NOT-RUN` for a point with no observation <span class="muted">8d0b158 2026-12-22</span></li>
-<li><span class="badge done">DONE</span> <strong>T80.3</strong> `check-marker.ps1` parses the marker log and run output: marker in a refusing hook's payload of the CHILD session, the designated call refused, the marker only in lifecycle events or absent - pinned on the T80.2 capture stored as fixtures <span class="muted">b8b8473 2026-12-22</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
