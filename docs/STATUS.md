@@ -7,9 +7,12 @@
 - Narrative sections below last refreshed (/audit status): 2026-12-23; units closed since: 0
 
 ## Done (recent, newest first)
+- 2026-12-23: the owner applied the change opencode-basalt-route (2c6d66f). C15 (h) now states the Basalt route, and C15 (i) item 8 lists what is still unmeasured on Basalt under OpenCode. The follow-up found nothing to do: no ADDED id, no DONE work to review, and S82 already cites C15. No commit was needed for it.
+- 2026-12-23: the owner's marker run with Basalt as the model server under OpenCode (7ca328c). The record is docs/measurements/opencode-basalt-20261223.md, "Verdict: ADMITTED-WITH-LIMITS no working directory in the payload, no Ollama route" (OpenCode v2.6.7, Basalt v0.7.3, basalt/qwen4, marker MK-20261223-D1). "No Ollama route" is the checker's name for a provider other than Ollama. Every measured point matched the Ollama run. The commit also holds the procedure section, a RECIPES.md entry and a CHANGELOG paragraph.
+- 2026-12-23: the owner applied the change opencode-harness-contract (84a9663), so C15 is in DESIGN. Its follow-up (ce90825) makes S82 cite C15 in four places: the heading, "Gate first", Dependencies, and one bullet listing what C15 pins and what it leaves unmeasured. No DONE work needed review.
 - 2026-12-23: S80 closed, graded A (49dce4c "S80: S80 polish"), with the FULL suite: 972 cases, 0 failed, about 52 minutes. This is the first clean full run since the 0.66.3 tag. The first close attempt found 2 failures that no filtered run had reached, and both were fixed before the close: check-marker.ps1 silently accepted a mistyped parameter (it is now [CmdletBinding()]), and two CHEATSHEET phrases from the S79 documents task used "default" beside a local model name outside the Local-mode section (reworded).
 - 2026-12-23: T80.9 closed (af36b19): the AC6 guard case (no S80 commit touches the wiring files) and the S80 CHANGELOG paragraph under "## 0.67.0 - in progress".
-- 2026-12-23: T80.8 closed (c2d2f32): the change proposal docs/changes/opencode-harness-contract/proposal.md (ADDED C15) is drafted. dad change-impact exits 0. NOT applied.
+- 2026-12-23: T80.8 closed (c2d2f32): the change proposal opencode-harness-contract (ADDED C15) was drafted; dad change-impact exits 0.
 - 2026-12-23: T80.7 [human] closed (acf43dc): the owner's live OpenCode marker run. The record is docs/measurements/opencode-20261223.md, "Verdict: ADMITTED-WITH-LIMITS no working directory in the payload" (OpenCode v2.6.7, ollama/qwen3.8-27b-cc:latest, marker MK-20261223-C3). Added with it: harness-tests\opencode-marker\run-marker.cmd (the owner's steps in one script), a check so the checker refuses a log and a run output from different runs, two T80.7 cases and two RECIPES.md entries.
 - 2026-12-23: the owner confirmed the five S80 defaults (0ccc290).
 - 2026-12-22: T80.6 closed (bf9e4ca): docs/measurements/opencode-marker.md (the marker procedure); the alias check of the prose case now skips docs\archive\.
@@ -19,13 +22,19 @@
 - Every story except S82 is done (see grades/).
 
 ## In progress / next ready
-- Next task: T82.1 [human]. It waits for the owner to apply the proposal at a console: `dad change-apply opencode-harness-contract`. S82 (10 tasks, T82.1 first, T82.10 last) is the only open story.
-- In flight, outside the task map: a marker run with Basalt as the model server under OpenCode (R68 (c), second half). It is set up for the owner in a scratch folder outside the repo; no result yet. Its result would amend the proposed C15 (unmeasured item "Basalt as the model server under OpenCode").
+- Next task: T82.1 [human], the first task of S82. C15 is applied, so it no longer waits on an apply. At T82.1 the owner answers what S82 can build on C15. The open points for it:
+  - No turn-end hook was measured. This blocks the Stop guard half of "Gates travel" and of AC4.
+  - Where an adapter gets the working directory. This is also the gate-log half of AC4.
+  - No command folder or command file format was measured, and no user-level agent, plugin or command folder (an install writes there).
+  - Frontmatter translation was not measured (the model pin, and the tool list as permission rules), nor were OpenCode's built-in tool names.
+  - C15 does not create harnesses.json.
+- S82 (10 tasks, T82.1 first, T82.10 last) is the only open story.
 - 0.67.0 stays in progress until the owner dates it.
 
 ## Issues & blockers (dated; clear them when resolved)
-- [human] 2026-12-23: apply opencode-harness-contract (`dad change-apply opencode-harness-contract`); S82 waits on it. Read two points in C15 closely: no turn-end hook was measured, so dad-guard.ps1 cannot be wired on C15 alone; and hook payloads carry no working directory.
-- [human] 2026-12-23: 12 commits, from bf0efc3 to 49dce4c, are not pushed to origin.
+- [human] 2026-12-23: T82.1 waits for the owner's answer on S82's scope (measure the missing facts first, or build only what C15 pins) and on the proposed names.
+- [human] 2026-12-23: 17 commits, from bf0efc3 to 2c6d66f, and this STATUS refresh are not pushed to origin.
+- [human] 2026-12-23: the tracked harness-tests\opencode-marker\run-marker.cmd is Ollama-only; the Basalt run used a scratch copy kept outside the repo.
 - [human] 2026-12-23: confirm or shorten the DEFAULT TAKEN list of "hooks files" that the T80.9 case guards (docs/TASKS.md Open questions "S80 hooks files").
 - [human] 2026-12-23: three open suggestions on grades/S80_GRADE.md: a guard in check-marker.ps1 that is always true; run-marker.cmd does not pass the config and agent folders; and whether to pin the 2026-12-23 raw capture as a fixture (it is kept only outside the repo).
 - [taskmap] 2026-12-23: T82.1 (Depends on) and T82.9 (Touches, Acceptance) still name "## 0.66.0 - in progress"; the CHANGELOG is open at 0.67.0.
@@ -45,6 +54,7 @@
 - The full suite takes about 52 minutes on this machine (two runs on 2026-12-23), not 17. Run it in the background and never beside another suite run. It is not GPU-bound.
 - For a console procedure the owner runs, hand over ONE reviewable script instead of typed steps (the owner's wish, 2026-12-23).
 - OpenCode loads opencode.json, .opencode\agents and .opencode\plugins from the folder it is STARTED in.
+- Basalt under OpenCode is a hand-declared OpenAI-compatible provider in opencode.json (docs/RECIPES.md); the checker's "no Ollama route" limit on such a record is expected.
 - The S80 fixtures come from marker MK-20261222-B1 (the Ollama run of 2026-12-22); the live record of T80.7 is MK-20261223-C3.
 - A subagent's scratch PowerShell must never name a function after a built-in alias (rd, rm, del ...). Brief every dev and qa agent with that rule (the incident of 2026-12-22).
 - A story whose tasks edit local-tools\*.cs closes with close-unit -Full.
