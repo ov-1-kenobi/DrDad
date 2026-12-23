@@ -153,6 +153,30 @@ example `D:\scratch\oc-marker`. `<capture>` is a folder for the results, for exa
 
 11. Commit the record, then append to `docs/RECIPES.md` the commands that worked (T80.7).
 
+## Basalt as the model server (measured 2026-12-23, record `docs/measurements/opencode-basalt-20261223.md`)
+
+The same test ran with Basalt v0.7.3 answering instead of Ollama. Three things differ from the steps above:
+
+- Basalt must be running with its model loaded (the owner starts it, C12):
+  `curl -s http://127.0.0.1:8080/health` shows `"loaded": true` and the model name.
+- The scratch `<scratch>\project\opencode.json` gets a `providers` entry beside `mcp`, written by hand
+  (OpenCode's documented discovery names Ollama, LM Studio and vLLM; Basalt is declared):
+
+      "providers": { "basalt": { "name": "Basalt (local)",
+          "package": "@opencode/ai/providers/openai-compatible",
+          "settings": { "baseURL": "http://127.0.0.1:8080/v1" },
+          "models": { "qwen4": { "modelID": "qwen4",
+              "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+              "limit": { "context": 65536, "output": 8192 } } } } }
+
+- The model is selected with `-m basalt/qwen4` (`opencode models` lists it), and the checker gets
+  `-Provider basalt`. Its verdict then carries the extra limit `no Ollama route`: that is the checker's
+  name for a provider other than Ollama, not a finding against Basalt.
+
+`run-marker.cmd` is written for Ollama (`-m ollama/<tag>`); the Basalt run used a scratch copy of it with
+the three changes above. The run took about 9 seconds. Not measured: `qwen4-rebel`, a session near the
+65536-token window, the `limit.output` value (8192 was given, not tuned).
+
 ## What a healthy run looked like (seen on 2026-12-22 and 2026-12-23 with v2.6.7, not a promise)
 
 The primary's final text repeats the sub-agent's report (the first call succeeded, the second was refused

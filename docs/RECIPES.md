@@ -208,6 +208,13 @@
 - **Gotcha:** in a batch file `opencode` needs `call` (it is a `.cmd` shim; without `call` the batch ends with it). A record of the same day is refused without `-Force`. The checker refuses a log and a run output that share no session id (`are from different runs`, exit 2): a stale log once produced a `NOT ADMITTED` record that described neither run. Give a fresh marker on every run. The checker's own run is not OpenCode: re-running it on kept captures (to add `-ConfigDirRead`) is safe.
 - **Verified:** 2026-12-23, the owner at `cmd.exe` (a scratch-folder form of this script, OpenCode v2.6.7, `ollama/qwen3.8-27b-cc:latest`, verdict `ADMITTED-WITH-LIMITS no working directory in the payload`); the tracked script was dry-run against a stub in place of OpenCode, Fable 5.2
 
+### Point OpenCode at Basalt (a hand-declared OpenAI-compatible provider)
+- **Command:** in the project's `opencode.json` add `"providers": { "basalt": { "name": "Basalt (local)", "package": "@opencode/ai/providers/openai-compatible", "settings": { "baseURL": "http://127.0.0.1:8080/v1" }, "models": { "qwen4": { "modelID": "qwen4", "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }, "limit": { "context": 65536, "output": 8192 } } } } }`, then `opencode models` (look for `basalt/qwen4`) and run with `-m basalt/qwen4`.
+- **Does:** makes the model Basalt serves on its OpenAI-compatible endpoint selectable in OpenCode; tool calls, a named sub-agent and the plugin hooks worked through it.
+- **When:** OpenCode should use Basalt instead of Ollama (the marker test's Basalt run; R68 (c)).
+- **Gotcha:** Basalt must already be running with the model loaded - check `curl -s http://127.0.0.1:8080/health` for `"loaded": true` (the owner starts Basalt, never the kit). `modelID` is the name Basalt serves (`qwen4`), the key before it is the name OpenCode shows. No key is needed while `/health` reads `api_key: false`. `check-marker.ps1 -Provider basalt` adds the limit `no Ollama route` to its verdict: its name for any provider other than Ollama. The `limit.output` value was given, not tuned.
+- **Verified:** 2026-12-23, the owner at `cmd.exe` (OpenCode v2.6.7, Basalt v0.7.3, `basalt/qwen4`; record `docs/measurements/opencode-basalt-20261223.md`)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |
