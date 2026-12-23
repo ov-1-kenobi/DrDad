@@ -1690,7 +1690,7 @@ then S59, S60, S61, S62, S63, S64, S66, S65 (0.64.0); S37 and the rest of S46 af
 - **Depends on:** T80.3.
 - **Context:** R68 (b), R65 (g), R37 (d). S80 AC2 verbatim: "a passing marker with no turn-end block, no `powershell.exe` start, or no working directory / session id in the payload gives `ADMITTED-WITH-LIMITS` naming each missing point; a point with no observation reads `NOT-RUN`." R65 (g): a `NOT ADMITTED` record is a complete result. PowerShell 5.1, ASCII only, LF.
 
-### [ ] T80.5 - [e2e] `check-marker.ps1 -Log ... -RunOutput ... -Marker ...` writes `docs/measurements/opencode-<yyyymmdd>.md` in S78's conventions: ASCII, LF, no BOM, the machine, the OpenCode version, model and provider, the marker, every field, `Verdict:`; the secret scan passes on the fixture folder and the record   (Story S80)
+### [x] T80.5 - [e2e] `check-marker.ps1 -Log ... -RunOutput ... -Marker ...` writes `docs/measurements/opencode-<yyyymmdd>.md` in S78's conventions: ASCII, LF, no BOM, the machine, the OpenCode version, model and provider, the marker, every field, `Verdict:`; the secret scan passes on the fixture folder and the record   (Story S80)
 - **Goal:** the real entry point produces the complete record a later `/change` cites (S80 Behavior "The record"; AC1 "each writes a complete record", AC3).
 - **Touches:** `harness-tests\opencode-marker\check-marker.ps1` (the record writer; default path `docs/measurements/opencode-<yyyymmdd>.md`, `-Out` overrides), `test-kit.ps1` (new cases after the last `T80.4` case).
 - **Do:**

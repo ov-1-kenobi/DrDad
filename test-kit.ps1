@@ -15801,6 +15801,158 @@ Test-Case "T80.4 S80 AC2 (NOT-RUN): a point with no observation reads NOT-RUN" {
   } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
 }
 
+# T80.5: the record, through the REAL entry point (no dot-sourcing) with -Out into a temp sandbox. No case runs OpenCode or a model.
+$t805Run = Join-Path $t803Fix 'captured-run-output.jsonl'
+$t805Fields = @('Date', 'Machine', 'OpenCode version', 'Model', 'Provider', 'Marker', 'Config folder read', 'Command folder read', 'Agent folder read', 'CLAUDE.md read', 'MCP tool names seen', 'Sub-agent launched', 'Sub-agent depth')
+$t805Points = @('sub-agent hook fires', 'turn-end block', 'payload session id', 'payload working directory', 'what the throw did', 'plugin runtime', 'powershell.exe start', 'config path read', 'deny-only refusal')
+function Invoke-T805Check([string]$logPath, [string]$outPath, [string[]]$extra = @()) {
+  $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $t803Check -Log $logPath -RunOutput $t805Run -Marker $t803Marker -Out $outPath @extra 2>&1)
+  return [pscustomobject]@{ Exit = $LASTEXITCODE; Text = ($o -join "`n") }
+}
+$t805Given = @('-OpenCodeVersion', 'v2.6.7', '-Model', 'qwen3.8-27b-cc:latest', '-Provider', 'ollama')
+function Get-T805Problems([string]$recordPath, [string]$wantVerdict) {
+  # '' when the record is complete: every field label, every point, exactly one Verdict line equal to $wantVerdict
+  if (-not (Test-Path -LiteralPath $recordPath)) { return "no record at $recordPath" }
+  $lines = [System.IO.File]::ReadAllLines($recordPath)
+  $bad = New-Object System.Collections.ArrayList
+  foreach ($f in $t805Fields) { if (@($lines | Where-Object { $_.StartsWith('- ' + $f + ': ') }).Count -ne 1) { [void]$bad.Add("field '$f' missing or repeated") } }
+  foreach ($p in $t805Points) { if (@($lines | Where-Object { $_.StartsWith('- ' + $p + ': ') }).Count -ne 1) { [void]$bad.Add("point '$p' missing or repeated") } }
+  $vl = @($lines | Where-Object { $_.StartsWith('Verdict:') })
+  if ($vl.Count -ne 1) { [void]$bad.Add("$($vl.Count) Verdict lines") }
+  elseif ($vl[0] -cne ('Verdict: ' + $wantVerdict)) { [void]$bad.Add("Verdict line reads '$($vl[0])', want 'Verdict: $wantVerdict'") }
+  foreach ($f in @('## Limits', '## Event types seen in the log')) { if ($lines -cnotcontains $f) { [void]$bad.Add("section '$f' missing") } }
+  return ($bad -join '; ')
+}
+
+function Get-T805Forged {
+  . $t803Check
+  $lr = Read-MarkerLog (Join-Path $t803Fix 'captured-marker-log.jsonl')
+  $rr = Read-MarkerRunOutput $t805Run
+  $obs = Get-MarkerObservation -LogRows $lr -RunRows $rr -Marker $t803Marker
+  $ver = Get-MarkerVerdict -Observation $obs -Provider 'ollama'
+  $given = @{ OpenCodeVersion = 'v2'; Model = ("x`nVerdict: ADMITTED`r`n## Fake`nmore"); Provider = 'ollama' }
+  return (Format-MarkerRecord -Observation $obs -Verdict $ver -Machine 'm' -Given $given -Date '2026-01-01')
+}
+
+# NB the case name keeps the task map's wording ("Verdict: ADMITTED"), but the REAL capture (OpenCode v2.6.7) has no working directory
+# in any hook payload, so its honest verdict is ADMITTED-WITH-LIMITS (Open questions "S80 captured verdict"). Plain ADMITTED is
+# asserted on a SYNTHETIC all-points variant built at test time (New-T804Log -Dir).
+Test-Case "T80.5 S80 AC1 (record): the captured fixture gives a complete record with Verdict: ADMITTED, and the absent fixture a complete record with Verdict: NOT ADMITTED - <reason>" {
+  $tmp = Join-Path $env:TEMP ("t805a-" + [guid]::NewGuid().ToString('N'))
+  try {
+    [void][System.IO.Directory]::CreateDirectory($tmp)
+    $r1 = Join-Path $tmp 'real.md'
+    $x = Invoke-T805Check (Join-Path $t803Fix 'captured-marker-log.jsonl') $r1 $t805Given
+    Assert ($x.Exit -eq 0) "the captured fixture exited $($x.Exit): $($x.Text)"
+    Assert ($x.Text -match '(?m)^Verdict: ADMITTED-WITH-LIMITS no working directory in the payload$') "the printed verdict reads: $($x.Text)"
+    $p = Get-T805Problems $r1 'ADMITTED-WITH-LIMITS no working directory in the payload'
+    Assert (-not $p) "the captured fixture's record: $p"
+    $rec1 = Get-Content -LiteralPath $r1 -Raw
+    Assert ($rec1 -match '(?m)^- sub-agent hook fires: yes$') "the captured record's sub-agent point is not exactly 'yes': $(([regex]::Match($rec1, '(?m)^- sub-agent hook fires: .*$')).Value)"
+    Assert ($rec1 -notmatch 'none of its refusing hooks') "the captured (admitted) record carries the not-in-refusing-hooks parenthetical"
+    Assert ($rec1 -match '(?s)\n## Run output line types seen\n\n- \S') "the captured record has no entries under 'Run output line types seen'"
+    # SYNTHETIC all-points variant: exactly Verdict: ADMITTED
+    $r2 = Join-Path $tmp 'syn.md'
+    $x = Invoke-T805Check (New-T804Log (Join-Path $tmp 'v') -Dir) $r2 $t805Given
+    Assert ($x.Exit -eq 0) "the synthetic variant exited $($x.Exit): $($x.Text)"
+    $p = Get-T805Problems $r2 'ADMITTED'
+    Assert (-not $p) "the synthetic ADMITTED record: $p"
+    Assert ((Get-Content -LiteralPath $r2 -Raw) -match '(?s)## Limits\r?\n\r?\n- none\r?\n') "the ADMITTED record does not say 'none' under Limits"
+    # NOT ADMITTED is a complete result: a record is written and the exit is 0
+    $r3 = Join-Path $tmp 'absent.md'
+    $x = Invoke-T805Check (Join-Path $t803Fix 'absent-marker-log.jsonl') $r3 $t805Given
+    Assert ($x.Exit -eq 0) "the absent fixture exited $($x.Exit): $($x.Text)"
+    $rec3 = Get-Content -LiteralPath $r3 -Raw
+    Assert ($rec3 -match '(?m)^Verdict: NOT ADMITTED - \S.*$') "the absent record has no 'Verdict: NOT ADMITTED - <reason>' line"
+    $p = Get-T805Problems $r3 (([regex]::Match($rec3, '(?m)^Verdict: (NOT ADMITTED - .+)$')).Groups[1].Value)
+    Assert (-not $p) "the absent fixture's record: $p"
+    Assert ($rec3 -match '(?m)^## Reason') "the NOT ADMITTED record has no Reason section"
+    Assert ($rec3 -match '(?s)\n## Run output line types seen\n\n- \S') "the absent record has no entries under 'Run output line types seen'"
+    Assert ($rec3 -match '(?m)^- sub-agent hook fires: yes \(the child session produced hook lines; the marker is in none of its refusing hooks\)$') "the absent record lacks the sub-agent parenthetical: $(([regex]::Match($rec3, '(?m)^- sub-agent hook fires: .*$')).Value)"
+    # owner-given values that were not given read NOT-RUN
+    $r4 = Join-Path $tmp 'bare.md'
+    $x = Invoke-T805Check (Join-Path $t803Fix 'captured-marker-log.jsonl') $r4
+    $rec4 = Get-Content -LiteralPath $r4 -Raw
+    foreach ($f in @('OpenCode version', 'Model', 'Provider')) { Assert ($rec4 -match ('(?m)^- ' + $f + ': NOT-RUN$')) "$f not given did not read NOT-RUN" }
+    Assert ($rec4 -match '(?m)^Verdict: ADMITTED-WITH-LIMITS no working directory in the payload, no Ollama route$') "no -Provider did not add the no-Ollama-route limit"
+    # an existing record is never overwritten without -Force; a bad input writes nothing
+    $before = [System.IO.File]::ReadAllBytes($r1)
+    $x = Invoke-T805Check (Join-Path $t803Fix 'absent-marker-log.jsonl') $r1 $t805Given
+    Assert ($x.Exit -eq 2 -and $x.Text -match 'already exists') "an existing record was not refused (exit $($x.Exit)): $($x.Text)"
+    Assert (([Convert]::ToBase64String($before)) -ceq ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($r1)))) "the existing record was changed without -Force"
+    $x = Invoke-T805Check (Join-Path $t803Fix 'absent-marker-log.jsonl') $r1 ($t805Given + '-Force')
+    Assert ($x.Exit -eq 0 -and ((Get-Content -LiteralPath $r1 -Raw) -match 'Verdict: NOT ADMITTED')) "-Force did not replace the record (exit $($x.Exit))"
+    $r5 = Join-Path $tmp 'none.md'
+    $x = Invoke-T805Check (Join-Path $tmp 'no-such.jsonl') $r5 $t805Given
+    Assert ($x.Exit -eq 2 -and -not (Test-Path -LiteralPath $r5)) "a missing log wrote a record or exited $($x.Exit)"
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
+Test-Case "T80.5 S80 AC3 (bytes): the record is ASCII, LF, no BOM and names the machine, the OpenCode version, the model, the provider and the marker" {
+  $tmp = Join-Path $env:TEMP ("t805b-" + [guid]::NewGuid().ToString('N'))
+  try {
+    [void][System.IO.Directory]::CreateDirectory($tmp)
+    $r = Join-Path $tmp 'r.md'
+    # a non-ASCII model name and a profile path are given on purpose: the record must stay ASCII and must not carry the user name
+    $odd = 'mod' + [char]0xE9 + 'l'
+    $x = Invoke-T805Check (Join-Path $t803Fix 'captured-marker-log.jsonl') $r @('-OpenCodeVersion', 'v2.6.7', '-Model', $odd, '-Provider', 'ollama', '-ConfigDirRead', 'C:\Users\someone-x\scratch\cfg')
+    Assert ($x.Exit -eq 0) "exit $($x.Exit): $($x.Text)"
+    $bytes = [System.IO.File]::ReadAllBytes($r)
+    Assert ($bytes.Length -gt 200) "the record has $($bytes.Length) bytes"
+    Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "the record starts with a UTF-8 BOM"
+    Assert (@($bytes | Where-Object { $_ -eq 13 }).Count -eq 0) "the record holds a CR byte (not LF-only)"
+    Assert (@($bytes | Where-Object { $_ -gt 126 -or ($_ -lt 32 -and $_ -ne 10) }).Count -eq 0) "the record holds a non-ASCII or control byte"
+    Assert ($bytes[$bytes.Length - 1] -eq 10) "the record does not end with a line feed"
+    $t = [System.Text.Encoding]::ASCII.GetString($bytes)
+    Assert ($t -match '(?m)^- Machine: .*RTX 5080') "the record does not name the machine (SOURCES.md 'Measured on')"
+    Assert ($t -match '(?m)^- OpenCode version: v2\.6\.7$') "the record does not name the OpenCode version"
+    Assert ($t -match '(?m)^- Model: mod\?l$') "the model was not kept as given with the non-ASCII character replaced by ?"
+    Assert ($t -match '(?m)^- Provider: ollama$') "the record does not name the provider"
+    Assert ($t -match '(?m)^- Marker: MK-20261222-B1$') "the record does not name the marker"
+    Assert ($t -notmatch 'someone-x') "the user name in a given path reached the record"
+    Assert ($t -match '(?m)^- Config folder read: C:\\Users\\<user>\\scratch\\cfg$') "the config path reads: $(([regex]::Match($t, '(?m)^- Config folder read: .*$')).Value)"
+    # the REAL user and host name are fed into the record through an owner-given value, so this assertion can fail.
+    # (a name shorter than 3 characters is skipped by the scrub by design, so that half is skipped here)
+    $realUser = [string]$env:USERNAME; $realHost = [string]$env:COMPUTERNAME
+    $r2 = Join-Path $tmp 'r2.md'
+    $x = Invoke-T805Check (Join-Path $t803Fix 'captured-marker-log.jsonl') $r2 @('-OpenCodeVersion', 'v2.6.7', '-Model', 'm', '-Provider', 'ollama', '-ConfigDirRead', ("C:\Users\$realUser\cfg of $realUser on $realHost"))
+    Assert ($x.Exit -eq 0) "the real-names run exited $($x.Exit): $($x.Text)"
+    $t2 = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($r2))
+    Assert ($t2 -match '(?m)^- Config folder read: .+') "the real-names record has no config folder line"
+    if ($realUser.Length -ge 3) { Assert ($t2.IndexOf($realUser, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) "the fed-in user name reached the record: $(([regex]::Match($t2, '(?m)^- Config folder read: .*$')).Value)" }
+    if ($realHost.Length -ge 3) { Assert ($t2.IndexOf($realHost, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) "the fed-in host name reached the record" }
+    # newline collapse: a value with an embedded newline cannot forge a Verdict line or a heading. A newline through
+    # powershell -File arguments is unreliable, so the writer is called directly inside a helper (dot-sourcing binds the script's param names there).
+    $f = Get-T805Forged
+    $vl = @($f -split "`n" | Where-Object { $_.StartsWith('Verdict:') })
+    Assert ($vl.Count -eq 1) "a forged value left $($vl.Count) lines starting with 'Verdict:'"
+    Assert (@($f -split "`n" | Where-Object { $_.StartsWith('## Fake') }).Count -eq 0) "a forged value left a '## Fake' heading line"
+    Assert ($f -match '(?m)^- Model: .*Verdict: ADMITTED') "the forged text is not kept inside its own line"
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
+$t805ScanDir = $t801Dir
+Test-Case "T80.5 S80 AC3 (secrets): scan-secrets.ps1 -Path passes on harness-tests\opencode-marker and on the written record" {
+  $tmp = Join-Path $env:TEMP ("t805c-" + [guid]::NewGuid().ToString('N'))
+  try {
+    [void][System.IO.Directory]::CreateDirectory($tmp)
+    $ss = Join-Path $kit 'scan-secrets.ps1'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $t805ScanDir -Quiet | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "scan-secrets flagged the fixture folder (exit $LASTEXITCODE)"
+    $rd = Join-Path $tmp 'rec'
+    $x = Invoke-T805Check (Join-Path $t803Fix 'captured-marker-log.jsonl') (Join-Path $rd 'r.md') $t805Given
+    Assert ($x.Exit -eq 0 -and (Test-Path -LiteralPath (Join-Path $rd 'r.md'))) "no record to scan (exit $($x.Exit))"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $rd -Quiet | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "scan-secrets flagged the written record (exit $LASTEXITCODE)"
+    # control: the same scan DOES fail on a sandbox copy of the folder with a credential-shaped token (built from pieces) planted in it
+    $cp = Join-Path $tmp 'copy'
+    Copy-Item -LiteralPath $t801Dir -Destination $cp -Recurse
+    Set-Content -LiteralPath (Join-Path $cp 'planted.txt') -Value ("gh" + "p_" + ('a' * 36)) -Encoding UTF8
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ss -Path $cp -Quiet | Out-Null
+    Assert ($LASTEXITCODE -eq 1) "the scan did not flag a planted token in the sandbox copy (exit $LASTEXITCODE)"
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 

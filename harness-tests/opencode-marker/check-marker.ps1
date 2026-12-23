@@ -2,8 +2,12 @@
 .SYNOPSIS
   Reads the OpenCode marker log and run output (S80, R68) into one observation set.
 .DESCRIPTION
-  T80.3: the parser and the observation set. T80.4: Get-MarkerVerdict. The record writer is T80.5 (not built yet);
-  -OpenCodeVersion, -Model and -Out are accepted for it and unused here; -Provider and -ConfigDirRead feed the verdict.
+  T80.3: the parser and the observation set. T80.4: Get-MarkerVerdict. T80.5: the record writer (Format-MarkerRecord).
+  Owner-given values the log cannot supply: -OpenCodeVersion, -Model, -Provider, -ConfigDirRead, -CommandDirRead,
+  -AgentDirRead; one not given reads NOT-RUN in the record. -Out overrides the default record path
+  docs/measurements/opencode-<yyyymmdd>.md under the kit root. An existing record file is never overwritten
+  without -Force (one-line reason, exit 2). The record is ASCII, LF, no BOM; a host name, user name or user
+  profile path is replaced by a placeholder and any other non-ASCII character by '?'.
   The parsing lives in functions; dot-sourcing this file defines them and runs nothing.
   Field names are the REAL ones from the T80.2 capture (OpenCode v2.6.7):
     hook lines (execute.before / execute.after): payload.sessionID, payload.tool, payload.input, payload.id (call id)
@@ -22,7 +26,10 @@ param(
   [string]$Model,
   [string]$Provider,
   [string]$Out,
-  [string]$ConfigDirRead
+  [string]$ConfigDirRead,
+  [string]$CommandDirRead,
+  [string]$AgentDirRead,
+  [switch]$Force
 )
 
 $script:MarkerRefusingHooks = @('execute.before', 'evaluate')
@@ -262,22 +269,128 @@ function Get-MarkerVerdict {
   return [pscustomobject]@{ Status = $status; Verdict = $line; Limits = @($limits.ToArray()); Reason = $reason; Points = $points }
 }
 
+function ConvertTo-MarkerAscii([string]$Text) {
+  # One line, no host name / user name / user profile path, ASCII only (anything else becomes '?').
+  if ([string]::IsNullOrEmpty($Text)) { return '' }
+  $t = [regex]::Replace($Text, '[\r\n]+', ' ')
+  if ($env:USERPROFILE -and $env:USERPROFILE.Length -ge 3) { $t = $t -ireplace [regex]::Escape($env:USERPROFILE), '<USERPROFILE>' }
+  if ($env:USERNAME -and $env:USERNAME.Length -ge 3) { $t = $t -ireplace [regex]::Escape($env:USERNAME), '<USER>' }
+  if ($env:COMPUTERNAME -and $env:COMPUTERNAME.Length -ge 3) { $t = $t -ireplace [regex]::Escape($env:COMPUTERNAME), '<HOST>' }
+  $t = [regex]::Replace($t, '(?i)([\\/]Users[\\/])[^\\/\s<]+', '${1}<user>')
+  return [regex]::Replace($t, '[^\x20-\x7E]', '?')
+}
+
+function Get-MarkerMachine([string]$SourcesPath) {
+  # The first text line under "## Measured on" in the kit's docs/SOURCES.md; NOT-RUN when the file or section is missing.
+  if (-not (Test-Path -LiteralPath $SourcesPath -PathType Leaf)) { return 'NOT-RUN' }
+  $inSection = $false
+  foreach ($l in [System.IO.File]::ReadAllLines($SourcesPath)) {
+    if ($l -match '^##\s+Measured on\s*$') { $inSection = $true; continue }
+    if ($inSection -and $l -match '^#') { break }
+    if ($inSection -and -not [string]::IsNullOrWhiteSpace($l) -and $l -notmatch '^\s*<!--') { return (ConvertTo-MarkerAscii $l.Trim()) }
+  }
+  return 'NOT-RUN'
+}
+
+function Format-MarkerRecord {
+  # Returns the record text (LF line ends, ASCII). $Given = the owner-given values (hashtable; a missing/empty one reads NOT-RUN).
+  param($Observation, $Verdict, [string]$Machine, $Given, [string]$Date)
+  $nr = 'NOT-RUN'
+  $o = $Observation
+  function Get-Given([string]$k) { if ($Given.ContainsKey($k) -and -not [string]::IsNullOrWhiteSpace([string]$Given[$k])) { return (ConvertTo-MarkerAscii ([string]$Given[$k]).Trim()) } return 'NOT-RUN' }
+  $mcp = @($o.ToolNames | Where-Object { $_ -match '^[^_]+_.+' })
+  $launched = $nr; $depth = $nr
+  if ($o.ChildSessionId) {
+    $launched = 'yes'
+    if ($o.ChildAgent) { $launched = 'yes (agent ' + (ConvertTo-MarkerAscii $o.ChildAgent) + ')' }
+    $depth = '1 (the child session has the primary session as its parent; deeper levels are not looked for)'
+  } elseif ($o.ToolNames -contains 'subagent') { $launched = 'no child session in the log'; $depth = $nr }
+  $L = New-Object System.Collections.ArrayList
+  [void]$L.Add('# OpenCode marker test - the record (R68, S80)')
+  [void]$L.Add('')
+  [void]$L.Add('Verdict: ' + $Verdict.Verdict)
+  [void]$L.Add('')
+  [void]$L.Add('## Run')
+  [void]$L.Add('')
+  [void]$L.Add('- Date: ' + $Date + ' (the day check-marker.ps1 wrote this record)')
+  [void]$L.Add('- Machine: ' + $Machine)
+  [void]$L.Add('- OpenCode version: ' + (Get-Given 'OpenCodeVersion'))
+  [void]$L.Add('- Model: ' + (Get-Given 'Model'))
+  [void]$L.Add('- Provider: ' + (Get-Given 'Provider'))
+  [void]$L.Add('- Marker: ' + (ConvertTo-MarkerAscii $o.Marker))
+  [void]$L.Add('- Config folder read: ' + (Get-Given 'ConfigDirRead'))
+  [void]$L.Add('- Command folder read: ' + (Get-Given 'CommandDirRead'))
+  [void]$L.Add('- Agent folder read: ' + (Get-Given 'AgentDirRead'))
+  [void]$L.Add('- CLAUDE.md read: ' + $(if ($o.SentinelInRunOutput) { 'yes (text match: the sentinel line is in the run output)' } else { 'no (text match: the sentinel line is not in the run output)' }))
+  [void]$L.Add('- MCP tool names seen: ' + $(if ($mcp.Count -gt 0) { ConvertTo-MarkerAscii ($mcp -join ', ') } else { $nr }) + ' (names of the form <server>_<tool>)')
+  [void]$L.Add('- Tool names seen in hook payloads: ' + $(if (@($o.ToolNames).Count -gt 0) { ConvertTo-MarkerAscii (@($o.ToolNames) -join ', ') } else { $nr }))
+  [void]$L.Add('- Sub-agent launched: ' + $launched)
+  [void]$L.Add('- Sub-agent depth: ' + $depth)
+  [void]$L.Add('')
+  [void]$L.Add('## Points (each answered with what was observed; NOT-RUN where the log shows nothing)')
+  [void]$L.Add('')
+  foreach ($k in $Verdict.Points.Keys) {
+    $pv = ConvertTo-MarkerAscii ([string]$Verdict.Points[$k])
+    # record wording only: the point's value is unchanged; say what 'yes' does NOT mean when the marker is in no refusing hook
+    if ($k -ceq 'sub-agent hook fires' -and $pv -ceq 'yes' -and -not $o.MarkerInRefusingHook) { $pv = 'yes (the child session produced hook lines; the marker is in none of its refusing hooks)' }
+    [void]$L.Add('- ' + $k + ': ' + $pv)
+  }
+  [void]$L.Add('- deny-only refusal: NOT-RUN (no call in the capture is refused by deny in evaluate alone; the log cannot show it)')
+  [void]$L.Add('')
+  [void]$L.Add('## Limits')
+  [void]$L.Add('')
+  if (@($Verdict.Limits).Count -gt 0) { foreach ($x in $Verdict.Limits) { [void]$L.Add('- ' + $x) } } else { [void]$L.Add('- none') }
+  if ($Verdict.Reason) {
+    [void]$L.Add('')
+    [void]$L.Add('## Reason (NOT ADMITTED)')
+    [void]$L.Add('')
+    [void]$L.Add('- ' + $Verdict.Reason)
+  }
+  [void]$L.Add('')
+  [void]$L.Add('## Event types seen in the log')
+  [void]$L.Add('')
+  if (@($o.EventTypes).Count -gt 0) { foreach ($x in $o.EventTypes) { [void]$L.Add('- ' + (ConvertTo-MarkerAscii $x)) } } else { [void]$L.Add('- ' + $nr) }
+  [void]$L.Add('')
+  [void]$L.Add('## Run output line types seen')
+  [void]$L.Add('')
+  if (@($o.RunOutputTypes).Count -gt 0) { foreach ($x in $o.RunOutputTypes) { [void]$L.Add('- ' + (ConvertTo-MarkerAscii $x)) } } else { [void]$L.Add('- ' + $nr) }
+  return (($L.ToArray() -join "`n") + "`n")
+}
+
 if ($MyInvocation.InvocationName -eq '.') { return }
 
 # ---- script body: runs only when invoked
 $ErrorActionPreference = 'Stop'
+$kitRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$today = Get-Date
+$recordPath = $Out
 try {
   if ([string]::IsNullOrWhiteSpace($Marker)) { throw 'no -Marker given' }
   $logRows = Read-MarkerLog $Log
   $runRows = Read-MarkerRunOutput $RunOutput
   $obs = Get-MarkerObservation -LogRows $logRows -RunRows $runRows -Marker $Marker
+  if ([string]::IsNullOrWhiteSpace($recordPath)) { $recordPath = Join-Path $kitRoot ('docs\measurements\opencode-' + $today.ToString('yyyyMMdd') + '.md') }
+  # never silently destroy an earlier record: stop, nothing written, unless -Force
+  if ((Test-Path -LiteralPath $recordPath) -and -not $Force) { throw "a record already exists at $recordPath (nothing written; pass -Force to replace it, or -Out for another path)" }
 } catch {
   # one line, non-zero exit, no record written
   Write-Host ("check-marker: " + ($_.Exception.Message -replace '\s+', ' '))
   exit 2
 }
-# T80.5 adds the record (-Out); until then the verdict and the points are printed. A NOT ADMITTED verdict is a complete result (exit 0).
+# A NOT ADMITTED verdict is a complete result: the record is written and the exit is 0.
 $v = Get-MarkerVerdict -Observation $obs -Provider $Provider -ConfigDirRead $ConfigDirRead
 Write-Host ("Verdict: " + $v.Verdict)
 foreach ($k in $v.Points.Keys) { Write-Host ("  " + $k + ": " + $v.Points[$k]) }
+try {
+  $given = @{ OpenCodeVersion = $OpenCodeVersion; Model = $Model; Provider = $Provider; ConfigDirRead = $ConfigDirRead; CommandDirRead = $CommandDirRead; AgentDirRead = $AgentDirRead }
+  $machine = Get-MarkerMachine (Join-Path $kitRoot 'docs\SOURCES.md')
+  $text = Format-MarkerRecord -Observation $obs -Verdict $v -Machine $machine -Given $given -Date $today.ToString('yyyy-MM-dd')
+  $parent = Split-Path -Parent ([System.IO.Path]::GetFullPath($recordPath))
+  if ($parent -and -not (Test-Path -LiteralPath $parent)) { [void][System.IO.Directory]::CreateDirectory($parent) }
+  [System.IO.File]::WriteAllText([System.IO.Path]::GetFullPath($recordPath), $text, (New-Object System.Text.UTF8Encoding($false)))
+} catch {
+  Write-Host ("check-marker: could not write the record: " + ($_.Exception.Message -replace '\s+', ' '))
+  exit 2
+}
+Write-Host ("record: " + $recordPath)
 exit 0
