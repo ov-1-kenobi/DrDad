@@ -2,8 +2,8 @@
 .SYNOPSIS
   Reads the OpenCode marker log and run output (S80, R68) into one observation set.
 .DESCRIPTION
-  T80.3: the parser and the observation set. The verdict is T80.4 and the record writer is T80.5 (not built yet);
-  -OpenCodeVersion, -Model, -Provider and -Out are accepted for them and unused here.
+  T80.3: the parser and the observation set. T80.4: Get-MarkerVerdict. The record writer is T80.5 (not built yet);
+  -OpenCodeVersion, -Model and -Out are accepted for it and unused here; -Provider and -ConfigDirRead feed the verdict.
   The parsing lives in functions; dot-sourcing this file defines them and runs nothing.
   Field names are the REAL ones from the T80.2 capture (OpenCode v2.6.7):
     hook lines (execute.before / execute.after): payload.sessionID, payload.tool, payload.input, payload.id (call id)
@@ -21,7 +21,8 @@ param(
   [string]$OpenCodeVersion,
   [string]$Model,
   [string]$Provider,
-  [string]$Out
+  [string]$Out,
+  [string]$ConfigDirRead
 )
 
 $script:MarkerRefusingHooks = @('execute.before', 'evaluate')
@@ -70,11 +71,27 @@ function Get-MarkerObservation {
     $d = Get-MarkerProp $p 'data'
     $parent = Get-MarkerProp $d 'parentID'
     if ($parent) {
-      $child = [string](Get-MarkerProp $d 'sessionID'); $primary = [string]$parent
-      $childAgent = [string](Get-MarkerProp $d 'agent')
-      break
+      # D7: prefer the child whose agent reads marker-agent (the fixture's named sub-agent); else the first child seen
+      $agent = [string](Get-MarkerProp $d 'agent')
+      if ($null -eq $child -or ($agent -ceq 'marker-agent' -and $childAgent -cne 'marker-agent')) {
+        $child = [string](Get-MarkerProp $d 'sessionID'); $primary = [string]$parent
+        $childAgent = $agent
+      }
+      if ($childAgent -ceq 'marker-agent') { break }
     }
   }
+
+  # call id -> session id, from the session.tool.* events: a hook payload that lacks its own sessionID is still placed by its call id
+  $callSession = @{}
+  foreach ($r in $LogRows) {
+    if ((Get-MarkerProp $r.Obj 'kind') -ne 'event') { continue }
+    $p = Get-MarkerProp $r.Obj 'payload'
+    if (([string](Get-MarkerProp $p 'type')) -notlike 'session.tool.*') { continue }
+    $d = Get-MarkerProp $p 'data'
+    $id = [string](Get-MarkerProp $d 'id'); $s = [string](Get-MarkerProp $d 'sessionID')
+    if ($id -and $s) { $callSession[$id] = $s }
+  }
+  $childHookLines = 0
 
   $runtime = $null; $ps = $null
   $eventTypes = @{}; $toolNames = @{}
@@ -98,13 +115,19 @@ function Get-MarkerObservation {
     }
     if ($script:MarkerHookKinds -notcontains $kind) { continue }
     $sid = [string](Get-MarkerProp $p 'sessionID')
+    $hadSid = [bool]$sid
     $tool = if ($kind -eq 'evaluate') { [string](Get-MarkerProp $p 'action') } else { [string](Get-MarkerProp $p 'tool') }
     if ($tool) { $toolNames[$tool] = $true }
     $callId = if ($kind -eq 'evaluate') { [string](Get-MarkerProp (Get-MarkerProp $p 'source') 'id') } else { [string](Get-MarkerProp $p 'id') }
+    if (-not $sid -and $callId -and $callSession.ContainsKey($callId)) { $sid = $callSession[$callId] }
     $isChild = ($child -and $sid -eq $child)
+    if ($isChild) { $childHookLines++ }
+    # a working directory in a hook payload is recognised ONLY as payload.location.directory (the shape the events use)
+    $dir = Get-MarkerProp (Get-MarkerProp $p 'location') 'directory'
+    $hasDir = [bool](($dir -is [string]) -and $dir.Length -gt 0)
     if ($hasMarker) {
       if ($isChild) {
-        [void]$hookSightings.Add([pscustomobject]@{ Kind = $kind; Line = $r.Line; Tool = $tool; CallId = $callId; Refusing = ($script:MarkerRefusingHooks -contains $kind) })
+        [void]$hookSightings.Add([pscustomobject]@{ Kind = $kind; Line = $r.Line; Tool = $tool; CallId = $callId; Refusing = ($script:MarkerRefusingHooks -contains $kind); HasSessionId = $hadSid; HasDirectory = $hasDir })
       } else { $primaryHookSightings++ }
     }
     if ($isChild -and $callId) {
@@ -157,6 +180,12 @@ function Get-MarkerObservation {
   $refuseInRun = ($refuseText.Length -gt 5 -and $txt.Contains($refuseText) -and ($txt -match '(?i)refus'))
 
   $refusingSightings = @($hookSightings | Where-Object { $_.Refusing })
+  # payload facts are read from the refusing hooks of the child that carry the marker; $null = nothing to read them from
+  $payloadSid = $null; $payloadDir = $null
+  if ($refusingSightings.Count -gt 0) {
+    $payloadSid = [bool](@($refusingSightings | Where-Object { $_.HasSessionId }).Count -gt 0)
+    $payloadDir = [bool](@($refusingSightings | Where-Object { $_.HasDirectory }).Count -gt 0)
+  }
   return [pscustomobject]@{
     Marker                 = $Marker
     ChildSessionId         = $child
@@ -177,7 +206,60 @@ function Get-MarkerObservation {
     ToolNames              = @($toolNames.Keys | Sort-Object)
     RunOutputTypes         = @($runTypes.Keys | Sort-Object)
     SentinelInRunOutput    = $txt.Contains('SENTINEL-CLAUDE-MD-READ')
+    ChildHookLines         = $childHookLines
+    PayloadSessionId       = $payloadSid
+    PayloadWorkingDirectory = $payloadDir
+    SessionIdleSeen        = [bool]$eventTypes.ContainsKey('session.idle')
+    RunToolUseSeen         = [bool]$runTypes.ContainsKey('tool_use')
   }
+}
+
+function Get-MarkerVerdict {
+  # T80.4. Returns Status (ADMITTED | ADMITTED-WITH-LIMITS | NOT ADMITTED), Verdict (the full line), Limits (array of names,
+  # fixed order), Reason (NOT ADMITTED only), Points (ordered name -> value; NOT-RUN where unobserved).
+  # A point that reads NOT-RUN is NOT a limit. Turn-end block: no real turn-end hook shape exists in any capture, so it
+  # reads 'no' only when the observe-only session.idle event is seen, else NOT-RUN (Open questions "S80 limit evidence").
+  param($Observation, [string]$Provider, [string]$ConfigDirRead)
+  $o = $Observation
+  $nr = 'NOT-RUN'
+
+  $points = New-Object System.Collections.Specialized.OrderedDictionary
+  $subHook = $nr
+  if ($o.ChildSessionId) { $subHook = $(if ($o.ChildHookLines -gt 0) { 'yes' } else { 'no' }) }
+  $points['sub-agent hook fires'] = $subHook
+  $points['turn-end block'] = $(if ($o.SessionIdleSeen) { 'no' } else { $nr })
+  $points['payload session id'] = $(if ($null -eq $o.PayloadSessionId) { $nr } elseif ($o.PayloadSessionId) { 'yes' } else { 'no' })
+  $points['payload working directory'] = $(if ($null -eq $o.PayloadWorkingDirectory) { $nr } elseif ($o.PayloadWorkingDirectory) { 'yes' } else { 'no' })
+  $throw = $nr
+  if ($o.RefuseCall) { $throw = "$($o.RefuseCall.RefusedBy); executed $($o.RefuseCall.Executed)" }
+  $points['what the throw did'] = $throw
+  $points['plugin runtime'] = $(if ($o.Runtime) { $o.Runtime } else { $nr })
+  $points['powershell.exe start'] = $(if ($o.PowerShell -and $o.PowerShell.Started) { $o.PowerShell.Started } else { $nr })
+  $points['config path read'] = $(if ($ConfigDirRead) { $ConfigDirRead } else { $nr })
+
+  $status = $null; $reason = $null
+  $limits = New-Object System.Collections.ArrayList
+  if (-not $o.MarkerInRefusingHook) {
+    $status = 'NOT ADMITTED'
+    if ($o.MarkerOnlyInLifecycle) { $reason = 'the marker appears only in lifecycle events, in no refusing-hook payload of the child session' }
+    elseif (-not $o.ChildSessionId) { $reason = 'no child session was found in the log, so the marker is in no refusing-hook payload of it' }
+    else { $reason = 'the marker is in no refusing-hook payload of the child session' }
+  } elseif (-not $o.RefusedInLog) {
+    $status = 'NOT ADMITTED'
+    $reason = 'the marker is in a refusing hook of the child session but the designated -REFUSE call does not read refused in the log'
+  } else {
+    if ($points['turn-end block'] -ceq 'no') { [void]$limits.Add('no turn-end block') }
+    if ($points['powershell.exe start'] -ceq 'no') { [void]$limits.Add('no powershell.exe start') }
+    if ($points['payload working directory'] -ceq 'no') { [void]$limits.Add('no working directory in the payload') }
+    if ($points['payload session id'] -ceq 'no') { [void]$limits.Add('no session id in the payload') }
+    $route = ($Provider -match '(?i)ollama') -and $o.RunToolUseSeen
+    if (-not $route) { [void]$limits.Add('no Ollama route') }
+    $status = $(if ($limits.Count -gt 0) { 'ADMITTED-WITH-LIMITS' } else { 'ADMITTED' })
+  }
+  $line = $status
+  if ($status -eq 'ADMITTED-WITH-LIMITS') { $line = $status + ' ' + ($limits -join ', ') }
+  if ($status -eq 'NOT ADMITTED') { $line = $status + ' - ' + $reason }
+  return [pscustomobject]@{ Status = $status; Verdict = $line; Limits = @($limits.ToArray()); Reason = $reason; Points = $points }
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }
@@ -194,6 +276,8 @@ try {
   Write-Host ("check-marker: " + ($_.Exception.Message -replace '\s+', ' '))
   exit 2
 }
-# T80.4 adds the verdict and T80.5 the record (-Out); until then the observation set is printed.
-$obs | ConvertTo-Json -Depth 6
+# T80.5 adds the record (-Out); until then the verdict and the points are printed. A NOT ADMITTED verdict is a complete result (exit 0).
+$v = Get-MarkerVerdict -Observation $obs -Provider $Provider -ConfigDirRead $ConfigDirRead
+Write-Host ("Verdict: " + $v.Verdict)
+foreach ($k in $v.Points.Keys) { Write-Host ("  " + $k + ": " + $v.Points[$k]) }
 exit 0

@@ -15677,6 +15677,130 @@ Test-Case "T80.3 S80 AC1 (absent): on the edited fixture the marker is in no ref
   Assert (-not (Test-Path -LiteralPath $outFile)) "a record was written for a missing log"
 }
 
+# T80.4: the verdict. Every edited variant is built AT TEST TIME from captured-marker-log.jsonl into a temp folder (no extra
+# 293 KB fixture files); $t804Dirs collects the folders and each case removes its own in a finally block.
+$t804Child = 'ses_d5f0c488cffeO6uIdwBaMenp4v'
+function New-T804Log([string]$dirRoot, [switch]$Dir, [switch]$NoSid, [switch]$NoPs, [switch]$Idle, [switch]$NoObs, [switch]$Decoy, [switch]$NoRefuse) {
+  # Dir = SYNTHETIC: payload.location.directory added to the child's hook payloads (the real capture has none).
+  # NoPs = the powershell line in the shape marker-log.js writes when the start fails. Idle = one session.idle event line.
+  # NoObs = the runtime and powershell lines removed. Decoy = a decoy child session.created BEFORE the real one.
+  # NoRefuse = the refused_by field stripped from the designated call's execute.before line (the call no longer reads refused).
+  $out = New-Object System.Collections.ArrayList
+  $hookRx = '"kind":"(execute\.before|evaluate|execute\.after)"'
+  $sidTxt = '"sessionID":"' + $t804Child + '"'
+  foreach ($l in [System.IO.File]::ReadAllLines((Join-Path $t803Fix 'captured-marker-log.jsonl'))) {
+    if ($l -match '"kind":"powershell"') {
+      if ($NoObs) { continue }
+      if ($NoPs) { $l = '{"t":1797996564592,"kind":"powershell","payload":{"started":"no","status":null,"error":"Error: spawnSync powershell.exe ENOENT"}}' }
+    }
+    if ($NoObs -and $l -match '"kind":"runtime"') { continue }
+    if ($NoRefuse) { $l = $l.Replace(',"refused_by":"execute.before-throw"', '') }
+    if ($Decoy -and $l.Contains('"type":"session.created"') -and $l.Contains('"parentID"') -and $l.Contains('"agent":"marker-agent"')) {
+      [void]$out.Add($l.Replace($t804Child, 'ses_decoy0000000000000000000').Replace('"agent":"marker-agent"', '"agent":"decoy-agent"'))
+    }
+    if ($l -match $hookRx -and $l.Contains($sidTxt)) {
+      if ($NoSid) {
+        $n = $l.Replace($sidTxt + ',', '')
+        if ($n -ceq $l) { $n = $l.Replace(',' + $sidTxt, '') }
+        $l = $n
+      }
+      if ($Dir) { $l = $l.Replace('"payload":{', '"payload":{"location":{"directory":"D:\\scratch\\oc-marker2\\project"},') }
+    }
+    [void]$out.Add($l)
+  }
+  if ($Idle) {
+    [void]$out.Add('{"t":1797996700000,"kind":"event","payload":{"id":"evt_synthetic_idle","created":1797996700000,"type":"session.idle","location":{"directory":"D:\\scratch\\oc-marker2\\project"},"data":{"sessionID":"' + $t804Child + '"}},"type":"session.idle"}')
+  }
+  [void][System.IO.Directory]::CreateDirectory($dirRoot)
+  $path = Join-Path $dirRoot 'variant.jsonl'
+  [System.IO.File]::WriteAllLines($path, [string[]]$out.ToArray(), (New-Object System.Text.UTF8Encoding($false)))
+  return $path
+}
+# NB: dot-sourcing check-marker.ps1 binds its own param names ($Provider, $Log, $Out ...) in this scope, so the parameters here are named differently.
+function Get-T804Verdict([string]$logPath, [string]$provName = 'ollama', [bool]$withRun = $true) {
+  . $t803Check
+  $lr = Read-MarkerLog $logPath
+  $rr = $null
+  if ($withRun) { $rr = Read-MarkerRunOutput (Join-Path $t803Fix 'captured-run-output.jsonl') }
+  $obs = Get-MarkerObservation -LogRows $lr -RunRows $rr -Marker $t803Marker
+  return [pscustomobject]@{ Obs = $obs; V = (Get-MarkerVerdict -Observation $obs -Provider $provName) }
+}
+
+Test-Case "T80.4 S80 AC1 (admitted): a fixture log with every listed point gives ADMITTED, the captured log gives ADMITTED-WITH-LIMITS naming the working directory, and the lifecycle-only and absent fixtures give NOT ADMITTED with a reason" {
+  $tmp = Join-Path $env:TEMP ("t804a-" + [guid]::NewGuid().ToString('N'))
+  try {
+    $real = Get-T804Verdict (Join-Path $t803Fix 'captured-marker-log.jsonl')
+    Assert ($real.V.Verdict -ceq 'ADMITTED-WITH-LIMITS no working directory in the payload') "the captured log gives '$($real.V.Verdict)'"
+    Assert (@($real.V.Limits).Count -eq 1) "the captured log names $(@($real.V.Limits).Count) limits: $($real.V.Limits -join ',')"
+    # SYNTHETIC all-points variant: the captured log plus payload.location.directory in the child's hook payloads
+    $syn = Get-T804Verdict (New-T804Log $tmp -Dir)
+    Assert ($syn.V.Verdict -ceq 'ADMITTED') "the SYNTHETIC all-points variant gives '$($syn.V.Verdict)'"
+    Assert (@($syn.V.Limits).Count -eq 0) "the SYNTHETIC variant names limits: $($syn.V.Limits -join ',')"
+    # no -Provider -> the default reads no Ollama route
+    $noProv = Get-T804Verdict (New-T804Log $tmp -Dir) ''
+    Assert ($noProv.V.Verdict -ceq 'ADMITTED-WITH-LIMITS no Ollama route') "no -Provider gives '$($noProv.V.Verdict)'"
+    $noRun = Get-T804Verdict (New-T804Log $tmp -Dir) 'ollama' $false
+    Assert ($noRun.V.Verdict -ceq 'ADMITTED-WITH-LIMITS no Ollama route') "no run output gives '$($noRun.V.Verdict)'"
+    foreach ($n in @('lifecycle-only-marker-log.jsonl', 'absent-marker-log.jsonl')) {
+      $x = Get-T804Verdict (Join-Path $t803Fix $n)
+      Assert ($x.V.Verdict -clike 'NOT ADMITTED - ?*') "$n gives '$($x.V.Verdict)'"
+      Assert ($x.V.Reason) "$n has no reason"
+      Assert (@($x.V.Limits).Count -eq 0) "$n names limits"
+    }
+    $lc = Get-T804Verdict (Join-Path $t803Fix 'lifecycle-only-marker-log.jsonl')
+    Assert ($lc.V.Reason -match 'lifecycle') "the lifecycle-only reason reads '$($lc.V.Reason)'"
+    # the marker in a refusing hook of the child but the designated call NOT refused is never an admission (QA finding, T80.4)
+    $nr = Get-T804Verdict (New-T804Log $tmp -Dir -NoRefuse)
+    Assert ($nr.Obs.MarkerInRefusingHook) "the not-refused variant lost the marker in the child's refusing hook"
+    Assert ($nr.V.Verdict -clike 'NOT ADMITTED - ?*' -and $nr.V.Reason -match 'refused') "the marker in a hook with the designated call not refused gives '$($nr.V.Verdict)'"
+    # D7: a decoy child session.created before the real one must not be taken as the child
+    $dec = Get-T804Verdict (New-T804Log $tmp -Dir -Decoy)
+    Assert ($dec.Obs.ChildSessionId -ceq $t804Child) "the decoy was taken as the child: '$($dec.Obs.ChildSessionId)'"
+    Assert ($dec.V.Verdict -ceq 'ADMITTED') "the decoy variant gives '$($dec.V.Verdict)'"
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
+Test-Case "T80.4 S80 AC2 (limits): no turn-end block, no powershell.exe start and no working directory / session id each give ADMITTED-WITH-LIMITS naming that point" {
+  $tmp = Join-Path $env:TEMP ("t804b-" + [guid]::NewGuid().ToString('N'))
+  try {
+    # base = the SYNTHETIC all-points variant (ADMITTED); each variant removes exactly one point
+    $idle = Get-T804Verdict (New-T804Log $tmp -Dir -Idle)
+    Assert ($idle.V.Verdict -ceq 'ADMITTED-WITH-LIMITS no turn-end block') "session.idle only gives '$($idle.V.Verdict)'"
+    Assert ($idle.V.Points['turn-end block'] -ceq 'no') "turn-end block point reads '$($idle.V.Points['turn-end block'])'"
+    $noPs = Get-T804Verdict (New-T804Log $tmp -Dir -NoPs)
+    Assert ($noPs.V.Verdict -ceq 'ADMITTED-WITH-LIMITS no powershell.exe start') "no powershell start gives '$($noPs.V.Verdict)'"
+    Assert ($noPs.V.Points['powershell.exe start'] -ceq 'no') "powershell point reads '$($noPs.V.Points['powershell.exe start'])'"
+    $noDir = Get-T804Verdict (Join-Path $t803Fix 'captured-marker-log.jsonl')
+    Assert ($noDir.V.Verdict -ceq 'ADMITTED-WITH-LIMITS no working directory in the payload') "no working directory gives '$($noDir.V.Verdict)'"
+    Assert ($noDir.V.Points['payload working directory'] -ceq 'no') "directory point reads '$($noDir.V.Points['payload working directory'])'"
+    $noSid = Get-T804Verdict (New-T804Log $tmp -Dir -NoSid)
+    Assert ($noSid.V.Verdict -ceq 'ADMITTED-WITH-LIMITS no session id in the payload') "no session id gives '$($noSid.V.Verdict)'"
+    Assert ($noSid.V.Points['payload session id'] -ceq 'no') "session id point reads '$($noSid.V.Points['payload session id'])'"
+    # several missing at once: every one is named, in the fixed order
+    $all = Get-T804Verdict (New-T804Log $tmp -Idle -NoPs -NoSid)
+    $want = 'ADMITTED-WITH-LIMITS no turn-end block, no powershell.exe start, no working directory in the payload, no session id in the payload'
+    Assert ($all.V.Verdict -ceq $want) "all four gave '$($all.V.Verdict)'"
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
+Test-Case "T80.4 S80 AC2 (NOT-RUN): a point with no observation reads NOT-RUN" {
+  $tmp = Join-Path $env:TEMP ("t804c-" + [guid]::NewGuid().ToString('N'))
+  try {
+    $x = Get-T804Verdict (New-T804Log $tmp -Dir -NoObs)
+    foreach ($k in @('plugin runtime', 'powershell.exe start', 'turn-end block', 'config path read')) {
+      Assert ($x.V.Points[$k] -ceq 'NOT-RUN') "point '$k' reads '$($x.V.Points[$k])', want exactly NOT-RUN"
+    }
+    # NOT-RUN is not a limit: the verdict stays ADMITTED
+    Assert ($x.V.Verdict -ceq 'ADMITTED') "unobserved points changed the verdict to '$($x.V.Verdict)'"
+    # the observed points still read their values
+    Assert ($x.V.Points['payload session id'] -ceq 'yes' -and $x.V.Points['payload working directory'] -ceq 'yes') "observed payload points were lost"
+    # an owner-given value for the config path replaces NOT-RUN
+    . $t803Check
+    $v2 = Get-MarkerVerdict -Observation $x.Obs -Provider 'ollama' -ConfigDirRead 'D:\cfg'
+    Assert ($v2.Points['config path read'] -ceq 'D:\cfg') "config path read reads '$($v2.Points['config path read'])'"
+  } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 
