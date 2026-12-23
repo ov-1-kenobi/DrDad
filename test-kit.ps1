@@ -16055,6 +16055,48 @@ Test-Case "T80.7 S80 AC4 (run-marker): run-marker.cmd sets the scratch config an
   foreach ($w in @('run-marker.cmd', 'Unknown agent: marker-agent', 'different runs')) { Assert ($t.Contains($w)) "the procedure does not name: $w" }
 }
 
+function Get-T809WiringCommits([string]$repo, [int]$story) {
+  # Commits of story $story (subject 'T<story>.') that touch a guarded path (T80.9). A pathspec that does
+  # not exist is harmless to 'git log -- <paths>' (it just matches nothing), so the list is passed whole.
+  $guarded = @('global', 'install.ps1', 'install.cmd', 'uninstall.ps1', 'uninstall.cmd', 'dad-guard.ps1', 'dad-guard.cmd',
+    'dad-loopguard.ps1', 'dad-loopguard.cmd', 'copilot-hooks.json', 'install-hooks.ps1', 'install-hooks.cmd', 'settings.json',
+    'dad-guard-copilot.ps1', 'dad-guard-copilot.cmd', 'dad-status-guard.ps1', 'dad-status-guard.cmd', 'models.json',
+    'harness-versions.ps1', 'harness-versions.cmd', 'dad-doctor.ps1', 'dad-doctor.cmd')
+  $out = @(& git -C $repo log --format=%H --grep ("^T" + $story + "\.") -- @guarded 2>$null)
+  return @($out | Where-Object { $_ -match '^[0-9a-f]{40}$' })
+}
+
+Test-Case "T80.9 S80 AC6 (unchanged): no commit of S80 touches global, install, uninstall, dad-guard, dad-loopguard, the hooks files, models.json, harness-versions.ps1 or dad-doctor.ps1; on a fixture repo with a 'T80.x: ...' commit editing dad-guard.ps1 the check reports it" {
+  if (-not $haveGit) { Skip-Case "git is not installed" }
+  # (a) the kit itself; a release zip or a checkout with no .git has no history to check, so only this half is skipped
+  $inRepo = (& git -C $kit rev-parse --is-inside-work-tree 2>$null | Out-String).Trim() -eq 'true'
+  if ($inRepo) {
+    $hits = @(Get-T809WiringCommits $kit 80)
+    Assert ($hits.Count -eq 0) "S80 commits touch a guarded path: $($hits -join ', ')"
+  }
+  # (b) a throwaway fixture repo
+  $fx = Join-Path $env:TEMP ("t809-" + [guid]::NewGuid().ToString('N'))
+  try {
+    New-Item -ItemType Directory -Force $fx | Out-Null
+    & git -C $fx init -q 2>$null | Out-Null
+    & git -C $fx config user.email t@t.t 2>$null | Out-Null
+    & git -C $fx config user.name t 2>$null | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $fx 'dad-guard.ps1'), "base`n")
+    [System.IO.File]::WriteAllText((Join-Path $fx 'notes.txt'), "base`n")
+    & git -C $fx add -A 2>$null | Out-Null
+    & git -C $fx commit -q -m "base" 2>$null | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $fx 'dad-guard.ps1'), "t803`n")
+    & git -C $fx commit -q -am "T80.3: fixture" 2>$null | Out-Null
+    $want = (& git -C $fx rev-parse HEAD 2>$null | Out-String).Trim()
+    [System.IO.File]::WriteAllText((Join-Path $fx 'notes.txt'), "t804`n")
+    & git -C $fx commit -q -am "T80.4: harmless" 2>$null | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $fx 'dad-guard.ps1'), "t791`n")
+    & git -C $fx commit -q -am "T79.1: other story" 2>$null | Out-Null
+    $got = @(Get-T809WiringCommits $fx 80)
+    Assert ($got.Count -eq 1 -and $got[0] -eq $want) "expected exactly the T80.3 commit $want, got: $($got -join ', ')"
+  } finally { if (Test-Path -LiteralPath $fx) { Remove-Item -LiteralPath $fx -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 

@@ -1496,3 +1496,5 @@
 {"v":1,"ts":"2026-12-23T19:09:33.013Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T80.7","session":""}
 {"v":1,"ts":"2026-12-23T19:12:54.748Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1154, stories 83, tasks 384)","session":""}
 {"v":1,"ts":"2026-12-23T19:12:56.152Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T80.8","session":""}
+{"v":1,"ts":"2026-12-23T19:18:56.918Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1155, stories 83, tasks 384)","session":""}
+{"v":1,"ts":"2026-12-23T19:19:03.651Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T80.9 (story S80 -\u003e DONE)","session":""}
