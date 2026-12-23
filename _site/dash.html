@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">81/83</span> done <span class="bar done"><span style="width:97%"></span></span> 81/83</li>
-<li>Tasks: <span id="tasks">367/384</span> done <span class="bar done"><span style="width:95%"></span></span> 367/384</li>
+<li>Tasks: <span id="tasks">368/384</span> done <span class="bar done"><span style="width:95%"></span></span> 368/384</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T80.3 (Story S80)</p></section>
+<p id="next-unit">T80.4 (Story S80)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:22%"></span></span> 2/9</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="bar in-progress"><span style="width:33%"></span></span> 3/9</li>
 <li><span class="badge blocked">BLOCKED</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65) <span class="bar blocked"><span style="width:0%"></span></span> 0/10</li>
 </ul>
 </section>
@@ -134,7 +134,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T80.4 needs T80.3</li>
 <li><span class="badge blocked">BLOCKED</span> T80.5 needs T80.4</li>
 <li><span class="badge blocked">BLOCKED</span> T80.6 needs T80.5</li>
 <li><span class="badge blocked">BLOCKED</span> T80.7 needs T80.6</li>
@@ -154,7 +153,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T80.2</strong> [human] capture a marker log and run output on the measuring machine: the fixture copied into a scratch project and a scratch `XDG_CONFIG_HOME`, one `opencode run --standalone --format json --auto` with an Ollama model, the payload field names written down <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T80.3</strong> `check-marker.ps1` parses the marker log and run output: marker in a refusing hook's payload of the CHILD session, the designated call refused, the marker only in lifecycle events or absent - pinned on the T80.2 capture stored as fixtures <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T80.2</strong> [human] capture a marker log and run output on the measuring machine: the fixture copied into a scratch project and a scratch `XDG_CONFIG_HOME`, one `opencode run --standalone --format json --auto` with an Ollama model, the payload field names written down <span class="muted">bf0efc3 2026-12-22</span></li>
 <li><span class="badge done">DONE</span> <strong>S87</strong> `use-model &lt;alias&gt;` on Basalt refuses an alias whose pack file is missing, naming the pack, and writes nothing   (R67 (b), (c), C12) <span class="muted">23d1dcf 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T87.2</strong> the S87 paragraph in CHANGELOG's open `## 0.67.0 - in progress` section, with the measured numbers (cases added, the Story test's count and time); VERSION and the README banner untouched <span class="muted">9f6239f 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T87.1</strong> [e2e] `use-model &lt;alias&gt;` on a Basalt-recorded sandbox REFUSES an alias whose pack file is absent (`Get-BasaltEntryPacks` `Exists` false): one line naming the alias and the missing pack file, a non-zero exit, `settings.json` hash-equal; a present-pack alias and the no-argument listing behave as today <span class="muted">0d8704b 2026-12-18</span></li>
@@ -163,7 +163,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T79.8</strong> [human] a real `-LocalBasalt` install on the owner's machine: one Claude Code session in which a tool call round-trips and a kit sub-agent (unpinned, as Local installs it) completes one unit on Basalt; the dated record <span class="muted">9c87201 2026-12-18</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.14</strong> Local (Basalt) vision hint: `install.ps1 -LocalBasalt` prints one extra `vision:` line after the mode line and `dad doctor` prints one `[INFO] basalt vision` line, both saying a Basalt started without `--vision` cannot read images; no existing pinned line changes <span class="muted">b4b311a 2026-12-17</span></li>
 <li><span class="badge done">DONE</span> <strong>T79.10</strong> [human] a Local (Basalt) session driven toward 65536 tokens: whether Claude Code compacts, what Basalt answers; recorded <span class="muted">a875c38 2026-12-17</span></li>
-<li><span class="badge done">DONE</span> <strong>T79.12</strong> after the T79.11 record: the `rebel` entry in Basalt's `models` list (its role text as the Ollama `rebel` entry's), and the EXTENDED lineup case - no agent maps to `rebel` on any server, `rebel` is no server's `default` / `defaultModel` <span class="muted">0ba8382 2026-12-16</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

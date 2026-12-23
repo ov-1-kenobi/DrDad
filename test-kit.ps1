@@ -15622,6 +15622,61 @@ Test-Case "T80.1 S80 AC3 (bytes): every fixture file is ASCII, LF and has no BOM
   Assert ($oc -notmatch '(?i)"(api[_-]?key|token|secret|password)"\s*:\s*"[^{"]') "opencode.json holds a credential-looking value"
 }
 
+# T80.3: check-marker.ps1 parses the T80.2 capture (stored sanitized under fixtures\). The functions are dot-sourced INSIDE
+# each case body so the script's own param names ($Log, $Out, $Model ...) do not leak into the suite's scope.
+$t803Check = Join-Path $t801Dir 'check-marker.ps1'
+$t803Fix = Join-Path $t801Dir 'fixtures'
+$t803Marker = 'MK-20261222-B1'
+function Get-T803Obs([string]$logName, [bool]$withRun = $true) {
+  . $t803Check
+  $lr = Read-MarkerLog (Join-Path $t803Fix $logName)
+  $rr = $null
+  if ($withRun) { $rr = Read-MarkerRunOutput (Join-Path $t803Fix 'captured-run-output.jsonl') }
+  return (Get-MarkerObservation -LogRows $lr -RunRows $rr -Marker $t803Marker)
+}
+
+Test-Case "T80.3 S80 AC1 (child hook): on the captured log the marker is found in a refusing hook's payload of the child session and the designated call reads refused" {
+  $o = Get-T803Obs 'captured-marker-log.jsonl'
+  Assert ($o.ChildSessionId -ceq 'ses_d5f0c488cffeO6uIdwBaMenp4v') "child session id read as '$($o.ChildSessionId)'"
+  Assert ($o.PrimarySessionId -ceq 'ses_d5f0db0ebffeVXnBqrCYsL09OV') "primary session id read as '$($o.PrimarySessionId)'"
+  Assert ($o.MarkerInRefusingHook) "the marker is not found in an execute.before / evaluate payload of the child session"
+  $kinds = @($o.HookSightings | Where-Object { $_.Refusing } | ForEach-Object { $_.Kind } | Sort-Object -Unique)
+  Assert (($kinds -join ',') -ceq 'evaluate,execute.before') "refusing-hook sightings are '$($kinds -join ',')', want evaluate,execute.before"
+  Assert ($o.PrimaryHookSightings -ge 1) "the primary session's subagent hand-off sighting was not seen (and so not told apart)"
+  Assert ($o.RefuseCallInLog -and $o.RefusedInLog) "the -REFUSE call does not read refused in the log"
+  Assert ($o.RefuseCall.RefusedBy -ceq 'execute.before-throw') "refused_by reads '$($o.RefuseCall.RefusedBy)'"
+  Assert (-not $o.RefuseCall.EvaluateSeen -and -not $o.RefuseCall.ExecuteAfterSeen) "the refused call has an evaluate or execute.after line"
+  Assert ($o.RefusedInRunOutput) "the run output does not report the -REFUSE call as refused"
+  Assert ($o.Runtime -ceq 'Bun 1.4.4') "runtime line reads '$($o.Runtime)'"
+  Assert ($o.PowerShell.Started -ceq 'yes') "powershell line reads '$($o.PowerShell.Started)'"
+  Assert ($o.EventTypes -contains 'session.created' -and $o.EventTypes -contains 'session.tool.failed') "event types lack session.created / session.tool.failed"
+  Assert ($o.EventTypes -notcontains 'session.idle') "session.idle appeared, the capture had none"
+  Assert ($o.ToolNames -contains 'local-tools_search_datasheets' -and $o.ToolNames -contains 'subagent') "tool names read '$($o.ToolNames -join ',')'"
+  Assert ($o.SentinelInRunOutput) "the sentinel is not seen in the run output"
+}
+
+Test-Case "T80.3 S80 AC1 (lifecycle only): on the edited fixture the marker is seen only in lifecycle events" {
+  $o = Get-T803Obs 'lifecycle-only-marker-log.jsonl'
+  Assert ($o.LifecycleSightings -ge 1) "no lifecycle sighting of the marker"
+  Assert (-not $o.MarkerInRefusingHook) "the marker is counted in a refusing hook of the child ($(@($o.HookSightings).Count) hook sighting(s))"
+  Assert (@($o.HookSightings).Count -eq 0) "child hook sightings: $(@($o.HookSightings).Count), want 0"
+  Assert ($o.MarkerOnlyInLifecycle) "MarkerOnlyInLifecycle is false"
+}
+
+Test-Case "T80.3 S80 AC1 (absent): on the edited fixture the marker is in no refusing-hook payload" {
+  $o = Get-T803Obs 'absent-marker-log.jsonl' $false
+  Assert (-not $o.MarkerInRefusingHook) "the marker is found in a refusing hook"
+  Assert (@($o.HookSightings).Count -eq 0 -and $o.PrimaryHookSightings -eq 0) "a hook payload still holds the marker"
+  Assert ($o.LifecycleSightings -eq 0 -and -not $o.MarkerOnlyInLifecycle) "a lifecycle event still holds the marker"
+  Assert ($o.ChildSessionId) "the child session was not read from the edited fixture"
+  # an unreadable input stops with one line, a non-zero exit and writes nothing
+  $outFile = Join-Path $env:TEMP ("t803-out-" + [guid]::NewGuid().ToString('N') + ".json")
+  $msg = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $t803Check -Log (Join-Path $t803Fix 'no-such.jsonl') -RunOutput (Join-Path $t803Fix 'captured-run-output.jsonl') -Marker $t803Marker -Out $outFile 2>&1)
+  Assert ($LASTEXITCODE -ne 0) "a missing log exited 0"
+  Assert ($msg.Count -eq 1 -and "$($msg[0])" -match 'not found') "a missing log did not give one reason line: $($msg -join ' | ')"
+  Assert (-not (Test-Path -LiteralPath $outFile)) "a record was written for a missing log"
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 
