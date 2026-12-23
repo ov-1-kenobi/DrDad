@@ -19,6 +19,7 @@
   run output is JSON LINES (step_start, tool_use, text, step_finish, background_wait).
   No suite case runs OpenCode or a model.
 #>
+[CmdletBinding()]
 param(
   [string]$Log,
   [string]$RunOutput,
@@ -311,6 +312,7 @@ function Format-MarkerRecord {
   $nr = 'NOT-RUN'
   $o = $Observation
   function Get-Given([string]$k) { if ($Given.ContainsKey($k) -and -not [string]::IsNullOrWhiteSpace([string]$Given[$k])) { return (ConvertTo-MarkerAscii ([string]$Given[$k]).Trim()) } return 'NOT-RUN' }
+  # A tool name containing an underscore is counted as an MCP tool of the form <server>_<tool>; that naming pattern was observed only on OpenCode v2.6.7.
   $mcp = @($o.ToolNames | Where-Object { $_ -match '^[^_]+_.+' })
   $launched = $nr; $depth = $nr
   if ($o.ChildSessionId) {

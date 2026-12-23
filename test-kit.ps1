@@ -3916,7 +3916,7 @@ Test-Case "T46.20 (8): uninstall -Full runs in a sandbox - a fake ollama gets li
     # (b) -ClaudeDir alone: neither ollama (not even a trap on PATH) nor the environment is touched
     $o2 = & $run ""
     Assert ($script:T4620Exit -eq 0) "-Full under -ClaudeDir alone exited $script:T4620Exit : $o2"
-    Assert (-not (Test-Path -LiteralPath $trapLog)) "-Full under -ClaudeDir alone called the PATH ollama: $(Get-Content -LiteralPath $trapLog)"
+    Assert (-not (Test-Path -LiteralPath $trapLog)) "-Full under -ClaudeDir alone called the PATH ollama: $(Get-Content -LiteralPath $trapLog -ErrorAction SilentlyContinue)"
     Assert ($o2 -match 'SKIP \(sandbox\): model removal' -and $o2 -match 'SKIP \(sandbox\): OLLAMA_\* env vars') "-Full under -ClaudeDir alone did not say it skipped both parts: $o2"
     Assert ($o2 -match 'ENV=1\|q8_0\|5m') "-Full under -ClaudeDir alone unset an environment variable: $o2"
     # (c) the real default path is unchanged: no -ClaudeDir -> the real 'ollama' and the User target

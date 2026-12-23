@@ -86,3 +86,19 @@ c2d2f32 T80.8: the /change proposal opencode-harness-contract (ADDED C15) drafte
      grades/gates-log.jsonl                             |   2 +
      grades/spend-summary.jsonl                         |   1 +
 T80.9: not committed yet (this close)
+
+## Late close S80 (close-unit, 2026-12-23)
+
+Late close (close-unit, 2026-12-23): S80; tests exit 0, 972 ran
+
+af36b19 T80.9: the AC6 guard case (no S80 commit touches the wiring files) and the S80 CHANGELOG paragraph
+     CHANGELOG.md               |  4 +++
+     _site/dash.html            | 17 +++++----
+     docs/STATUS.md             |  7 ++--
+     docs/STORIES.md            |  2 +-
+     docs/TASKS.md              |  4 +--
+     grades/S80_EVIDENCE.md     | 88 ++++++++++++++++++++++++++++++++++++++++++++++
+     grades/gates-log.jsonl     |  2 ++
+     grades/spend-summary.jsonl |  1 +
+     test-kit.ps1               | 42 ++++++++++++++++++++++
+Spend (estimate, no prices): cloud in/out 1050/399162 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.
