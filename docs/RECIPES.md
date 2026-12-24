@@ -236,6 +236,20 @@
 - **Gotcha:** the form of `.mcp.json` (`${DAD_HOME}\...`) and `%DAD_HOME%\...` do NOT work under OpenCode, and OpenCode says nothing: exit code 0, an empty stderr, the `local-tools_` tools are just not offered. Check the tools, not the exit code.
 - **Verified:** 2026-12-23, the owner at `cmd.exe` (OpenCode v2.6.7, `basalt/qwen4`; record `docs/measurements/opencode-mcp-forms-20261223.md`)
 
+### Write to a child PowerShell's stdin from Windows PowerShell so that it also works in a UTF-8 console (no byte-order mark)
+- **Command:** before `[System.Diagnostics.Process]::Start($psi)` with `RedirectStandardInput`: `try { if ([Console]::InputEncoding.CodePage -eq 65001 -and [Console]::InputEncoding.GetPreamble().Length -gt 0) { [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false) } } catch { }`; and in the reader, when the input is one JSON object: `$i = $raw.IndexOf('{'); if ($i -gt 0) { $raw = $raw.Substring($i) }`
+- **Does:** keeps Windows PowerShell 5.1 from putting `EF BB BF` in front of the bytes a script writes to a child's stdin; the reader half makes a script accept a request that arrives with the mark anyway. The console's code page stays what it was.
+- **When:** a script hands JSON to another script through `Process.Start` (the OpenCode shim to the guards), or reads JSON from a caller it does not control. To reproduce the fault: `cmd /c "chcp 65001 & powershell -File <script> & chcp 437"`.
+- **Gotcha:** (1) the mark is written when the process STARTS, in front of everything, also when the bytes go to `StandardInput.BaseStream`. (2) The child decodes it by ITS console's code page (a child started with `CreateNoWindow` has a console of its own, 437 here), so it arrives as three other characters and `TrimStart([char]0xFEFF)` does not remove it. (3) A reader that fails OPEN turns this into silence: `dad-gates-smoke.ps1 -Harness opencode` said `1 intercepted, 2 silent` in a console left at 65001. (4) A pipe (`$json | & powershell -File x.ps1`) is not affected while `$OutputEncoding` is the default.
+- **Verified:** 2026-12-23, Claude Fable 5.2 (Windows PowerShell 5.1 on Windows 11; cases `T82.10 S82 (byte-order mark, into the shim)` and `T82.10 S82 (UTF-8 console, shim to guard)`)
+
+### A batch file that asks the person something: three traps (Ctrl+C at set /p, chcp and a redirected stdin, a substring of an undefined variable)
+- **Command:** `set "GO=skip"` then `set /p GO=Type GO and press Enter to start (anything else skips this step): ` then `set "GO=%GO:"=%"` then `if /i not "%GO%"=="GO" goto :skipped`; and to read the console code page inside such a script: `for /f "tokens=*" %%c in ('chcp ^<NUL') do echo %%c`
+- **Does:** starts a step only on an explicit word, and reads the code page without touching the script's own input.
+- **When:** a `.cmd` the owner runs at a console that must also run unattended with its answers redirected from a file (a stub dry run).
+- **Gotcha:** (1) Ctrl+C at a `set /p` prompt does NOT stop the batch file: it goes on with the variable as it was, so `Press Enter (Ctrl+C to stop)` stops nothing. (2) `chcp` swallows a redirected stdin: every answer after it is gone; give it `<NUL`. (3) `%X:~0,2%` with X UNDEFINED misparses the rest of an `if` line that holds a colon further on (`The syntax of the command is incorrect`, and the batch file ends): keep the variable defined before taking a substring.
+- **Verified:** 2026-12-23, Claude Fable 5.2 (cmd.exe on Windows 11; `harness-tests\opencode-e2e\run-e2e.cmd` against a stub, both the GO path and the skipped path; trap (1) seen in the owner's run of the same day)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |
