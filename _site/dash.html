@@ -152,90 +152,63 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <ul>
 <li>[design] Security review: NOT-REQUIRED, but DESIGN.md (or STORIES.md) mentions auth/login/password/token/session - the waiver may not be admissible. This doc's own rule keeps anything handling auth REQUIRED; a human should confirm NOT-REQUIRED still holds here. - 41 new auth-keyword mention(s) since the 2026-12-18 confirmation; re-confirm by updating the line to: Security waiver confirmed: 2026-12-24 (human; auth-keyword hits: 241)</li>
 <li>[design] DESIGN.md has grown to 362 KB (41 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
-<li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-12-23 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>
-<li>[site] the site page was written against 0.66.3, the project is at 0.67.0 - run /site</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>
 <section id="narrative"><h2>Narrative (composed, not computed)</h2>
 <p class="muted">Shown verbatim from docs/STATUS.md. A model wrote it; no figure above is taken from it.</p>
 <h3>Done (recent, newest first)</h3>
-<pre>- 2026-12-23: the change proposal docs/changes/opencode-probe-facts/proposal.md (MODIFIED C15) was drafted from the probe record (0d12457). dbd3757 corrected one line of it: the plugin-order line now says what the project plugin did see (events, no hooks). `dad change-impact opencode-probe-facts` exits 0. It finds C15 affected (modified) and S82 (open) citing C15. No task cites C15, and there is no DONE work to review. It is NOT applied.
-- 2026-12-23: the owner RAN the OpenCode probe, round 2, with harness-tests\opencode-probe\run-probe.cmd and -RealFolder (OpenCode v2.6.7, primary basalt/qwen4, pin ollama/qwen3-14b-cc:latest, marker MK-20261223-P1). All eight phases exited 0. Commit 0d12457 holds:
-  - the record docs/measurements/opencode-probe-20261223.md (observations only, no verdict);
-  - the capture, pinned and sanitized under harness-tests\opencode-probe\fixtures\ (16 files; phase E2 is not pinned);
-  - checker improvements in check-probe.ps1;
-  - five test-kit.ps1 cases named &quot;T82.1 S82 (probe: ...)&quot;. Each was shown failing against a defect seeded in the checker, then passing once the checker was restored;
-  - the section &quot;The second round: the probe&quot; in docs/measurements/opencode-marker.md, a docs/RECIPES.md entry for run-probe.cmd, and a CHANGELOG paragraph under &quot;## 0.67.0 - in progress&quot;.
-- 2026-12-23: what the probe measured (see the record and the proposal's Why for the exact wording):
-  - A plugin gets the project folder from ctx.location.directory and from ctx.session.get.
-  - session.execution.succeeded marks the end of a turn, and nothing refuses it. One ctx.session.prompt sent there made the session go on.
-  - A sub-agent honoured the model pin in its frontmatter. A `permissions:` list of deny-all plus allow-one left the sub-agent with one tool.
-  - Agents, commands and plugins load from the scratch user-level folder and from the real %USERPROFILE%\.config\opencode.
-  - A command run through ctx.session.command filled $ARGUMENTS, $1 and $2. `/name args` given as the message of `opencode run` was not expanded.
-  - `executed: false` also appears on successful tool events. This corrects C15 (f).
-- 2026-12-23: a new docs/RECIPES.md entry: when you dry-run a .cmd against a stub from Git Bash, use `where` to prove the stub is first on PATH. In a dry run that day the stub was not found, so the real `opencode --version`, `--help`, `run --help` and `models` ran once. No model ran, the profile folder was a throwaway one, and the owner was told.
-- 2026-12-23: the probe for the second OpenCode measurement round was added in 70cf4b0, under harness-tests\opencode-probe\: run-probe.cmd, prepare-probe.ps1, check-probe.ps1, the plugin probe-log.js, probe agents and commands, and two opencode.json variants (Ollama, Basalt).
-- 2026-12-23: the owner answered T82.1's questions (70cf4b0; docs/TASKS.md Open questions &quot;S82 scope and names&quot; and &quot;S82 project opt-in&quot;):
-  - Scope: MEASURE FIRST. A second measurement round and a change to C15 come before T82.2.
-  - The names are confirmed: opencode-gen.ps1/.cmd, dad-guard-opencode.ps1/.cmd, opencode\dad-gates.js, and the switch -OpenCode on install.ps1, new-project.ps1 and upgrade-project.ps1.
-  - new-project.ps1 and upgrade-project.ps1 write the project's OpenCode MCP entry only with an explicit -OpenCode.
-- 2026-12-23: the owner applied the change opencode-basalt-route (2c6d66f). C15 (h) now states the Basalt route, and C15 (i) item 8 lists what is still unmeasured on Basalt.
-- 2026-12-23: the owner's marker run with Basalt as the model server under OpenCode (7ca328c). The record is docs/measurements/opencode-basalt-20261223.md, &quot;Verdict: ADMITTED-WITH-LIMITS no working directory in the payload, no Ollama route&quot;.
-- 2026-12-23: the owner applied the change opencode-harness-contract (84a9663), so C15 is in DESIGN. The follow-up (ce90825) makes S82 cite C15.
-- 2026-12-23: S80 closed, graded A (49dce4c), with the FULL suite: 972 cases, 0 failed, about 52 minutes.
-- 2026-12-23: T80.9 (af36b19), T80.8 (c2d2f32) and T80.7 [human] (acf43dc) closed. T80.7's record is docs/measurements/opencode-20261223.md (marker MK-20261223-C3).
-- 2026-12-22: T80.6 (bf9e4ca), T80.5 (efa7162), T80.4 (8d0b158), T80.3 (b8b8473) and T80.2 [human] (bf0efc3) closed.
-- 2026-12-18: S87 closed A- (23d1dcf); S79 closed A- (5e5aedf); v0.66.3 released and the site refreshed (a729948).
-- Every story except S82 is done (see grades/).</pre>
+<pre>- 2026-12-24: the site for 0.67.0 (site/index.html, site/README.md): the new section moved below the intro and rolled up, a new agents section (19 agents, four tabs each); committed with the release on the owner's word (for a showcase site), with _site/dash.html regenerated.
+- 2026-12-24: 0.67.0 dated (CHANGELOG), tagged v0.67.0 and pushed with the commits before it; the D:\Tools deploy (DrDad-v0.67.0, from a clean worktree of the tag) and the GitHub release follow the tag. The owner runs D:\Tools\DrDad\install.cmd.
+- 2026-12-24: the release full suite: 1012 passed, 0 failed, 2 skipped (2026-12-24). The first full run failed three cases no filtered run had selected: motion-check requested a frame 1 ms early (fixed, with a new case), T46.23 (j) judged the harness-tests console procedures as wrappers (set aside by path), and the old-brand case read the generated index (it now skips docs\.index). See the CHANGELOG's 0.67.0 Fixed entry.
+- 2026-12-24: S82 &quot;OpenCode as an opt-in harness&quot; closed at the story level, graded A (2545e1a; grades/S82_GRADE.md, evidence grades/S82_EVIDENCE.md). All 10 tasks closed; their bodies are in docs/archive/TASKS-S82.md.
+- 2026-12-24: T82.10 [human][e2e] closed (747983d). The owner ran harness-tests\opencode-e2e\run-e2e.cmd twice under the real OpenCode v2.6.7 with basalt/qwen4:
+  - run 1, docs/measurements/opencode-e2e-20261223.md: the smoke FAILED (1 intercepted, 2 silent; the UTF-8 byte-order mark) and the interactive step was not measured;
+  - run 2, docs/measurements/opencode-e2e-20261224.md, complete: install, local-tools (9 tools), a generated agent launched by subagent, the loop guard refused a shell command, the Stop guard went on once, the smoke said 3 intercepted / 0 silent -&gt; PASS, and the typed /tidy EXPANDED and launched hygiene-agent. The sandboxed uninstall was clean.
+  - The capture is pinned under harness-tests\opencode-e2e\fixtures and read by one case.
+- 2026-12-24: fixed: the OpenCode gates went silent behind a UTF-8 console (b9bdb53), with a RECIPES entry about stdin to a child PowerShell and batch-prompt traps (46dad60).
+- 2026-12-23: fixed: a sandboxed uninstall.ps1 -ClaudeDir could reach the real Copilot hooks folder (27a641e).
+- 2026-12-23: T82.9 docs and the S82 CHANGELOG paragraph (9e59b49); T82.8 README harness table and boundary (c9cb158); T82.7 uninstall (073f855); T82.6 install.ps1 -OpenCode (code 57c86f0, close 95196f7); T82.5 gate adapter (code a2b1e47, close 44676f0); T82.4 the opencode.json entry in the {env:DAD_HOME} form (code e2d2813, close 149377d); T82.3 tool names and launch form (fbc1699); T82.2 opencode-gen.ps1 (e75ae7a).
+- 2026-12-23: the owner applied the change opencode-mcp-command-form (38a3efd, archived), from probe round 3 (9e1a636, docs/measurements/opencode-mcp-forms-20261223.md).
+- 2026-12-23: the owner applied the change opencode-probe-facts (0bc0ad2); T82.1 closed (b90deaa); /taskmap S82 re-specified T82.2-T82.10 (2d8ce44).
+- 2026-12-23: S80 closed A (49dce4c), full suite 972 cases, 0 failed. 2026-12-18: S87 A- (23d1dcf), S79 A- (5e5aedf), v0.66.3 released.
+- All 83 stories are DONE (see grades/).</pre>
 <h3>In progress / next ready</h3>
-<pre>- Next step, and it is the OWNER's act: read docs/changes/opencode-probe-facts/proposal.md (or run `dad change-view opencode-probe-facts`), then run `dad change-apply opencode-probe-facts` at a console. An agent never runs it.
-- After the apply:
-  - Run `/change follow-up opencode-probe-facts`.
-  - T82.1 [human] closes with its fact list and the names the owner confirmed on 2026-12-23. The project MCP entry is written only with -OpenCode.
-  - Re-run `/taskmap S82` wherever the measured facts change a task. This also fixes the stale 0.66.0 references in T82.1 and T82.9.
-  - Build T82.2 to T82.9. T82.10 is the owner's [human][e2e].
-- T82.1 is still [ ]. Nothing of S82 is wired or generated yet.
-- S82 (10 tasks, T82.1 first, T82.10 last) is the only open story.
-- 0.67.0 stays in progress until the owner dates it.</pre>
+<pre>- No task is ready: 83/83 stories DONE, 384/384 tasks [x].
+- Next, the owner: run D:\Tools\DrDad\install.cmd for 0.67.0.
+- A retro is due: close-unit warns about grader suggestions that recur on 3 or more cards (the owner's decision of 2026-12-18 was to take them at the next retro).</pre>
 <h3>Issues &amp; blockers (dated; clear them when resolved)</h3>
-<pre>- [human] 2026-12-23: T82.1 waits for the owner to apply the change opencode-probe-facts (`dad change-apply opencode-probe-facts`).
-- [human] 2026-12-23: 22 commits, through dbd3757, plus this STATUS refresh, are not pushed to origin. Pushing waits for the owner's word.
+<pre>- [human] 2026-12-24: the S82 open questions in docs/TASKS.md &quot;## Open questions&quot; (adapter testability, AC7 baseline, model pin mapping, quoted description, turn-end gate, README harness table, out-of-scope home) carry DEFAULT TAKEN answers that wait for the owner.
+- [human] 2026-12-24: a possible /change to C15 (i) 5: T82.10 measured the typed command, but the LOCKED contract still lists it as unmeasured.
+- [human] 2026-12-24: six suggestions on grades/S82_GRADE.md:
+  - (1) the C15 (i) 5 /change;
+  - (2) the AC5 / R69 (e) out-of-scope wording;
+  - (3) commit traceability: the T82.4-T82.6 code is in e2d2813 / a2b1e47 / 57c86f0; only a possible close-unit warning is open;
+  - (4) sweep the %TEMP%\dad-opencode state files;
+  - (5) one shared ownership rule for install and uninstall;
+  - (6) measure the per-call latency of the plugin's spawnSync.
+- [retro] 2026-12-23: a retro is due (recurring grader suggestions).
 - [human] 2026-12-23: the tracked harness-tests\opencode-marker\run-marker.cmd is Ollama-only; the Basalt marker run used a scratch copy kept outside the repo.
-- [human] 2026-12-23: confirm or shorten the DEFAULT TAKEN list of &quot;hooks files&quot; that the T80.9 case guards (docs/TASKS.md Open questions &quot;S80 hooks files&quot;).
-- [human] 2026-12-23: three open suggestions on grades/S80_GRADE.md:
-  - check-marker.ps1 has a guard that is always true.
-  - run-marker.cmd does not pass the config and agent folders.
-  - Should the 2026-12-23 raw marker capture be pinned as a fixture? It is kept only outside the repo.
-- [taskmap] 2026-12-23: T82.1 (Depends on) and T82.9 (Touches, Acceptance) still name &quot;## 0.66.0 - in progress&quot;; the CHANGELOG is open at 0.67.0.
-- [retro] 2026-12-23: close-unit warns that 11 grader suggestions recur on 3 or more cards. A retro is due (the owner decided on 2026-12-18 to take them at the next retro).
-- [design] 2026-12-22: the security waiver needs re-confirming (one new auth-keyword mention since the 2026-12-18 confirmation).
+- [human] 2026-12-23: confirm or shorten the DEFAULT TAKEN list of &quot;hooks files&quot; that the T80.9 case guards (docs/TASKS.md &quot;S80 hooks files&quot;).
+- [human] 2026-12-23: three open suggestions on grades/S80_GRADE.md: an always-true guard in check-marker.ps1; run-marker.cmd does not pass the config and agent folders; whether to pin the 2026-12-23 raw marker capture as a fixture.
+- [design] 2026-12-22: the security review is NOT-REQUIRED but auth keywords are mentioned; a human confirms the waiver.
 - [human] 2026-12-18: S87 refuse vs warn: the DEFAULT TAKEN was REFUSE. Confirm it, or pin WARN with a /change to C12.
 - [human] 2026-12-16: the other DEFAULT TAKEN items in docs/TASKS.md &quot;## Open questions&quot; still need confirming or reversing.
 - [human] 2026-12-16: grades/spend-prices.json prices are all null; source tiers for S081-S084 are unset (dad source-tier).
 - [human] 2026-12-18: a real install.ps1 -LocalBasalt session has not been measured.
 - [human] 2026-12-18: working vision on Basalt (started with --vision) has not been measured.
-- [design] 2026-12-18: DESIGN.md is 344 KB; the owner declined folding it.
-- [site] 2026-12-18: the site page was written against 0.66.3; its stamp stays until 0.67.0 is dated.
+- [design] 2026-12-24: DESIGN.md is 362 KB (41 &quot;amended&quot; stamps); compact it at the next /design unlock (the owner declined folding it on 2026-12-18).
 - [feel] 2026-12-22: 11 tasks are exempt through grades\feel-exempt.txt (the owner's file).</pre>
 <h3>Notes for the next session</h3>
-<pre>- 0.66.3 is tagged, released and deployed at D:\Tools\DrDad; 0.67.0 is in progress in the repo. Deploy from a clean worktree of a tag, never from the repo.
-- The full suite takes about 52 minutes on this machine (two runs on 2026-12-23), not 17. Run it in the background and never beside another suite run. It is not GPU-bound.
+<pre>- 0.67.0 is tagged and released; deploy from a clean worktree of a tag, never from the repo.
+- The full suite takes about 52 minutes on this machine. Run it in the background and never beside another suite run.
 - For a console procedure the owner runs, hand over ONE reviewable script instead of typed steps (the owner's wish, 2026-12-23).
-- OpenCode loads opencode.json, .opencode\agents, .opencode\commands and .opencode\plugins from the folder it is STARTED in. User-level agents, commands and plugins load too (measured 2026-12-23).
-- 2026-12-23, not measured by the probe:
-  - a command typed in the interactive interface;
-  - more than one prompt at a turn end;
-  - a refusal by `deny` alone;
-  - config precedence and a system configuration;
-  - other OpenCode versions and other operating systems.
-- Basalt under OpenCode is a hand-declared OpenAI-compatible provider in opencode.json (docs/RECIPES.md); the checker's &quot;no Ollama route&quot; limit on such a record is expected.
-- The S80 fixtures come from marker MK-20261222-B1. The live record of T80.7 is MK-20261223-C3, and the probe's is MK-20261223-P1.
-- A dry run of a .cmd against a stub must first prove with `where` that the stub is first on PATH (docs/RECIPES.md). On 2026-12-23 the real opencode ran instead of the stub.
-- The probe's plugin (harness-tests\opencode-probe probe-log.js) is inert unless the environment variable OPENCODE_PROBE_LOG is set.
-- A subagent's scratch PowerShell must never name a function after a built-in alias (rd, rm, del ...). Brief every dev and qa agent with that rule (the incident of 2026-12-22).
-- A story whose tasks edit local-tools\*.cs closes with close-unit -Full.
-- Grade-trend recurring suggestions wait for the next retro (owner decision 2026-12-18).</pre>
+- OpenCode is opt-in only: install.ps1 -OpenCode, new-project -OpenCode, upgrade-project -OpenCode. DAD_HOME must be set where OpenCode starts. The contract was measured against v2.6.7 on Windows 11 only; the README harness table states the boundary.
+- In a UTF-8 console (code page 65001) Windows PowerShell puts a byte-order mark on a child's stdin; the OpenCode shim now strips it (docs/RECIPES.md).
+- Still unmeasured under OpenCode: a typed command with arguments, a project command, the real user-level folder, more than one prompt at a turn end, a refusal by deny alone, config precedence, other versions and operating systems.
+- A dry run of a .cmd against a stub must first prove with `where` that the stub is first on PATH (docs/RECIPES.md).
+- A subagent's scratch PowerShell must never name a function after a built-in alias (rd, rm, del ...). Brief every dev and qa agent.
+- A story whose tasks edit local-tools\*.cs closes with close-unit -Full.</pre>
 </section>
 </main>
 </body>

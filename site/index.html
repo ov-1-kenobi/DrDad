@@ -2,9 +2,14 @@
 <!--
   DrDad - what / why / how + cheat sheet. One self-contained page: inline CSS, inline SVG, inline JS.
   No external requests of any kind; open it from the folder (file://). ASCII only, LF line endings.
-  Written against: 0.66.3 (dated 2026-12-17). The content reflects the 0.66.2, 0.66.3 and 0.67.0 (in progress) sections of the
-  CHANGELOG and the state of 2026-12-18 (dad doc-stats: 81 of 83 stories, 366 of 384 tasks); restamp at the release. #what, #why, #how, #flow and the #basalt diagrams are
-  unchanged from 0.64.3 / 2026-12-14.
+  Written against: 0.67.0 (dated 2026-12-24). Rewritten 2026-12-24 on the owner's request: the new-release section moved
+  below the intro (#new, with a roll-up and a support table; the Basalt part of 0.66 is kept inside it as #basalt), the
+  #what figures and #road brought to the state of 2026-12-24 (dad doc-stats: 83 of 83 stories, 384 of 384 tasks), and a
+  new #agents section. #why, #how, #flow and the Basalt diagrams are unchanged from 0.64.3 / 2026-12-14.
+  Documents read for this version: README.md, CHEATSHEET.md, docs/GUIDE.md, CHANGELOG.md (0.67.0), CLAUDE.md,
+  docs/STATUS.md, docs/TASKS.md, docs/measurements/opencode-e2e-20261224.md, global/agents/*.md and global/commands/build.md,
+  design.md. #agents: the character line is this page's summary of each agent file; quotes are verbatim from it; the
+  origin is the earliest CHANGELOG entry naming the agent. Those documents win over this page.
 
   OUTSIDE the kit's design contract: not a kit feature, not installed, no story or task (see site/README.md).
   Look and motion were chosen by the owner on 2026-12-02: a terminal page in a vector-display style,
@@ -414,7 +419,50 @@ footer p{max-width:96ch}
 .shots svg{display:block;width:100%;height:auto}
 .shots figcaption{margin-top:8px;font-size:13px;color:var(--muted);line-height:1.5}
 .kitlist{margin:8px 0 0;padding-left:20px;line-height:1.6}
-.kitlist li{margin:6px 0}</style>
+.kitlist li{margin:6px 0}
+/* ---------- 0.67: support table, agents ---------- */
+.tblw{overflow-x:auto;border:1px solid var(--rule-cyan);background:var(--panel);margin:12px 0 16px}
+.tbl{border-collapse:collapse;width:100%;min-width:640px;font-size:13.5px}
+.tbl caption{text-align:left;padding:10px 12px;color:var(--muted);font-size:12.5px}
+.tbl th,.tbl td{border-top:1px solid var(--rule);padding:8px 12px;text-align:left;vertical-align:top}
+.tbl thead th{color:var(--amber);font-size:12px;letter-spacing:.09em;text-transform:uppercase;font-weight:400}
+.tbl tbody th{color:var(--cyan);font-weight:700}
+.sub-part{margin-top:30px;border-top:1px dashed var(--rule);padding-top:18px}
+.sub-part>h3{font-size:17px;margin-bottom:12px}
+.tbl code{color:var(--amber)}
+h4{font-size:14px;color:var(--amber);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}
+.ag{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start;margin-top:18px}
+.ag-groups{display:grid;gap:14px}
+.ag-group h3{margin:0 0 4px;font-size:13.5px}
+.ag-gd{color:var(--muted);font-size:12.5px;margin:0 0 8px}
+.ag-group ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.ag-pick{display:inline-block;border:1px solid var(--rule-cyan);padding:3px 8px;text-decoration:none;font-size:13px}
+.ag-pick:hover{border-color:var(--amber)}
+.ag-pick[aria-current="true"]{background:var(--cyan);color:#000;border-color:var(--cyan)}
+.ag-on{font-size:10.5px;letter-spacing:.1em;color:var(--amber-dim)}
+.ag-detail{min-height:200px}
+.ag-card{padding:0 0 18px;margin:0 0 18px;border-bottom:1px dashed var(--rule)}
+.ag-card:last-child{border-bottom:0;margin-bottom:0}
+.ag-card>h3{color:var(--cyan);font-size:17px;margin:0 0 6px;text-transform:none;letter-spacing:.04em}
+.ag-role{color:var(--muted);font-size:13.5px}
+.ag-tab{margin:12px 0 0}
+.ag-q{margin:8px 0 8px 0;padding:6px 12px;border-left:2px solid var(--amber-dim);color:var(--text)}
+.ag-q p{margin:0}
+.ag-src{color:var(--muted);font-size:12.5px}
+.ag-tl{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.ag-tl li{border:1px solid var(--rule);padding:1px 6px;font-size:12.5px}
+.ag-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;border-bottom:1px solid var(--rule-cyan);padding-bottom:8px}
+.ag-tabs [role="tab"][aria-selected="true"]{color:#000;background:var(--amber);border-color:var(--amber)}
+.ag-hint{display:none;color:var(--muted)}
+html.js .ag-hint{display:block}
+html.js .ag-card{display:none;border-bottom:0;padding:0;margin:0}
+html.js .ag-card.on{display:block}
+html.js .ag-detail.has .ag-hint{display:none}
+html.js .ag-tab h4{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:860px){.ag{grid-template-columns:1fr}}
+@media (max-width:520px){ol.steps code,.cols code,.lead code,.note code,.new code,.gate code,li code,dd code,p code{white-space:normal;overflow-wrap:anywhere}}
+@media print{.ag{display:block}.ag-groups,.ag-tabs,.ag-hint{display:none!important}html.js .ag-card{display:block!important;break-inside:avoid;border-bottom:1px solid #999;padding-bottom:8pt;margin-bottom:8pt}.ag-tab[hidden]{display:block!important}html.js .ag-tab h4{position:static;width:auto;height:auto;clip:auto}.ag-pick[aria-current="true"]{background:none;color:#000}.tblw{overflow:visible;border:1px solid #000}.tbl{min-width:0}}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -433,14 +481,15 @@ footer p{max-width:96ch}
   <div class="wrap">
     <a class="brand" href="#what">DRDAD</a>
     <nav aria-label="Sections">
-      <a href="#basalt"><span class="n">01</span>Recent</a>
-      <a href="#what"><span class="n">02</span>What</a>
+      <a href="#what"><span class="n">01</span>What</a>
+      <a href="#new"><span class="n">02</span>New</a>
       <a href="#why"><span class="n">03</span>Why</a>
       <a href="#how"><span class="n">04</span>How</a>
       <a href="#flow"><span class="n">05</span>Flow</a>
-      <a href="#feel"><span class="n">06</span>Feel gate</a>
-      <a href="#road"><span class="n">07</span>Roadmap</a>
-      <a href="#sheet"><span class="n">08</span>Cheat sheet</a>
+      <a href="#agents"><span class="n">06</span>Agents</a>
+      <a href="#feel"><span class="n">07</span>Feel gate</a>
+      <a href="#road"><span class="n">08</span>Roadmap</a>
+      <a href="#sheet"><span class="n">09</span>Cheat sheet</a>
     </nav>
     <button class="btn" id="motion-toggle" type="button" aria-pressed="false" hidden>Motion: on</button>
   </div>
@@ -448,11 +497,127 @@ footer p{max-width:96ch}
 
 <main id="main">
 
-<!-- ====================== 01 RECENTLY ADDED: BASALT ====================== -->
-<section id="basalt" class="reveal" aria-labelledby="h-basalt">
+
+<!-- ====================== 01 WHAT ====================== -->
+<section id="what" class="reveal" aria-labelledby="h-what">
   <div class="wrap">
-    <h2 id="h-basalt"><span class="n">01</span>Recently added: BASALT <span class="sub">a second local model server for the same card - measured first, then built</span></h2>
-    <p class="lead">Local models on one 16 GB card used to mean patience. On 2026-12-13 and 14 the owner put a second local model server, Basalt v0.7.3, on the same RTX 5080 and measured it against Ollama, one pasted console line at a time. It ran the same Qwen4-35B-A3B about four and a half times faster. Measured, decided, locked into the design. Hybrid on Basalt and Local on Basalt are both built; one live check is left (a kit sub-agent finishing a unit on Local Basalt).</p>
+    <div class="hero">
+      <div>
+        <p class="kicker">DrDad // Design Research Document, Agentic Development</p>
+        <h1 id="h-what">A design-first, gated loop for building with Claude Code.</h1>
+        <p class="lead">DrDad wraps the real Claude Code agent loop in scripts the model cannot skip. The design document is the contract. A unit is done when a script has built it, tested it and committed it - not when a model says so.</p>
+        <p class="idea"><span class="lab">The single idea</span>The gates are real, tested, and each one was earned from a measured failure.</p>
+        <p class="up amber" style="font-size:13px">Version 0.67.0 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
+        <p class="cta">
+          <a class="btn pri" href="#sheet">Cheat sheet</a>
+          <a class="btn" href="#how">How it runs</a>
+          <a class="btn" href="https://github.com/ov-1-kenobi/DrDad">GitHub repository</a>
+        </p>
+      </div>
+      <!-- Decorative: a wireframe sphere under a reticle. Generic shapes only. -->
+      <svg class="scope glow-c" viewBox="0 0 440 440" aria-hidden="true" focusable="false">
+        <circle class="s-cyan draw" pathLength="1" cx="220" cy="215" r="140"/>
+        <g class="s-cyan" opacity=".8">
+          <line x1="80" y1="215" x2="360" y2="215"/>
+          <line x1="98.8" y1="145" x2="341.2" y2="145"/><line x1="98.8" y1="285" x2="341.2" y2="285"/>
+          <line x1="150" y1="93.8" x2="290" y2="93.8"/><line x1="150" y1="336.2" x2="290" y2="336.2"/>
+          <ellipse class="mer" style="--s:.966;--p:.0833" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:.707;--p:.25" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:.259;--p:.4167" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:-.259;--p:.5833" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:-.707;--p:.75" cx="220" cy="215" rx="140" ry="140"/>
+          <ellipse class="mer" style="--s:-.966;--p:.9167" cx="220" cy="215" rx="140" ry="140"/>
+        </g>
+        <g class="s-amber">
+          <line x1="220" y1="52" x2="220" y2="66"/><line x1="220" y1="364" x2="220" y2="378"/>
+          <line x1="57" y1="215" x2="71" y2="215"/><line x1="369" y1="215" x2="383" y2="215"/>
+        </g>
+        <g class="lock s-amber" stroke-width="1.6">
+          <path d="M46 72V46H72"/><path d="M368 46H394V72"/><path d="M394 358V384H368"/><path d="M72 384H46V358"/>
+        </g>
+        <text class="t-amber" x="46" y="30">UNIT UNDER SCAN</text>
+        <text class="t-amber" id="hud-t" x="394" y="30" text-anchor="end">T+ 00:00</text>
+        <text class="t-cyan" id="hud-b" x="46" y="412">BRG 000</text>
+        <text class="t-green" x="394" y="412" text-anchor="end">LOCK</text>
+      </svg>
+    </div>
+  </div>
+  <!-- Decorative: a perspective grid that drifts toward the horizon. -->
+  <div class="floor" aria-hidden="true">
+    <svg viewBox="0 0 1600 800" preserveAspectRatio="none" focusable="false">
+      <defs><pattern id="fg" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="currentColor" stroke-width="1.6" fill="none"/></pattern></defs>
+      <rect width="1600" height="800" fill="url(#fg)"/>
+    </svg>
+  </div>
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b>&gt;<span class="tick">990</span></b><span>checks in the kit's own suite. It must print <code>0 failed</code>.</span></div>
+      <div class="stat"><b><span class="tick">20</span></b><span>slash commands on top of the gates.</span></div>
+      <div class="stat"><b><span class="tick">19</span></b><span>sub-agents (section 06). The gates are the point.</span></div>
+      <div class="stat"><b><span class="tick">3</span></b><span>modes: Cloud, Hybrid, Local. One set of gates.</span></div>
+    </div>
+    <h3>What the kit covers today</h3>
+    <ul class="kitlist">
+      <li><strong>Feel and motion.</strong> A task tagged <code>[feel]</code> is built by ui-agent, checked with <code>dad motion-check</code> and closed only by the owner's own sign-off; <code>dad doc-stats -HumanGates</code> lists it, and the commit records where it was signed (section 07).</li>
+      <li><strong>State at a glance.</strong> Every close regenerates <code>_site\dash.html</code>, a computed dashboard of counts, stories, recent closes and open findings. A late close of a finished story is appended to its evidence file, and <code>dad run-summary</code> counts the subagents' tokens too.</li>
+      <li><strong>First use and this page.</strong> <code>dad ux-run</code> walks a scripted first-time scenario in a browser and keeps the evidence; <code>/ftux</code> drafts it; <code>/site</code> drafts a page like this one and <code>dad site-check</code> checks it. A new project's epics start with E0 and E1 and its design records a versioning strategy.</li>
+      <li><strong>Reach.</strong> Three harnesses: Claude Code, the Copilot CLI pilot (<code>-CopilotCli</code>) and OpenCode (<code>-OpenCode</code>, opt-in, partial parity). Two local model servers: Ollama, and Basalt by name (<code>-LocalBasalt</code>, or <code>-Hybrid -Server Basalt</code>). The Qwen4-35B-A3B entry rests on the measured record. See section 02.</li>
+      <li><strong>Grounding, spend and change.</strong> <code>ingest_url</code> takes a link first and writes one capture into <code>docs/sources</code>, with an optional Exa provider for search; <code>dad spend-log</code> keeps a token journal (costs stay <code>null</code> until the owner fills the price file); <code>dad change-view</code> prints a change proposal beside the design text it replaces.</li>
+    </ul>    <p class="note" style="margin-top:14px">The same commands, agents and gates run in all three modes: Cloud (the default), Hybrid (the cloud loop plus your GPU as a co-processor) and Local (your own GPU, no network).</p>
+  </div>
+</section>
+
+<!-- ====================== 02 NEW ====================== -->
+<section id="new" class="reveal" aria-labelledby="h-new">
+  <div class="wrap">
+    <h2 id="h-new"><span class="n">02</span>New in 0.67 <span class="sub">a third harness, Local on Basalt, and what the real runs showed</span></h2>
+    <p class="lead">0.67.0 makes OpenCode a third harness you can opt into, finishes Local on Basalt, and fixes what the first real OpenCode run found. As in 0.66, everything was measured on the owner's machine before it was wired in, and the records are in <code>docs/measurements/</code>.</p>
+    <ul class="new">
+      <li class="panel c">
+        <h3><span class="tag green">built</span> OpenCode, an opt-in third harness (S82)</h3>
+        <p><code>install.ps1 -OpenCode</code> is a harness switch like <code>-CopilotCli</code>: explicit and additive, never a default; without it the Claude side is byte-identical. A project opts in with <code>new-project -OpenCode</code> or <code>upgrade-project -OpenCode</code>, and <code>DAD_HOME</code> must be set where OpenCode starts. A plain <code>uninstall</code> removes it again.</p>
+        <p><code>opencode-gen.ps1</code> generates the OpenCode files from <code>global\commands</code> and <code>global\agents</code> (39 today: 20 commands, 19 agents); those stay the only hand-edited source. A thin plugin asks a PowerShell shim, and the shim calls the same loop guard and Stop guard as Claude Code. Graded A.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">run</span> The end-to-end run under the real OpenCode</h3>
+        <p>The owner ran it twice with one script (<code>harness-tests\opencode-e2e\run-e2e.cmd</code>; OpenCode v2.6.7, the model <code>basalt/qwen4</code>). In the complete run of 2026-12-24 the install printed <code>OpenCode matches the measured contract version (2.6.7)</code>; <code>/tidy</code>, typed in OpenCode's interface, expanded into the command file's text, launched <code>hygiene-agent</code>, and a <code>local-tools</code> tool answered; the loop guard refused a shell command and the Stop guard made the session go on once; <code>dad-gates-smoke.ps1 -Harness opencode</code> said <code>3 intercepted, 0 silent, 0 skipped -&gt; PASS</code>; the uninstall left nothing.</p>
+        <p class="note">One run with one model is not a promise. Record: <code>docs/measurements/opencode-e2e-20261224.md</code>.</p>
+      </li>
+      <li class="panel c">
+        <h3><span class="tag">measured</span> Measured before wired (S80, probe rounds 2 and 3)</h3>
+        <p>The marker test read <code>ADMITTED-WITH-LIMITS no working directory in the payload</code>, on Ollama and again on Basalt. Two probe rounds then measured what the wiring needed: the end of a turn, the project folder, the command and agent files, and the form of the <code>local-tools</code> entry. OpenCode starts it from <code>{env:DAD_HOME}\...</code>; the <code>.mcp.json</code> form and the percent form do not start it, and OpenCode gives no error.</p>
+      </li>
+      <li class="panel">
+        <h3><span class="tag green">built</span> Local on Basalt (S79) and a refusal (S87)</h3>
+        <p><code>install.ps1 -LocalBasalt -BasaltDir &lt;folder&gt;</code> is Local on Basalt; plain <code>-Local</code> stays Ollama, and the owner starts Basalt with the printed command (the kit never does). Kit sub-agents carried a task and a story to close on Basalt (graded A); that run used a plain install, so it measures sub-agents on Basalt, not the <code>-LocalBasalt</code> wiring. S79 graded A-. <code>use-model &lt;alias&gt;</code> now refuses a Basalt alias whose pack file is missing, with one line and no setting written.</p>
+      </li>
+      <li class="panel c">
+        <h3><span class="tag red">fixed</span> Two holes the runs found</h3>
+        <p>In a console at code page 65001, Windows PowerShell put a byte-order mark in front of a child's input, and the OpenCode shim could not read it: the first end-to-end run's smoke said <code>1 intercepted, 2 silent</code>. The shim now reads such a request and sends its own without the mark. And a sandboxed <code>uninstall.ps1 -ClaudeDir</code> no longer reaches the real Copilot hooks folder.</p>
+      </li>
+    </ul>
+
+    <h3>What it runs on</h3>
+    <div class="tblw" role="region" aria-label="Harnesses, scrolls sideways on a narrow screen" tabindex="0">
+      <table class="tbl">
+        <caption>The harnesses side by side (a harness is the agent CLI that runs the loop and enforces the gates). From the README's harness table.</caption>
+        <thead><tr><th scope="col">Harness</th><th scope="col">Switch</th><th scope="col">Measured against</th><th scope="col">What is not at parity</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Claude Code</th><td>none (the base install)</td><td>the current release (the harness the kit is developed on)</td><td>not applicable</td></tr>
+          <tr><th scope="row">Copilot CLI</th><td><code>-CopilotCli</code></td><td>1.0.89</td><td>a pilot; full parity is not claimed</td></tr>
+          <tr><th scope="row">OpenCode</th><td><code>-OpenCode</code>, opt-in and additive</td><td>v2.6.7 on Windows 11</td><td>partial parity: the boundary list under the README's harness table</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="new">
+      <li class="panel c"><h3>Three modes, one set of gates</h3><p>Cloud (the default), Hybrid (the cloud loop plus your GPU as a co-processor) and Local (your own GPU, no network). The same commands, agents and gates run in all three.</p></li>
+      <li class="panel"><h3>Two local model servers</h3><p>Ollama is the default and keeps embeddings and vision. Basalt v0.7.3 is used only by name: <code>install.ps1 -LocalBasalt</code>, or <code>-Hybrid -Server Basalt</code> so <code>local_generate</code> runs on it. The kit never installs Basalt or downloads a model for you.</p></li>
+    </ul>
+    <p class="note">Windows-only scripting; the C# server itself is portable. Pre-1.0, one author.</p>
+
+    <div class="sub-part" id="basalt">
+    <h3 id="h-basalt">Basalt <span class="muted">- a second local model server for the same card - measured first, then built (0.66)</span></h3>
+    <p class="lead">Local models on one 16 GB card used to mean patience. On 2026-12-13 and 14 the owner put a second local model server, Basalt v0.7.3, on the same RTX 5080 and measured it against Ollama, one pasted console line at a time. It ran the same Qwen4-35B-A3B about four and a half times faster. Measured, decided, locked into the design. Hybrid on Basalt and Local on Basalt are both built; in 0.67 kit sub-agents carried a task and a story to close on Basalt.</p>
 
     <div class="diagram" id="fubbs" role="region" aria-label="Dr. Fubbs cartoon, scrolls sideways on a narrow screen" tabindex="0">
       <svg viewBox="0 0 1100 346" role="img" aria-labelledby="fb-t fb-d">
@@ -524,7 +689,7 @@ footer p{max-width:96ch}
     </div>
     <p class="hint">The cartoon scrolls sideways.</p>
 
-    <h3>What it built</h3>
+    <h4>What it built</h4>
     <div class="shots">
       <figure>
         <svg viewBox="0 0 800 500" role="img" aria-labelledby="ev-fish-t">
@@ -545,105 +710,37 @@ footer p{max-width:96ch}
 
     <ul class="new">
       <li class="panel">
-        <h3><span class="tag green">what we saw</span> The numbers</h3>
+        <h4><span class="tag green">what we saw</span> The numbers</h4>
         <p>Qwen4-35B-A3B on one RTX 5080: Basalt 328-367 tokens per second warm, Ollama 68-74 on the same model (different quantisations, so quality is not compared). Basalt loads it in about 7 seconds and keeps 12 GiB on the card; Ollama ran it 65% on the CPU.</p>
         <p>Claude Code's first turn read 17,105 prompt tokens in 2.5 seconds; every later turn came from the cache in well under a second.</p>
       </li>
       <li class="panel">
-        <h3><span class="tag green">what we saw</span> In real sessions</h3>
+        <h4><span class="tag green">what we saw</span> In real sessions</h4>
         <p>The 328-367 figure is one fixed prompt, warm, thinking off. Two whole Claude Code sessions on Local Basalt (2026-12-16) give the everyday picture. <strong>Fishtank</strong> (about 25 minutes, the server console logged): 104 answers decoded at a median 277 tokens per second, from 143 to 480, with 93-98% of each long prompt served from the cache. <strong>PhotoWall</strong> (about 20 minutes, 154 calls): the project built, 16 of 16 tests passed, the site served an upload; the server console was not kept, so its speed is not known.</p>
         <p>The 65,536 window held. Claude Code assumes a much larger window for the model, so it compacts at or just past 65,000 tokens (five automatic compactions in the Fishtank run, two in PhotoWall). Basalt refused 22 requests that crossed the line, with <code>requests are never truncated</code>; the session carried on each time. The largest prompt it accepted was 65,420 tokens. The GPU drew 85 W on average and 316 W at the peak. Records: <code>docs/measurements/basalt-local-20261216.md</code> and <code>basalt-local-fishtank-20261216.md</code>.</p>
       </li>
       <li class="panel">
-        <h3><span class="tag green">tests</span> What was run</h3>
+        <h4><span class="tag green">tests</span> What was run</h4>
         <p>The owner's own console, step by step: install and start, one fixed prompt three times on each server, Claude Code writing and reading a file, a named sub-agent, follow-up turns, both servers on one card, then two unlocked packs head to head on speed, swaps, three temperature-0 questions and a real build: a foggy, dancing photo gallery in ASP.NET Core.</p>
         <p>Records: <code>docs/measurements/basalt-20261214.md</code> and <code>basalt-rebel-20261214.md</code>.</p>
       </li>
       <li class="panel">
-        <h3><span class="tag green">outcomes</span> What was decided</h3>
+        <h4><span class="tag green">outcomes</span> What was decided</h4>
         <p>The owner's verdict: WORKS. Basalt is offered only by name, never chosen for you: <code>install.ps1 -LocalBasalt</code>, or <code>-Hybrid -Server Basalt</code> so <code>local_generate</code> runs on it. Ollama stays the default and keeps embeddings and vision. The kit never installs Basalt, downloads a pack or starts a server.</p>
         <p>The same aliases on both servers: <code>quality</code> is the standard model, <code>rebel</code> the unlocked one for the owner's lab hardware (the Shockem pack, served as <code>qwen4-rebel</code>; it beat its rival on exact arithmetic and on the build). Switching costs 11-13 seconds.</p>
       </li>
       <li class="panel c">
-        <h3><span class="tag">prophecies</span> What we think happens next</h3>
+        <h4><span class="tag">prophecies</span> What we think happens next</h4>
         <p>Hybrid on Basalt goes first: a cloud agent loop handing bounded drafts to a 330 token-per-second local co-processor sounds like a lot of cheap delegation. Then Local on Basalt, with <code>use-model</code> switching between the standard and the unlocked model.</p>
         <p>Guesses, not promises. Measured since: kit sub-agents finishing a unit on Basalt (2026-12-17, below). Not measured yet: the -LocalBasalt install itself on the owner's machine, working vision on Basalt, and any card or Basalt version but these. A long session near the 65,536 context has now been seen (above). We'll see.</p>
       </li>
     </ul>
     <p class="note">Status 2026-12-18 (0.67.0, in progress): the design (C12, S78, S79, S83) is LOCKED. Hybrid on Basalt (S78), the Qwen4 manifest entry (S83) and Local on Basalt (S79, closed 2026-12-18, graded A-) are built. Local on Basalt has had two real sessions on the owner's machine (2026-12-16 and 2026-12-17): kit sub-agents carried one task and one story to close, but the 2026-12-17 install was a plain install.ps1, and a Basalt started without --vision cannot read images (API Error 400). The numbers are one machine over two evenings, not a benchmark suite.</p>
+    </div>
   </div>
 </section>
 
-<!-- ====================== 02 WHAT ====================== -->
-<section id="what" class="reveal" aria-labelledby="h-what">
-  <div class="wrap">
-    <div class="hero">
-      <div>
-        <p class="kicker">DrDad // Design Research Document, Agentic Development</p>
-        <h1 id="h-what">A design-first, gated loop for building with Claude Code.</h1>
-        <p class="lead">DrDad wraps the real Claude Code agent loop in scripts the model cannot skip. The design document is the contract. A unit is done when a script has built it, tested it and committed it - not when a model says so.</p>
-        <p class="idea"><span class="lab">The single idea</span>The gates are real, tested, and each one was earned from a measured failure.</p>
-        <p class="up amber" style="font-size:13px">Version 0.67.0 <span class="muted">//</span> pre-1.0 <span class="muted">//</span> one author <span class="muted">//</span> Windows-only</p>
-        <p class="cta">
-          <a class="btn pri" href="#sheet">Cheat sheet</a>
-          <a class="btn" href="#how">How it runs</a>
-          <a class="btn" href="https://github.com/ov-1-kenobi/DrDad">GitHub repository</a>
-        </p>
-      </div>
-      <!-- Decorative: a wireframe sphere under a reticle. Generic shapes only. -->
-      <svg class="scope glow-c" viewBox="0 0 440 440" aria-hidden="true" focusable="false">
-        <circle class="s-cyan draw" pathLength="1" cx="220" cy="215" r="140"/>
-        <g class="s-cyan" opacity=".8">
-          <line x1="80" y1="215" x2="360" y2="215"/>
-          <line x1="98.8" y1="145" x2="341.2" y2="145"/><line x1="98.8" y1="285" x2="341.2" y2="285"/>
-          <line x1="150" y1="93.8" x2="290" y2="93.8"/><line x1="150" y1="336.2" x2="290" y2="336.2"/>
-          <ellipse class="mer" style="--s:.966;--p:.0833" cx="220" cy="215" rx="140" ry="140"/>
-          <ellipse class="mer" style="--s:.707;--p:.25" cx="220" cy="215" rx="140" ry="140"/>
-          <ellipse class="mer" style="--s:.259;--p:.4167" cx="220" cy="215" rx="140" ry="140"/>
-          <ellipse class="mer" style="--s:-.259;--p:.5833" cx="220" cy="215" rx="140" ry="140"/>
-          <ellipse class="mer" style="--s:-.707;--p:.75" cx="220" cy="215" rx="140" ry="140"/>
-          <ellipse class="mer" style="--s:-.966;--p:.9167" cx="220" cy="215" rx="140" ry="140"/>
-        </g>
-        <g class="s-amber">
-          <line x1="220" y1="52" x2="220" y2="66"/><line x1="220" y1="364" x2="220" y2="378"/>
-          <line x1="57" y1="215" x2="71" y2="215"/><line x1="369" y1="215" x2="383" y2="215"/>
-        </g>
-        <g class="lock s-amber" stroke-width="1.6">
-          <path d="M46 72V46H72"/><path d="M368 46H394V72"/><path d="M394 358V384H368"/><path d="M72 384H46V358"/>
-        </g>
-        <text class="t-amber" x="46" y="30">UNIT UNDER SCAN</text>
-        <text class="t-amber" id="hud-t" x="394" y="30" text-anchor="end">T+ 00:00</text>
-        <text class="t-cyan" id="hud-b" x="46" y="412">BRG 000</text>
-        <text class="t-green" x="394" y="412" text-anchor="end">LOCK</text>
-      </svg>
-    </div>
-  </div>
-  <!-- Decorative: a perspective grid that drifts toward the horizon. -->
-  <div class="floor" aria-hidden="true">
-    <svg viewBox="0 0 1600 800" preserveAspectRatio="none" focusable="false">
-      <defs><pattern id="fg" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="currentColor" stroke-width="1.6" fill="none"/></pattern></defs>
-      <rect width="1600" height="800" fill="url(#fg)"/>
-    </svg>
-  </div>
-  <div class="wrap">
-    <div class="stats">
-      <div class="stat"><b>&gt;<span class="tick">930</span></b><span>checks in the kit's own suite. It must print <code>0 failed</code>.</span></div>
-      <div class="stat"><b><span class="tick">18</span></b><span>slash commands on top of the gates.</span></div>
-      <div class="stat"><b><span class="tick">18</span></b><span>sub-agents. The gates are the point.</span></div>
-      <div class="stat"><b><span class="tick">3</span></b><span>modes: Cloud, Hybrid, Local. One set of gates.</span></div>
-    </div>
-    <h3>What the kit covers today</h3>
-    <ul class="kitlist">
-      <li><strong>Feel and motion.</strong> A task tagged <code>[feel]</code> is built by ui-agent, checked with <code>dad motion-check</code> and closed only by the owner's own sign-off; <code>dad doc-stats -HumanGates</code> lists it, and the commit records where it was signed (section 06).</li>
-      <li><strong>State at a glance.</strong> Every close regenerates <code>_site\dash.html</code>, a computed dashboard of counts, stories, recent closes and open findings. A late close of a finished story is appended to its evidence file, and <code>dad run-summary</code> counts the subagents' tokens too.</li>
-      <li><strong>First use and this page.</strong> <code>dad ux-run</code> walks a scripted first-time scenario in a browser and keeps the evidence; <code>/ftux</code> drafts it; <code>/site</code> drafts a page like this one and <code>dad site-check</code> checks it. A new project's epics start with E0 and E1 and its design records a versioning strategy.</li>
-      <li><strong>Reach.</strong> Hybrid mode can hand drafts to Basalt (<code>install.ps1 -Hybrid -Server Basalt</code>); Local mode can run on it (<code>-LocalBasalt</code>); a third harness, OpenCode, is being measured. The Qwen4-35B-A3B entry rests on the measured record. See "Recently added" above.</li>
-      <li><strong>Grounding, spend and change.</strong> <code>ingest_url</code> takes a link first and writes one capture into <code>docs/sources</code>, with an optional Exa provider for search; <code>dad spend-log</code> keeps a token journal (costs stay <code>null</code> until the owner fills the price file); <code>dad change-view</code> prints a change proposal beside the design text it replaces.</li>
-    </ul>    <p class="note" style="margin-top:14px">The same commands, agents and gates run in all three modes: Cloud (the default), Hybrid (the cloud loop plus your GPU as a co-processor) and Local (your own GPU, no network).</p>
-  </div>
-</section>
-
-<!-- ====================== 02 WHY ====================== -->
+<!-- ====================== 03 WHY ====================== -->
 <section id="why" class="reveal" aria-labelledby="h-why">
   <div class="wrap">
     <h2 id="h-why"><span class="n">03</span>Why <span class="sub">each gate, and the failure it was earned from</span></h2>
@@ -1186,10 +1283,183 @@ footer p{max-width:96ch}
 </section>
 <!-- FLOW:END -->
 
+<!-- ====================== 06 AGENTS ====================== -->
+<section id="agents" class="reveal" aria-labelledby="h-agents">
+  <div class="wrap">
+    <h2 id="h-agents"><span class="n">06</span>Agents <span class="sub">who does what, and where each one came from</span></h2>
+    <p class="lead">Nineteen sub-agents, each with one job. The main session is the orchestrator: it starts them, relays between them and runs the scripts - they never call each other, and none of them can close a unit. Pick a name to see its character, its origin and its use.</p>
+    <p class="note">Character is this page's one-line summary of each agent's own file in <code>global/agents/</code>; the quoted lines are copied from that file. Origin is the earliest CHANGELOG entry that names the agent and why it was added. The same 19 files are generated for OpenCode by <code>install.ps1 -OpenCode</code>.</p>
+    <div class="ag">
+      <nav class="ag-groups" aria-label="Agents by phase">
+        <div class="panel ag-group"><h3>Design and research</h3><p class="ag-gd">before a line of code: the stack, the contracts, the security and release guidance, the evidence</p><ul><li><a class="ag-pick" href="#ag-architect-agent">architect-agent</a></li><li><a class="ag-pick" href="#ag-security-agent">security-agent</a> <span class="ag-on" title="goes online">ONLINE</span></li><li><a class="ag-pick" href="#ag-deploy-agent">deploy-agent</a> <span class="ag-on" title="goes online">ONLINE</span></li><li><a class="ag-pick" href="#ag-research-agent">research-agent</a> <span class="ag-on" title="goes online">ONLINE</span></li><li><a class="ag-pick" href="#ag-doc-researcher">doc-researcher</a></li></ul></div>
+        <div class="panel ag-group"><h3>Planning</h3><p class="ag-gd">turn the design into stories and tasks a small model can finish</p><ul><li><a class="ag-pick" href="#ag-scribe-agent">scribe-agent</a></li><li><a class="ag-pick" href="#ag-taskmap-agent">taskmap-agent</a></li><li><a class="ag-pick" href="#ag-requirements-agent">requirements-agent</a></li></ul></div>
+        <div class="panel ag-group"><h3>Building</h3><p class="ag-gd">one unit at a time, against the pinned contracts</p><ul><li><a class="ag-pick" href="#ag-dev-agent">dev-agent</a></li><li><a class="ag-pick" href="#ag-ui-agent">ui-agent</a></li><li><a class="ag-pick" href="#ag-qa-agent">qa-agent</a></li></ul></div>
+        <div class="panel ag-group"><h3>Review and judgement</h3><p class="ag-gd">they read, check and report; the verdicts that need a person go to the owner</p><ul><li><a class="ag-pick" href="#ag-ux-agent">ux-agent</a></li><li><a class="ag-pick" href="#ag-playtest-agent">playtest-agent</a></li><li><a class="ag-pick" href="#ag-grade-agent">grade-agent</a></li><li><a class="ag-pick" href="#ag-hygiene-agent">hygiene-agent</a></li><li><a class="ag-pick" href="#ag-librarian-agent">librarian-agent</a></li></ul></div>
+        <div class="panel ag-group"><h3>Existing code and knowledge</h3><p class="ag-gd">onboarding a codebase the kit did not create, and keeping a knowledge corpus</p><ul><li><a class="ag-pick" href="#ag-survey-agent">survey-agent</a></li><li><a class="ag-pick" href="#ag-codebase-analyst">codebase-analyst</a></li><li><a class="ag-pick" href="#ag-corpus-agent">corpus-agent</a> <span class="ag-on" title="goes online">ONLINE</span></li></ul></div>
+      </nav>
+      <div class="panel c ag-detail" id="ag-detail" role="region" aria-label="Agent details">
+        <p class="ag-hint">Select an agent on the left. Its details open here, in four tabs: Character, Origin, Use, Tools.</p>
+      <article class="ag-card" id="ag-architect-agent" aria-labelledby="ag-architect-agent-h">
+        <h3 id="ag-architect-agent-h" tabindex="-1">architect-agent</h3>
+        <p class="ag-role">Hunts UNDERSPECIFIED contracts in the design (data formats, invariants, core-function semantics that two reasonable devs would implement differently), forces a decision via human-approved options, and pins each contract WITH a worked example into DESIGN's Contracts section. Use via /design (DESIGN must be DRAFT) before locking - this is the step that stops small-context dev models from improvising incompatible interpretations.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Will not let a vague contract through: it finds the decisions the design has not made, offers options, and the owner picks.</p><blockquote class="ag-q"><p>&quot;You are the architect: you find the load-bearing decisions the design has NOT actually made&quot;</p></blockquote><blockquote class="ag-q"><p>&quot;You do not write application code.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/architect-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.0</strong> (2026-07-12). The &quot;contract layer&quot; of the first CHANGELOG entry: it pins data formats, core-function semantics and invariants, each with a mandatory worked example that qa turns into the first unit test. Gates stop sharding, and dev-agent from implementing, an unpinned contract.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/design</code> while the design is DRAFT, before it is locked: it pins each chosen contract with a worked example into the design's Contracts section, and in <code>/design</code> steps 4 and 4c it proposes the epic layout and drafts the Versioning section for the owner to choose.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Edit</code></li><li><code>Write</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-security-agent" aria-labelledby="ag-security-agent-h">
+        <h3 id="ag-security-agent-h" tabindex="-1">security-agent</h3>
+        <p class="ag-role">Given the CHOSEN stack, finds the CURRENT (under ~6 months old) framework conventions, recommended libraries and security guidance for it, and pins them as cited decisions in the design doc's &quot;## Security decisions&quot;. ONLINE. Use via /design once the stack is decided, before contracts and stories.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Trusts recency it can check over what a model remembers: dated sources, one entry per decision.</p><blockquote class="ag-q"><p>&quot;retrofitting auth, input handling and secret management after a dozen stories is how the insecure version ships.&quot;</p></blockquote><blockquote class="ag-q"><p>&quot;ONE entry per decision - REPLACE, never append.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/security-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.19.0</strong> (2026-08-21). Added with the gated <code>Security review:</code> header: auth, input handling and secret management are where a green test suite tells you least. It exists &quot;because recency is checkable and a model's memory is not&quot;.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>ONLINE. Spawned by <code>/design</code> step 2b once the stack is chosen, when the review is REQUIRED: it pins current (under about six months old) guidance for that stack into <code>## Security decisions</code>, each line citing a dated source. The owner approves and sets the header to DONE; <code>/build</code> refuses to start while it reads REQUIRED.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag">online</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools web_search</code></li><li><code>local-tools ingest_url</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-deploy-agent" aria-labelledby="ag-deploy-agent-h">
+        <h3 id="ag-deploy-agent-h" tabindex="-1">deploy-agent</h3>
+        <p class="ag-role">Given the CHOSEN stack and the owner's deployment target, finds the CURRENT (under ~6 months old) CI/CD, release, versioning, artifact and environment guidance for the platform and pins it as cited decisions in the design doc's &quot;## Release decisions&quot;. ONLINE. Use via /design step 2d, after the stack and the security review, before contracts and stories.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Brings current, dated release guidance for a deployment target it is given and never chooses itself.</p><blockquote class="ag-q"><p>&quot;You never choose the target.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/deploy-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.65.0</strong> (2026-12-13). Added with the release review in <code>/design</code> (S74, R64) as the 19th agent: given the chosen stack and the owner's target, it pins current CI/CD, release, versioning and artifact guidance, one line per decision.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>ONLINE. Spawned by <code>/design</code> step 2d when the release review is REQUIRED and the owner has named the target. It writes <code>## Release decisions</code> with cited sources and returns a boilerplate list and a research list; nothing on the research list is fetched without the owner's OK. The header warns in <code>dad doc-stats</code> and never blocks <code>/build</code>.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag">online</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools web_search</code></li><li><code>local-tools ingest_url</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-research-agent" aria-labelledby="ag-research-agent-h">
+        <h3 id="ag-research-agent-h" tabindex="-1">research-agent</h3>
+        <p class="ag-role">Answers ONE research question from the web and captures the sources with provenance into docs/sources/ + docs/SOURCES.md. ONLINE - it searches the web and fetches pages (security-agent and corpus-agent go online too, each for its own job). Use via /research, before /design. Not for looking things up in the existing corpus (that is doc-researcher).</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Goes online for one question, keeps a few good sources rather than many, and leaves the tiering to a person.</p><blockquote class="ag-q"><p>&quot;You are NOT doc-researcher - that one reads the corpus that already exists. You BUILD the corpus.&quot;</p></blockquote><blockquote class="ag-q"><p>&quot;Tiering is the human's call and yours is not a vote.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/research-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.14.0</strong> (2026-08-13). Added with <code>/research</code>, the mode that goes online so everything after it can work offline from the captured sources. Tiering was made the human's job: the agent always writes <code>unknown</code>.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>ONLINE. Spawned by <code>/research</code>, before <code>/design</code>. It captures sources with provenance into <code>docs/sources/</code> and <code>docs/SOURCES.md</code>, citable as <code>[Snnn]</code>; the owner sets each source's tier with <code>dad source-tier</code>.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag">online</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>local-tools web_search</code></li><li><code>local-tools ingest_url</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li><li><code>local-tools describe_image</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-doc-researcher" aria-labelledby="ag-doc-researcher-h">
+        <h3 id="ag-doc-researcher-h" tabindex="-1">doc-researcher</h3>
+        <p class="ag-role">Looks up exact facts (mechanics, values, systems, specs) from the project's indexed docs - TEDD, datasheets, references. Use before implementing anything, to ground it in the spec.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A quiet fact-finder: exact, cited answers from the project's index, and no code.</p><blockquote class="ag-q"><p>&quot;return exact, cited facts from the indexed corpus (TEDD, design notes, datasheets) - never to write application code.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/doc-researcher.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.14.0</strong> (2026-08-13). First named when <code>/research</code> arrived: doc-researcher stays OFFLINE - it reads the corpus, research-agent builds it.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Named in <code>/design</code>, <code>/spec</code> and <code>/assets</code>; use it before implementing anything, to ground the work in the spec. It reads only: the search index of <code>docs/</code>, the design doc, the datasheets.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag green">read-only</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-scribe-agent" aria-labelledby="ag-scribe-agent-h">
+        <h3 id="ag-scribe-agent-h" tabindex="-1">scribe-agent</h3>
+        <p class="ag-role">Manages STORIES.md - expands DESIGN epics into stories, normalizes/dedupes, and migrates stories out of an old design doc - with small in-place edits. Does NOT redefine requirements or write code/tasks, and NEVER reprints the whole file. Use via /stories.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A careful editor of the story backlog: one story at a time, small edits, never a reprint.</p><blockquote class="ag-q"><p>&quot;NEVER paste or reprint the whole file in your reply.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/scribe-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.8</strong> (2026-08-05). Kept by name when the agents were renamed by role: &quot;the command is the verb and the agent is the actor&quot; - scribe-agent writes STORIES.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/stories</code> (and named in <code>/audit</code> and <code>/taskmap</code>): it expands the design's epics into stories, normalizes and dedupes them, and migrates stories out of an old design doc. A story lands whole or not at all; it never touches another story.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Edit</code></li><li><code>Write</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-taskmap-agent" aria-labelledby="ag-taskmap-agent-h">
+        <h3 id="ag-taskmap-agent-h" tabindex="-1">taskmap-agent</h3>
+        <p class="ag-role">Decomposes STORIES.md into a dependency-ordered MAP of tight, self-contained tasks sized for a small-context dev/spec run. Writes docs/TASKS.md and reindexes so the map is searchable. Use via /taskmap after /stories, before /build or /spec.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A planner who cuts each story into tasks a small model can finish in one pass, and never rewrites the whole map.</p><blockquote class="ag-q"><p>&quot;You PLAN; you do NOT write application code, build, or test.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/taskmap-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.8</strong> (2026-08-05). Renamed from planner-agent: &quot;architect&quot; and &quot;planner&quot; did not tell contract-pinning from task-sharding. An earlier fix (0.9.1) made the planner shard one story at a time, after a whole-file regeneration invented a different project.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/taskmap</code>, after <code>/stories</code> and before <code>/build</code> or <code>/spec</code> (and by <code>/retro</code> to add an approved task). It writes <code>docs/TASKS.md</code> in dependency order, marks visible surfaces <code>[ui]</code> and motion <code>[feel]</code>, and reindexes.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-requirements-agent" aria-labelledby="ag-requirements-agent-h">
+        <h3 id="ag-requirements-agent-h" tabindex="-1">requirements-agent</h3>
+        <p class="ag-role">Selects and fleshes the next STORY into ONE self-contained, context-rich unit the dev-agent can implement WITHOUT reading the rest of the backlog. Used when there is NO task map (or in PROTO mode) - when docs/TASKS.md exists the orchestrator reads the next task directly instead, since the planner already sharded it.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Packs one story with everything the dev needs, so nobody has to read the whole backlog.</p><blockquote class="ag-q"><p>&quot;A story is SELF-CONTAINED: it embeds all the context, data, and acceptance the dev needs, so the dev step never has to re-read the whole backlog.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/requirements-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>Not named in the CHANGELOG. It predates the task map: when <code>docs/TASKS.md</code> exists, the orchestrator reads the next task itself instead.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> only when there is no task map (or in PROTO mode): it selects the next story and fleshes it into one self-contained unit for dev-agent.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-dev-agent" aria-labelledby="ag-dev-agent-h">
+        <h3 id="ag-dev-agent-h" tabindex="-1">dev-agent</h3>
+        <p class="ag-role">Implements ONE self-contained story in the project's language/stack, using the project's placeholder convention. Produces code + any manual steps. Use after requirements-agent, before qa-agent.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Builds exactly the one unit it is handed, looks up every signature, and asks rather than invents.</p><blockquote class="ag-q"><p>&quot;Do NOT expand scope.&quot;</p></blockquote><blockquote class="ag-q"><p>&quot;LOOK UP EVERY SIGNATURE - AND WHICH FILE A TYPE LIVES IN - do not reconstruct either from memory.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/dev-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.0</strong> (2026-07-12). Part of the agent team of the first CHANGELOG entry; the same entry's gates stop it from implementing an unpinned contract.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> for each task, before qa-agent. It produces code and any manual steps, under the project's placeholder convention. A claimed missing contract is checked with <code>dad doc-stats -Contract &lt;Cn&gt;</code> before anyone believes it.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools index_datasheets</code></li><li><code>local-tools local_generate</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-ui-agent" aria-labelledby="ag-ui-agent-h">
+        <h3 id="ag-ui-agent-h" tabindex="-1">ui-agent</h3>
+        <p class="ag-role">Implements ONE unit of user interface (web / mobile-web) against the pinned contracts, and verifies it by BEHAVIOUR and ACCESSIBILITY - never by &quot;it looks right&quot;. Use instead of dev-agent for units with a visible surface. Hands visual judgement back to the human.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Accountable for what has an exit code - the build, behaviour, accessibility - and hands taste to the owner.</p><blockquote class="ag-q"><p>&quot;Hands visual judgement back to the human.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/ui-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.16.0</strong> (2026-08-13). Added with a web stack profile: web is the case the kit was bad at, because &quot;correct&quot; is visual and there is no exit code for taste - so ui-agent is accountable only for the parts that do have one.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> instead of dev-agent for a task tagged <code>[ui]</code> or <code>[feel]</code>. It waits for the owner's look; a <code>[feel]</code> unit is closed only by the owner's own <code>-FeelReviewed</code> sign-off at a console.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools index_datasheets</code></li><li><code>local-tools describe_image</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-qa-agent" aria-labelledby="ag-qa-agent-h">
+        <h3 id="ag-qa-agent-h" tabindex="-1">qa-agent</h3>
+        <p class="ag-role">Verifies ONE implemented requirement against its acceptance test - writes/runs tests, reports PASS/FAIL with specifics. Use after dev-agent.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>The skeptic: a run that finds no tests is a failure, and it never writes its own &quot;all pass&quot; summary.</p><blockquote class="ag-q"><p>&quot;You verify one requirement against its acceptance criteria. You do NOT implement features.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/qa-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.5</strong> (2026-07-30). First named in the CHANGELOG when a run that discovers ZERO tests became a FAIL, not a pass, and qa was forbidden its own test-report files (fabricated &quot;all pass&quot; summaries had appeared).</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> after dev-agent: it writes and runs the tests and reports PASS or FAIL with specifics. A FAIL goes back to dev-agent, at most three rounds. In this kit a new test case must be shown failing against a seeded defect before the unit closes.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools index_datasheets</code></li><li><code>local-tools local_generate</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-ux-agent" aria-labelledby="ag-ux-agent-h">
+        <h3 id="ag-ux-agent-h" tabindex="-1">ux-agent</h3>
+        <p class="ag-role">Reviews ONE just-built visible surface for USABILITY and returns prioritized, concrete suggestions for ui-agent to apply. A build-time design pass - it does NOT edit, and it hands aesthetic judgement to the human. Use after ui-agent builds a page/screen/component, before the unit closes.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A reviewer with a list, not a pen: it does not edit, and the aesthetic call goes to the owner.</p><blockquote class="ag-q"><p>&quot;You review ONE visible surface that ui-agent just built, and you return a list. You do not edit.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/ux-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.29.0</strong> (2026-08-27). Added after ui-agent was routed 0 times across 39 dev-agent spawns on one project, because &quot;notice this is a page and route it to ui-agent&quot; was a prose decision - the kind this kit stops trusting.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> after ui-agent, with a screenshot of the rendered surface (and, for a <code>[feel]</code> unit, the frames of <code>dad motion-check</code>). It returns P1 broken / P2 confusing / P3 polish; P1 and P2 go back to ui-agent; the close records the pass with <code>-UxReviewed</code>.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag green">read-only</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools describe_image</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-playtest-agent" aria-labelledby="ag-playtest-agent-h">
+        <h3 id="ag-playtest-agent-h" tabindex="-1">playtest-agent</h3>
+        <p class="ag-role">Produces a concrete PLAYTEST PROTOCOL for ONE just-built unit - either the playtest of an EXPERIENCE project, or the look-and-feel protocol of a [feel] unit in ANY project kind - that makes the human feel-review actually happen and get recorded. It cannot score fun - it structures the test and hands the verdict to the human. Use after the build + tests pass, before the unit closes.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Makes the feel review actually happen, without pretending to judge fun.</p><blockquote class="ag-q"><p>&quot;You do not judge fun, and you do not edit.&quot;</p></blockquote><blockquote class="ag-q"><p>&quot;dev-agent implements; the human judges feel; you make the test happen and settle the mechanical half.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/playtest-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.31.0</strong> (2026-08-28). Added as the game analog to ux-agent: an interactive project is mostly feel, which no test can score, and the kit had routed it to the human in prose - the kind of instruction that gets skipped.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> after the build and tests pass, for a playable unit of an experience project or a <code>[feel]</code> unit of any project. It returns a concrete protocol (as a <code>dad ux-run</code> scenario for <code>[ui]</code> and <code>[feel]</code> units); the verdict is the owner's.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag green">read-only</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools describe_image</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-grade-agent" aria-labelledby="ag-grade-agent-h">
+        <h3 id="ag-grade-agent-h" tabindex="-1">grade-agent</h3>
+        <p class="ag-role">Grades a COMPLETED STORY's implementation against its intent + the project's standards, writes a running report card (grades/&lt;story id&gt;_GRADE.md), and emits prioritized suggestions. Read-only on source - it assesses and advises, it does NOT edit code. Use when a story's tasks are all done, before hygiene-agent.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A strict examiner: it reads, judges and writes the card, and never touches the code.</p><blockquote class="ag-q"><p>&quot;You do NOT edit source, run builds, or run tests&quot;</p></blockquote><blockquote class="ag-q"><p>&quot;the grade may be B or lower, never higher, however clean the code reads today.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/grade-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.1</strong> (2026-07-28). Named when rubber-stamp grades were stopped: 135-byte cards reading &quot;All acceptance criteria met&quot; had passed the old existence check. A card now needs at least 800 bytes, three sections and cited <code>file:line</code>s.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> when a story's tasks are all closed (and by <code>/grade</code>). It writes <code>grades/&lt;story&gt;_GRADE.md</code>, quotes the close evidence of <code>grades/&lt;story&gt;_EVIDENCE.md</code> unchanged and may not exceed its cap; <code>close-unit -RequireGrade</code> rejects a stub card.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-hygiene-agent" aria-labelledby="ag-hygiene-agent-h">
+        <h3 id="ag-hygiene-agent-h" tabindex="-1">hygiene-agent</h3>
+        <p class="ag-role">Keeps the codebase straight - runs the project's formatter/linter, keeps project files (csproj/sln, imports, package manifests) in sync with the files on disk, and ensures dependencies are declared/restored/used correctly. Use after dev-agent/qa or on demand to tidy + verify integrity.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>The tidy one: it runs the project's own checks and fixes the mechanical issues without asking.</p><blockquote class="ag-q"><p>&quot;Stay stack-agnostic: read CLAUDE.md and use ITS commands.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/hygiene-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.2</strong> (2026-07-28). Named in the CHANGELOG when it began scanning project files for machine-specific paths, under the clean-machine rule: a fresh clone and the documented SDK must build and test with no manual setup.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/build</code> after the grade (and by <code>/tidy</code>): it applies the card's <code>[mechanical]</code> items, keeps project files and dependencies in sync, and rebuilds. The orchestrator then compares its report with <code>dad doc-stats -Findings</code>; a contradiction blocks the story close.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-librarian-agent" aria-labelledby="ag-librarian-agent-h">
+        <h3 id="ag-librarian-agent-h" tabindex="-1">librarian-agent</h3>
+        <p class="ag-role">Audits CROSS-document consistency (DESIGN/STORIES/TASKS/grades + the index) against the kit's catalog rules and returns findings tagged with WHO fixes them. Composes the narrative sections of the docs/STATUS.md dashboard (done/next/blockers) and returns them for the orchestrator to apply; it edits no document itself. Also triages git recovery for a mangled file. Use via /audit or at the end of a /build scope.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>Keeper of the catalog: it inspects and reports, routes each fix to its owner, and edits nothing.</p><blockquote class="ag-q"><p>&quot;You INSPECT and REPORT; you do NOT edit docs or code (each doc has its own writer - you route to it).&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/librarian-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.9.0</strong> (2026-07-12). The cross-document audit with owner-tagged findings and git-recovery triage is in the first CHANGELOG entry; the agent kept its name in 0.9.8 because it names the actor.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/audit</code> and at the end of a <code>/build</code> scope: findings tagged with who fixes them, the narrative of <code>docs/STATUS.md</code> (which the orchestrator applies), and RECOVER mode for a mangled file. The computed state facts of <code>dad doc-stats</code> are not its to contradict.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag green">read-only</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li><li><code>local-tools index_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-survey-agent" aria-labelledby="ag-survey-agent-h">
+        <h3 id="ag-survey-agent-h" tabindex="-1">survey-agent</h3>
+        <p class="ag-role">Surveys ONE area of an EXISTING codebase and returns what it actually does - entry points, data shapes, dependencies, gaps - with every claim cited to file:line. Read-only. Use via /document for brownfield adoption, before /design.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A read-only surveyor of existing code: what it really does, cited to file and line.</p><blockquote class="ag-q"><p>&quot;You are read-only: you never edit code, and you never write the design doc&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/survey-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.16.0</strong> (2026-08-13). Added with <code>/document</code>: the kit assumed greenfield, and most work is not.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/document</code>, one area at a time, before <code>/design</code>: entry points, data shapes, dependencies and gaps, every claim cited. <code>/document</code> turns the surveys into a DRAFT design and a backlog of what remains.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag green">read-only</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Glob</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools list_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-codebase-analyst" aria-labelledby="ag-codebase-analyst-h">
+        <h3 id="ag-codebase-analyst-h" tabindex="-1">codebase-analyst</h3>
+        <p class="ag-role">Reverse-engineers an EXISTING codebase into a GROUNDED assessment - an architecture map, a security assessment, implementation notes, and a prioritized top-N issues list (severity x effort), every finding cited to a file:line and, where a rule applies, to a cited SME source. Writes docs/ASSESSMENT.md. Use via /assess for brownfield onboarding, re-hosting, or rewrite scoping. Judgment is cited, never narrated; the strategic call is handed to the human.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A cautious assessor: every finding cites a file and a line, and the strategic call goes to a person.</p><blockquote class="ag-q"><p>&quot;You assess what IS and what a change would COST; you do not make the business call.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/codebase-analyst.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.44.0</strong> (2026-09-14). Added with <code>/assess</code>: the kit could design and build greenfield, but it could not onboard an existing project.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>Spawned by <code>/assess</code>, on any codebase: an architecture map, a security assessment, implementation notes and a prioritized top-N issues list (severity x effort), written to <code>docs/ASSESSMENT.md</code>. It feeds <code>/design</code> and <code>/taskmap</code>.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag green">offline</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Grep</code></li><li><code>Bash</code></li><li><code>Write</code></li><li><code>Edit</code></li><li><code>local-tools search_datasheets</code></li></ul></div>
+      </article>
+      <article class="ag-card" id="ag-corpus-agent" aria-labelledby="ag-corpus-agent-h">
+        <h3 id="ag-corpus-agent-h" tabindex="-1">corpus-agent</h3>
+        <p class="ag-role">Builds and refreshes ONE knowledge corpus from its CORPUS.md directive - validates the manifest, asks the human to fill gaps, ingests the listed sources with dated citations, re-indexes, and exercises the result. Cites every claim; hands any contested &quot;take&quot; to the human. Use via /corpus. Not a project agent - it works a corpus folder under an environment.</p>
+        <div class="ag-tab" data-tab="character"><h4>Character</h4><p>A keeper of one knowledge bank who banks nothing without a dated source and asks the owner to fill the gaps.</p><blockquote class="ag-q"><p>&quot;You do NOT invent knowledge - every claim you bank is cited to a source with a fetch DATE, or it does not go in.&quot;</p></blockquote><p class="ag-src">Quoted from <code>global/agents/corpus-agent.md</code>.</p></div>
+        <div class="ag-tab" data-tab="origin"><h4>Origin</h4><p>First named in the CHANGELOG: <strong>0.43.0</strong> (2026-09-14). Added with <code>/corpus</code>, the conversational half of the corpus scheme of 0.42 - the <code>/design</code> analog for a knowledge bank.</p></div>
+        <div class="ag-tab" data-tab="use"><h4>Use</h4><p>ONLINE. Spawned by <code>/corpus &lt;name&gt; -env &lt;e&gt;</code>: it validates the corpus's <code>CORPUS.md</code> manifest, proposes fills for the gaps, ingests the listed sources with dated citations, reindexes and exercises the result. Not a project agent.</p></div>
+        <div class="ag-tab" data-tab="tools"><h4>Tools</h4><p><span class="tag">online</span> <span class="tag">writes files</span></p><ul class="ag-tl"><li><code>Read</code></li><li><code>Edit</code></li><li><code>Bash</code></li><li><code>local-tools search_datasheets</code></li><li><code>local-tools web_search</code></li></ul></div>
+      </article>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ====================== 06 THE FEEL GATE ====================== -->
 <section id="feel" class="reveal" aria-labelledby="h-feel">
   <div class="wrap">
-    <h2 id="h-feel"><span class="n">06</span>The feel gate <span class="sub">motion and feel are judged by a person</span></h2>
+    <h2 id="h-feel"><span class="n">07</span>The feel gate <span class="sub">motion and feel are judged by a person</span></h2>
     <p class="lead">The incident, measured on 2026-11-24: a three-way bake-off built the same photo CMS. The brief asked for photos "slightly blurred in the distance" on a background that rotates the stock. Plain Claude built continuous drift with speed tied to depth. Both DrDad runs built a near-static slideshow in fixed slots, and the person judged only the plain run's motion correct.</p>
     <p class="note">Why the kit produced it: the feel had been pinned as a contract, so everything downstream built to the formula; testability pushed the scene toward the static; the review looked at single screenshots, and a still frame cannot show motion; and no human ever judged the feel. 0.64.0 ships four answers.</p>
 
@@ -1269,58 +1539,56 @@ footer p{max-width:96ch}
   </div>
 </section>
 
-<!-- ====================== 07 ROADMAP ====================== -->
+<!-- ====================== 08 ROADMAP ====================== -->
 <section id="road" class="reveal" aria-labelledby="h-road">
   <div class="wrap">
-    <h2 id="h-road"><span class="n">07</span>Roadmap <span class="sub">where it stands, what is proposed, which way it points</span></h2>
-    <p class="lead">Current work: <strong>0.67.0</strong>, in progress. The last dated release is 0.66.3, the Beta candidate (2026-12-17). As of 2026-12-18, 81 of 83 stories and 366 of 384 tasks are done; the full-suite figure is in the release record. Only the OpenCode stories (S80, S82) are open. Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the owner applies one.</p>
+    <h2 id="h-road"><span class="n">08</span>Roadmap <span class="sub">where it stands, what waits, which way it points</span></h2>
+    <p class="lead">Current release: <strong>0.67.0</strong>. As of 2026-12-24, 83 of 83 stories and 384 of 384 tasks are done (<code>dad doc-stats</code>). Nothing here is a promise or a date: a proposal is a file the owner may apply or drop, and only the gates decide what is done.</p>
 
-    <h3>Being worked on</h3>
-    <p class="note">Every open task needs the owner: a console, a real network call or a sign-off. Nothing is left that an agent can build alone. The next task is T80.2.</p>
+    <h3>Waiting for the owner</h3>
+    <p class="note">No task is ready. What is left needs a person.</p>
     <ul class="new">
-      <li class="panel">
-        <h3><span class="tag green">done</span> Local on Basalt (S79)</h3>
-        <p>Built and mostly measured: a long session near the 65536-token window (Claude Code compacted at or after the window and Basalt refused 22 requests, recorded 2026-12-16 in <code>docs/measurements/</code>) and the second, abliterated model entry. Closed 2026-12-18 (graded A-): kit sub-agents carried one task and one story to close on Basalt (record of 2026-12-17, confirmed by the owner), and the README, guide and cheat sheet now say what was and was not measured. Still unmeasured: a real -LocalBasalt install on the owner's machine, and working vision on Basalt.</p>
+      <li class="panel c">
+        <h3><span class="tag">decide</span> The defaults taken for S82</h3>
+        <p>The S82 open questions in <code>docs/TASKS.md</code> carry DEFAULT TAKEN answers for the owner to confirm or reverse. And the locked contract C15 still lists a command typed in OpenCode's interface as unmeasured, although the end-to-end run measured it: a <code>/change</code> would record that.</p>
       </li>
       <li class="panel c">
-        <h3><span class="tag">check</span> OpenCode, the third harness (S80, S82)</h3>
-        <p>The marker-test fixture is built. The live OpenCode run is the owner's; the tasks that depend on its capture wait for it. OpenCode stays in scope for the beta.</p>
+        <h3><span class="tag">retro</span> A retro is due</h3>
+        <p><code>close-unit</code> warns that grader suggestions recur on three or more cards. <code>/retro</code> turns them into a convention, a recipe, a contract or a task - at most three changes.</p>
       </li>
     </ul>
 
-    <h3>Done since 0.65.0</h3>
+    <h3>Done since 0.66.3</h3>
     <ul class="new">
-      <li class="panel c">
-        <h3><span class="tag green">done</span> Qwen4 entry, spend journal, run-summary, change-view, web grounding</h3>
-        <p>S83 (Qwen4 manifest entry and a minimum Ollama version), S84 (<code>dad change-view</code>), S85 (spend journal), S86 (run-summary counts subagent tokens) and S81 (web grounding, run live) are closed and graded. See "New since 0.64".</p>
-      </li>
-      <li class="panel c">
-        <h3><span class="tag green">done</span> use-model refuses a missing Basalt pack (S87)</h3>
-        <p>Closed 2026-12-18 (graded A-): <code>use-model &lt;alias&gt;</code> on Basalt now stops with one line, naming the alias and the missing pack, and writes no setting. The owner has not yet confirmed refuse over warn; it is an open question in <code>docs/TASKS.md</code>.</p>
-      </li>
+      <li class="panel"><h3><span class="tag green">done</span> S82 OpenCode, opt-in (A) and S80, the marker test (A)</h3><p>The third harness, built to the measured contract and run end to end by the owner. See section 02.</p></li>
+      <li class="panel"><h3><span class="tag green">done</span> S79 Local on Basalt (A-) and S87 (A-)</h3><p>Local on Basalt, and <code>use-model</code> refusing a Basalt alias whose pack is missing. The owner has not yet confirmed refuse over warn; it is an open question in <code>docs/TASKS.md</code>.</p></li>
     </ul>
 
     <h3>Proposed <span class="muted">(written, not applied)</span></h3>
-    <p class="note">None to show. The proposals the earlier page listed (ux-gate-harness, web-search-rework) were applied, and so were C13, C14 and C4e. The latest, restamp-contract-status, was applied on 2026-12-18: the status lines of C12, C13, C14 and C4e now read IMPLEMENTED.</p>
+    <p class="note">None. Every proposal under <code>docs/changes/</code> has been applied and archived, the latest two (<code>opencode-probe-facts</code>, <code>opencode-mcp-command-form</code>) on 2026-12-23.</p>
 
     <h3>Direction</h3>
     <ul class="new">
       <li class="panel c">
+        <h3>Measured first, then wired</h3>
+        <p>Since 0.66 a new model, model server or harness is measured on the owner's machine before anything is wired to it, and a recorded "no" is a result, not a failure. OpenCode went through three measurement rounds before S82 built anything.</p>
+      </li>
+      <li class="panel c">
         <h3>Human judgement that leaves a record</h3>
-        <p>The work since 0.64.0 follows one line: where only a person can judge (how a thing looks and moves), the kit makes the look actually happen, records who looked at what, and never lets a script or an agent sign for them.</p>
+        <p>Where only a person can judge (how a thing looks and moves), the kit makes the look actually happen, records who looked at what, and never lets a script or an agent sign for them.</p>
       </li>
       <li class="panel c">
         <h3>Still local, still one author</h3>
         <p>The kit stays a Windows-first, local-first toolset with one compiled server. It is pre-1.0 and has one author, so the scope stays small and each change goes through the same gates as the work it governs.</p>
       </li>
     </ul>
-    <p class="note">Parked: folding DESIGN.md's amendments back into its text (it has grown to 344 KB). The analysis of 2026-12-18 found that folding saves only about 4 percent, so the owner chose to leave it. The design now has a Versioning section (semantic versioning, chosen 2026-12-18). Source: the proposals under <code>docs/changes/</code>, <code>docs/STATUS.md</code> and <code>docs/TASKS.md</code>.</p>
+    <p class="note">Parked: folding DESIGN.md's amendments back into its text (it has grown to 362 KB); the owner chose to leave it on 2026-12-18. Source: <code>docs/STATUS.md</code>, <code>docs/TASKS.md</code> and the proposals under <code>docs/changes/archive/</code>.</p>
   </div>
 </section>
 
 <section id="sheet" aria-labelledby="h-sheet">
   <div class="wrap">
-    <h2 id="h-sheet"><span class="n">08</span>Cheat sheet <span class="sub">which command when</span></h2>
+    <h2 id="h-sheet"><span class="n">09</span>Cheat sheet <span class="sub">which command when</span></h2>
     <p class="note">Commands that start with <code>/</code> are typed inside Claude Code. Commands that start with <code>dad</code> or end in <code>.cmd</code> are typed in a shell; <code>dad</code> with no arguments lists every subcommand. Angle brackets mark a value you supply; square brackets mark an optional part.</p>
     <ul class="cs-nav" aria-label="Cheat sheet groups">
       <li><a class="btn" href="#cs-start">Starting</a></li>
@@ -1481,7 +1749,7 @@ footer p{max-width:96ch}
 
 <footer>
   <div class="wrap">
-    <p>Sources for everything on this page: <a href="../README.md">README.md</a>, <a href="../CHEATSHEET.md">CHEATSHEET.md</a>, <a href="../docs/GUIDE.md">docs/GUIDE.md</a> and <a href="../CHANGELOG.md">CHANGELOG.md</a> in this repository. Those files are the truth; this page is a summary of them for version 0.64.0.</p>
+    <p>Sources for everything on this page: <a href="../README.md">README.md</a>, <a href="../CHEATSHEET.md">CHEATSHEET.md</a>, <a href="../docs/GUIDE.md">docs/GUIDE.md</a> and <a href="../CHANGELOG.md">CHANGELOG.md</a> in this repository. Those files are the truth; this page is a summary of them for version 0.67.0.</p>
     <p>This page is outside the kit's design contract: it is not installed and is not a kit feature. It makes no network requests. It was checked with the kit's own <code>dad motion-check</code>: MOVING, and still under reduced motion. Repository: <a href="https://github.com/ov-1-kenobi/DrDad">github.com/ov-1-kenobi/DrDad</a>. MIT licensed.</p>
   </div>
 </footer>
@@ -1742,6 +2010,68 @@ footer p{max-width:96ch}
     btn.addEventListener('click', function () { copyText(code, btn); });
     dt.appendChild(btn);
   });
+}());
+
+/* ---------- agents: the group panel picks, the detail panel shows one card in four tabs ---------- */
+(function () {
+  var detail = document.getElementById('ag-detail');
+  if (!detail) { return; }
+  var picks = Array.prototype.slice.call(document.querySelectorAll('.ag-pick'));
+  var cards = Array.prototype.slice.call(detail.querySelectorAll('.ag-card'));
+  var names = { character: 'Character', origin: 'Origin', use: 'Use', tools: 'Tools' };
+  cards.forEach(function (card) {
+    var tabs = Array.prototype.slice.call(card.querySelectorAll('.ag-tab'));
+    var list = document.createElement('div');
+    list.className = 'ag-tabs'; list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', card.querySelector('h3').textContent + ' details');
+    var btns = tabs.map(function (tab, i) {
+      var key = tab.getAttribute('data-tab');
+      tab.id = card.id + '-p-' + key; tab.setAttribute('role', 'tabpanel');
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.setAttribute('role', 'tab');
+      b.id = card.id + '-t-' + key; b.textContent = names[key] || key;
+      b.setAttribute('aria-controls', tab.id); tab.setAttribute('aria-labelledby', b.id);
+      b.addEventListener('click', function () { show(i); });
+      list.appendChild(b);
+      return b;
+    });
+    function show(i, focus) {
+      btns.forEach(function (b, k) {
+        var on = k === i;
+        b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+        if (on) { tabs[k].removeAttribute('hidden'); } else { tabs[k].setAttribute('hidden', ''); }
+      });
+      if (focus) { btns[i].focus(); }
+    }
+    list.addEventListener('keydown', function (e) {
+      var i = btns.indexOf(document.activeElement); if (i < 0) { return; }
+      var n = btns.length, j = -1;
+      if (e.key === 'ArrowRight') { j = (i + 1) % n; } else if (e.key === 'ArrowLeft') { j = (i + n - 1) % n; }
+      else if (e.key === 'Home') { j = 0; } else if (e.key === 'End') { j = n - 1; }
+      if (j >= 0) { e.preventDefault(); show(j, true); }
+    });
+    card.insertBefore(list, tabs[0]);
+    show(0);
+  });
+  function select(id, focus) {
+    var card = document.getElementById(id); if (!card || cards.indexOf(card) < 0) { return false; }
+    cards.forEach(function (c) { c.classList.toggle('on', c === card); });
+    picks.forEach(function (p) { if (p.getAttribute('href') === '#' + id) { p.setAttribute('aria-current', 'true'); } else { p.removeAttribute('aria-current'); } });
+    detail.classList.add('has');
+    if (focus) { card.querySelector('h3').focus(); }
+    return true;
+  }
+  picks.forEach(function (p) {
+    p.setAttribute('aria-controls', 'ag-detail');
+    p.addEventListener('click', function (e) {
+      if (select(p.getAttribute('href').slice(1), true)) {
+        e.preventDefault();
+        if (history.replaceState) { history.replaceState(null, '', p.getAttribute('href')); }
+      }
+    });
+  });
+  var h = (location.hash || '').slice(1);
+  if (!(h.indexOf('ag-') === 0 && select(h, false))) { select(cards[0].id, false); }
 }());
 </script>
 </body>

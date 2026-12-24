@@ -445,6 +445,8 @@ function Get-MotionFrames([System.Diagnostics.Stopwatch]$Stopwatch, [int[]]$Gaps
     $Due += $gap
     $wait = $Due - $Stopwatch.ElapsedMilliseconds
     if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+    # Start-Sleep can return up to a timer tick before the Stopwatch reaches $Due (0.67.0 full run: 1799 for 1800)
+    while ($Stopwatch.ElapsedMilliseconds -lt $Due) { Start-Sleep -Milliseconds 1 }
     $times += [int]$Stopwatch.ElapsedMilliseconds
     $pngs += , (Get-Screenshot)
     $Due = $times[$times.Count - 1]

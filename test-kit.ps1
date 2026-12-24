@@ -5158,8 +5158,10 @@ Test-Case "the old brand is gone, and pre-rename projects still work" {
   # kit text - while leaving 'ad-hoc' alone, which a case-insensitive sweep would happily mangle.
   # CHANGELOG.md is a historical record - the entry announcing the rename has to be able to name the
   # old brand, and so do the entries written before it. Everything else must read DAD.
+  # docs\.index is the generated, gitignored search index: its chunks cut words at arbitrary points, and a
+  # chunk that ended in the first two letters of ADDED failed this case in the 0.67.0 full run.
   $files = Get-KitFiles @("*.ps1","*.cmd","*.md","*.json","*.py","*.yml") |
-    Where-Object { $_.Name -ne "CHANGELOG.md" }
+    Where-Object { $_.Name -ne "CHANGELOG.md" -and $_.FullName -notmatch '\\docs\\\.index\\' }
   # Lines that legitimately NAME the old brand - the legacy marker constants, and prose explaining the
   # rename - opt out with a DAD-RENAME-OK marker. An explicit opt-out beats guessing at intent, and the
   # legacy constants' PRESENCE is asserted below so a future tidy-up cannot quietly delete them.
@@ -23357,7 +23359,12 @@ Test-Case "T46.23 (j): every .cmd wrapper returns its script's exit code - nothi
   # covered by the cases above), and apikey.cmd only echoes a placeholder key.
   $notWrappers = @('dad.cmd', 'apikey.cmd')
   $all = @(Get-KitFiles @('*.cmd', '*.bat'))
-  $wrappers = @($all | Where-Object { $notWrappers -notcontains $_.Name })
+  # The owner's console procedures under harness-tests\ run many scripts in sequence and write a record; they
+  # are not wrappers of one script and dad.cmd never dispatches to them (the 0.67.0 full run: 3 offenders).
+  # Set aside by exact path, and each must exist, so the list cannot go stale unseen.
+  $procedures = @('harness-tests\opencode-e2e\run-e2e.cmd', 'harness-tests\opencode-probe\run-mcp-probe.cmd', 'harness-tests\opencode-probe\run-probe.cmd')
+  foreach ($pr in $procedures) { Assert (Test-Path -LiteralPath (Join-Path $kit $pr)) "$pr, which this case sets aside as a procedure, does not exist" }
+  $wrappers = @($all | Where-Object { ($notWrappers -notcontains $_.Name) -and ($procedures -notcontains $_.FullName.Substring($kit.Length + 1)) })
   Assert ($wrappers.Count -ge 35) "only $($wrappers.Count) wrapper(s) were found - the sweep is not looking at the kit"
   foreach ($n in $notWrappers) { Assert (@($all | Where-Object { $_.Name -eq $n }).Count -eq 1) "$n, which this case sets aside by name, was not found exactly once" }
   $offenders = @()
@@ -28041,6 +28048,31 @@ Test-Case "S60 AC6 (rule): drift.html with -Frames 3 is MOVING (2 of 2); onload.
     $s = Get-MotionPairScores $r.Out
     Assert ($s.Count -eq 2) "onload default settle: $($s.Count) pair line(s), want 2. Output: $($r.Out)"
     foreach ($v in $s) { Assert ($v -eq 0) "a pair of onload.html scored $v with the default settle, want 0: $($s -join ', ')" }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "S60 AC6 (early wake, no browser): Get-MotionFrames requests no frame before its due time, even when Start-Sleep returns early" {
+  # The 0.67.0 full run: frame 2 at 1799 ms for its place 1800 - on Windows, Start-Sleep can return up to a timer tick
+  # before the Stopwatch reaches the due time. Here a Start-Sleep that always wakes 5 ms early makes that certain.
+  $tok = $null; $err = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile("$kit\motion-check.ps1", [ref]$tok, [ref]$err)
+  $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-MotionFrames' }, $true)
+  Assert ($null -ne $fn) "motion-check.ps1 has no function Get-MotionFrames"
+  $sb = New-Sandbox
+  try {
+    $f = "$sb\early.ps1"
+    $stubs = @(
+      'function Get-Screenshot { ''png'' }',
+      'function Start-Sleep([int]$Milliseconds) { [System.Threading.Thread]::Sleep([Math]::Max(0, $Milliseconds - 5)) }')
+    $run = @('$gaps = @(0, 40, 60, 40, 60)', '$sw = [System.Diagnostics.Stopwatch]::StartNew()',
+      '$r = Get-MotionFrames -Stopwatch $sw -Gaps $gaps -Due 0',
+      'for ($i = 1; $i -lt $gaps.Count; $i++) { "gap$i=" + ($r.Times[$i] - $r.Times[$i - 1]) + "/" + $gaps[$i] }')
+    [System.IO.File]::WriteAllText($f, (($stubs + @($fn.Extent.Text) + $run) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+    $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $f 2>&1 | ForEach-Object { "$_" })
+    $gapLines = @($o | Where-Object { $_ -match '^gap\d+=' })
+    Assert ($gapLines.Count -eq 4) "the early-wake run printed $($gapLines.Count) gap line(s), want 4: $($o -join ' | ')"
+    $short = @($gapLines | Where-Object { $_ -match '^gap\d+=(-?\d+)/(\d+)$' -and [int]$Matches[1] -lt [int]$Matches[2] })
+    Assert ($short.Count -eq 0) "a frame was requested before its due time (got/want ms): $($short -join ', ')"
   } finally { Remove-Sandbox $sb }
 }
 

@@ -7,6 +7,23 @@ DrDad is a working implementation of the loop-engineering idea (see "Where this 
 real Claude Code agent loop in scripts the model cannot skip, so that "done" has to be demonstrated rather
 than asserted. The design document is the contract; every mode aligns to it. Cloud is the default way to run
 it; Local (your own GPU, no network) is kept as a resilience mode, and Hybrid adds your GPU to the cloud loop.
+Claude Code is the harness it is built on; the GitHub Copilot CLI (a pilot, `-CopilotCli`) and OpenCode (opt-in,
+partial parity, `-OpenCode`) can be added beside it - see the harness table under Quickstart.
+
+> ### New in 0.67: OpenCode as an opt-in third harness
+>
+> `install.ps1 -OpenCode` adds OpenCode beside Claude Code, the same way `-CopilotCli` does:
+> opt-in and additive, never a default. The commands and agents are generated for it from the same
+> `global\` files, and a thin plugin calls the same loop guard and Stop guard. It was measured against
+> OpenCode v2.6.7 on Windows 11 only, and parity is partial: the harness table below says what is and is not
+> covered.
+>
+> **On record:** one end-to-end run under the real OpenCode (2026-12-24, one model, `basalt/qwen4`): the install,
+> the `local-tools` tools, a generated agent, both guards refusing and logging, the gate smoke (`3 intercepted,`
+> `0 silent`), a typed `/tidy` expanding into its command file, and a clean uninstall
+> (`docs/measurements/opencode-e2e-20261224.md`). One run with one model is not a promise. Also in 0.67: Local on
+> Basalt (`install.ps1 -LocalBasalt`, below), and `use-model` refusing a Basalt alias whose pack is missing.
+> Details in the CHANGELOG.
 
 > ### New in 0.66: run it on Basalt, a fast local model server
 >
@@ -30,7 +47,7 @@ it; Local (your own GPU, no network) is kept as a resilience mode, and Hybrid ad
 > session still finished, and the cost was retries. Start Basalt with `--vision` or sub-agents that read
 > images die with an API 400 (the install line and `dad doctor` now say so). And a stub-backed test passed
 > over a real bug that only a person looking at the live page caught. Quality was judged by the owner, not
-> scored; the page at the top of [site/index.html](site/index.html) shows two pages the model wrote, one
+> scored; the Basalt part of [site/index.html](site/index.html) (section 02) shows two pages the model wrote, one
 > with a visible flaw.
 >
 > **Want to try it?** Windows, an NVIDIA card with 16 GB, a Basalt download of your own, then
@@ -200,8 +217,8 @@ the grade cards, not from an independent benchmark.
 
 ## What it is / what it isn't
 
-**It is:** a set of global Claude Code commands, agents, hooks, and deterministic scripts, plus one small
-C# MCP server for document RAG and web search (8 tools, plus `local_generate` in hybrid mode). It enforces a
+**It is:** a set of global Claude Code commands, agents, hooks, and deterministic scripts (generated for OpenCode
+too with `install.ps1 -OpenCode`), plus one small C# MCP server for document RAG and web search (8 tools, plus `local_generate` in hybrid mode). It enforces a
 design-doc-driven loop whichever backend runs the model.
 
 **Grounding on the web:** give `ingest_url` a link when you know the source; use `web_search` only when you
@@ -223,6 +240,9 @@ needing pixel-level visual judgement (there is no exit code for taste).
 
 - Windows 10/11
 - [Claude Code](https://www.anthropic.com/claude-code) (the CLI harness)
+- Optional, only when you add them: the GitHub Copilot CLI (`-CopilotCli`, measured against 1.0.89) and OpenCode
+  (`-OpenCode`, measured against v2.6.7 on Windows 11); Basalt v0.7.3 for `-LocalBasalt` or `-Hybrid -Server Basalt`,
+  downloaded and started by you
 - For **Cloud** and **Hybrid**: an Anthropic login or API key held by Claude Code itself (the kit never
   reads or stores it)
 - [Ollama](https://ollama.com) - required for **Local** and **Hybrid**, and optional but recommended in
@@ -494,18 +514,20 @@ labor: cloud = the brain, the local GPU = senses (embeddings, vision) and drudge
 the mode and confirms `local_generate` is actually exposed.
 
 **What 0.66.0 is for (R65).** 0.66.0 is measured first and wired second: a newer local model, a second local model server (Basalt) and a third harness are each measured on the owner's machine before any of them is wired in. Basalt is opt-in and used only by name; no default moves in this release; and a phase may end in a recorded "no", which is a result, not a failure. The Basalt record is `docs/measurements/basalt-20261214.md`.
+0.67.0 finished that plan: Local on Basalt (S79) and OpenCode as an opt-in third harness (S82) are both built, each after
+its measurements (`docs/measurements/`).
 
 **Local on Basalt.** `install.ps1 -LocalBasalt -BasaltDir <folder>` is "Local on Basalt"; plain `-Local` is Ollama. Nothing picks Basalt for you. The owner starts Basalt, never the kit: run the printed command, `Set-Location "<dir>"; .\bin\basalt.exe serve --config "<config>" --fit-max-tokens`. The window is 65536 tokens; Claude Code assumes 1M for an unknown model name and will not compact before it, so a long session meets the window first (measured 2026-12-16, `docs/measurements/basalt-local-fishtank-20261216.md`: five automatic compactions at or after the window, and 22 requests Basalt refused as too long - it never truncates; the session still finished). The thinking level through Claude Code is the server's default and the kit sets none (UNMEASURED). R34 (b) stands: Local is the weakest backend, on Basalt as on Ollama. Measured warm speed on the fixed prompt, RTX 5080 16 GB: Basalt 328-367 t/s (pack `Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt`) against Ollama 68-74 t/s (`qwen4:35b-a3b-q4_K_M`). Quality between them was NOT measured, and nothing here claims it. Kit sub-agents carried one task (T3.7) and one story (S3) to close on Basalt, graded A (`docs/measurements/basalt-local-20261217.md`, confirmed by the owner 2026-12-18); that install was a plain `install.ps1`, so it measures sub-agents on Basalt, not the `-LocalBasalt` wiring. A Basalt started without `--vision` cannot read images: the sub-agent image reads failed with `API Error: 400`, and `install.ps1 -LocalBasalt` and `dad doctor` now print a vision hint saying so; the kit does not add `--vision`, and working vision on Basalt is UNMEASURED.
 
 **The standard and unlocked model.** Two aliases: `quality` (the standard model, the Qwen4 build) and `rebel` (the unlocked one). Switch with `dad use-model <alias>`. `rebel` is a third-party abliterated upload with reduced refusals; the kit makes no quality claim for it; it is opt-in, never a default, and no agent is mapped to it. Its purpose, in the owner's words: "offline work on the owner's own lab hardware - old PCs and drives whose passwords are lost". Basalt serves it as `qwen4-rebel` beside `quality`; Ollama serves it too (`qwen4-35b-a3b-rebel-cc`).
 
-**Basalt, a second local model server (measured and designed).** On 2026-12-13 and 14 the
+**Basalt, a second local model server (measured, then built).** On 2026-12-13 and 14 the
 owner ran [Basalt](https://github.com/jesdga95/basalt) v0.7.3 by hand on the same RTX 5080 16 GB: Qwen4-35B-A3B
 at 328-367 tokens/s warm against Ollama's 68-74 on the same model (different quantisations; quality not
 compared), 12 GiB on the card, loaded in about 7 s, and Claude Code's tool loop and later turns working
 against it. The owner's verdict was WORKS; the records are `docs/measurements/basalt-20261214.md` and
-`docs/measurements/basalt-rebel-20261214.md`, and the design is contract C12 in `docs/DESIGN.md`. What is
-planned: Basalt only when you NAME it - `install.ps1 -LocalBasalt`
+`docs/measurements/basalt-rebel-20261214.md`, and the design is contract C12 in `docs/DESIGN.md`. What was
+built: Basalt only when you NAME it - `install.ps1 -LocalBasalt`
 (Local on Basalt) or `-Hybrid -Server Basalt` (`local_generate` on Basalt) - never chosen automatically;
 Ollama stays the default and keeps embeddings and vision; the kit never installs Basalt, downloads a pack
 or starts the server. The same aliases on both servers: `quality` is the standard model (`qwen4` on

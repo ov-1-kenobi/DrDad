@@ -2,17 +2,37 @@
 
 One static page, `index.html`, for a newcomer to open once and for a user to keep open. Its sections:
 
-1. `#what` - what the kit is, in one sentence, and the single idea behind it.
-2. `#why` - each gate and the failure it was earned from; a gate log of real refusal lines.
-3. `#how` (`#how-map`) - the close-up: one unit at a time through the `close-unit` gate.
-4. `#flow` - the big picture: a playable, layered map of the whole process (below).
-5. `#new` - what 0.64 adds: motion and feel are judged by a person (0.64.0), then the 0.64.2 and 0.64.3 changes.
-6. `#basalt` - "And wait, there's more... BASALT!" (added 2026-12-14 on the owner's request): Dr. Fubbs, the
-   measured Basalt numbers, the tests, the outcomes and the prophecies, from the two Basalt records under
-   `docs/measurements/` and C12. Not built yet, and the section says so.
-7. `#road` - the roadmap: what is being worked on, the proposals waiting, the direction (as of 2026-12-06).
-8. `#sheet` - the cheat sheet: which command when.
+1. `#what` - what the kit is, in one sentence, and the single idea behind it (the hero with the globe).
+2. `#new` - what 0.67 adds, rolled up: OpenCode as an opt-in third harness (S82) and its end-to-end run, the
+   measurement rounds before it (S80, probe rounds 2 and 3), Local on Basalt (S79) and S87, the two fixes, then
+   "What it runs on": the harness table (from the README), the three modes and the two local model servers.
+   The Basalt part of 0.66 (Dr. Fubbs, the measured numbers, the tests, the outcomes) is kept inside it as
+   `#basalt`. Moved here, below the intro, on the owner's request of 2026-12-24.
+3. `#why` - each gate and the failure it was earned from; a gate log of real refusal lines.
+4. `#how` (`#how-map`) - the close-up: one unit at a time through the `close-unit` gate.
+5. `#flow` - the big picture: a playable, layered map of the whole process (below).
+6. `#agents` - the 19 sub-agents (added 2026-12-24 on the owner's request; below).
+7. `#feel` - the feel gate: motion and feel are judged by a person.
+8. `#road` - the roadmap as of 2026-12-24: what waits for the owner, what was done since 0.66.3, the direction.
+9. `#sheet` - the cheat sheet: which command when.
 
+### The agents (`#agents`)
+
+A group panel on the left lists the 19 agents in five groups (design and research, planning, building, review
+and judgement, existing code and knowledge), each name a link to `#ag-<name>`; ONLINE marks the four that go
+online. Selecting a name opens that agent's card in the details panel on the right, in four tabs: Character,
+Origin, Use, Tools.
+
+- Character is this page's one-line summary of the agent's own file in `global/agents/`, followed by one or two
+  lines quoted from it. The generator checked every quote against the file (whitespace, `**` and backticks
+  ignored). Origin is the earliest CHANGELOG entry that names the agent (requirements-agent is not named in the
+  CHANGELOG, and its card says so). Use is drawn from the agent's description and the commands that name it.
+  Tools is the agent's `tools:` line, with online / offline and writes files / read-only derived from it.
+- Keys: Left / Right (and Home / End) move between the tabs; the selected tab is the only one in the Tab order.
+  A link such as `index.html#ag-qa-agent` opens with that agent selected; selecting a name puts focus on the
+  card's heading and updates the address.
+- No JavaScript: every card is shown in full, one after another, each tab under its own heading. Print: the
+  same, without the group panel.
 ### The flow map (`#flow`)
 
 Six layers as bands - you, the commands, the agents, the scripts and gates, the documents, git - and 15
@@ -41,8 +61,8 @@ by `dad motion-check` and a person.
 
 Two consequences:
 
-- The page is written by hand from `README.md`, `CHEATSHEET.md`, `docs/GUIDE.md`, `CLAUDE.md` and
-  `CHANGELOG.md` as they stood at 0.64.0, brought up to 0.64.3 on 2026-12-06. Those files are the truth. When they change, this page does not
+- The page is written from `README.md`, `CHEATSHEET.md`, `docs/GUIDE.md`, `CLAUDE.md`, `CHANGELOG.md`,
+  `docs/STATUS.md`, `docs/TASKS.md` and the files in `global/agents/`, as they stood at 0.67.0 (2026-12-24). Those files are the truth. When they change, this page does not
   follow by itself - update it by hand, or delete it.
 - The suite holds the page's mechanical rules (the T75.3 case runs `site-check.ps1` on it) and its general
   sweeps read this README like any other kit markdown (ASCII-only text, line endings, script names that
@@ -195,3 +215,32 @@ What no tool checked: whether it looks right.
 Changed: #road gives 81 of 83 stories and 366 of 384 tasks (dad doc-stats), and a "Done since 0.65.0" panel for S87 (use-model refuses a missing Basalt pack, graded A-; refuse-over-warn still the owner's to confirm). The "Written against:" line stays 0.66.3 (T75.3 needs a dated release).
 Ran: `dad site-check` -> exit 0, all 8 rules PASS; `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING (3 of 3 pairs), reduced motion 0% - stops (Edge 159). Not run: widths, scripts off, print, network, keyboard (text edits only).
 Dashboard: `dad doc-stats -UpdateStatus` (Snapshot already current: 81/83, 366/384, next T80.2) and `dad dashboard` (regenerated _site/dash.html).
+
+## Refresh of 2026-12-24 (0.67.0): the new section below the intro, and the agents
+
+On the owner's request: the new-release section moved below the intro (`#new`, now 02) and rolled up to
+0.67.0 with a "What it runs on" support table; the 0.66 Basalt part is kept inside it as `#basalt`; a new
+`#agents` section (06); the `#what` figures (more than 990 checks, 20 commands, 19 sub-agents) and its Reach
+line; `#road` rewritten to the state of 2026-12-24 (83 of 83 stories, 384 of 384 tasks, nothing ready, what
+waits for the owner); the footer and the header comment at 0.67.0. Below 520 px, inline `code` now wraps:
+the 0.66.3 page already scrolled sideways at 360 and 390 px on one long path, which no earlier check saw
+(Edge would not open a window that narrow).
+
+Ran, with the results:
+
+- `dad site-check` -> exit 0, all 8 rules PASS.
+- `dad motion-check site/index.html -ProjectDir .` -> exit 0, RESULT: MOVING (3 of 3 pairs, 4.2-5.4%), reduced
+  motion 0% - stops (Edge 159). It notes that `docs/STYLE.md` has no `## Motion` section (the kit repo has none).
+- Widths: headless Edge loaded the page in iframes 360, 390, 768 and 1280 px wide (a probe page, run with
+  `--allow-file-access-from-files --dump-dom`): scrollWidth equals clientWidth at all four after the wrap rule;
+  before it, 360 and 390 overflowed (scrollWidth 501).
+- The agents panel, by script in the same probe: 19 cards, 19 names, 19 tab lists, 76 tabs; a link to
+  `#ag-qa-agent` opens with that card; clicking a name shows its card, puts focus on the card's heading, sets
+  `aria-current` and the address; clicking a tab shows its panel; Right / Left wrap, Home / End jump; only the
+  selected tab is in the Tab order. No in-page link points at a missing id; no id repeats.
+- Network: the page requested no resource (the Resource Timing list was empty).
+- Screenshots at 1280 of `#agents` (grade-agent selected) and `#new`: looked at in this session.
+- Print: Edge printed the page to PDF (814 KB); the pages were NOT looked at (no PDF renderer on this machine).
+- NOT run: a screenshot with scripts off (Edge wrote no file, as on 2026-12-02); the no-JS state of `#agents`
+  rests on the CSS (every hiding rule is under `html.js`); a real keyboard-only pass (the keys were sent by
+  script); a screen reader.

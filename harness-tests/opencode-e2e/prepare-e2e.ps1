@@ -65,7 +65,7 @@ function Assert-E2eArguments([string]$ScratchDir, [string]$ModelId, [string]$Mar
   if (-not $ScratchDir) { throw 'give -Scratch <a NEW folder>' }
   if (-not $RepoDir) { throw 'give -Repo <the kit repository this script lives in>' }
   if (-not (Test-E2eMarker $MarkerText)) { throw "the marker is not usable (3 to 64 of letters, digits, dot, underscore, hyphen; it starts with a letter or digit): '$MarkerText'" }
-  if ($ModelId -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._:#-]+$') { throw "the model is not a <provider>/<model> selector as 'opencode models' lists it (e.g. basalt/qwen4): '$ModelId'" }
+  if ($ModelId -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._:#-]+$') { throw "the model is not a <provider>/<model> selector as 'opencode models' lists it (e.g. basalt/<model> or ollama/<model>): '$ModelId'" }
   if ($ScratchDir -match '[%^&!"<>|]') { throw "the scratch path holds a character cmd.exe treats specially (% ^ & ! quote < > |): $ScratchDir" }
   if ($ScratchDir -notmatch '^[A-Za-z]:[\\/]') { throw "give the scratch folder as an absolute path with a drive letter: $ScratchDir" }
   $scr = [System.IO.Path]::GetFullPath($ScratchDir).TrimEnd('\')
