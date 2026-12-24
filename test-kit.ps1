@@ -17356,6 +17356,218 @@ Test-Case "T82.6 S82 R69 (re-run): a second -OpenCode run regenerates the same b
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- T82.7: uninstall.ps1 takes back the OpenCode files (S82 AC6, R69 (f))
+Write-Host "-- uninstall.ps1 OpenCode teardown (T82.7) --" -ForegroundColor Cyan
+
+# uninstall.ps1 against a SANDBOX profile only: USERPROFILE / HOME / XDG_CONFIG_HOME / DAD_INSTALL_SANDBOX are pinned into the
+# sandbox and CHECKED under TEMP before the launch; -ClaudeDir / -CopilotDir / -OpenCodeDir name sandbox folders too. Restored after.
+function Invoke-T827Uninstall([string]$HomeDir, [string]$Machine, [bool]$NameOpenCodeDir = $true) {
+  $tmpRoot = $env:TEMP
+  foreach ($p in @($HomeDir, $Machine)) { Assert ($p -and $p.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "T82.7: sandbox path is not under TEMP: $p" }
+  $sU = $env:USERPROFILE; $sH = $env:HOME; $sS = $env:DAD_INSTALL_SANDBOX; $sX = $env:XDG_CONFIG_HOME
+  try {
+    $env:USERPROFILE = $HomeDir; $env:HOME = $HomeDir; $env:DAD_INSTALL_SANDBOX = $Machine; $env:XDG_CONFIG_HOME = Join-Path $HomeDir ".config"
+    foreach ($v in @($env:USERPROFILE, $env:HOME, $env:DAD_INSTALL_SANDBOX, $env:XDG_CONFIG_HOME)) { Assert $v.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase) "T82.7: an env var is not under TEMP, refusing to launch: $v" }
+    $args2 = @("-ClaudeDir", (Join-Path $HomeDir ".claude"), "-CopilotDir", (Join-Path $HomeDir ".copilot\hooks"))
+    if ($NameOpenCodeDir) { $args2 += @("-OpenCodeDir", (Join-Path $HomeDir ".config\opencode")) }
+    $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "uninstall.ps1") @args2 2>&1 | Out-String)
+    $ex = $LASTEXITCODE
+  } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:DAD_INSTALL_SANDBOX = $sS; $env:XDG_CONFIG_HOME = $sX }
+  [pscustomobject]@{ Out = $o; Exit = $ex }
+}
+
+# Every file under <home>\.config as relative name -> SHA-256 of its bytes (the OpenCode folder lives there; nothing else does).
+function Get-T827ConfigMap([string]$HomeDir) { Get-T827DirMap (Join-Path $HomeDir ".config") }
+function Get-T827DirMap([string]$root) {
+  $m = [ordered]@{}
+  if (-not (Test-Path -LiteralPath $root -PathType Container)) { return $m }
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  foreach ($f in @(Get-ChildItem -LiteralPath $root -Recurse -Force -File | Sort-Object FullName)) {
+    $m[$f.FullName.Substring($root.Length).TrimStart('\')] = [BitConverter]::ToString($sha.ComputeHash([System.IO.File]::ReadAllBytes($f.FullName))).Replace('-', '')
+  }
+  $sha.Dispose()
+  $m
+}
+function Compare-T827ConfigMaps($Before, $After, [string]$Label) {
+  $d = @(@($Before.Keys | Where-Object { -not $After.Contains($_) } | ForEach-Object { "missing after: $_" }) +
+         @($After.Keys | Where-Object { -not $Before.Contains($_) } | ForEach-Object { "left behind: $_" }) +
+         @($Before.Keys | Where-Object { $After.Contains($_) -and $After[$_] -ne $Before[$_] } | ForEach-Object { "bytes differ: $_" }))
+  Assert ($d.Count -eq 0) "$Label : the OpenCode folder is not back to its snapshot ($($d.Count) difference(s)): $(($d | Select-Object -First 8) -join '; ')"
+}
+
+# A sandbox profile holding hand-written OpenCode files. $SameName adds files with the names of generated ones.
+function New-T827Profile([string]$Sb, [string]$Name, [string]$Mode) {
+  $h = Join-Path $Sb "$Name-home"; $m = Join-Path $Sb "$Name-machine"
+  New-Item -ItemType Directory -Force $h, $m | Out-Null
+  $oc = Join-Path $h ".config\opencode"
+  $u8 = New-Object System.Text.UTF8Encoding($false)
+  if ($Mode -in @("other", "same")) {
+    New-Item -ItemType Directory -Force (Join-Path $oc "commands"), (Join-Path $oc "agents"), (Join-Path $oc "plugins") | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $oc "commands\my-own.md"), "my own command`n", $u8)
+    [System.IO.File]::WriteAllText((Join-Path $oc "agents\my-own.md"), "my own agent`n", $u8)
+    [System.IO.File]::WriteAllText((Join-Path $oc "plugins\other.js"), "// somebody else's plugin`n", $u8)
+    [System.IO.File]::WriteAllText((Join-Path $oc "opencode.json"), "{}`n", $u8)
+  }
+  if ($Mode -eq "same") {
+    $c1 = @(Get-ChildItem -LiteralPath (Join-Path $kit "global\commands") -Filter *.md -File | Sort-Object Name)[0].Name
+    $a1 = @(Get-ChildItem -LiteralPath (Join-Path $kit "global\agents") -Filter *.md -File | Sort-Object Name)[0].Name
+    [System.IO.File]::WriteAllText((Join-Path $oc "commands\$c1"), "hand-written command of a generated name`n", $u8)
+    [System.IO.File]::WriteAllText((Join-Path $oc "agents\$a1"), "hand-written agent of a generated name`n", $u8)
+    [System.IO.File]::WriteAllText((Join-Path $oc "plugins\dad-gates.js"), "// hand-written plugin of the generated name`n", $u8)
+  }
+  [pscustomobject]@{ Home = $h; Machine = $m; OpenCode = $oc }
+}
+
+# install -OpenCode then uninstall on one profile; returns the before/after maps and both outputs.
+function Invoke-T827RoundTrip([string]$Sb, [string]$Name, [string]$Mode) {
+  $p = New-T827Profile $Sb $Name $Mode
+  $before = Get-T827ConfigMap $p.Home
+  $o = Invoke-SandboxInstall $p.Home $p.Machine @("-Cloud", "-OpenCode") $kit ""
+  Assert ($script:LastInstallExit -eq 0) "T82.7 $Name : the install -OpenCode exited $($script:LastInstallExit): $o"
+  $installed = Get-T827ConfigMap $p.Home
+  Assert (@($installed.Keys | Where-Object { $_ -like 'opencode\plugins\dad-gates.js' }).Count -eq 1) "T82.7 $Name : the install did not write the plugin - the round trip would prove nothing"
+  $u = Invoke-T827Uninstall $p.Home $p.Machine
+  Assert ($u.Exit -eq 0) "T82.7 $Name : the uninstall exited $($u.Exit): $($u.Out)"
+  [pscustomobject]@{ P = $p; Before = $before; Installed = $installed; After = (Get-T827ConfigMap $p.Home); Uninstall = $u }
+}
+
+Test-Case "T82.7 S82 AC6 (teardown): after install.ps1 -OpenCode then uninstall.ps1 on a sandbox, no generated file, plugin or folder remains and the kit's shim is still in the kit folder" {
+  $sb = New-Sandbox
+  $before = Get-T826RealOpenCode
+  try {
+    $r = Invoke-T827RoundTrip $sb "empty" "empty"
+    $nGen = @(Get-ChildItem -LiteralPath (Join-Path $kit "global\commands") -Filter *.md -File).Count + @(Get-ChildItem -LiteralPath (Join-Path $kit "global\agents") -Filter *.md -File).Count + 1
+    Assert ($r.Installed.Count -eq $nGen) "the install wrote $($r.Installed.Count) OpenCode file(s), not one per source command and agent plus the plugin ($nGen)"
+    Assert ($r.After.Count -eq 0) "uninstall left $($r.After.Count) file(s): $(($r.After.Keys | Select-Object -First 5) -join '; ')"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $r.P.Home ".config\opencode\plugins\dad-gates.js"))) "the plugin is still there"
+    Assert (-not (Test-Path -LiteralPath $r.P.OpenCode)) "the emptied OpenCode folder was not removed"
+    Assert (Test-Path -LiteralPath (Join-Path $kit "dad-guard-opencode.ps1")) "the shim in the kit folder is gone - uninstall must not touch the kit folder"
+    Assert ($r.Uninstall.Out -match 'removed plugins\\dad-gates\.js') "uninstall did not report removing the plugin: $($r.Uninstall.Out)"
+    Write-Host "      (a: $($r.Installed.Count) installed file(s) -> 0 after uninstall; round trip compared by SHA-256)"
+    Assert ((Get-T826RealOpenCode) -ceq $before) "the real OpenCode user-level folder changed during the case"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.7 S82 AC6 (nothing else): hand-written files in the same OpenCode folders survive the uninstall byte for byte, same-name hand-written files come back from their .bak, and the Claude-side uninstall result is as without -OpenCode" {
+  $sb = New-Sandbox
+  try {
+    $b = Invoke-T827RoundTrip $sb "other" "other"
+    Compare-T827ConfigMaps $b.Before $b.After "T82.7 (b) other names"
+    Assert ($b.After.Count -eq 4) "(b) expected the 4 hand-written files, found $($b.After.Count)"
+    $c = Invoke-T827RoundTrip $sb "same" "same"
+    Compare-T827ConfigMaps $c.Before $c.After "T82.7 (c) same names"
+    Assert (@($c.Installed.Keys | Where-Object { $_ -like '*.bak' }).Count -eq 3) "(c) install did not keep 3 .bak files ($(@($c.Installed.Keys | Where-Object { $_ -like '*.bak' }).Count))"
+    Assert (@($c.After.Keys | Where-Object { $_ -like '*.bak' }).Count -eq 0) "(c) a .bak is left behind"
+    # the Claude side: install + uninstall with and without -OpenCode leave the same tree (the OpenCode part changes nothing there)
+    $x = New-T827Profile $sb "claude-plain" "empty"
+    $o1 = Invoke-SandboxInstall $x.Home $x.Machine @("-Cloud") $kit ""
+    Assert ($script:LastInstallExit -eq 0) "plain install exited $($script:LastInstallExit): $o1"
+    $u1 = Invoke-T827Uninstall $x.Home $x.Machine
+    Assert ($u1.Exit -eq 0) "plain uninstall exited $($u1.Exit): $($u1.Out)"
+    Assert ($u1.Out -notmatch '(?i)opencode') "an uninstall of a profile that never ran -OpenCode printed an OpenCode line: $($u1.Out)"
+    $y = New-T827Profile $sb "claude-oc" "empty"
+    $o2 = Invoke-SandboxInstall $y.Home $y.Machine @("-Cloud", "-OpenCode") $kit ""
+    Assert ($script:LastInstallExit -eq 0) "-OpenCode install exited $($script:LastInstallExit): $o2"
+    $u2 = Invoke-T827Uninstall $y.Home $y.Machine
+    Assert ($u2.Exit -eq 0) "-OpenCode uninstall exited $($u2.Exit): $($u2.Out)"
+    $ta = Get-T826Tree $x.Home $x.Machine $kit
+    $tb = Get-T826Tree $y.Home $y.Machine $kit
+    Compare-T826Trees $ta $tb "T82.7 Claude side"
+    Write-Host "      (b: 4 hand-written file(s) intact; c: 3 same-name file(s) restored; Claude side: $($ta.Count) file(s) compared by SHA-256)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.7 S82 R69 (sandbox scope): under -ClaudeDir the OpenCode folder is touched only when -OpenCodeDir names it, and a profile that never ran -OpenCode gets no error" {
+  $sb = New-Sandbox
+  try {
+    $p = New-T827Profile $sb "scope" "empty"
+    $o = Invoke-SandboxInstall $p.Home $p.Machine @("-Cloud", "-OpenCode") $kit ""
+    Assert ($script:LastInstallExit -eq 0) "install exited $($script:LastInstallExit): $o"
+    $installed = Get-T827ConfigMap $p.Home
+    $u = Invoke-T827Uninstall $p.Home $p.Machine $false
+    Assert ($u.Exit -eq 0) "uninstall without -OpenCodeDir exited $($u.Exit): $($u.Out)"
+    Compare-T827ConfigMaps $installed (Get-T827ConfigMap $p.Home) "T82.7 scope"
+    $u2 = Invoke-T827Uninstall $p.Home $p.Machine
+    Assert ($u2.Exit -eq 0) "uninstall with -OpenCodeDir exited $($u2.Exit)"
+    Assert ((Get-T827ConfigMap $p.Home).Count -eq 0) "uninstall with -OpenCodeDir left files"
+    $u3 = Invoke-T827Uninstall $p.Home $p.Machine
+    Assert ($u3.Exit -eq 0 -and $u3.Out -notmatch '(?i)opencode') "a second uninstall (nothing installed) failed or printed an OpenCode line: $($u3.Out)"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.7 S82 R69 (never outside, never hand-written): commands\ agents\ plugins\ that are junctions are not walked, and a hand-written file that quotes the generator's note on a line of its own stays" {
+  $sb = New-Sandbox
+  $junctions = @()
+  try {
+    $gen = "---`ndescription: x`n---`nNOTE: generated by opencode-gen.ps1 from global/commands/x.md - do not edit this file; edit the source and regenerate.`n`nbody`n"
+    $plug = "// dad-gates.js - the DrDad gate adapter for OpenCode (a copy that must survive: it is reached through a junction)`n"
+    $p = New-T827Profile $sb "never" "empty"
+    New-Item -ItemType Directory -Force $p.OpenCode | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $p.OpenCode "keep.txt"), "kept`n", (New-Object System.Text.UTF8Encoding($false)))
+    $targets = @{}
+    foreach ($k in @("commands", "agents", "plugins")) {
+      $t = Join-Path $sb "outside-$k"
+      New-Item -ItemType Directory -Force $t | Out-Null
+      [System.IO.File]::WriteAllText((Join-Path $t "gen.md"), $gen, (New-Object System.Text.UTF8Encoding($false)))
+      [System.IO.File]::WriteAllText((Join-Path $t "dad-gates.js"), $plug, (New-Object System.Text.UTF8Encoding($false)))
+      New-Item -ItemType Junction -Path (Join-Path $p.OpenCode $k) -Target $t | Out-Null
+      $junctions += (Join-Path $p.OpenCode $k)
+      $targets[$k] = $t
+    }
+    $tb = @{}; foreach ($k in $targets.Keys) { $tb[$k] = Get-T827DirMap $targets[$k] }
+    $u = Invoke-T827Uninstall $p.Home $p.Machine
+    Assert ($u.Exit -eq 0) "uninstall exited $($u.Exit): $($u.Out)"
+    foreach ($k in $targets.Keys) {
+      Assert ($tb[$k].Count -eq 2) "fixture: $k target holds $($tb[$k].Count) file(s), not 2"
+      Compare-T827ConfigMaps $tb[$k] (Get-T827DirMap $targets[$k]) "T82.7 junction $k"
+      Assert ((Get-Item -LiteralPath (Join-Path $p.OpenCode $k) -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) "the $k junction was removed or replaced"
+    }
+    # a real commands\ folder: a hand-written doc that quotes the note on a line of its own (in a fenced example) is not generated
+    $q = New-T827Profile $sb "quote" "empty"
+    $howto = "# How the kit marks its files`n`n~~~text`nNOTE: generated by opencode-gen.ps1 from global/commands/x.md - do not edit`n~~~`n"
+    New-Item -ItemType Directory -Force (Join-Path $q.OpenCode "commands") | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $q.OpenCode "commands\howto.md"), $howto, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText((Join-Path $q.OpenCode "commands\generated.md"), $gen, (New-Object System.Text.UTF8Encoding($false)))
+    $qb = Get-T827ConfigMap $q.Home
+    $u2 = Invoke-T827Uninstall $q.Home $q.Machine
+    Assert ($u2.Exit -eq 0) "uninstall (quote) exited $($u2.Exit): $($u2.Out)"
+    $qa = Get-T827ConfigMap $q.Home
+    Assert ($qa.Contains("opencode\commands\howto.md") -and $qa["opencode\commands\howto.md"] -eq $qb["opencode\commands\howto.md"]) "the hand-written howto.md that quotes the note was deleted or changed"
+    Assert (-not $qa.Contains("opencode\commands\generated.md")) "the real generated file was not removed - the case would prove nothing"
+    Write-Host "      (3 junction targets x 2 file(s) intact; howto.md kept, generated.md removed)"
+  } finally {
+    foreach ($j in $junctions) { if (Test-Path -LiteralPath $j) { & cmd.exe /c rmdir "$j" | Out-Null } }
+    Remove-Sandbox $sb
+  }
+}
+
+Test-Case "T82.7 S82 R69 (same rule both ways): a hand-written command, agent and plugin of a generated name that merely QUOTE the note or marker are kept as .bak by install -OpenCode and come back byte for byte after uninstall" {
+  $sb = New-Sandbox
+  try {
+    $p = New-T827Profile $sb "quote" "empty"
+    $oc = $p.OpenCode
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    New-Item -ItemType Directory -Force (Join-Path $oc "commands"), (Join-Path $oc "agents"), (Join-Path $oc "plugins") | Out-Null
+    $c1 = @(Get-ChildItem -LiteralPath (Join-Path $kit "global\commands") -Filter *.md -File | Sort-Object Name)[0].Name
+    $a1 = @(Get-ChildItem -LiteralPath (Join-Path $kit "global\agents") -Filter *.md -File | Sort-Object Name)[0].Name
+    $quote = "---`ndescription: mine`n---`nmy own text, quoting the note:`nNOTE: generated by opencode-gen.ps1 from somewhere`n"
+    [System.IO.File]::WriteAllText((Join-Path $oc "commands\$c1"), $quote, $u8)
+    [System.IO.File]::WriteAllText((Join-Path $oc "agents\$a1"), $quote, $u8)
+    [System.IO.File]::WriteAllText((Join-Path $oc "plugins\dad-gates.js"), "// mine`n// dad-gates.js - the DrDad gate adapter (quoted, not the first line)`n", $u8)
+    $before = Get-T827ConfigMap $p.Home
+    $o = Invoke-SandboxInstall $p.Home $p.Machine @("-Cloud", "-OpenCode") $kit ""
+    Assert ($script:LastInstallExit -eq 0) "the install exited $($script:LastInstallExit): $o"
+    foreach ($rel in @("commands\$c1", "agents\$a1", "plugins\dad-gates.js")) {
+      $bak = Join-Path $oc "$rel.bak"
+      Assert (Test-Path -LiteralPath $bak -PathType Leaf) "install overwrote the hand-written $rel with no .bak (it only quotes the note/marker)"
+      Assert ($before.Contains("opencode\$rel") -and ((Get-T827ConfigMap $p.Home)["opencode\$rel.bak"] -ceq $before["opencode\$rel"])) "the .bak of $rel is not the hand-written bytes"
+    }
+    $u = Invoke-T827Uninstall $p.Home $p.Machine
+    Assert ($u.Exit -eq 0) "the uninstall exited $($u.Exit): $($u.Out)"
+    Compare-T827ConfigMaps $before (Get-T827ConfigMap $p.Home) "T82.7 same rule both ways"
+  } finally { Remove-Sandbox $sb }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 
