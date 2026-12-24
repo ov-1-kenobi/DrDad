@@ -1553,3 +1553,11 @@
 {"v":1,"ts":"2026-12-24T03:22:48.444Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
 {"v":1,"ts":"2026-12-24T03:27:15.662Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1560, stories 83, tasks 384)","session":""}
 {"v":1,"ts":"2026-12-24T03:27:16.832Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T82.8","session":""}
+{"v":1,"ts":"2026-12-24T03:27:56.181Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
+{"v":1,"ts":"2026-12-24T03:33:08.127Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
+{"v":1,"ts":"2026-12-24T03:36:21.860Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
+{"v":1,"ts":"2026-12-24T03:42:39.187Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
+{"v":1,"ts":"2026-12-24T03:46:25.812Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
+{"v":1,"ts":"2026-12-24T03:49:46.308Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
+{"v":1,"ts":"2026-12-24T03:51:01.752Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1562, stories 83, tasks 384)","session":""}
+{"v":1,"ts":"2026-12-24T03:51:03.039Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T82.9","session":""}

@@ -37,6 +37,8 @@ Details: README.md "Hybrid on Basalt".
 
 **The standard and unlocked model.** Two aliases: `quality` (the standard model, the Qwen4 build) and `rebel` (the unlocked one). Switch with `dad use-model <alias>`. `rebel` is a third-party abliterated upload with reduced refusals; the kit makes no quality claim for it; it is opt-in, never chosen for you, and no agent is mapped to it. Its purpose, in the owner's words: "offline work on the owner's own lab hardware - old PCs and drives whose passwords are lost". Basalt serves it as `qwen4-rebel` beside `quality`; Ollama serves it too (`qwen4-35b-a3b-rebel-cc`).
 
+**OpenCode (opt-in harness).** `install.ps1 -OpenCode` adds OpenCode's generated commands, agents and gate plugin; a project opts in with `new-project -OpenCode` / `upgrade-project -OpenCode` (`DAD_HOME` must be set where OpenCode starts); `uninstall` removes them. Measured only against OpenCode v2.6.7 on Windows 11; parity is partial - what is and is not at parity is in the README harness table and the list under it. Nothing generated has run under the real OpenCode yet (that run, the owner's, is still open). Not a default.
+
 ## Modes / commands
 | Command            | Does                                                        | Model           | When                          |
 |--------------------|-------------------------------------------------------------|-----------------|-------------------------------|

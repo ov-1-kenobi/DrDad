@@ -247,6 +247,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 #    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Hybrid
 # ...and -CopilotCli ADDS GitHub Copilot CLI as a second harness (combine with any of the above):
 #    powershell -ExecutionPolicy Bypass -File .\install.ps1 -CopilotCli
+# ...and -OpenCode ADDS OpenCode the same way (opt-in; partial parity, see the harness table below):
+#    powershell -ExecutionPolicy Bypass -File .\install.ps1 -OpenCode
 ```
 
 A no-flag re-run keeps an installed Local or Hybrid mode instead of switching you to Cloud; the first install
@@ -259,6 +261,15 @@ measured once, against one Copilot CLI version, and full parity is not claimed (
 and contract C2 say exactly what was and was not measured). It leaves the Claude Code wiring untouched and
 also writes `%USERPROFILE%\.copilot\hooks\dad.json`, so the same stop guard and loop guard are wired into
 `copilot` too.
+
+`-OpenCode` is a second harness switch of the same kind: opt-in and additive, never a default. `install.ps1 -OpenCode`
+writes OpenCode's command and agent files (generated from `global\commands` and `global\agents`, which stay the only
+hand-edited source) and the gate plugin into OpenCode's user-level folder, and leaves the Claude Code wiring untouched.
+A project opts in with `new-project -OpenCode` or `upgrade-project -OpenCode`, which write the `local-tools` entry of its
+`opencode.json`; `DAD_HOME` must be set where OpenCode is started. A plain `uninstall` removes the generated files and
+the plugin again. The contract (`docs/DESIGN.md` C15) was measured against OpenCode v2.6.7 on Windows 11 only, and parity
+is partial: the harness table below and the list under it say what is and is not at parity. Nothing generated has been run under
+the real OpenCode yet (that run, the owner's, is still open).
 
 The harnesses side by side (a harness is the agent CLI that runs the loop and enforces the gates):
 

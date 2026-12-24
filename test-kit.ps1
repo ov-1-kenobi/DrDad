@@ -17674,6 +17674,98 @@ Test-Case "T82.8 S82 AC5 (boundary): each limit in the record's Verdict line and
   Assert ($missing.Count -eq 0) ("the OpenCode boundary is not stated: " + ($missing -join " | "))
 }
 
+# T82.9: the documents (S82 AC6, R69 (f), R65). Case a.: README (the part before its harness table's OpenCode row,
+# where the how-to lives; the boundary list under the table is T82.8's), GUIDE and CHEATSHEET each name the install
+# switch and the two project switches, the measured version (read from install.ps1's $OpenCodeMeasuredVersion, never a
+# literal here) and the pointer to the parity boundary (the words "harness table" and "parity").
+# Case b.: the RULE. The text is cut into sentences (a blank line, a table row, a heading, a bullet or a numbered item
+# starts a new block; a block is cut at . ! ?). A sentence that mentions OpenCode, or the one right after it in the
+# same block (a pronoun: "It is the recommended harness."), may not carry default, recommend*,
+# prefer* or best once the NEGATED forms are taken out: "not|never|no|nothing <word> [a|the|as a] default" and the
+# same for recommend*, prefer*, best. So "nothing becomes a default" and "opt-in, not a default" pass; "OpenCode is the
+# default harness", "the recommended harness", "we prefer OpenCode", "the best harness" fail. The case checks the rule
+# against both kinds of sentence before it reads the documents.
+function Get-T829Sentences([string]$text) {
+  $blocks = New-Object System.Collections.Generic.List[string]
+  $cur = ''
+  foreach ($ln in ($text -split "`r?`n")) {
+    if ($ln.Trim() -eq '') { if ($cur) { $blocks.Add($cur); $cur = '' }; continue }
+    if ($ln -match '^\s*(\||#|- |\* |\d+\.\s|```)') { if ($cur) { $blocks.Add($cur) }; $cur = $ln.Trim(); continue }
+    $cur = if ($cur) { $cur + ' ' + $ln.Trim() } else { $ln.Trim() }
+  }
+  if ($cur) { $blocks.Add($cur) }
+  foreach ($b in $blocks) { '<<block>>'; foreach ($s in ($b -split '(?<=[.!?])\s+')) { if ($s) { $s } } }
+}
+function Test-T829DefaultClaim([string]$sentence, [bool]$carry = $false) {
+  # $carry: one of the two sentences right after one that names OpenCode, in the same block; it counts only when it
+  # opens with a pronoun or "the harness" ("It is the recommended harness.")
+  $named = $sentence -match '(?i)opencode'
+  if (-not $named) {
+    if (-not $carry) { return $false }
+    if ($sentence -notmatch '(?i)^(it|its|this|that|they|these|those|the (harness|switch|flag|option))\b') { return $false }
+  }
+  # honest wording that needs the word: "default model/folder/...", "best-effort", "by default OpenCode reads ..."
+  $okay = '(?i)\bdefault\s+(model|folder|directory|configuration|config|location|path|value|provider)s?\b|\bbest[- ]effort\b|\bby default,?\s+opencode\s+(reads|loads|looks|writes|stores|ignores)\b'
+  $text = [regex]::Replace($sentence, $okay, ' ')
+  $neg = '(?i)\b(not|never|no|nothing\s+\w+)\s+(a\s+|the\s+|as\s+(a\s+|the\s+)?)?(default|recommend\w*|prefer\w*|best)\b'
+  $rest = [regex]::Replace($text, $neg, ' ')
+  # a plain promotion: the words of the contract, and the comparatives that say the same thing
+  $promo = '(?i)\b(default|recommend\w*|prefer\w*|best|better\s+than|superior|supersed\w*|of\s+choice|first\s+choice|(replace|replaces|replacing|instead\s+of|rather\s+than)\s+claude|(switch|move|migrate)\s+to\s+opencode|(use|go\s+with|choose)\s+opencode)\b'
+  return ($rest -match $promo)
+}
+Test-Case "T82.9 S82 AC6 (docs): README, GUIDE and CHEATSHEET each name -OpenCode (install, new-project, upgrade-project), the contract's measured OpenCode version and the parity boundary" {
+  $inst = [System.IO.File]::ReadAllText((Join-Path $kit "install.ps1"))
+  $vm = [regex]::Match($inst, '(?m)^\$OpenCodeMeasuredVersion\s*=\s*"([^"]+)"')
+  Assert $vm.Success "install.ps1 has no `$OpenCodeMeasuredVersion"
+  $ver = 'v' + $vm.Groups[1].Value
+  $readme = [System.IO.File]::ReadAllText((Join-Path $kit "README.md"))
+  $ri = [regex]::Match($readme, '(?m)^\|\s*OpenCode\s*\|').Index
+  Assert ($ri -gt 0) "README has no harness table row starting '| OpenCode'"
+  $docs = [ordered]@{
+    'README.md (before the OpenCode row)' = $readme.Substring(0, $ri)
+    'docs\GUIDE.md' = [System.IO.File]::ReadAllText((Join-Path $kit "docs\GUIDE.md"))
+    'CHEATSHEET.md' = [System.IO.File]::ReadAllText((Join-Path $kit "CHEATSHEET.md"))
+  }
+  $need = @('install.ps1 -OpenCode', 'new-project -OpenCode', 'upgrade-project -OpenCode', $ver, 'harness table', 'parity')
+  $missing = New-Object System.Collections.Generic.List[string]
+  foreach ($d in $docs.Keys) {
+    $flat = ($docs[$d] -replace '[`*]', '') -replace '\s+', ' '
+    foreach ($n in $need) {
+      if ($flat.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $missing.Add("$d lacks '$n'") }
+    }
+  }
+  Assert ($missing.Count -eq 0) ("the OpenCode switch is not documented: " + ($missing -join " | "))
+}
+Test-Case "T82.9 S82 R65 (no default): none of README, GUIDE or CHEATSHEET calls OpenCode the default or recommended harness" {
+  foreach ($ok in @('OpenCode is opt-in; nothing becomes a default.', 'It is opt-in, not a default.', 'OpenCode is not recommended here.', 'OpenCode is never the preferred one.')) {
+    Assert (-not (Test-T829DefaultClaim $ok)) "the rule wrongly flags: $ok"
+  }
+  foreach ($bad in @('OpenCode is the default harness.', 'OpenCode is the recommended harness.', 'We prefer OpenCode.', 'OpenCode is the best harness.', 'The default is OpenCode, not Claude Code.', 'OpenCode is better than Claude Code.', 'Use OpenCode.', 'OpenCode is the harness of choice.')) {
+    Assert (Test-T829DefaultClaim $bad) "the rule misses: $bad"
+  }
+  foreach ($ok in @("OpenCode's default model is not set by the kit.", 'The default folder is the user-level one, for OpenCode.', 'By default OpenCode reads opencode.json from the folder it was started in.', 'OpenCode support is best-effort.')) {
+    Assert (-not (Test-T829DefaultClaim $ok)) "the rule wrongly flags honest wording: $ok"
+  }
+  Assert (-not (Test-T829DefaultClaim 'Claude Code is the default.' $true)) "the rule flags a carried sentence that is no pronoun"
+  Assert (Test-T829DefaultClaim 'It is the recommended harness.' $true) "the rule misses a carried sentence"
+  Assert (-not (Test-T829DefaultClaim 'It is not a default.' $true)) "the rule wrongly flags a carried negation"
+  Assert (-not (Test-T829DefaultClaim 'Cloud is the default.' $false)) "the rule flags a sentence that does not mention OpenCode"
+  $hits = New-Object System.Collections.Generic.List[string]
+  $seen = 0
+  foreach ($f in @('README.md', 'docs\GUIDE.md', 'CHEATSHEET.md')) {
+    $left = 0
+    foreach ($s in (Get-T829Sentences ([System.IO.File]::ReadAllText((Join-Path $kit $f))))) {
+      if ($s -eq '<<block>>') { $left = 0; continue }
+      $m = [bool]($s -match '(?i)opencode')
+      if ($m) { $seen++ }
+      if (Test-T829DefaultClaim $s ($left -gt 0)) { $hits.Add("$f : $s") }
+      if ($m) { $left = 2 } elseif ($left -gt 0) { $left-- }
+    }
+  }
+  Assert ($seen -ge 3) "fewer than 3 sentences mention OpenCode - the rule read nothing"
+  Assert ($hits.Count -eq 0) ("OpenCode is called a default or recommended: " + ($hits -join " | "))
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 
