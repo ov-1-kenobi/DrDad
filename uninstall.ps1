@@ -184,7 +184,11 @@ Write-Host "== Removing GitHub Copilot CLI hooks ==" -ForegroundColor Cyan
 # stripped above. Only touch the file if it actually references OUR guards, so a same-named file that
 # someone else wrote is never deleted.
 $cdad = Join-Path $copilotHooks "dad.json"
-if (Test-Path $cdad) {
+if ($ClaudeDir -and -not $CopilotDir) {
+  # The scoping: a sandbox run (-ClaudeDir) never reaches the REAL Copilot hooks folder on its own - the default
+  # above is %USERPROFILE%\.copilot\hooks. Five suite cases ran exactly that way until 2026-12-23 (owner's OK).
+  Write-Host "  SKIP (sandbox): Copilot CLI hooks - -ClaudeDir is set and no -CopilotDir was given" -ForegroundColor DarkGray
+} elseif (Test-Path $cdad) {
   try {
     $craw = Get-Content $cdad -Raw
     if ($craw -match 'dad-guard-copilot|dad-guard|dad-loopguard') {

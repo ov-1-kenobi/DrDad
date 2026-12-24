@@ -17568,6 +17568,45 @@ Test-Case "T82.7 S82 R69 (same rule both ways): a hand-written command, agent an
   } finally { Remove-Sandbox $sb }
 }
 
+# ---------------------------------------------------------------- uninstall.ps1: the Copilot hooks folder under -ClaudeDir (2026-12-23)
+# Found by qa of T82.7, fixed with the owner's OK: -CopilotDir defaulted to %USERPROFILE%\.copilot\hooks also under
+# -ClaudeDir, so a "sandboxed" uninstall (five suite cases ran it that way) could remove the REAL dad.json of a machine
+# that had run install -CopilotCli. The case plants a kit-owned dad.json and its .bak in a sandbox profile and points
+# USERPROFILE at that profile, so the default folder IS the sandbox one - the real profile is never in reach.
+Test-Case "uninstall.ps1 -ClaudeDir without -CopilotDir skips the Copilot hooks (sandbox scope): the default hooks folder keeps its dad.json and dad.json.bak byte for byte, and with -CopilotDir the same file is removed" {
+  $sb = New-Sandbox
+  $sU = $env:USERPROFILE; $sH = $env:HOME; $sS = $env:DAD_INSTALL_SANDBOX; $sX = $env:XDG_CONFIG_HOME
+  try {
+    $homeDir = Join-Path $sb "home"; $machine = Join-Path $sb "machine"
+    $hooks = Join-Path $homeDir ".copilot\hooks"; $claude = Join-Path $homeDir ".claude"
+    foreach ($d in @($hooks, $claude, $machine)) { New-Item -ItemType Directory -Force $d | Out-Null }
+    $dad = Join-Path $hooks "dad.json"; $bak = "$dad.bak"
+    [System.IO.File]::WriteAllText($dad, '{"hooks":{"preToolUse":[{"type":"command","powershell":"dad-guard-copilot.ps1"}]}}')
+    [System.IO.File]::WriteAllText($bak, '{"hooks":{}}')
+    $before = @([System.IO.File]::ReadAllText($dad), [System.IO.File]::ReadAllText($bak))
+    $env:USERPROFILE = $homeDir; $env:HOME = $homeDir; $env:DAD_INSTALL_SANDBOX = $machine; $env:XDG_CONFIG_HOME = Join-Path $homeDir ".config"
+    foreach ($v in @($env:USERPROFILE, $env:HOME, $env:DAD_INSTALL_SANDBOX, $env:XDG_CONFIG_HOME)) {
+      Assert $v.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase) "an env var is not under TEMP, refusing to run uninstall: $v"
+    }
+    $exe = Join-Path $PSHOME "powershell.exe"; $un = Join-Path $kit "uninstall.ps1"
+    # 1) -ClaudeDir alone: the default hooks folder (here the sandbox profile's) is not touched, and the run says why
+    $o1 = (& $exe -NoProfile -ExecutionPolicy Bypass -File $un -ClaudeDir $claude 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "uninstall -ClaudeDir exited $LASTEXITCODE : $o1"
+    Assert (Test-Path -LiteralPath $dad) "uninstall -ClaudeDir with no -CopilotDir removed dad.json from the DEFAULT hooks folder (%USERPROFILE%\.copilot\hooks) - on a real profile that is the owner's file"
+    Assert ([System.IO.File]::ReadAllText($dad) -ceq $before[0]) "dad.json in the default hooks folder was changed"
+    Assert ((Test-Path -LiteralPath $bak) -and ([System.IO.File]::ReadAllText($bak) -ceq $before[1])) "dad.json.bak in the default hooks folder was changed or removed"
+    Assert ($o1 -match 'SKIP \(sandbox\): Copilot CLI hooks') "the run does not say it skipped the Copilot hooks: $o1"
+    # 2) control: with -CopilotDir naming that folder the kit-owned dad.json goes and the .bak comes back
+    $o2 = (& $exe -NoProfile -ExecutionPolicy Bypass -File $un -ClaudeDir $claude -CopilotDir $hooks 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "uninstall -ClaudeDir -CopilotDir exited $LASTEXITCODE : $o2"
+    Assert ($o2 -notmatch 'SKIP \(sandbox\): Copilot CLI hooks') "with -CopilotDir the Copilot hooks were skipped"
+    Assert ((Test-Path -LiteralPath $dad) -and ([System.IO.File]::ReadAllText($dad) -ceq $before[1])) "with -CopilotDir the kit's dad.json was not replaced by its .bak"
+  } finally {
+    $env:USERPROFILE = $sU; $env:HOME = $sH; $env:DAD_INSTALL_SANDBOX = $sS; $env:XDG_CONFIG_HOME = $sX
+    Remove-Sandbox $sb
+  }
+}
+
 # T82.8: the honest boundary (S82 AC5, R69 (e)). The README's "OpenCode row" is the table row that starts
 # "| OpenCode" PLUS the bullet list directly under the table that the row points to (the list is the row's
 # long cell; it runs to the first blank line after the first bullet). The keys below are the S82 boundary
