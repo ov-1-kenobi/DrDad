@@ -1427,7 +1427,8 @@ Test-Case "the kit's own server keeps a broad TFM + RollForward" {
 Test-Case "dev-path placeholder preserved in ALL configs (move-safety)" {
   # install.ps1 rewrites this token on the target machine. A baked-in absolute path here means a
   # folder-copy install lands broken - which is the primary distribution path, so check every config.
-  foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\_common\opencode.json", "templates\unity\.mcp.json")) {
+  # opencode\dad-gates.js (T82.5) holds the placeholder in a JS string, doubled backslashes exactly as JSON does
+  foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\_common\opencode.json", "templates\unity\.mcp.json", "opencode\dad-gates.js")) {
     $p = Join-Path $kit $rel
     if (-not (Test-Path $p)) { continue }
     $s = Get-Content $p -Raw
@@ -1435,6 +1436,7 @@ Test-Case "dev-path placeholder preserved in ALL configs (move-safety)" {
     Assert ($s.Contains($kitDevPath.Replace('\', '\\') + '\\')) "$rel lost the dev-path placeholder ($kitDevPath)"
     Assert ($s -notmatch 'claude-local') "$rel has this machine's path baked in"
   }
+  Assert (Test-Path -LiteralPath (Join-Path $kit "opencode\dad-gates.js")) "opencode\dad-gates.js is missing - the loop above skips a missing file"
 }
 
 Test-Case "package-kit produces a clean, installable copy" {
@@ -16803,6 +16805,335 @@ Test-Case "T82.4 S82 AC3 (refresh): upgrade-project -OpenCode refreshes a one-el
       Assert ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ceq $h) "$k : a second run changed opencode.json"
     }
   } finally { Remove-Sandbox $sb }
+}
+
+# ---------------------------------------------------------------- T82.5: the OpenCode gate adapter (S82; C15 (e), (f), (g), (k))
+# No case below starts OpenCode, Node, Bun or a model: the plugin file is read as text, and the shim and
+# dad-gates-smoke.ps1 are fed the RECORDED payloads of harness-tests\opencode-marker and harness-tests\opencode-probe.
+function New-T825Fixture([bool]$Dirty) {
+  # a DAD project in a git repo; Dirty = one new, untracked, unverified .cs file (the Stop guard blocks on it)
+  $p = New-GatesSandbox
+  New-Item -ItemType Directory -Force (Join-Path $p "docs") | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $p "docs\DESIGN.md"), "# d`n")
+  if (-not $Dirty) { [System.IO.File]::WriteAllText((Join-Path $p "a.cs"), "class A {}`n") }
+  & git -C $p init -q 2>$null | Out-Null
+  & git -C $p config user.email t@t.t 2>$null | Out-Null
+  & git -C $p config user.name t 2>$null | Out-Null
+  & git -C $p add -A 2>$null | Out-Null
+  & git -C $p commit -q -m init 2>$null | Out-Null
+  if ($Dirty) { [System.IO.File]::WriteAllText((Join-Path $p "a.cs"), "class A {}`n") }
+  return $p
+}
+# one request to the shim on stdin; the answer is its last stdout line as JSON
+function Invoke-T825Shim([string]$Shim, $Request) {
+  $json = ConvertTo-Json -InputObject $Request -Compress -Depth 20
+  $out = @($json | & powershell -NoProfile -ExecutionPolicy Bypass -File $Shim 2>$null)
+  $code = $LASTEXITCODE
+  $last = @($out | Where-Object { "$_".Trim() }) | Select-Object -Last 1
+  $d = $null; try { $d = "$last" | ConvertFrom-Json } catch { }
+  $text = ""; if ($d) { if ($d.text) { $text = [string]$d.text } elseif ($d.reason) { $text = [string]$d.reason } }
+  [pscustomobject]@{ Code = $code; Decision = $(if ($d) { [string]$d.decision } else { "" }); Text = $text }
+}
+# S80's capture: the first execute.before payload that is a real tool call
+function Get-T825ToolCall {
+  $f = Join-Path $kit "harness-tests\opencode-marker\fixtures\captured-marker-log.jsonl"
+  foreach ($ln in [System.IO.File]::ReadAllLines($f)) {
+    if ($ln -notmatch '"kind":"execute\.before"') { continue }
+    $o = $ln | ConvertFrom-Json
+    if ($o.payload.tool -and $o.payload.tool -ne "subagent" -and $o.payload.input) { return $o.payload }
+  }
+  throw "no recorded tool call in $f"
+}
+# S82's capture A, project side: the session events in order, and the recorded session.get results by session id
+function Get-T825Turn {
+  $f = Join-Path $kit "harness-tests\opencode-probe\fixtures\probe-log-A.jsonl"
+  $events = New-Object System.Collections.ArrayList; $sessions = @{}
+  foreach ($ln in [System.IO.File]::ReadAllLines($f)) {
+    if ($ln -notmatch '"side":"project"') { continue }
+    if ($ln -notmatch '"kind":"(event|session-get)"') { continue }
+    $kind = $Matches[1]
+    if ($kind -eq "event" -and $ln -notmatch '"type":"session\.(created|execution\.[a-z]+)"') { continue }
+    $o = $ln | ConvertFrom-Json
+    if ($kind -eq "session-get") { if ($o.ok -and -not $sessions.ContainsKey([string]$o.sessionID)) { $sessions[[string]$o.sessionID] = $o.result }; continue }
+    [void]$events.Add([pscustomobject]@{ Type = [string]$o.type; SessionID = [string]$o.sessionID; ParentID = [string]$o.parentID })
+  }
+  [pscustomobject]@{ Events = @($events); Sessions = $sessions }
+}
+# the request the plugin sends for one recorded event (the directory comes from the session.get result, as in C15 (g))
+function New-T825EventRequest($Step, $Sessions, [string]$Dir, [bool]$WithSession) {
+  $data = [ordered]@{ sessionID = $Step.SessionID }
+  if ($Step.ParentID) { $data["parentID"] = $Step.ParentID }
+  $session = $null
+  if ($WithSession -and $Sessions.ContainsKey($Step.SessionID)) {
+    $session = [ordered]@{ id = $Step.SessionID; location = [ordered]@{ directory = $Dir } }
+    if ($Sessions[$Step.SessionID].parentID) { $session["parentID"] = [string]$Sessions[$Step.SessionID].parentID }
+  }
+  [ordered]@{ op = "event"; event = [ordered]@{ type = $Step.Type; data = $data }; session = $session; ctxDirectory = "" }
+}
+function Get-T825GateLines([string]$Proj) {
+  $l = Join-Path $Proj "grades\gates-log.jsonl"
+  if (-not (Test-Path -LiteralPath $l)) { return @() }
+  return @([System.IO.File]::ReadAllLines($l) | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+}
+
+Test-Case "T82.5 S82 AC4 (same blocks): gates-smoke in OpenCode mode on the recorded payloads blocks the same cases the Claude-side run blocks and writes the gate log line" {
+  $gs = Join-Path $kit "dad-gates-smoke.ps1"
+  $shim = Join-Path $kit "dad-guard-opencode.ps1"
+  Assert (Test-Path -LiteralPath $shim) "dad-guard-opencode.ps1 is missing"
+  Assert (Test-Path -LiteralPath (Join-Path $kit "dad-guard-opencode.cmd")) "dad-guard-opencode.cmd is missing"
+  $sb = New-Sandbox
+  try {
+    $claude = (& powershell -NoProfile -ExecutionPolicy Bypass -File $gs -ProjectDir $sb 2>&1 | Out-String)
+    $claudeExit = $LASTEXITCODE
+    $oc = (& powershell -NoProfile -ExecutionPolicy Bypass -File $gs -ProjectDir $sb -Harness opencode 2>&1 | Out-String)
+    $ocExit = $LASTEXITCODE
+    Assert ($claudeExit -eq 0) "the Claude-side run did not pass (exit $claudeExit):`n$claude"
+    Assert ($ocExit -eq 0) "the OpenCode-mode run did not pass (exit $ocExit):`n$oc"
+    Assert ($oc -match 'harness: opencode') "the OpenCode-mode run does not say it ran the OpenCode harness:`n$oc"
+    foreach ($g in @("loop-guard", "ratchet-close-refusal", "dad-guard-stop")) {
+      Assert ($claude -match [regex]::Escape("[gates-smoke] ${g}: INTERCEPTED")) "the Claude-side run did not intercept ${g}:`n$claude"
+      Assert ($oc -match [regex]::Escape("[gates-smoke] ${g}: INTERCEPTED")) "the OpenCode-mode run did not intercept ${g}:`n$oc"
+    }
+    Assert ($oc -match 'dad-guard-opencode\.ps1[^\r\n]*blocked by attempt') "the loop-guard line does not say the recorded calls went through the shim:`n$oc"
+    Assert ($oc -match 'recorded OpenCode turn end, through dad-guard-opencode\.ps1') "the dad-guard-stop line does not say the recorded turn went through the shim:`n$oc"
+    Assert ($oc -notmatch 'SILENT-FAIL|: SKIP') "a gate was SILENT-FAIL or SKIP in OpenCode mode:`n$oc"
+
+    # the gate log line, read here and not only by the smoke itself: the recorded call, four times, through the shim
+    $fx = New-T825Fixture $false
+    $state = Join-Path $fx "oc-state"
+    $prevState = $env:DAD_OPENCODE_STATE; $env:DAD_OPENCODE_STATE = $state
+    $sid = "t825-same-$PID-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
+    try {
+      $call = Get-T825ToolCall
+      $blockedAt = 0
+      for ($i = 1; $i -le 4; $i++) {
+        $r = Invoke-T825Shim $shim ([ordered]@{ op = "tool"; payload = [ordered]@{ tool = $call.tool; sessionID = $sid; input = $call.input }; session = [ordered]@{ location = [ordered]@{ directory = $fx } }; ctxDirectory = "" })
+        if ($r.Decision -eq "block") { $blockedAt = $i; Assert ($r.Code -eq 2) "the shim blocked with exit $($r.Code), not 2"; Assert ($r.Text -match 'BLOCKED') "the block reason is not the loop guard's own text: $($r.Text)"; break }
+      }
+      Assert ($blockedAt -ge 1) "four identical recorded calls were never blocked by the shim"
+      $lines = @(Get-T825GateLines $fx | Where-Object { $_.gate -eq "loop-guard" })
+      Assert (@($lines | Where-Object { $_.decision -eq "block" -and $_.session -eq $sid }).Count -eq 1) "the fixture's gate log holds no loop-guard block line for the session: $(($lines | ForEach-Object { "$($_.decision):$($_.reason)" }) -join ' | ')"
+      Assert (@($lines | Where-Object { $_.decision -eq "allow" -and $_.reason -eq "armed" }).Count -eq 1) "the fixture's gate log holds no armed line for the loop guard"
+    } finally {
+      $env:DAD_OPENCODE_STATE = $prevState
+      Get-ChildItem -LiteralPath (Join-Path $env:TEMP "dad-loopguard") -Filter "$sid*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+      if (Test-Path -LiteralPath $fx) { Remove-Item -LiteralPath $fx -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.5 S82 AC4 (seeded adapter): with a sandbox copy of the shim that inverts the decision, gates-smoke in OpenCode mode reports the gate NOT intercepted and exits non-zero" {
+  # The isolated folder holds the smoke, the two guards, the log writer and the recorded payloads; the ratchet
+  # gate's two scripts are left out on purpose (its own SKIP), so each run is short. The control run uses the
+  # shim as it is and must pass, so the failure of the second run is the inversion and nothing else.
+  $sb = New-Sandbox
+  $iso = Join-Path $env:TEMP ("dadkit_t825_iso_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+  try {
+    New-Item -ItemType Directory -Force $iso | Out-Null
+    foreach ($f in @("dad-gates-smoke.ps1", "dad-loopguard.ps1", "dad-guard.ps1", "dad-gates-log.ps1", "scan-secrets.ps1", "dad-guard-opencode.ps1")) {
+      Copy-Item -LiteralPath (Join-Path $kit $f) -Destination $iso
+    }
+    foreach ($rel in @("harness-tests\opencode-marker\fixtures\captured-marker-log.jsonl", "harness-tests\opencode-probe\fixtures\probe-log-A.jsonl")) {
+      New-Item -ItemType Directory -Force (Split-Path -Parent (Join-Path $iso $rel)) | Out-Null
+      Copy-Item -LiteralPath (Join-Path $kit $rel) -Destination (Join-Path $iso $rel)
+    }
+    $gs = Join-Path $iso "dad-gates-smoke.ps1"
+    $control = (& powershell -NoProfile -ExecutionPolicy Bypass -File $gs -ProjectDir $sb -Harness opencode 2>&1 | Out-String)
+    $controlExit = $LASTEXITCODE
+    Assert ($controlExit -eq 0) "the control run (shim as shipped, isolated folder) did not pass (exit $controlExit):`n$control"
+    Assert ($control -match [regex]::Escape("[gates-smoke] loop-guard: INTERCEPTED") -and $control -match [regex]::Escape("[gates-smoke] dad-guard-stop: INTERCEPTED")) "the control run did not intercept both gates:`n$control"
+
+    # invert the ONE place the shim turns a guard's exit code into a verdict
+    $shimCopy = Join-Path $iso "dad-guard-opencode.ps1"
+    $text = [System.IO.File]::ReadAllText($shimCopy)
+    $inverted = $text.Replace('if ($code -eq 2) { return "block" }', 'if ($code -ne 2) { return "block" }')
+    Assert ($inverted -ne $text) "the verdict line of dad-guard-opencode.ps1 was not found - the seed would prove nothing"
+    [System.IO.File]::WriteAllText($shimCopy, $inverted, (New-Object System.Text.UTF8Encoding($false)))
+    $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $gs -ProjectDir $sb -Harness opencode 2>&1 | Out-String)
+    $exit = $LASTEXITCODE
+    Assert ($out -match 'SILENT-FAIL') "an inverted shim was not reported SILENT-FAIL:`n$out"
+    Assert ($out -match [regex]::Escape("[gates-smoke] loop-guard: SILENT-FAIL")) "the loop guard was not reported as NOT intercepted:`n$out"
+    Assert ($out -match [regex]::Escape("[gates-smoke] dad-guard-stop: SILENT-FAIL")) "the Stop guard was not reported as NOT intercepted:`n$out"
+    Assert ($out -notmatch [regex]::Escape(": INTERCEPTED")) "a gate was still reported INTERCEPTED through an inverted shim:`n$out"
+    Assert ($exit -ne 0) "a run with SILENT-FAIL gates must exit non-zero (got $exit):`n$out"
+  } finally {
+    Remove-Sandbox $sb
+    if (Test-Path -LiteralPath $iso) { Remove-Item -LiteralPath $iso -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+Test-Case "T82.5 S82 (thin): the plugin file names powershell.exe and the shim, holds no guard rule, and is ASCII, LF, no BOM" {
+  $p = Join-Path $kit "opencode\dad-gates.js"
+  Assert (Test-Path -LiteralPath $p) "opencode\dad-gates.js is missing"
+  $b = [System.IO.File]::ReadAllBytes($p)
+  Assert ($b.Length -gt 0) "the plugin is empty"
+  Assert (-not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) "the plugin has a BOM"
+  Assert (@($b | Where-Object { $_ -gt 127 }).Count -eq 0) "the plugin has non-ASCII bytes"
+  Assert (@($b | Where-Object { $_ -eq 13 }).Count -eq 0) "the plugin has CR bytes (LF only)"
+  $t = [System.Text.Encoding]::ASCII.GetString($b)
+  Assert ($t.Contains('powershell.exe')) "the plugin does not name powershell.exe"
+  Assert ($t.Contains('dad-guard-opencode.ps1')) "the plugin does not name the shim dad-guard-opencode.ps1"
+  Assert ($t -match 'export default \{\s*id:\s*"dad-gates",\s*async setup\(ctx\)') "the plugin is not { id, setup(ctx) } as C15 (e) measured"
+  Assert ($t.Contains('ctx.tool.hook("execute.before"')) "the plugin does not use the measured hook ctx.tool.hook(execute.before)"
+  # a guard RULE is what the guards decide: repeats, the cmd null redirection, the code-file / git test, the retry flag, the close command
+  foreach ($rule in @('2>\s*nul', 'streak', 'identical', 'MaxRepeats', 'SpiralLimit', 'dad-allow-repeat', 'git\s+status', 'porcelain', 'uncommitted', 'stop_hook_active', 'close-unit', 'dad-guard\.ps1', 'dad-loopguard', '\.cs\b')) {
+    Assert ($t -notmatch $rule) "the plugin text holds guard vocabulary /$rule/ - the rule belongs to the guards, not the adapter"
+  }
+  # the only way it refuses is the one throw of the hook (C15 (f)); it does not log a gate line itself
+  Assert (([regex]::Matches($t, 'throw new Error')).Count -eq 1) "the plugin holds $(([regex]::Matches($t, 'throw new Error')).Count) throw statements; the measured refusal is ONE throw in the execute.before hook"
+  Assert ($t -notmatch 'gates-log|appendFile|writeFile') "the plugin writes a log itself; the gate log line is the guards' own"
+  Assert (@($t -split "`n").Count -le 140) "the plugin has grown past 140 lines - it is an adapter, not a guard"
+}
+
+Test-Case "T82.5 S82 R55: no plugin text and no generated permission rule answers a [feel] sign-off (no -FeelReviewed / -FeelNote)" {
+  foreach ($rel in @("opencode\dad-gates.js", "dad-guard-opencode.ps1", "dad-guard-opencode.cmd")) {
+    $t = [System.IO.File]::ReadAllText((Join-Path $kit $rel))
+    Assert ($t -notmatch '(?i)feel') "$rel mentions a feel sign-off - the plugin and the shim never answer one (R55)"
+  }
+  $plug = [System.IO.File]::ReadAllText((Join-Path $kit "opencode\dad-gates.js"))
+  Assert ($plug -notmatch '(?i)permission') "the plugin touches permissions - it registers no permission hook, so it can answer no sign-off"
+  $s = New-Sandbox
+  try {
+    $r = Invoke-T822Gen (Join-Path $s 'out')
+    Assert ($r.Exit -eq 0) "opencode-gen.ps1 exits $($r.Exit): $($r.Text)"
+    $rules = 0
+    foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $s 'out') -Recurse -File -Filter '*.md')) {
+      $front = @((Get-T822Parts $f.FullName).Front)
+      foreach ($ln in $front) {
+        Assert ($ln -notmatch '(?i)feel(reviewed|note)|close-unit') "$($f.Name): a frontmatter line names a sign-off: $ln"
+        if ($ln -match '^\s+(- )?action:') { $rules++ }
+      }
+    }
+    Assert ($rules -ge 30) "only $rules generated permission rule(s) were read - the check would prove nothing"
+  } finally { if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
+Test-Case "T82.5 S82 AC4 (turn end): on the recorded session.execution.succeeded of the primary with no child open, the shim returns the Stop guard's block reason as a continue-prompt, at most once, and for a child session or with a child still open it returns nothing" {
+  $shim = Join-Path $kit "dad-guard-opencode.ps1"
+  $turn = Get-T825Turn
+  $created = @($turn.Events | Where-Object { $_.Type -eq "session.created" -and $_.ParentID })
+  Assert ($created.Count -eq 1) "the recorded turn holds $($created.Count) child session.created event(s), expected 1"
+  $child = $created[0].SessionID; $primary = $created[0].ParentID
+  $ends = @($turn.Events | Where-Object { $_.Type -eq "session.execution.succeeded" })
+  Assert (@($ends | Where-Object { $_.SessionID -eq $child }).Count -ge 1) "the recorded turn holds no end of the child session"
+  Assert (@($ends | Where-Object { $_.SessionID -eq $primary }).Count -ge 3) "the recorded turn holds fewer than three ends of the primary (child open, final, continuation)"
+  $prevState = $env:DAD_OPENCODE_STATE
+  $dirty = New-T825Fixture $true
+  $clean = New-T825Fixture $false
+  try {
+    # --- run 1: the Stop guard blocks (one unverified code file) ---
+    $env:DAD_OPENCODE_STATE = Join-Path $dirty "oc-state"
+    $childEnded = $false; $primaryEnds = 0; $continues = @()
+    foreach ($step in $turn.Events) {
+      $r = Invoke-T825Shim $shim (New-T825EventRequest $step $turn.Sessions $dirty $true)
+      $label = "$($step.Type) of $(if ($step.SessionID -eq $child) { 'the child' } else { 'the primary' })"
+      Assert ($r.Code -eq 0) "$label : the shim exited $($r.Code)"
+      if ($step.SessionID -eq $child) {
+        Assert ($r.Decision -eq "allow") "$label : a child session's event was answered '$($r.Decision)': $($r.Text)"
+        if ($step.Type -eq "session.execution.succeeded") { $childEnded = $true }
+        continue
+      }
+      if ($step.Type -ne "session.execution.succeeded") { Assert ($r.Decision -eq "allow") "$label : answered '$($r.Decision)'"; continue }
+      $primaryEnds++
+      if (-not $childEnded) {
+        Assert ($r.Decision -eq "allow") "the end of the primary with the child still open was answered '$($r.Decision)': $($r.Text)"
+      } elseif ($continues.Count -eq 0) {
+        Assert ($r.Decision -eq "continue") "the end of the primary with no child open was answered '$($r.Decision)', not a continue-prompt"
+        Assert ($r.Text -match 'DrDad stop guard') "the continue-prompt is not the Stop guard's own reason: $($r.Text)"
+        $continues += $r.Text
+      } else {
+        Assert ($r.Decision -eq "allow") "a second prompt was sent at the end of the continuation (end $primaryEnds of the primary): $($r.Text)"
+      }
+    }
+    Assert ($continues.Count -eq 1) "the recorded turn got $($continues.Count) continue-prompt(s), expected exactly 1"
+    $gl = @(Get-T825GateLines $dirty | Where-Object { $_.gate -eq "dad-guard-stop" })
+    Assert (@($gl | Where-Object { $_.decision -eq "block" -and $_.session -eq $primary }).Count -eq 1) "the fixture's gate log holds no single dad-guard-stop block line for the primary session: $(($gl | ForEach-Object { "$($_.decision):$($_.reason)" }) -join ' | ')"
+
+    # --- a child's end is answered by nothing even with no state of it and the session.get result as the only evidence ---
+    $env:DAD_OPENCODE_STATE = Join-Path $dirty "oc-state-fresh"
+    $childEnd = @($turn.Events | Where-Object { $_.Type -eq "session.execution.succeeded" -and $_.SessionID -eq $child })[0]
+    $r = Invoke-T825Shim $shim (New-T825EventRequest $childEnd $turn.Sessions $dirty $true)
+    Assert ($r.Decision -eq "allow") "the end of a child session (known only from session.get parentID) was answered '$($r.Decision)'"
+
+    # --- run 2 (control): the guard allows (nothing unverified) -> the shim never asks the session to go on ---
+    $env:DAD_OPENCODE_STATE = Join-Path $clean "oc-state"
+    foreach ($step in $turn.Events) {
+      $r = Invoke-T825Shim $shim (New-T825EventRequest $step $turn.Sessions $clean $true)
+      Assert ($r.Decision -eq "allow") "control: $($step.Type) was answered '$($r.Decision)' with a clean project: $($r.Text)"
+    }
+    Assert (@(Get-T825GateLines $clean | Where-Object { $_.gate -eq "dad-guard-stop" -and $_.decision -eq "block" }).Count -eq 0) "control: the clean project's gate log holds a block line"
+  } finally {
+    $env:DAD_OPENCODE_STATE = $prevState
+    foreach ($d in @($dirty, $clean)) { if ($d -and (Test-Path -LiteralPath $d)) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue } }
+  }
+}
+
+Test-Case "T82.5 S82 AC4 (turn end, recovery): a launch that never gets a child, a continuation that does not succeed and a stale child state file do not silence the Stop guard for good" {
+  $shim = Join-Path $kit "dad-guard-opencode.ps1"
+  $dirty = New-T825Fixture $true
+  $prevState = $env:DAD_OPENCODE_STATE
+  $ev = {
+    param([string]$Type, [string]$Sid, [string]$Parent = "")
+    $data = [ordered]@{ sessionID = $Sid }
+    if ($Parent) { $data["parentID"] = $Parent }
+    $session = [ordered]@{ id = $Sid; location = [ordered]@{ directory = $dirty } }
+    if ($Parent) { $session["parentID"] = $Parent }
+    [ordered]@{ op = "event"; event = [ordered]@{ type = $Type; data = $data }; session = $session; ctxDirectory = "" }
+  }
+  $launch = {
+    param([string]$Sid, [string]$Command)
+    $in = [ordered]@{ agent = "x"; description = "d"; prompt = "p" }
+    if ($Command) { $in["command"] = $Command }
+    [ordered]@{ op = "tool"; payload = [ordered]@{ tool = "subagent"; sessionID = $Sid; input = $in }; session = [ordered]@{ location = [ordered]@{ directory = $dirty } }; ctxDirectory = "" }
+  }
+  $n = 0
+  $tag = [guid]::NewGuid().ToString("N").Substring(0, 8)   # the loop guard keeps streak state per session id in %TEMP%: a fresh id per run
+  try {
+    # 1. a subagent call the loop guard blocks is not a launch: the end of the primary right after is asked
+    $n++; $env:DAD_OPENCODE_STATE = Join-Path $dirty "st$n"; $p = "ses_t825_$($tag)_p$n"
+    [void](Invoke-T825Shim $shim (& $ev "session.execution.started" $p))
+    $r = Invoke-T825Shim $shim (& $launch $p 'dir nowhere 2>nul')
+    Assert ($r.Decision -eq "block" -and $r.Code -eq 2) "the loop guard did not block the subagent call (decision '$($r.Decision)', exit $($r.Code))"
+    $r = Invoke-T825Shim $shim (& $ev "session.execution.succeeded" $p)
+    Assert ($r.Decision -eq "continue") "after a BLOCKED subagent call the end of the primary was answered '$($r.Decision)', not continue - a refused launch is counted as open"
+
+    # 2. a launch with no child suppresses at most that execution's end; the next user-started execution is asked
+    $n++; $env:DAD_OPENCODE_STATE = Join-Path $dirty "st$n"; $p = "ses_t825_$($tag)_p$n"
+    [void](Invoke-T825Shim $shim (& $ev "session.execution.started" $p))
+    $r = Invoke-T825Shim $shim (& $launch $p "")
+    Assert ($r.Decision -eq "allow") "the subagent launch was answered '$($r.Decision)'"
+    [void](Invoke-T825Shim $shim (& $ev "session.execution.succeeded" $p))
+    [void](Invoke-T825Shim $shim (& $ev "session.execution.started" $p))
+    $r = Invoke-T825Shim $shim (& $ev "session.execution.succeeded" $p)
+    Assert ($r.Decision -eq "continue") "the end of the NEXT execution after a launch that never got a child was answered '$($r.Decision)', not continue - the pending launch is never cleared"
+
+    # 3. continue -> started -> failed -> started -> succeeded is asked again
+    $n++; $env:DAD_OPENCODE_STATE = Join-Path $dirty "st$n"; $p = "ses_t825_$($tag)_p$n"
+    [void](Invoke-T825Shim $shim (& $ev "session.execution.started" $p))
+    $r = Invoke-T825Shim $shim (& $ev "session.execution.succeeded" $p)
+    Assert ($r.Decision -eq "continue") "the first end was answered '$($r.Decision)', not continue"
+    [void](Invoke-T825Shim $shim (& $ev "session.execution.started" $p))
+    $r = Invoke-T825Shim $shim (& $ev "session.execution.failed" $p)
+    Assert ($r.Decision -eq "allow") "a failed execution was answered '$($r.Decision)'"
+    [void](Invoke-T825Shim $shim (& $ev "session.execution.started" $p))
+    $r = Invoke-T825Shim $shim (& $ev "session.execution.succeeded" $p)
+    Assert ($r.Decision -eq "continue") "the end after a continuation that FAILED was answered '$($r.Decision)', not continue - the asked-once state survived the failure"
+
+    # 4. a child state file older than 24 hours does not hold the primary open; one written just now does
+    $n++; $env:DAD_OPENCODE_STATE = Join-Path $dirty "st$n"; $p = "ses_t825_$($tag)_p$n"; $c = "ses_t825_$($tag)_c$n"
+    [void](Invoke-T825Shim $shim (& $ev "session.created" $c $p))
+    $childFile = Join-Path $env:DAD_OPENCODE_STATE "$c.state"
+    Assert (Test-Path -LiteralPath $childFile) "the shim wrote no state file for the child ($childFile)"
+    $r = Invoke-T825Shim $shim (& $ev "session.execution.succeeded" $p)
+    Assert ($r.Decision -eq "allow") "control: with a child state file written just now the end of the primary was answered '$($r.Decision)', not allow"
+    [System.IO.File]::SetLastWriteTimeUtc($childFile, [DateTime]::UtcNow.AddHours(-25))
+    $r = Invoke-T825Shim $shim (& $ev "session.execution.succeeded" $p)
+    Assert ($r.Decision -eq "continue") "a child state file 25 hours old still held the primary open (answered '$($r.Decision)')"
+  } finally {
+    $env:DAD_OPENCODE_STATE = $prevState
+    Get-ChildItem -LiteralPath (Join-Path $env:TEMP "dad-loopguard") -Filter "ses_t825_$($tag)*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $dirty) { Remove-Item -LiteralPath $dirty -Recurse -Force -ErrorAction SilentlyContinue }
+  }
 }
 
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
