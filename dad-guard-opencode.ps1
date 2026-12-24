@@ -78,6 +78,10 @@ function Invoke-Guard([string]$script, [string]$stdinText) {
   $psi.RedirectStandardInput = $true
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
+  # In a console whose input code page is UTF-8 (65001) Windows PowerShell opens the child's stdin with a
+  # byte-order mark, which lands in FRONT of the payload and the guard cannot parse it - it would then judge
+  # the wrong folder or nothing at all. The same code page without the mark; the console is not changed.
+  try { if ([Console]::InputEncoding.CodePage -eq 65001 -and [Console]::InputEncoding.GetPreamble().Length -gt 0) { [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false) } } catch { }
   $p = [System.Diagnostics.Process]::Start($psi)
   $outTask = $p.StandardOutput.ReadToEndAsync()
   $errTask = $p.StandardError.ReadToEndAsync()
@@ -235,6 +239,11 @@ try {
   $raw = ""
   try { $raw = [Console]::In.ReadToEnd() } catch { }
   if (-not $raw -or -not $raw.Trim()) { Emit "allow"; exit 0 }
+  # A request is one JSON object. A sender in a UTF-8 console can put a byte-order mark in front of it, and
+  # this console decodes that as other characters, so cut whatever stands before the first brace: a request
+  # that cannot be parsed is answered 'allow', which made every gate silent (seen 2026-12-23, T82.10).
+  $brace = $raw.IndexOf('{')
+  if ($brace -gt 0) { $raw = $raw.Substring($brace) }
   $req = $raw | ConvertFrom-Json
   if ($req.op -eq "tool") { Invoke-ToolOp $req }
   elseif ($req.op -eq "event") { Invoke-EventOp $req }

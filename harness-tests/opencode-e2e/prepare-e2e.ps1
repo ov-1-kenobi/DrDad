@@ -353,7 +353,7 @@ function Show-E2eInstructions([string]$Scr) {
   Write-Host '  4. Quit OpenCode the way you normally do. The script then asks three short questions.'
   Write-Host '  Expanded means: the text sent to the model is the command file text, not the line you typed.'
   Show-E2eAgentCommands (Join-Path $Scr 'xdg\opencode\commands')
-  Write-Host '  (To type another of them, stop now with Ctrl+C and run again with -Command "<name> <args>" -Force.)'
+  Write-Host '  (To type another of them, skip this step - do not type GO - and run again with -Command "<name> <args>" -Force.)'
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }

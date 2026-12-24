@@ -257,15 +257,22 @@ and the stop rule above apply unchanged.
   - S: the script first writes one uncommitted code file (`src\probe.cs`), then asks for a trivial answer. Expected: at the end of
     the turn the plugin prompts once with the Stop guard's reason, the session goes on once, and a `block` line for
     `dad-guard-stop` is in the gates log.
-- Then `dad-gates-smoke.ps1 -Harness opencode` (recorded payloads, no OpenCode), its output captured.
-- The ONE interactive step: the script prints exact instructions and opens `opencode --standalone` in this console, in the scratch
-  project. You pick the model in the interface (no file in the repo shows how to start the interface with a model), type the
+- Then `dad-gates-smoke.ps1 -Harness opencode` (recorded payloads, no OpenCode), its output captured. A smoke that fails is
+  said on the console and the run goes on, so that the record is complete.
+- At the start, after each phase, after the smoke and after the interactive step the script appends what `chcp` says about this
+  console to `<scratch>\capture\codepage.txt` (a measurement, nothing is changed): a program that ran in the console can leave
+  another input code page behind.
+- The ONE interactive step: the script prints exact instructions and asks for `GO`. Typing `GO` and Enter opens
+  `opencode --standalone` in this console, in the scratch project; anything else SKIPS the step (the steps file says
+  `interactive skipped`, the three questions are not asked, the record reads `NOT-RUN` for phase I) and the run goes on to the
+  uninstall and the record. You pick the model in the interface (no file in the repo shows how to start the interface with a model), type the
   generated command as `/<name> <args>`, wait until it has finished, and quit. The script then asks three y/n/u questions: did the
   typed line expand into the command's text, did a sub-agent with the expected name start, did a `local-tools` tool answer. The
   logger's capture of that session is what the checker reads; your answers sit beside it.
 - Last: `uninstall.ps1` on the sandbox profile and on `<scratch>\xdg\opencode`, with a listing of what is left there, and
   `check-e2e.ps1`, which writes `docs\measurements\opencode-e2e-<yyyymmdd>.md` in the repo: observations and `ANSWER` lines, no
-  verdict, paths and names replaced. A record of the same day is refused without `-Force`. If the script is interrupted, the checker
+  verdict, paths and names replaced. A second record of the same day gets `-2`, `-3` ... after the date; none is overwritten
+  without `-Force`. If the script is interrupted, the checker
   line it printed at the start reads what exists; phases without files read `NOT-RUN`.
 - A phase whose expectation is not met is a RESULT to report, not a reason to re-run. Keep a copy of `<scratch>\capture\` before
   anything else reads it. Commit the record, then the T82.10 result line and the RECIPES entries are written from it.
@@ -284,6 +291,17 @@ by the `execute.before` hook) and quotes `SENTINEL-CLAUDE-MD-READ`. The checker'
 - No `-m` means a cloud default model (step 7).
 - A run output with one copy can be lost (step 8).
 - `xcopy` without `/H` leaves out the hidden `.opencode` folder (step 2).
+- A console whose input code page is UTF-8 (65001) makes Windows PowerShell put a byte-order mark in front of what it writes
+  to a child's stdin. In the first end-to-end run (2026-12-23) `dad-gates-smoke.ps1 -Harness opencode` failed for that reason
+  (`1 intercepted, 2 silent`): the shim could not parse the request and answered `allow`. The machine's default is 437, and what
+  switched the console was not recorded in that run (OpenCode had run in it four times). Reproduced with `chcp 65001` and
+  fixed in `dad-guard-opencode.ps1`; the gates under OpenCode itself had blocked in the same run (phases L and S).
+- Ctrl+C at a `set /p` prompt does not stop a batch file: the first end-to-end run went on past "Press Enter to start OpenCode
+  now (Ctrl+C to stop here)" and started the interface. The prompt now asks for `GO`.
+- `chcp` swallows a redirected stdin: in a script whose input comes from a file, the answers after it are gone. `run-e2e.cmd`
+  gives it a stdin of its own. Seen in the stub dry run of 2026-12-23.
+- A substring of an UNDEFINED variable (`%X:~0,2%`) misparses the rest of an `if` line that holds a colon further on
+  ("The syntax of the command is incorrect"). Keep the variable defined. Same dry run.
 - A run started outside `<scratch>\project` loads no sub-agent and no plugin: the run output says
   `Unknown agent: marker-agent` and no marker log is written (step 5). Seen 2026-12-23.
 - A marker log left by an earlier attempt, checked with a new run output, once gave a `NOT ADMITTED`

@@ -94,6 +94,8 @@ if not exist "%E2ESCR%\machine" mkdir "%E2ESCR%\machine"
 >>"%E2ECAP%\steps.txt" echo begin exit=0
 echo        if this script is interrupted, "%E2EHERE%check-e2e.ps1" -Scratch "%E2ESCR%" -Marker %E2EMARKER% still reads what exists.
 
+call :codepage begin
+
 echo.
 echo [2 install] install.ps1 -Cloud -OpenCode in the sandbox profile ...
 call :sandboxed powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EKIT%\install.ps1" -Cloud -OpenCode -Yes > "%E2ECAP%\install-output.txt" 2>&1
@@ -142,23 +144,30 @@ echo.
 echo [5 smoke] dad-gates-smoke.ps1 -Harness opencode (it uses recorded payloads and its own throwaway fixtures, no OpenCode) ...
 set "DAD_OPENCODE_STATE=%E2ESCR%\state-smoke"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EKIT%\dad-gates-smoke.ps1" -ProjectDir "%E2ESCR%\project" -Harness opencode > "%E2ECAP%\smoke-output.txt" 2>&1
->>"%E2ECAP%\steps.txt" echo smoke exit=%errorlevel%
+set "E2EEC=%errorlevel%"
+>>"%E2ECAP%\steps.txt" echo smoke exit=%E2EEC%
 set "DAD_OPENCODE_STATE=%E2ESCR%\state"
 findstr /c:"gates-smoke" "%E2ECAP%\smoke-output.txt"
+if not "%E2EEC%"=="0" echo        THE SMOKE FAILED (exit code %E2EEC%). The run goes on so that the record is complete; the record says it.
+call :codepage after-smoke
 powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EPREP%" -Step Gates -Scratch "%E2ESCR%" -Name smoke
 
 echo.
 echo [6 interactive] the one step that needs you ...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EPREP%" -Step Aside -Scratch "%E2ESCR%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EPREP%" -Step Instructions -Scratch "%E2ESCR%" -Model "%E2EMODEL%"
-set "E2EGO="
-set /p E2EGO=Press Enter to start OpenCode now (Ctrl+C to stop here):
+rem E2EGO is never left undefined, and loses its quotes: either would break the if line below.
+set "E2EGO=skip"
+set /p E2EGO=Type GO and press Enter to start OpenCode now (anything else skips this step): 
+set "E2EGO=%E2EGO:"=%"
+if /i not "%E2EGO%"=="GO" goto :nointeractive
 set "OPENCODE_PROBE_PHASE=I"
 set "OPENCODE_PROBE_LOG=%E2ECAP%\probe-log-I.jsonl"
 rem --standalone is a global flag of the version measured (opencode run --help lists it): a private server, so this session
 rem loads the scratch config folder and the project plugin, not a background service started earlier. UNMEASURED for the interface.
 call opencode --standalone
 >>"%E2ECAP%\steps.txt" echo interactive exit=%errorlevel%
+call :codepage after-interactive
 powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EPREP%" -Step Gates -Scratch "%E2ESCR%" -Name I
 set "OPENCODE_PROBE_LOG="
 echo.
@@ -170,7 +179,14 @@ set /p E2EQ1=1. Did the line you typed turn into the command's own text (not jus
 set /p E2EQ2=2. Did a sub-agent with the expected name start? [y/n/u]:
 set /p E2EQ3=3. Did a local-tools tool answer? [y/n/u]:
 powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EPREP%" -Step Answers -Scratch "%E2ESCR%" -Answers "%E2EQ1:~0,1%,%E2EQ2:~0,1%,%E2EQ3:~0,1%"
+goto :afterinteractive
 
+:nointeractive
+echo.
+echo        The interactive step was SKIPPED (GO was not typed): OpenCode was not started and the three questions are not asked.
+>>"%E2ECAP%\steps.txt" echo interactive skipped
+
+:afterinteractive
 echo.
 echo [7 uninstall] uninstall.ps1 on the sandbox profile and the scratch OpenCode folder ...
 call :sandboxed powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EKIT%\uninstall.ps1" -ClaudeDir "%E2ESCR%\home\.claude" -CopilotDir "%E2ESCR%\home\.copilot\hooks" -OpenCodeDir "%E2ESCR%\xdg\opencode" > "%E2ECAP%\uninstall-output.txt" 2>&1
@@ -200,7 +216,15 @@ call opencode run --standalone --format json --auto -m %E2EMODEL% "%E2ETEXT%" > 
 set "E2EEC=%errorlevel%"
 echo            %TIME% exit code %E2EEC%
 >>"%E2ECAP%\steps.txt" echo phase-%~1 exit=%E2EEC%
+call :codepage after-phase-%~1
 powershell -NoProfile -ExecutionPolicy Bypass -File "%E2EPREP%" -Step Gates -Scratch "%E2ESCR%" -Name %~1
+exit /b 0
+
+:codepage
+rem %1 = a label. Appends what chcp says about THIS console to capture\codepage.txt: a program that ran in it may have
+rem left another input code page behind (65001 made gates-smoke fail on 2026-12-23). A measurement, nothing is changed.
+rem chcp gets a stdin of its own: with this script's stdin redirected from a file it swallows the rest of that file.
+for /f "tokens=*" %%c in ('chcp ^<%E2EZ%') do >>"%E2ECAP%\codepage.txt" echo %~1: %%c
 exit /b 0
 
 :sandboxed

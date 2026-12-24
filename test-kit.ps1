@@ -17140,6 +17140,100 @@ Test-Case "T82.5 S82 AC4 (turn end, recovery): a launch that never gets a child,
   }
 }
 
+# ---------------------------------------------------------------- T82.10: the byte-order mark of a UTF-8 console (the owner's run of 2026-12-23)
+# In a console whose input code page is 65001, Windows PowerShell opens a child's stdin with a UTF-8 byte-order
+# mark. In the owner's end-to-end run gates-smoke's request reached the shim with that mark in front, the shim
+# could not parse it and answered 'allow' to everything. Two hops, one case each: a request INTO the shim (the
+# shim's reader), and the payload the shim hands ON to a guard (the shim's sender).
+function Invoke-T8210ShimBytes([string]$Shim, [byte[]]$Bytes, [string]$StateDir) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = "powershell.exe"
+  $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$Shim`""
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $psi.RedirectStandardInput = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.EnvironmentVariables["DAD_OPENCODE_STATE"] = $StateDir
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $outTask = $p.StandardOutput.ReadToEndAsync()
+  $errTask = $p.StandardError.ReadToEndAsync()
+  $p.StandardInput.BaseStream.Write($Bytes, 0, $Bytes.Length)
+  $p.StandardInput.Close()
+  $p.WaitForExit()
+  $last = @(([string]$outTask.Result) -split "`r?`n" | Where-Object { $_.Trim() }) | Select-Object -Last 1
+  $d = $null; try { $d = "$last" | ConvertFrom-Json } catch { }
+  $text = ""; if ($d) { if ($d.text) { $text = [string]$d.text } elseif ($d.reason) { $text = [string]$d.reason } }
+  [pscustomobject]@{ Code = $p.ExitCode; Decision = $(if ($d) { [string]$d.decision } else { "" }); Text = $text; Err = [string]$errTask.Result }
+}
+# the recorded end of the primary session, as the request the plugin sends for it (compact JSON, ASCII)
+function Get-T8210EndRequestJson([string]$Dir) {
+  $turn = Get-T825Turn
+  $created = @($turn.Events | Where-Object { $_.Type -eq "session.created" -and $_.ParentID })
+  Assert ($created.Count -eq 1) "the recorded turn holds $($created.Count) child session.created event(s), expected 1"
+  $primary = $created[0].ParentID
+  $end = @($turn.Events | Where-Object { $_.Type -eq "session.execution.succeeded" -and $_.SessionID -eq $primary })[0]
+  Assert ($null -ne $end) "the recorded turn holds no end of the primary session"
+  $json = ConvertTo-Json -InputObject (New-T825EventRequest $end $turn.Sessions $Dir $true) -Compress -Depth 20
+  Assert ($json -notmatch '[^\x20-\x7e]') "the request is not plain ASCII - the byte counts below would not hold"
+  return $json
+}
+
+Test-Case "T82.10 S82 (byte-order mark, into the shim): a request with a UTF-8 byte-order mark in front of it is still judged - the Stop guard's block comes back as a continue-prompt naming the file, as it does without the mark" {
+  $shim = Join-Path $kit "dad-guard-opencode.ps1"
+  $dirty = New-T825Fixture $true
+  try {
+    $json = Get-T8210EndRequestJson $dirty
+    $plain = (New-Object System.Text.UTF8Encoding($false)).GetBytes($json)
+    # control: the request as the plugin sends it
+    $r0 = Invoke-T8210ShimBytes $shim $plain (Join-Path $dirty "oc-state-plain")
+    Assert ($r0.Decision -eq "continue" -and $r0.Text -match 'DrDad stop guard' -and $r0.Text -match 'a\.cs') "control (no mark): the end of the primary was answered '$($r0.Decision)': $($r0.Text) $($r0.Err)"
+    # the same request with EF BB BF in front, a fresh state folder
+    $marked = New-Object byte[] ($plain.Length + 3)
+    $marked[0] = 0xEF; $marked[1] = 0xBB; $marked[2] = 0xBF
+    [System.Array]::Copy($plain, 0, $marked, 3, $plain.Length)
+    $r1 = Invoke-T8210ShimBytes $shim $marked (Join-Path $dirty "oc-state-marked")
+    Assert ($r1.Code -eq 0) "the shim exited $($r1.Code) on a request with a byte-order mark"
+    Assert ($r1.Decision -eq "continue") "a request with a byte-order mark in front was answered '$($r1.Decision)', not judged: the gate is silent for every sender in a UTF-8 console"
+    Assert ($r1.Text -match 'DrDad stop guard' -and $r1.Text -match 'a\.cs') "the continue-prompt is not the Stop guard's reason for the fixture's file: $($r1.Text)"
+  } finally {
+    if (Test-Path -LiteralPath $dirty) { Remove-Item -LiteralPath $dirty -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+Test-Case "T82.10 S82 (UTF-8 console, shim to guard): with the shim attached to a console whose input code page is 65001, the Stop guard still receives the payload - the answer is a continue-prompt naming the fixture's file" {
+  $shim = Join-Path $kit "dad-guard-opencode.ps1"
+  $dirty = New-T825Fixture $true
+  $work = New-GatesSandbox      # the working directory and the request file: not a project, so a guard that lost its payload allows
+  try {
+    $req = Join-Path $work "request.json"
+    [System.IO.File]::WriteAllText($req, (Get-T8210EndRequestJson $dirty), (New-Object System.Text.UTF8Encoding($false)))
+    # cmd.exe in a console of its own (CreateNoWindow), switched to 65001; the shim inherits that console and reads
+    # the request from the file, so nothing but the shim's own sender can put a mark in front of the guard's payload
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "cmd.exe"
+    $psi.Arguments = "/c `"chcp 65001 & powershell -NoProfile -ExecutionPolicy Bypass -File `"$shim`" < `"$req`"`""
+    $psi.WorkingDirectory = $work
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.EnvironmentVariables["DAD_OPENCODE_STATE"] = (Join-Path $work "oc-state")
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $p.WaitForExit()
+    $lines = @(([string]$outTask.Result) -split "`r?`n" | Where-Object { $_.Trim() })
+    Assert (@($lines | Where-Object { $_ -match '65001' }).Count -ge 1) "the console was not switched to code page 65001 (chcp said: $($lines -join ' | ') $($errTask.Result)) - the case would prove nothing"
+    $d = $null; try { $d = "$($lines | Select-Object -Last 1)" | ConvertFrom-Json } catch { }
+    Assert ($null -ne $d) "the shim's last output line is not JSON: $($lines -join ' | ') $($errTask.Result)"
+    Assert ([string]$d.decision -eq "continue") "in a UTF-8 console the end of the primary was answered '$($d.decision)': the Stop guard did not get the payload the shim sent"
+    Assert ([string]$d.text -match 'DrDad stop guard' -and [string]$d.text -match 'a\.cs') "the continue-prompt is not the Stop guard's reason for the fixture's file: $($d.text)"
+  } finally {
+    foreach ($x in @($dirty, $work)) { if ($x -and (Test-Path -LiteralPath $x)) { Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue } }
+  }
+}
+
 # ---------------------------------------------------------------- T82.6: install.ps1 -OpenCode (explicit, additive; S82 AC7, R65)
 Write-Host "-- install.ps1 -OpenCode (T82.6) --" -ForegroundColor Cyan
 

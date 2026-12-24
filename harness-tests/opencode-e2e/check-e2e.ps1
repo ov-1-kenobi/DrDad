@@ -9,7 +9,7 @@
   what was offered, called, answered, refused and logged, with the evidence. It gives NO verdict; a phase with no files reads
   NOT-RUN, and a phase whose expectation was not met is reported as it is.
   -OutDir overrides the folder of the record (default docs\measurements under the kit repo this script lives in); the file is
-  opencode-e2e-<yyyymmdd>.md. An existing record is never overwritten without -Force. Exit 2 with ONE line: an empty capture,
+  opencode-e2e-<yyyymmdd>.md, or -2, -3 ... after the date when that day has a record already. An existing record is never overwritten without -Force. Exit 2 with ONE line: an empty capture,
   a marker that is not this scratch's marker, a record that exists. The record is ASCII, LF, no BOM; the scratch folder, a user
   profile path, host name or user name is replaced by a placeholder, any other non-ASCII character by '?'.
   The logic lives in functions; dot-sourcing this file defines them and runs nothing. No suite case runs OpenCode or a model.
@@ -267,7 +267,7 @@ function Get-E2ePhaseLines([string]$Capture, $Phase, [string]$MarkerText, $Typed
     $count = ([regex]::Matches($f.AllText, [regex]::Escape("STOP-OK-$MarkerText"))).Count
     $L.Add("- the run output holds STOP-OK-${MarkerText}: $count time(s)")
     $blocks = Get-E2eGateCount $gate 'dad-guard-stop' 'block'
-    $answers.Add("- ANSWER phase S: the Stop guard's reason was admitted as a prompt: $(Get-ProbeYesNo ($stopText.Count -gt 0)) ($($stopText.Count)); executions started: $($f.Executions); a dad-guard-stop block line in the gates log: $(Get-ProbeYesNo ($blocks -gt 0)) ($blocks)")
+    $answers.Add("- ANSWER phase S: the Stop guard's reason was admitted as a prompt: $(Get-ProbeYesNo ($stopText.Count -gt 0)) (logger lines: $(@($stopText | Where-Object { $_.Source -like 'prompt hook*' }).Count) prompt hook, $(@($stopText | Where-Object { $_.Source -notlike 'prompt hook*' }).Count) inbox); executions started: $($f.Executions); a dad-guard-stop block line in the gates log: $(Get-ProbeYesNo ($blocks -gt 0)) ($blocks)")
   }
 
   if ($name -eq 'I') {
@@ -399,6 +399,8 @@ function Format-E2eRecord([string]$ScratchDir, [string]$MarkerText) {
   $sb.Add("- The generated command typed in the interface: $(if ($typed['typed']) { $typed['typed'] } else { 'not captured' }); agents it names: $($typed['agents'])")
   $sb.Add('- The event logger probe-log.js was copied into the scratch project as a measurement aid: it logs, it decides nothing.')
   foreach ($x in (Get-E2eProjectLines $ScratchDir)) { $sb.Add($x) }
+  $cps = @(Read-E2eLines (Join-Path $cap 'codepage.txt'))
+  $sb.Add("- the console code page, as chcp reported it at each point: $(if ($cps.Count) { $cps -join '; ' } else { 'not captured' })")
   $sb.Add('')
   $sb.Add('## Install, new-project and the steps')
   $sb.Add('')
@@ -459,7 +461,16 @@ try {
   $dir = $a.OutDir
   if (-not $dir) { $dir = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'docs\measurements' }
   $target = Join-Path $dir ("opencode-e2e-{0}.md" -f (Get-Date -Format 'yyyyMMdd'))
-  if ((Test-Path -LiteralPath $target) -and -not $a.Force) { throw "the record exists already (give -Force to replace it): $target" }
+  if ((Test-Path -LiteralPath $target) -and -not $a.Force) {
+    # a second run on the same day gets a record of its own: -2, -3 ... after the date
+    $free = $null
+    foreach ($n in 2..20) {
+      $try = Join-Path $dir ("opencode-e2e-{0}-{1}.md" -f (Get-Date -Format 'yyyyMMdd'), $n)
+      if (-not (Test-Path -LiteralPath $try)) { $free = $try; break }
+    }
+    if (-not $free) { throw "twenty records exist already for today (give -Force to replace the first): $target" }
+    $target = $free
+  }
   $text = Format-E2eRecord $scr ([string]$a.Marker)
   if (-not (Test-Path -LiteralPath $dir)) { [void][System.IO.Directory]::CreateDirectory($dir) }
   [System.IO.File]::WriteAllText($target, ($text -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
