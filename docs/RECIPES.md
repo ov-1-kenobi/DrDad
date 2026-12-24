@@ -229,6 +229,13 @@
 - **Gotcha:** (1) `-RealFolder` writes three probe files into `%USERPROFILE%\.config\opencode` and removes them at the end; after a broken run, `prepare-probe.ps1 -RealRemove` removes them (the plugin is inert without `OPENCODE_PROBE_LOG`). (2) `/name args` as the message of `opencode run` is NOT expanded into the command's template - it reaches the model as typed; a command runs through the plugin call `ctx.session.command`. (3) `executed: false` stands on successful tool events too; read a refusal from `session.tool.failed`. (4) The run used a `-Pin` model that `opencode models` listed, with its server up (Ollama, beside Basalt for the primary); a pin to a model that is not listed was not tried.
 - **Verified:** 2026-12-23, the owner at `cmd.exe` (OpenCode v2.6.7, `basalt/qwen4`, pin `ollama/qwen3-14b-cc:latest`, about eight minutes; record `docs/measurements/opencode-probe-20261223.md`)
 
+### Name local-tools in a project's opencode.json so the file can be tracked: the {env:DAD_HOME} form
+- **Command:** in `opencode.json`: `"command": ["{env:DAD_HOME}\\local-tools\\bin\\Release\\net8.0\\local-tools.exe"]` (one element; `DAD_HOME` set where OpenCode is started). To measure the forms again: `<kit>\harness-tests\opencode-probe\run-mcp-probe.cmd <scratch> <model> <marker>`.
+- **Does:** OpenCode puts the value of the environment variable in place of `{env:DAD_HOME}` and starts the server; the file holds no machine path.
+- **When:** an `opencode.json` that is committed (what `new-project -OpenCode` and `upgrade-project -OpenCode` write).
+- **Gotcha:** the form of `.mcp.json` (`${DAD_HOME}\...`) and `%DAD_HOME%\...` do NOT work under OpenCode, and OpenCode says nothing: exit code 0, an empty stderr, the `local-tools_` tools are just not offered. Check the tools, not the exit code.
+- **Verified:** 2026-12-23, the owner at `cmd.exe` (OpenCode v2.6.7, `basalt/qwen4`; record `docs/measurements/opencode-mcp-forms-20261223.md`)
+
 ## Verified by close-unit
 <!-- Appended automatically when a unit closes clean. These ran and worked ON THIS MACHINE. -->
 | Command | Does | When | Gotcha | Verified |

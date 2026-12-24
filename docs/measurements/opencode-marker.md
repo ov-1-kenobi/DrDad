@@ -208,6 +208,22 @@ Seen in that run, not explained: `session.step.failed` followed by `session.retr
 and P (both phases finished); one model request of the primary listed `local-tools_local_generate` and a
 later one of the same session did not.
 
+## The third round: the form of the MCP command (measured 2026-12-23, record `docs/measurements/opencode-mcp-forms-20261223.md`)
+
+One question: in which form may `opencode.json` name `local-tools.exe` so that the file can be tracked in a project?
+The owner's acts and the stop rule above apply unchanged.
+
+    <kit>\harness-tests\opencode-probe\run-mcp-probe.cmd <scratch> <model> <marker> [-Force]
+
+- `<scratch>` is a NEW folder outside the repo; `DAD_HOME` must be set in the console (three of the four forms name it).
+- Four runs, one per form of the command: the absolute path, `${DAD_HOME}\...`, `{env:DAD_HOME}\...`, `%DAD_HOME%\...`.
+  Each asks the model to call `local-tools_list_datasheets` once and to answer `MCP-OK-<marker>` or `MCP-NO-TOOL-<marker>`.
+- `check-mcp-probe.ps1` writes the record: per form the command as written, what OpenCode said about the
+  server, the `local-tools_` tools the primary was offered, the call and its outcome. No verdict.
+
+The run of 2026-12-23 (`basalt/qwen4`) took about 20 seconds in all. A form OpenCode cannot start is a result,
+not a fault: such a run ends with exit code 0 and an empty stderr, and the tools are simply not offered.
+
 ## What a healthy run looked like (seen on 2026-12-22 and 2026-12-23 with v2.6.7, not a promise)
 
 The primary's final text repeats the sub-agent's report (the first call succeeded, the second was refused

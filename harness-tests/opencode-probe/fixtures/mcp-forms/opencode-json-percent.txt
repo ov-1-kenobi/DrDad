@@ -1,0 +1,28 @@
+{
+  "mcp": {
+    "servers": {
+      "local-tools": {
+        "type": "local",
+        "command": ["%DAD_HOME%\\local-tools\\bin\\Release\\net8.0\\local-tools.exe"],
+        "environment": {
+          "LOCALTOOLS_DOCS_DIR": "docs"
+        },
+        "codemode": false
+      }
+    }
+  },
+  "providers": {
+    "basalt": {
+      "name": "Basalt (local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:8080/v1" },
+      "models": {
+        "qwen4": {
+          "modelID": "qwen4",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 65536, "output": 8192 }
+        }
+      }
+    }
+  }
+}

@@ -16270,6 +16270,114 @@ Test-Case "T82.1 S82 (probe: record and bytes): check-probe.ps1 writes an ASCII,
   } finally { if (Test-Path -LiteralPath $c) { Remove-Item -LiteralPath $c -Recurse -Force -ErrorAction SilentlyContinue } }
 }
 
+# T82.4 (S82): the third OpenCode measurement round - the FORM of the local-tools command in opencode.json.
+# check-mcp-probe.ps1 reads the owner's capture of 2026-12-23, stored SANITIZED under
+# harness-tests\opencode-probe\fixtures\mcp-forms\. No case starts OpenCode or a model. The controls read a
+# tampered copy of the capture the other way. The checker is dot-sourced INSIDE a function, like check-probe.ps1.
+$t824mFix = Join-Path $t821Fix 'mcp-forms'
+$t824mMk = 'MK-20261223-M1'
+$t824mTail = '\local-tools\bin\Release\net8.0\local-tools.exe'
+function Get-T824mFacts([string]$capDir, [string]$formName) {
+  . (Join-Path $t821Dir 'check-mcp-probe.ps1')
+  $facts = Get-McpFormFacts $capDir $formName $t824mMk
+  return [pscustomobject]@{
+    Command = [string]$facts.Command; ContextSeen = [bool]$facts.ContextSeen; Offered = @($facts.Offered)
+    Called = [bool]$facts.AskedCalled; Result = [string]$facts.AskedResult; Reply = [string]$facts.Reply
+    ErrLine = [string]$facts.Data.ErrLine; Ran = [bool]$facts.Data.Ran
+    EventTypes = @($facts.McpEvents | ForEach-Object { [string]$_.Obj.type } | Select-Object -Unique)
+    Catalog = @($facts.McpCatalog | ForEach-Object { $_.Raw })
+    Answer = [string](Get-McpAnswerLine $facts)
+  }
+}
+# A copy of the pinned round 3 capture in which ONE form's log went line by line through $edit ($null drops a line).
+function New-T824mTampered([string]$formName, [scriptblock]$edit) {
+  $dir = New-Sandbox
+  foreach ($f in Get-ChildItem -LiteralPath $t824mFix -File) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dir $f.Name) }
+  $p = Join-Path $dir "probe-log-M-$formName.jsonl"
+  $kept = New-Object System.Collections.Generic.List[string]
+  foreach ($line in [System.IO.File]::ReadAllLines($p)) { $n = & $edit $line; if ($null -ne $n) { $kept.Add([string]$n) } }
+  [System.IO.File]::WriteAllText($p, (($kept.ToArray() -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+  return $dir
+}
+function Invoke-T824mCheck([string]$capDir, [string]$outPath, [string[]]$extra = @()) {
+  $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $t821Dir 'check-mcp-probe.ps1') -Capture $capDir -Marker $t824mMk -Model 'basalt/qwen4' -Out $outPath @extra 2>&1)
+  return [pscustomobject]@{ Exit = $LASTEXITCODE; Text = ($o -join "`n") }
+}
+
+Test-Case "T82.4 S82 (probe: MCP command forms): on the pinned capture OpenCode starts local-tools from the absolute path and from the {env:DAD_HOME} form, not from the dollar-brace form of .mcp.json nor from the percent form, a form it cannot start gives no error, and the record says so" {
+  $abs = Get-T824mFacts $t824mFix 'absolute'
+  $env1 = Get-T824mFacts $t824mFix 'env'
+  $dol = Get-T824mFacts $t824mFix 'dollar'
+  $pct = Get-T824mFacts $t824mFix 'percent'
+  # the commands as OpenCode was given them
+  Assert ($abs.Command -match '^[A-Za-z]:\\' -and $abs.Command.EndsWith($t824mTail)) "form absolute: the command is not an absolute path of local-tools.exe: $($abs.Command)"
+  Assert ($env1.Command -ceq ('{env:DAD_HOME}' + $t824mTail)) "form env: the command is not the {env:DAD_HOME} form: $($env1.Command)"
+  Assert ($dol.Command -ceq ('$' + '{DAD_HOME}' + $t824mTail)) "form dollar: the command is not the dollar-brace form: $($dol.Command)"
+  Assert ($pct.Command -ceq ('%DAD_HOME%' + $t824mTail)) "form percent: the command is not the percent form: $($pct.Command)"
+  # the two forms that start
+  foreach ($pair in @(@('absolute', $abs), @('env', $env1))) {
+    $n = $pair[0]; $f = $pair[1]
+    Assert ($f.ContextSeen -and $f.Offered.Count -ge 8 -and ($f.Offered -ccontains 'local-tools_list_datasheets')) "form ${n}: the primary is not read as offered the local-tools tools ($($f.Offered.Count))"
+    Assert ($f.Called -and $f.Result -eq 'success' -and $f.Reply -eq 'MCP-OK') "form ${n}: the asked call does not read made and succeeded (called $($f.Called), outcome $($f.Result), reply $($f.Reply))"
+    Assert ($f.EventTypes -contains 'mcp.resources.changed') "form ${n}: no mcp.resources.changed event is read"
+    Assert (@($f.Catalog | Where-Object { $_.Contains('"when":"first-hook"') -and $_.Contains('"status":"connected"') }).Count -gt 0) "form ${n}: ctx.mcp.list() after the first tool call does not read connected"
+  }
+  # the two forms that do not, and that say nothing about it
+  foreach ($pair in @(@('dollar', $dol), @('percent', $pct))) {
+    $n = $pair[0]; $f = $pair[1]
+    Assert ($f.Ran -and $f.ContextSeen -and $f.Offered.Count -eq 0) "form ${n}: a model request with NO local-tools tool is not what the capture reads ($($f.Offered.Count) offered, request seen $($f.ContextSeen))"
+    Assert (-not $f.Called -and $f.Result -eq 'none' -and $f.Reply -eq 'MCP-NO-TOOL') "form ${n}: does not read as no call and the no-tool reply (called $($f.Called), outcome $($f.Result), reply $($f.Reply))"
+    Assert (-not $f.ErrLine -and (Get-Item -LiteralPath (Join-Path $t824mFix "run-stderr-M-$n.txt")).Length -eq 0) "form ${n}: the run's stderr is not empty"
+    Assert ($f.EventTypes -contains 'mcp.status.changed' -and $f.EventTypes -notcontains 'mcp.resources.changed') "form ${n}: the MCP events are not 'status changed and nothing else' ($($f.EventTypes -join ', '))"
+    Assert (@($f.Catalog | Where-Object { $_.Contains('"status":"connected"') -or $_.Contains('"list":"failed"') }).Count -eq 0) "form ${n}: ctx.mcp.list() reads connected or failed"
+  }
+  Assert ($abs.Answer -ceq '- ANSWER form absolute: local-tools tools offered to the primary: yes (8); local-tools_list_datasheets called: yes; its outcome: success; the reply: MCP-OK') "the answer line of form absolute: $($abs.Answer)"
+  Assert ($env1.Answer -ceq '- ANSWER form env: local-tools tools offered to the primary: yes (9); local-tools_list_datasheets called: yes; its outcome: success; the reply: MCP-OK') "the answer line of form env: $($env1.Answer)"
+  Assert ($dol.Answer -ceq '- ANSWER form dollar: local-tools tools offered to the primary: no (0); local-tools_list_datasheets called: no; its outcome: none; the reply: MCP-NO-TOOL') "the answer line of form dollar: $($dol.Answer)"
+  Assert ($pct.Answer -ceq '- ANSWER form percent: local-tools tools offered to the primary: no (0); local-tools_list_datasheets called: no; its outcome: none; the reply: MCP-NO-TOOL') "the answer line of form percent: $($pct.Answer)"
+
+  $s = New-Sandbox
+  # control 1: the env log without its model-request lines reads 'not observed', not 'yes'
+  $t1 = New-T824mTampered 'env' { param($l) if ($l.Contains('"kind":"context-hook"')) { $null } else { $l } }
+  # control 2: the absolute log without the tool's success event reads outcome 'none'
+  $t2 = New-T824mTampered 'absolute' { param($l) if ($l.Contains('session.tool.success')) { $null } else { $l } }
+  # control 3: the dollar log given the env log's lines reads 'yes'
+  $envLines = [System.IO.File]::ReadAllLines((Join-Path $t824mFix 'probe-log-M-env.jsonl'))
+  $t3 = New-Sandbox
+  try {
+    Assert ((Get-T824mFacts $t1 'env').Answer.Contains('offered to the primary: not observed')) "control 1: a log with no model request still reads the tools as offered"
+    Assert ((Get-T824mFacts $t2 'absolute').Result -eq 'none') "control 2: a log with no success event still reads the call as succeeded"
+    foreach ($f in Get-ChildItem -LiteralPath $t824mFix -File) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $t3 $f.Name) }
+    [System.IO.File]::WriteAllText((Join-Path $t3 'probe-log-M-dollar.jsonl'), (($envLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    Assert ((Get-T824mFacts $t3 'dollar').Offered.Count -ge 8) "control 3: a log that offers the tools still reads none offered"
+
+    # the record: written, ASCII / LF / no BOM, refuses to overwrite, refuses an empty capture, and equals the committed one
+    $out = Join-Path $s 'record.md'
+    $r = Invoke-T824mCheck $t824mFix $out
+    Assert ($r.Exit -eq 0 -and (Test-Path -LiteralPath $out)) "check-mcp-probe.ps1 exits $($r.Exit) and wrote no record: $($r.Text)"
+    Assert (@(Get-T821ByteProblems $s).Count -eq 0) "the record: $((Get-T821ByteProblems $s) -join '; ')"
+    $rec = [System.IO.File]::ReadAllText($out)
+    Assert ($rec.Contains('- OpenCode version: v2.6.7')) "the record does not state the version"
+    Assert (([regex]::Matches($rec, "(?m)^- the run's stderr: empty$")).Count -eq 4) "the record does not say four times that the run's stderr was empty"
+    foreach ($a in @($abs.Answer, $env1.Answer, $dol.Answer, $pct.Answer)) { Assert ($rec.Contains($a + "`n")) "the record lacks the line: $a" }
+    $committed = Join-Path $PSScriptRoot 'docs\measurements\opencode-mcp-forms-20261223.md'
+    $strip = { param($t) (@(($t -replace "`r`n", "`n") -split "`n" | Where-Object { $_ -notlike '- Date: *' }) -join "`n") }
+    Assert ((& $strip $rec) -ceq (& $strip ([System.IO.File]::ReadAllText($committed)))) "the committed record docs\measurements\opencode-mcp-forms-20261223.md is not what the checker writes from the pinned capture (the Date line apart)"
+    $before = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($out))
+    $again = Invoke-T824mCheck $t824mFix $out
+    Assert ($again.Exit -eq 2 -and $again.Text -match 'the record exists already') "a second run without -Force exits $($again.Exit): $($again.Text)"
+    Assert ([System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($out)) -ceq $before) "the refused run changed the record"
+    $empty = Join-Path $s 'empty'; [void][System.IO.Directory]::CreateDirectory($empty)
+    $none = Invoke-T824mCheck $empty (Join-Path $s 'none.md')
+    Assert ($none.Exit -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $s 'none.md'))) "an empty capture folder exits $($none.Exit) or wrote a record"
+  } finally { foreach ($x in @($s, $t1, $t2, $t3)) { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue } } }
+  # the two variants this round reads keep their token, and neither holds a path
+  foreach ($v in @('opencode.mcpform.ollama.json', 'opencode.mcpform.basalt.json')) {
+    $vt = [System.IO.File]::ReadAllText((Join-Path $t821Dir "variants\$v"))
+    Assert ($vt.Contains('"command": ["{COMMAND}"]') -and $vt -notmatch '[A-Za-z]:\\\\') "variants\${v} lost the {COMMAND} token or holds a drive path"
+  }
+}
+
 # ---------------------------------------------------------------- T82.2: opencode-gen.ps1 (S82; C15 (b), (l), (m), (n))
 function Invoke-T822Gen([string]$Out) {
   $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'opencode-gen.ps1') -OutDir $Out 2>&1)

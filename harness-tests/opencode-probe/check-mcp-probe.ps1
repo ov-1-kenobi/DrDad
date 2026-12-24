@@ -98,6 +98,7 @@ function Get-McpFormFacts([string]$Capture, [string]$Form, [string]$Marker) {
 
   return [pscustomobject]@{
     Form = $Form
+    Capture = $Capture
     Data = $data
     Command = (Get-McpCommandAsWritten $Capture $Form)
     ContextSeen = $contextSeen
@@ -127,6 +128,7 @@ function Get-McpFormLines($Facts) {
   if (-not $d.Ran) { $lines.Add('- NOT-RUN (no files for this form in the capture folder)'); return $lines.ToArray() }
   $lines.Add("- run output: $($d.OutputLines) line(s); plugin log: $(@($d.Rows).Count) line(s)$(if ($d.Bad) { "; unparsable log lines: $($d.Bad)" })")
   if ($d.ErrLine) { $lines.Add("- first line of the run's stderr: $(Get-ProbeShort $d.ErrLine 300)") }
+  elseif (Test-Path -LiteralPath (Join-Path $Facts.Capture "run-stderr-M-$($Facts.Form).txt")) { $lines.Add("- the run's stderr: empty") }
   $sides = @(Select-ProbeRows $d 'setup' '' | ForEach-Object { [string](Get-ProbeProp $_.Obj 'side') } | Select-Object -Unique)
   $lines.Add("- plugin loaded: $(if ($sides.Count) { $sides -join ', ' } else { 'no setup line' })")
   if ($Facts.McpCatalog.Count -eq 0) { $lines.Add('- ctx.mcp.list(): no catalog line') }
@@ -153,7 +155,7 @@ function Get-McpFormLines($Facts) {
 function Format-McpProbeRecord([string]$Capture, [string]$Marker, [string]$Model) {
   $version = ''
   $vf = Join-Path $Capture 'opencode-version.txt'
-  if (Test-Path -LiteralPath $vf) { $version = [string](@([System.IO.File]::ReadAllLines($vf) | Where-Object { $_.Trim() }) | Select-Object -First 1) }
+  if (Test-Path -LiteralPath $vf) { $version = [string](@(([System.IO.File]::ReadAllText($vf)).Trim() -split '\s+') | Select-Object -Last 1) }
   $sb = New-Object System.Text.StringBuilder
   [void]$sb.Append("# OpenCode probe, round 3 - the form of the local-tools command in opencode.json (S82 T82.4, contract C15 (c))`n`n")
   [void]$sb.Append("This record lists observations and gives no verdict. Each form is one headless run in the same scratch`n")
