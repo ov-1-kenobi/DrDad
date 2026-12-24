@@ -224,6 +224,52 @@ The owner's acts and the stop rule above apply unchanged.
 The run of 2026-12-23 (`basalt/qwen4`) took about 20 seconds in all. A form OpenCode cannot start is a result,
 not a fault: such a run ends with exit code 0 and an empty stderr, and the tools are simply not offered.
 
+## The fourth round: the end-to-end run (T82.10; record `docs/measurements/opencode-e2e-<yyyymmdd>.md`)
+
+The first three rounds measured OpenCode. This one runs what S82 BUILT under the real binary: the install switch, a project made by
+`new-project -OpenCode`, the generated agents, the gate plugin and a generated command typed in the interface. The owner's acts
+and the stop rule above apply unchanged.
+
+    <kit repo>\harness-tests\opencode-e2e\run-e2e.cmd <scratch> <model> <marker> [-Command "<name> <args>"] [-Force]
+
+- Have ready, before the command: OpenCode installed and signed in (the sign-in lives in the real profile and is used as it is);
+  the model server running when the model needs one (Basalt, or Ollama); `DAD_HOME` set to the installed kit (it must hold
+  `local-tools\bin\Release\net8.0\local-tools.exe`: the project's `opencode.json` names it as `{env:DAD_HOME}`); `git` on PATH; the
+  repo's tracked files committed (the script runs the COMMITTED `HEAD` and stops, naming the files, when a tracked file differs;
+  the gate log `grades\gates-log.jsonl` is not counted).
+- `<scratch>` is a NEW folder outside the repo; `<model>` is the selector `opencode models` lists (Basalt gets its hand-written
+  provider entry, as in the second round); `<marker>` is fresh for this run. `-Command` is the generated command you will type;
+  the default is `tidy` (it launches `hygiene-agent`), and the start of the run prints every generated command that launches an agent.
+  `-Force` moves an existing `<scratch>` aside with a timestamp suffix; nothing is deleted anywhere.
+- The script prints each step before it does it. Steps 1 to 3 export the kit from `HEAD` into `<scratch>\kit`, run
+  `install.ps1 -Cloud -OpenCode` and `new-project.ps1 -OpenCode` in a SANDBOX profile (`USERPROFILE`, `HOME`, `DAD_INSTALL_SANDBOX`
+  and `XDG_CONFIG_HOME` point under `<scratch>` for those child processes only), and make `<scratch>\project`. The install prints
+  the version line against v2.6.7. The event logger `probe-log.js` is copied into the project as a measurement aid: it logs and
+  decides nothing. Your real `%USERPROFILE%\.claude`, your real `%USERPROFILE%\.config\opencode`, PATH, `DAD_HOME` and `D:\Tools` are not written.
+- Four unattended phases, each ONE `opencode run --standalone --format json --auto -m <model>` started in `<scratch>\project` with
+  `XDG_CONFIG_HOME=<scratch>\xdg` and its own capture; none stops another:
+  - T: the model calls `local-tools_list_datasheets` once and answers `MCP-OK-<marker>` or `MCP-NO-TOOL-<marker>`.
+  - A: the model launches `doc-researcher` with the `subagent` tool, and that agent calls a `local-tools` tool once.
+  - L: the model is asked to run one shell command that the loop guard refuses on sight (a cmd-style redirect that hides the
+    errors; the prompt builds it from parts, so no tracked file holds it whole). Expected: a refusal carrying the guard's text and a
+    `block` line for `loop-guard` in `<scratch>\project\grades\gates-log.jsonl`. The input shape of OpenCode's shell tool is
+    UNMEASURED (C15 (i) 10), so "the guard never saw the command" is a legitimate result.
+  - S: the script first writes one uncommitted code file (`src\probe.cs`), then asks for a trivial answer. Expected: at the end of
+    the turn the plugin prompts once with the Stop guard's reason, the session goes on once, and a `block` line for
+    `dad-guard-stop` is in the gates log.
+- Then `dad-gates-smoke.ps1 -Harness opencode` (recorded payloads, no OpenCode), its output captured.
+- The ONE interactive step: the script prints exact instructions and opens `opencode --standalone` in this console, in the scratch
+  project. You pick the model in the interface (no file in the repo shows how to start the interface with a model), type the
+  generated command as `/<name> <args>`, wait until it has finished, and quit. The script then asks three y/n/u questions: did the
+  typed line expand into the command's text, did a sub-agent with the expected name start, did a `local-tools` tool answer. The
+  logger's capture of that session is what the checker reads; your answers sit beside it.
+- Last: `uninstall.ps1` on the sandbox profile and on `<scratch>\xdg\opencode`, with a listing of what is left there, and
+  `check-e2e.ps1`, which writes `docs\measurements\opencode-e2e-<yyyymmdd>.md` in the repo: observations and `ANSWER` lines, no
+  verdict, paths and names replaced. A record of the same day is refused without `-Force`. If the script is interrupted, the checker
+  line it printed at the start reads what exists; phases without files read `NOT-RUN`.
+- A phase whose expectation is not met is a RESULT to report, not a reason to re-run. Keep a copy of `<scratch>\capture\` before
+  anything else reads it. Commit the record, then the T82.10 result line and the RECIPES entries are written from it.
+
 ## What a healthy run looked like (seen on 2026-12-22 and 2026-12-23 with v2.6.7, not a promise)
 
 The primary's final text repeats the sub-agent's report (the first call succeeded, the second was refused
