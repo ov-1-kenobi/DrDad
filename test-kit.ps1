@@ -17568,6 +17568,112 @@ Test-Case "T82.7 S82 R69 (same rule both ways): a hand-written command, agent an
   } finally { Remove-Sandbox $sb }
 }
 
+# T82.8: the honest boundary (S82 AC5, R69 (e)). The README's "OpenCode row" is the table row that starts
+# "| OpenCode" PLUS the bullet list directly under the table that the row points to (the list is the row's
+# long cell; it runs to the first blank line after the first bullet). The keys below are the S82 boundary
+# list; Src names where each comes from: a C15 sub-item, or a task Result / generator omission (README only,
+# C15 does not name those). Phrases are compared after backticks and asterisks are dropped, white space is
+# collapsed (line wrapping cannot break a match) and case is ignored. "The contract's out-of-scope entry" is
+# C15's own text (the owner's default taken in TASKS Open questions "S82 out-of-scope home"): C15 is read from
+# its heading to the next contract heading, and DESIGN.md is only read here, never edited.
+Test-Case "T82.8 S82 AC5 (boundary): each limit in the record's Verdict line and each item of the S82 boundary list appears in the README's OpenCode row (the table row plus the list it points to), and each one that comes from C15 is found in C15's text" {
+  $readme = [System.IO.File]::ReadAllText((Join-Path $kit "README.md"))
+  $design = [System.IO.File]::ReadAllText((Join-Path $kit "docs\DESIGN.md"))
+  $rec = [System.IO.File]::ReadAllText((Join-Path $kit "docs\measurements\opencode-20261223.md"))
+  $flat = { param($t) (($t -replace '[`*]', '') -replace '\s+', ' ') }
+  $has = { param($hay, $phrase) ($hay.IndexOf((& $flat $phrase), [StringComparison]::OrdinalIgnoreCase) -ge 0) }
+
+  # the README's OpenCode row: the table row + the bullet list right under the table
+  $lines = $readme -split "`r?`n"
+  $ri = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\|\s*OpenCode\s*\|') { $ri = $i; break } }
+  Assert ($ri -ge 0) "README has no harness table row starting '| OpenCode'"
+  $rowLines = New-Object System.Collections.Generic.List[string]
+  $rowLines.Add($lines[$ri])
+  $j = $ri + 1
+  while ($j -lt $lines.Count -and $lines[$j].Trim() -eq '') { $j++ }
+  Assert ($j -lt $lines.Count -and $lines[$j] -match '^- ') "the OpenCode table row is not followed by the bullet list it points to"
+  while ($j -lt $lines.Count -and $lines[$j].Trim() -ne '') { $rowLines.Add($lines[$j]); $j++ }
+  $row = & $flat ($rowLines -join "`n")
+
+  # C15's text: its heading to the next contract/section heading
+  $m = [regex]::Match($design, '(?ms)^### C15:[^\r\n]*\r?\n(.*?)(?=^#{2,3} )')
+  Assert $m.Success "cannot LOCATE contract C15 in docs\DESIGN.md"
+  $c15 = & $flat $m.Groups[1].Value
+
+  # the limits the record's Verdict line names (S80): each must be in the row AND in C15
+  $vm = [regex]::Match($rec, '(?m)^Verdict:[ \t]*(\S+)[ \t]*(.*?)[ \t]*$')
+  Assert $vm.Success "the record has no Verdict: line"
+  $limits = @($vm.Groups[2].Value -split ',\s*' | Where-Object { $_ -ne '' })
+  Assert ($limits.Count -ge 1) "the Verdict line names no limit: '$($vm.Value)'"
+
+  # Key, Src, README phrase, C15 phrase ($null = README only)
+  $keys = @(
+    @('version-stamp', 'C15 Status', 'v2.6.7', 'v2.6.7'),
+    @('cwd-session', 'C15 (g)', 'asks the session for it', 'returns it as location.directory'),
+    @('cwd-first-call', 'T82.5 Result', 'takes it from the plugin instance', $null),
+    @('cwd-other-folder', 'C15 (i) 3', 'whose folder differs from the plugin instance', 'differs from the plugin instance'),
+    @('turn-no-refusal', 'C15 (k)', 'cannot refuse the end of a turn', 'it cannot refuse the end'),
+    @('turn-go-on', 'C15 (k)', 'make the session go on', 'make the session go on'),
+    @('turn-once', 'C15 (k)', 'at most once per user-started execution', 'ONE prompt was sent, once'),
+    @('turn-more-than-one', 'C15 (i) 1', 'More than one prompt is unmeasured', 'More than one prompt at the end of a turn'),
+    @('turn-no-child', 'T82.5 Result', 'never gets a session', $null),
+    @('turn-state-24h', 'T82.5 Result', 'older than 24 hours is ignored', $null),
+    @('turn-two-at-once', 'T82.5 Result', 'can both say go on', $null),
+    @('refusal-by-throw', 'C15 (f)', 'refused by throwing', 'throw inside the execute.before hook stopped the designated call'),
+    @('refusal-deny-alone', 'C15 (i) 2', 'deny alone is unmeasured', 'A refusal by effect = "deny" in evaluate alone'),
+    @('shell-input-shape', 'T82.5 Result', 'input shape of OpenCode''s shell tool is unmeasured', $null),
+    @('shim-fails-open', 'T82.5 Result', 'fails open', $null),
+    @('no-transcript-path', 'T82.5 Result', 'files that were dirty before the session', $null),
+    @('cmd-run-not-expanded', 'C15 (l)', 'message of opencode run, /name args is not expanded', 'given as the message of opencode run was NOT expanded'),
+    @('cmd-interactive', 'C15 (i) 5', 'typed in the interactive interface is unmeasured', 'A command typed in the interactive interface'),
+    @('cmd-project-expansion', 'C15 (i) 5', 'expansion of a project command is unmeasured', 'the EXPANSION of a project command'),
+    @('cmd-real-folder-expansion', 'C15 (i) 5', 'expansion of a command in the real user-level folder', 'of a real-folder command'),
+    @('cmd-fields', 'C15 (i) 5', 'command fields agent, model or subagent', 'command frontmatter fields agent, model and subagent'),
+    @('argument-hint', 'T82.2 omission', 'argument-hint', $null),
+    @('no-model-pin', 'T82.2 omission, Open question S82 model pin mapping', 'No agent gets a model pin', $null),
+    @('no-name-field', 'T82.2 omission', 'No name field is written', $null),
+    @('several-allow-rules', 'C15 (m), T82.3', 'several allow rules', 'allow for one tool'),
+    @('quoted-description', 'T82.2 Open question S82 quoted description', 'written in double quotes', $null),
+    @('offered-not-called', 'C15 (n), T82.3 1b', 'offered but not called', 'Called in the runs'),
+    @('local-generate-flicker', 'C15 (n), (i) 10', 'local-tools_local_generate', 'local-tools_local_generate'),
+    @('prose-tool-names', 'T82.2/T82.3 leftover', 'stay untranslated', $null),
+    @('mcp-env-must-be-set', 'C15 (c), (i) 11', 'must be set where OpenCode is started', 'must be set where OpenCode is started'),
+    @('mcp-no-error', 'C15 (c)', 'OpenCode gives no error', 'gives NO error'),
+    @('mcp-other-forms', 'C15 (i) 11', 'Any other form of the command is unmeasured', 'Any other form of the MCP command'),
+    @('mcp-env-unset', 'C15 (i) 11', 'what OpenCode does when DAD_HOME is not set', 'what OpenCode does when'),
+    @('json-layout', 'T82.4 Result', 'keeps its values but not its layout', $null),
+    @('config-precedence', 'C15 (i) 4', 'precedence between the user-level and the project-level configuration', 'precedence between the user-level and the project-level configuration'),
+    @('agents-md-vs-claude-md', 'C15 (i) 4', 'AGENTS.md and CLAUDE.md in one project', 'AGENTS.md and CLAUDE.md in one project'),
+    @('nesting', 'C15 (i) 6', 'nesting', 'Sub-agents that launch sub-agents'),
+    @('system-config', 'C15 (i) 7', 'a system configuration', 'A system configuration in'),
+    @('version-and-os', 'C15 (i) 9', 'other than v2.6.7 on Windows 11', 'any operating system other than Windows 11'),
+    @('basalt-entry', 'C15 (h), (i) 8', 'hand-written provider entry', 'the hand-written entry'),
+    @('install-bak', 'T82.6 Result', 'ignores the .bak copies', $null),
+    @('install-relative-xdg', 'T82.6 Result', 'relative XDG_CONFIG_HOME is used as given', $null),
+    @('install-plugin-copy-fails', 'T82.6 Result', 'installed without the gates', $null),
+    @('install-version-hang', 'T82.6 Result', 'hanging opencode --version would hang the install', $null),
+    @('install-source-removed', 'T82.6 Result', 'whose source was removed stays in place', $null),
+    @('uninstall-bak', 'T82.7 Result', 'puts back a .bak you already had', $null),
+    @('uninstall-empty-folder', 'T82.7 Result', 'was empty before the install', $null),
+    @('uninstall-locked', 'T82.7 Result', 'reports a locked generated file without failing', $null),
+    @('not-run-yet', 'T82.5 Result', 'replays recorded payloads', $null)
+  )
+  Assert ($keys.Count -eq @($keys | ForEach-Object { $_[0] } | Select-Object -Unique).Count) "duplicate key names in the T82.8 list"
+  Assert (@($keys | Where-Object { $_[3] }).Count -ge 10) "fewer than 10 keys come from C15 - the list lost its contract side"
+
+  $missing = New-Object System.Collections.Generic.List[string]
+  foreach ($l in $limits) {
+    if (-not (& $has $row $l)) { $missing.Add("README row lacks the Verdict limit '$l'") }
+    if (-not (& $has $c15 $l)) { $missing.Add("C15 lacks the Verdict limit '$l'") }
+  }
+  foreach ($k in $keys) {
+    if (-not (& $has $row $k[2])) { $missing.Add("README row lacks key '$($k[0])' ($($k[1])): '$($k[2])'") }
+    if ($k[3] -and -not (& $has $c15 $k[3])) { $missing.Add("C15 lacks key '$($k[0])' ($($k[1])): '$($k[3])'") }
+  }
+  Assert ($missing.Count -eq 0) ("the OpenCode boundary is not stated: " + ($missing -join " | "))
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 

@@ -36,13 +36,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <p><span class="badge done">DONE</span> <span id="design-status">LOCKED</span> <span class="muted">(DESIGN.md)</span></p></section>
 <section id="totals"><h2>Stories and tasks</h2><ul>
 <li>Stories: <span id="stories">82/83</span> done <span class="bar done"><span style="width:98%"></span></span> 82/83</li>
-<li>Tasks: <span id="tasks">381/384</span> done <span class="bar done"><span style="width:99%"></span></span> 381/384</li>
+<li>Tasks: <span id="tasks">382/384</span> done <span class="bar done"><span style="width:99%"></span></span> 382/384</li>
 </ul></section>
 <section id="next"><h2>Next unit</h2>
-<p id="next-unit">T82.8 (Story S82)</p></section>
+<p id="next-unit">T82.9 (Story S82)</p></section>
 <section id="open-stories"><h2>Open stories</h2>
 <ul>
-<li><span class="badge in-progress">IN PROGRESS</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65, C15) <span class="bar in-progress"><span style="width:70%"></span></span> 7/10</li>
+<li><span class="badge in-progress">IN PROGRESS</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65, C15) <span class="bar in-progress"><span style="width:80%"></span></span> 8/10</li>
 </ul>
 </section>
 <section id="grades"><h2>Grades</h2>
@@ -134,13 +134,13 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="blockers"><h2>Blockers and human gates</h2>
 <ul>
-<li><span class="badge blocked">BLOCKED</span> T82.9 needs T82.8</li>
 <li><span class="badge blocked">BLOCKED</span> T82.10 needs T82.9</li>
 </ul>
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T82.7</strong> `uninstall.ps1` removes every generated OpenCode file and the plugin and shim, and nothing else; the inventory cases pass <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T82.8</strong> the honest boundary: each limit S80's record names (and each part T82.2-T82.5 left out as NOT-RUN) is stated in the README harness table and found in the contract's `## Out of scope` entry <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T82.7</strong> `uninstall.ps1` removes every generated OpenCode file and the plugin and shim, and nothing else; the inventory cases pass <span class="muted">073f855 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.6</strong> `install.ps1 -OpenCode`: explicit and additive - generates the command and agent files into the contract's folders and installs the plugin; without the switch the Claude-side install result is byte-identical to before <span class="muted">95196f7 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.5</strong> the gate adapter: a thin OpenCode plugin that hands the payload to `dad-guard.ps1` / `dad-loopguard.ps1` through a PowerShell shim and returns their decision; `dad gates-smoke` on S80's recorded payloads blocks what the Claude-side run blocks and writes the gate log line; a seeded adapter fails <span class="muted">44676f0 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.4</strong> `new-project.ps1` and `upgrade-project.ps1` write the project's OpenCode MCP entry for `local-tools` from the same placeholder the `.mcp.json` template uses; no machine path in a committed file; the move-safety case still passes <span class="muted">149377d 2026-12-23</span></li>
@@ -149,7 +149,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T82.1</strong> [human] the gate: S80's record `docs/measurements/opencode-&lt;date&gt;.md` reads ADMITTED or ADMITTED-WITH-LIMITS and DESIGN `## Contracts` holds the applied OpenCode contract; its id and the facts S82 needs are written into this task's report - otherwise stop with a question <span class="muted">b90deaa 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>S80</strong> Phase 3 is measured - R37's marker test is run against OpenCode in a scratch project on the named machine, recorded with a verdict, and the result goes to the owner as a `/change`   (R68, R65) <span class="muted">49dce4c 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T80.9</strong> a guard case that no S80 commit touches `global\`, `install.ps1`, `uninstall.ps1`, `dad-guard.ps1`, `dad-loopguard.ps1`, the hooks files, `models.json`, `harness-versions.ps1` or `dad-doctor.ps1`, and the S80 CHANGELOG paragraph with its verdict <span class="muted">af36b19 2026-12-23</span></li>
-<li><span class="badge done">DONE</span> <strong>T80.8</strong> [human] `/change` drafts one proposal from the OpenCode record under `docs/changes/&lt;name&gt;/`; `dad change-impact` exits 0; not applied <span class="muted">c2d2f32 2026-12-23</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>

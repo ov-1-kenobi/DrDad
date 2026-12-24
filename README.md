@@ -50,7 +50,7 @@ a pitch: pre-1.0, one author, Windows-only, and the CHANGELOG is the honest reco
 
 This is **pre-1.0 and candid about it.**
 
-- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 930 checks and must print
+- The gates are real, tested (the kit's own suite, `test-kit.ps1`, runs more than 990 checks and must print
   `0 failed`; `test-kit.ps1 -Only <regex>` runs just the cases whose name matches), and each one was earned from a **measured failure** on a real run - see
   [CHANGELOG.md](CHANGELOG.md), which reads as a field log of every way a model sabotaged itself and the
   deterministic check that stopped it. Most of those failures came from small local models driven hard;
@@ -259,6 +259,61 @@ measured once, against one Copilot CLI version, and full parity is not claimed (
 and contract C2 say exactly what was and was not measured). It leaves the Claude Code wiring untouched and
 also writes `%USERPROFILE%\.copilot\hooks\dad.json`, so the same stop guard and loop guard are wired into
 `copilot` too.
+
+The harnesses side by side (a harness is the agent CLI that runs the loop and enforces the gates):
+
+| Harness | Switch | Measured against | What is not at parity |
+|---|---|---|---|
+| Claude Code | none (the base install) | the current release (the harness the kit is developed on) | not applicable |
+| Copilot CLI | `-CopilotCli` | 1.0.89 | a pilot; full parity is not claimed (see above) |
+| OpenCode | `-OpenCode`, opt-in and additive | v2.6.7 on Windows 11 | partial parity: the list directly below |
+
+- **Working directory.** The record's one limit: no working directory in the payload. OpenCode's hook calls
+  carry a session id but no folder, so the adapter asks the session for it; the first call of a session
+  takes it from the plugin instance. Only one project per run was measured; a session whose folder differs
+  from the plugin instance's is unmeasured (C15 (g), (i) 3).
+- **End of a turn.** The Stop guard cannot refuse the end of a turn; it can make the session go on with its
+  reason, at most once per user-started execution. More than one prompt is unmeasured, and so is how a
+  guard keeps from looping there. If a sub-agent launch never gets a session, the Stop guard misses that
+  execution's end. Sub-agent state older than 24 hours is ignored (a choice, not a measurement), and two
+  guard calls at once on one session can both say go on. (C15 (k), (i) 1)
+- **Refusing a call.** A call is refused by throwing in the plugin; a refusal by deny alone is unmeasured.
+  The loop guard's command rules may not see OpenCode's shell tool, because the input shape of OpenCode's
+  shell tool is unmeasured (its repeat rules do see it). The PowerShell shim between plugin and guards
+  fails open. The Stop guard gets no transcript path, so it may name files that were dirty before the
+  session. (C15 (f), (i) 2)
+- **Commands.** Typed as the message of `opencode run`, `/name args` is not expanded; a command is run by
+  name through the plugin API. A command typed in the interactive interface is unmeasured; the
+  expansion of a project command is unmeasured too, and so is the expansion of a command in the real
+  user-level folder (where `install.ps1 -OpenCode` writes when XDG_CONFIG_HOME is not set). The kit never writes the command fields agent, model or subagent, nor
+  `argument-hint` (OpenCode has no measured field for it). (C15 (l), (i) 5)
+- **Agents.** No agent gets a model pin today: the pin is written only for a local Ollama tag, and none of
+  the kit's modes yields one. No name field is written; the file name is the agent name. Agents with
+  several allow rules extend the one-allow-rule form that was measured. One command description (the
+  design command, which holds a colon and a space) is written in double quotes; how OpenCode reads it is
+  unmeasured. (C15 (m))
+- **Tool names.** Generated text uses the names OpenCode offered; only subagent, read, glob, shell and one
+  local-tools tool were called in the runs, the rest were offered but not called.
+  `local-tools_local_generate` was listed in one model request and not in a later one of the same session,
+  and why is unknown. A few prose mentions of Claude tool names (for example Edit, Write, Bash) stay
+  untranslated in generated text (about a dozen lines in 7 files, counted by hand 2026-12-23). (C15 (n), (i) 10)
+- **The `local-tools` entry.** The `opencode.json` that `new-project -OpenCode` and `upgrade-project -OpenCode` write names it as `{env:DAD_HOME}\...`, so
+  `DAD_HOME` must be set where OpenCode is started. The `.mcp.json` form and the percent form do not start
+  it, and OpenCode gives no error: the tools are just absent. Any other form of the command is unmeasured, and so is what OpenCode does when `DAD_HOME` is not set.
+  A rewritten `opencode.json` keeps its values but not its layout. (C15 (c), (i) 11)
+- **Settings and scope.** The precedence between the user-level and the project-level configuration, and between `AGENTS.md`
+  and `CLAUDE.md` in one project, is unmeasured, and so are nesting (sub-agents that launch sub-agents), a system configuration, and any
+  OpenCode version or operating system other than v2.6.7 on Windows 11. (C15 (i) 4, 6, 7, 9)
+- **Basalt.** Basalt as the model server needs a hand-written provider entry in `opencode.json`; reaching
+  it without one is unmeasured. (C15 (h), (i) 8)
+- **Install and uninstall.** Whether OpenCode ignores the .bak copies the install keeps of hand-written
+  files with a generated name is unmeasured. A relative XDG_CONFIG_HOME is used as given. If the plugin
+  copy fails, the commands and agents stay installed without the gates (the install exits 1 and says so).
+  A hanging `opencode --version` would hang the install. A generated file whose source was removed stays
+  in place. The uninstall puts back a .bak you already had beside a generated file, removes a folder that
+  was empty before the install, and reports a locked generated file without failing.
+- **Not run yet.** Nothing generated has been run under the real OpenCode yet; the suite replays recorded
+  payloads.
 
 `install.ps1` detects its own location, reconciles Ollama with `models.json`, builds the C# server,
 installs the global commands/agents and `settings.json` (paths auto-fixed), and puts `dad` on your PATH.
