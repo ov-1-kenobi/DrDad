@@ -1,0 +1,7 @@
+begin: Active code page: 65001
+after-phase-T: Active code page: 65001
+after-phase-A: Active code page: 65001
+after-phase-L: Active code page: 65001
+after-phase-S: Active code page: 65001
+after-smoke: Active code page: 65001
+after-interactive: Active code page: 65001

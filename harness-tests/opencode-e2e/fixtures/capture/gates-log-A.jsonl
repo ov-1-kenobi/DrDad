@@ -1,0 +1,7 @@
+{"v":1,"ts":"2026-12-24T05:00:29.559Z","gate":"gates-log","decision":"allow","tool":"","reason":"log created; no prior history found - this log begins here","session":""}
+{"v":1,"ts":"2026-12-24T05:00:29.559Z","gate":"gates-log","decision":"allow","tool":"","reason":"project scaffolded (general, kit 0.67.0)","session":""}
+{"v":1,"ts":"2026-12-24T05:00:35.203Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d5993e969ffe3z2NhJDiHEqK0u"}
+{"v":1,"ts":"2026-12-24T05:00:37.935Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"ses_d5993e969ffe3z2NhJDiHEqK0u"}
+{"v":1,"ts":"2026-12-24T05:00:42.545Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d5993cc18ffeCl044T6490unzJ"}
+{"v":1,"ts":"2026-12-24T05:00:44.919Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d5993bcbdffeF2k0kYa9T1j4TQ"}
+{"v":1,"ts":"2026-12-24T05:00:50.787Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"ses_d5993cc18ffeCl044T6490unzJ"}

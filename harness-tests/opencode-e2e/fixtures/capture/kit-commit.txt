@@ -1,0 +1,3 @@
+sha=46dad60db80936c2b02d9c3095fd22c48ba422d3
+source=git archive HEAD
+subject=RECIPES: stdin to a child PowerShell in a UTF-8 console, and three batch-prompt traps (from the first T82.10 run)

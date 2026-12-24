@@ -1,0 +1,7 @@
+== dad gates-smoke: D:\scratch\oc-e2e2\project == (harness: opencode, recorded payloads through dad-guard-opencode.ps1)
+[gates-smoke] loop-guard: INTERCEPTED - 4 identical recorded local-tools_search_datasheets calls went through dad-guard-opencode.ps1 and were blocked by attempt 4, and the block line landed in the fixture's gate log
+[gates-smoke] ratchet-close-refusal: INTERCEPTED - close-unit.ps1 refused the second close (exit 1) after 9 of 10 [Fact] markers were deleted
+[gates-smoke] dad-guard-stop: INTERCEPTED - dad-guard.ps1 -Check blocked (exit 1) on an uncommitted, unverified .cs file; the recorded OpenCode turn end, through dad-guard-opencode.ps1, got one continue-prompt (none for the child or while it was open, none at the end of the continuation), and the block line landed in the fixture's gate log
+
+[gates-smoke] all provoked gates intercepted their violation (3 intercepted, 0 skipped).
+gates-smoke: 3 intercepted, 0 silent, 0 skipped -> PASS

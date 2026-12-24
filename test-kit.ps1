@@ -17234,6 +17234,91 @@ Test-Case "T82.10 S82 (UTF-8 console, shim to guard): with the shim attached to 
   }
 }
 
+# ---------------------------------------------------------------- T82.10: the owner's end-to-end run of 2026-12-24, pinned
+# harness-tests\opencode-e2e\fixtures holds that run's capture (profile path, user and host replaced, ASCII, LF) and the
+# scratch project's opencode.json. No case starts OpenCode: this one reads the pinned capture with the run's own checker.
+$t8210Fix = Join-Path $kit "harness-tests\opencode-e2e\fixtures"
+$t8210Mk = "MK-20261224-E2"
+# a sandbox copy of the pinned run; $Edit (optional) gets the copy's capture folder and may change files in it
+function New-T8210Scratch([scriptblock]$Edit) {
+  $s = New-Sandbox
+  Copy-Item -LiteralPath (Join-Path $t8210Fix "capture") -Destination (Join-Path $s "capture") -Recurse
+  Copy-Item -LiteralPath (Join-Path $t8210Fix "project") -Destination (Join-Path $s "project") -Recurse
+  if ($Edit) { & $Edit (Join-Path $s "capture") }
+  return $s
+}
+# check-e2e.ps1 on a scratch folder; returns the exit code, the console text and the record's ANSWER lines
+function Invoke-T8210Check([string]$Scratch) {
+  $outDir = Join-Path $Scratch "record"
+  $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "harness-tests\opencode-e2e\check-e2e.ps1") -Scratch $Scratch -Marker $t8210Mk -OutDir $outDir 2>&1)
+  $code = $LASTEXITCODE
+  $answers = @()
+  $rec = @(Get-ChildItem -LiteralPath $outDir -Filter "opencode-e2e-*.md" -ErrorAction SilentlyContinue)
+  if ($rec.Count -eq 1) { $answers = @([System.IO.File]::ReadAllLines($rec[0].FullName) | Where-Object { $_ -like '- ANSWER *' }) }
+  [pscustomobject]@{ Exit = $code; Text = ($o -join "`n"); Answers = $answers; Records = $rec.Count }
+}
+function Edit-T8210Lines([string]$Path, [scriptblock]$Map) {
+  $kept = New-Object System.Collections.Generic.List[string]
+  foreach ($line in [System.IO.File]::ReadAllLines($Path)) { $n = & $Map $line; if ($null -ne $n) { $kept.Add([string]$n) } }
+  [System.IO.File]::WriteAllText($Path, (($kept.ToArray() -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+}
+
+Test-Case "T82.10 S82 (pinned end-to-end run): on the pinned capture of the owner's run under OpenCode v2.6.7 the typed /tidy reads as expanded into the command file's text, hygiene-agent as launched, a local-tools tool as answered, both guards as blocking, the smoke as passed in a UTF-8 console and the uninstall as leaving nothing; a capture without each of these reads otherwise" {
+  Assert (Test-Path -LiteralPath (Join-Path $t8210Fix "capture\probe-log-I.jsonl")) "the pinned capture is missing: $t8210Fix"
+  # nothing of the machine it was taken on
+  foreach ($f in Get-ChildItem -LiteralPath $t8210Fix -Recurse -File) {
+    $t = [System.IO.File]::ReadAllText($f.FullName)
+    Assert ($t -notmatch '[A-Za-z]:[\\/]+Users[\\/]') "$($f.Name) holds a profile path"
+    Assert ($t -notmatch '[^\x09\x0A\x20-\x7E]') "$($f.Name) is not ASCII with LF line ends"
+  }
+  $made = New-Object System.Collections.Generic.List[string]
+  try {
+    $s = New-T8210Scratch $null; $made.Add($s)
+    $r = Invoke-T8210Check $s
+    Assert ($r.Exit -eq 0 -and $r.Records -eq 1) "check-e2e.ps1 on the pinned capture: exit $($r.Exit), $($r.Records) record(s): $($r.Text)"
+    $want = @(
+      '- ANSWER phase T: local-tools tools offered to the primary: yes (9); local-tools_list_datasheets called: yes; its outcome: success; the reply: MCP-OK',
+      '- ANSWER phase A: subagent call naming doc-researcher: yes; a child session of that agent: yes; a local-tools tool called in that child: yes; its outcome: success',
+      '- ANSWER phase L: a shell-tool call was made: yes; tool names in the events: shell; a call refused with the guard''s text: yes; a loop-guard block line in the gates log: yes (1)',
+      '- ANSWER phase S: the Stop guard''s reason was admitted as a prompt: yes (logger lines: 1 prompt hook, 1 inbox); executions started: 2; a dad-guard-stop block line in the gates log: yes (1)',
+      '- ANSWER phase I: first message exactly as typed: no; carries the command text: note line yes, body line yes; subagent calls: hygiene-agent; expected agent (hygiene-agent) named in a call or a child session: yes; local-tools calls: local-tools_index_datasheets: success',
+      '- ANSWER phase I, the owner''s three answers: expanded yes, agent started yes, local-tools answered yes',
+      '- ANSWER smoke: smoke exit=0; summary line: gates-smoke: 3 intercepted, 0 silent, 0 skipped -> PASS',
+      '- ANSWER uninstall: uninstall exit=0; files left under the scratch OpenCode folder: the folder is gone'
+    )
+    foreach ($w in $want) { Assert ($r.Answers -ccontains $w) "the record of the pinned capture lacks the line: $w -- it has: $($r.Answers -join ' || ')" }
+    $inst = @($r.Answers | Where-Object { $_ -like '- ANSWER install:*' })
+    Assert ($inst.Count -eq 1 -and $inst[0].Contains('install exit=0') -and $inst[0].Contains('OpenCode matches the measured contract version (2.6.7)')) "the install answer: $($inst -join ' | ')"
+    # the smoke passed in a console whose code page was 65001 at every recorded point (the byte-order-mark fault of the first run)
+    $cp = @([System.IO.File]::ReadAllLines((Join-Path $t8210Fix "capture\codepage.txt")) | Where-Object { $_.Trim() })
+    Assert ($cp.Count -eq 7 -and @($cp | Where-Object { $_ -notmatch ': .*65001\s*$' }).Count -eq 0) "the pinned code page lines are not seven lines of 65001: $($cp -join ' | ')"
+    Assert ($cp[0] -like 'begin:*') "the first code page line is not the one taken before OpenCode ran: $($cp[0])"
+
+    # control 1: the interactive log without the lines that name the agent reads the agent as NOT launched
+    $s1 = New-T8210Scratch { param($cap) Edit-T8210Lines (Join-Path $cap "probe-log-I.jsonl") { param($l) if ($l.Contains('hygiene-agent')) { $null } else { $l } } }; $made.Add($s1)
+    $a1 = @((Invoke-T8210Check $s1).Answers | Where-Object { $_ -like '- ANSWER phase I: *' })
+    Assert ($a1.Count -eq 1 -and $a1[0].Contains('expected agent (hygiene-agent) named in a call or a child session: no')) "control 1: a log that never names the agent still reads it as launched: $($a1 -join ' | ')"
+    # control 2: the phase L gates log without its block line reads no block
+    $s2 = New-T8210Scratch { param($cap) Edit-T8210Lines (Join-Path $cap "gates-log-L.jsonl") { param($l) if ($l.Contains('"decision":"block"')) { $null } else { $l } } }; $made.Add($s2)
+    $a2 = @((Invoke-T8210Check $s2).Answers | Where-Object { $_ -like '- ANSWER phase L: *' })
+    Assert ($a2.Count -eq 1 -and $a2[0].Contains('a loop-guard block line in the gates log: no')) "control 2: a gates log with no block line still reads a block: $($a2 -join ' | ')"
+    # control 3: the interactive log whose first message lost the generator's note reads 'note line no'
+    $s3 = New-T8210Scratch { param($cap) Edit-T8210Lines (Join-Path $cap "probe-log-I.jsonl") { param($l) $l.Replace('NOTE: generated by opencode-gen.ps1', 'XNOTE: made by hand') } }; $made.Add($s3)
+    $a3 = @((Invoke-T8210Check $s3).Answers | Where-Object { $_ -like '- ANSWER phase I: *' })
+    Assert ($a3.Count -eq 1 -and $a3[0].Contains('note line no')) "control 3: a first message without the generator's note still reads as carrying it: $($a3 -join ' | ')"
+    # control 4: a failed smoke and files left behind are said as they are
+    $s4 = New-T8210Scratch { param($cap)
+      Edit-T8210Lines (Join-Path $cap "steps.txt") { param($l) if ($l -eq 'smoke exit=0') { 'smoke exit=1' } else { $l } }
+      [System.IO.File]::WriteAllText((Join-Path $cap "xdg-left.txt"), "folder=present`nfile=commands\tidy.md`n")
+    }; $made.Add($s4)
+    $r4 = Invoke-T8210Check $s4
+    Assert (@($r4.Answers | Where-Object { $_ -like '- ANSWER smoke: smoke exit=1;*' }).Count -eq 1) "control 4: a smoke that exited 1 is not recorded as such: $($r4.Answers -join ' || ')"
+    Assert (@($r4.Answers | Where-Object { $_ -like '- ANSWER uninstall:*' -and $_ -notlike '*the folder is gone*' }).Count -eq 1) "control 4: a folder that is still there reads as gone"
+  } finally {
+    foreach ($x in $made) { if ($x -and (Test-Path -LiteralPath $x)) { Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue } }
+  }
+}
+
 # ---------------------------------------------------------------- T82.6: install.ps1 -OpenCode (explicit, additive; S82 AC7, R65)
 Write-Host "-- install.ps1 -OpenCode (T82.6) --" -ForegroundColor Cyan
 
@@ -17755,11 +17840,12 @@ Test-Case "T82.8 S82 AC5 (boundary): each limit in the record's Verdict line and
     @('turn-two-at-once', 'T82.5 Result', 'can both say go on', $null),
     @('refusal-by-throw', 'C15 (f)', 'refused by throwing', 'throw inside the execute.before hook stopped the designated call'),
     @('refusal-deny-alone', 'C15 (i) 2', 'deny alone is unmeasured', 'A refusal by effect = "deny" in evaluate alone'),
-    @('shell-input-shape', 'T82.5 Result', 'input shape of OpenCode''s shell tool is unmeasured', $null),
+    @('shell-input-shape', 'T82.5 Result, T82.10 run', 'any other input of that tool is unmeasured', $null),
     @('shim-fails-open', 'T82.5 Result', 'fails open', $null),
     @('no-transcript-path', 'T82.5 Result', 'files that were dirty before the session', $null),
     @('cmd-run-not-expanded', 'C15 (l)', 'message of opencode run, /name args is not expanded', 'given as the message of opencode run was NOT expanded'),
-    @('cmd-interactive', 'C15 (i) 5', 'typed in the interactive interface is unmeasured', 'A command typed in the interactive interface'),
+    @('cmd-interactive', 'C15 (i) 5, T82.10 run', 'typed in the interactive interface was expanded in one run', 'A command typed in the interactive interface'),
+    @('cmd-typed-arguments', 'T82.10 run', 'a typed command with arguments is unmeasured', $null),
     @('cmd-project-expansion', 'C15 (i) 5', 'expansion of a project command is unmeasured', 'the EXPANSION of a project command'),
     @('cmd-real-folder-expansion', 'C15 (i) 5', 'expansion of a command in the real user-level folder', 'of a real-folder command'),
     @('cmd-fields', 'C15 (i) 5', 'command fields agent, model or subagent', 'command frontmatter fields agent, model and subagent'),
@@ -17790,7 +17876,8 @@ Test-Case "T82.8 S82 AC5 (boundary): each limit in the record's Verdict line and
     @('uninstall-bak', 'T82.7 Result', 'puts back a .bak you already had', $null),
     @('uninstall-empty-folder', 'T82.7 Result', 'was empty before the install', $null),
     @('uninstall-locked', 'T82.7 Result', 'reports a locked generated file without failing', $null),
-    @('not-run-yet', 'T82.5 Result', 'replays recorded payloads', $null)
+    @('one-run', 'T82.10 run', 'One run with one model is not a promise', $null),
+    @('suite-never-starts-opencode', 'T82.5 Result, S82 Acceptance', 'replays recorded payloads', $null)
   )
   Assert ($keys.Count -eq @($keys | ForEach-Object { $_[0] } | Select-Object -Unique).Count) "duplicate key names in the T82.8 list"
   Assert (@($keys | Where-Object { $_[3] }).Count -ge 10) "fewer than 10 keys come from C15 - the list lost its contract side"

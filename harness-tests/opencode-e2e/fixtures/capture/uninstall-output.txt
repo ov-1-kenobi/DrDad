@@ -1,0 +1,98 @@
+== Removing kit commands ==
+  removed commands\scaffold.md
+  removed commands\research.md
+  removed commands\document.md
+  removed commands\design.md
+  removed commands\taskmap.md
+  removed commands\proto.md
+  removed commands\spec.md
+  removed commands\build.md
+  removed commands\assets.md
+  removed commands\tidy.md
+  removed commands\stories.md
+  removed commands\diagram.md
+  removed commands\audit.md
+  removed commands\grade.md
+  removed commands\retro.md
+  removed commands\corpus.md
+  removed commands\assess.md
+  removed commands\change.md
+  removed commands\site.md
+  removed commands\ftux.md
+== Removing kit agents ==
+  removed agents\requirements-agent.md
+  removed agents\architect-agent.md
+  removed agents\taskmap-agent.md
+  removed agents\dev-agent.md
+  removed agents\grade-agent.md
+  removed agents\qa-agent.md
+  removed agents\doc-researcher.md
+  removed agents\research-agent.md
+  removed agents\survey-agent.md
+  removed agents\ui-agent.md
+  removed agents\ux-agent.md
+  removed agents\playtest-agent.md
+  removed agents\security-agent.md
+  removed agents\deploy-agent.md
+  removed agents\hygiene-agent.md
+  removed agents\scribe-agent.md
+  removed agents\librarian-agent.md
+  removed agents\corpus-agent.md
+  removed agents\codebase-analyst.md
+== Restoring settings.json ==
+  no settings.json.bak found - leaving settings.json as-is.
+  (It has no Ollama redirect - a Cloud or Hybrid install - but still holds the kit's env switches and model pin; edit it by hand to get defaults back.)
+  removed the DAD hooks (they would fail once this folder is gone)
+== Removing the generated Basalt config ==
+== Removing GitHub Copilot CLI hooks ==
+  (no Copilot CLI hooks installed)
+== Removing OpenCode generated files (D:\scratch\oc-e2e2\xdg\opencode) ==
+  removed commands\assess.md
+  removed commands\assets.md
+  removed commands\audit.md
+  removed commands\build.md
+  removed commands\change.md
+  removed commands\corpus.md
+  removed commands\design.md
+  removed commands\diagram.md
+  removed commands\document.md
+  removed commands\ftux.md
+  removed commands\grade.md
+  removed commands\proto.md
+  removed commands\research.md
+  removed commands\retro.md
+  removed commands\scaffold.md
+  removed commands\site.md
+  removed commands\spec.md
+  removed commands\stories.md
+  removed commands\taskmap.md
+  removed commands\tidy.md
+  removed agents\architect-agent.md
+  removed agents\codebase-analyst.md
+  removed agents\corpus-agent.md
+  removed agents\deploy-agent.md
+  removed agents\dev-agent.md
+  removed agents\doc-researcher.md
+  removed agents\grade-agent.md
+  removed agents\hygiene-agent.md
+  removed agents\librarian-agent.md
+  removed agents\playtest-agent.md
+  removed agents\qa-agent.md
+  removed agents\requirements-agent.md
+  removed agents\research-agent.md
+  removed agents\scribe-agent.md
+  removed agents\security-agent.md
+  removed agents\survey-agent.md
+  removed agents\taskmap-agent.md
+  removed agents\ui-agent.md
+  removed agents\ux-agent.md
+  removed plugins\dad-gates.js
+  removed the empty folder commands
+  removed the empty folder agents
+  removed the empty folder plugins
+  removed the empty folder D:\scratch\oc-e2e2\xdg\opencode
+== Skipping cross-shell wiring (PATH, DAD_HOME, ~/.bashrc): -ClaudeDir means this is a sandboxed run ==
+
+== DONE ==
+Manual (not removed): the kit folder, npm '@anthropic-ai/claude-code', the VS Code extension.
+Restart Claude Code so it stops loading the removed commands/agents.

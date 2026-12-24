@@ -1,0 +1,10 @@
+begin exit=0
+install exit=0
+new-project exit=0
+phase-T exit=0
+phase-A exit=0
+phase-L exit=0
+phase-S exit=0
+smoke exit=0
+interactive exit=0
+uninstall exit=0

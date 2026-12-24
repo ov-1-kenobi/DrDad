@@ -1,0 +1,3 @@
+model=basalt/qwen4
+marker=MK-20261224-E2
+date=2026-12-24 00:00:22

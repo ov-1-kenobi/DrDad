@@ -1,0 +1,13 @@
+{"v":1,"ts":"2026-12-24T05:00:29.559Z","gate":"gates-log","decision":"allow","tool":"","reason":"log created; no prior history found - this log begins here","session":""}
+{"v":1,"ts":"2026-12-24T05:00:29.559Z","gate":"gates-log","decision":"allow","tool":"","reason":"project scaffolded (general, kit 0.67.0)","session":""}
+{"v":1,"ts":"2026-12-24T05:00:35.203Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d5993e969ffe3z2NhJDiHEqK0u"}
+{"v":1,"ts":"2026-12-24T05:00:37.935Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"ses_d5993e969ffe3z2NhJDiHEqK0u"}
+{"v":1,"ts":"2026-12-24T05:00:42.545Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d5993cc18ffeCl044T6490unzJ"}
+{"v":1,"ts":"2026-12-24T05:00:44.919Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d5993bcbdffeF2k0kYa9T1j4TQ"}
+{"v":1,"ts":"2026-12-24T05:00:50.787Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"ses_d5993cc18ffeCl044T6490unzJ"}
+{"v":1,"ts":"2026-12-24T05:00:57.672Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d5993961affe12pKiFFJasEsui"}
+{"v":1,"ts":"2026-12-24T05:00:57.964Z","gate":"loop-guard","decision":"block","tool":"shell","reason":"BLOCKED: \u00272\u003enul\u0027 is cmd.exe syntax and this is not cmd.exe. Under Bash it does not silence stderr - it redirects it into a FILE named \u0027nul\u0027 (a reserved device name on Windows), so you get empty output and NO error message, and cannot tell a missing path from an empty one. A real run of this kit loop","session":"ses_d5993961affe12pKiFFJasEsui"}
+{"v":1,"ts":"2026-12-24T05:00:59.855Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"ses_d5993961affe12pKiFFJasEsui"}
+{"v":1,"ts":"2026-12-24T05:01:03.275Z","gate":"dad-guard-stop","decision":"allow","tool":"","reason":"armed","session":"ses_d599375daffep0tcgs8rqf9VT8"}
+{"v":1,"ts":"2026-12-24T05:01:03.555Z","gate":"dad-guard-stop","decision":"block","tool":"","reason":"DrDad stop guard: this session changed 1 code file(s) and nothing has verified them - src\\probe.cs Do not end the turn here. Do ONE of these now: 1. Close the unit properly (builds, runs tests, commits, verifies): powershell -ExecutionPolicy Bypass -File \u0027D:\\scratch\\oc-e2e2\\kit\\close-unit.ps1\u0027 -Id \u003c","session":"ses_d599375daffep0tcgs8rqf9VT8"}
+{"v":1,"ts":"2026-12-24T05:01:07.094Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"ses_d599375daffep0tcgs8rqf9VT8"}

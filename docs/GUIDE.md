@@ -57,8 +57,8 @@ no API key, no internet after first setup. The loop is
    gate plugin into OpenCode's user-level folder and leaves the Claude Code wiring untouched. A project opts in with
    `new-project -OpenCode` or `upgrade-project -OpenCode`; `DAD_HOME` must be set where OpenCode is started. A plain
    `uninstall` removes the generated files again. It was measured only against OpenCode v2.6.7 on Windows 11, and
-   parity is partial: README.md's harness table and the list under it say what is and is not at parity. Nothing
-   generated has been run under the real OpenCode yet (that run, the owner's, is still open). It is not a default.
+   parity is partial: README.md's harness table and the list under it say what is and is not at parity. One
+   end-to-end run under the real OpenCode is on record (2026-12-24, one model: `docs/measurements/opencode-e2e-20261224.md`). It is not a default.
 3. **Local and Hybrid installs: restart Ollama** (quit from the system tray, reopen) so the tuning (and, on Local, `qwen4-35b-a3b-cc`) is live.
 4. Scaffold a project (stack-agnostic): `new-project.cmd` (or `/scaffold`) -> open in VS Code -> `/design`
    (picks `docs/DESIGN.md` or `docs/TEDD.md`; stack decided FIRST, then requirements/epics/contracts) -> lock -> `/spec` `/build`.

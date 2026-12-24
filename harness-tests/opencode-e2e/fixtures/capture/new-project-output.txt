@@ -1,0 +1,12 @@
+Scaffolding a stack-agnostic DAD project (general) at D:\scratch\oc-e2e2\project
+  created: opencode.json (OpenCode MCP entry for local-tools, no machine path)
+  git: initialized + initial commit (each /build unit will be a checkpoint)
+  hooks: pre-commit installed (secret scan + story-status guard)
+  created: CLAUDE.md (generic), .mcp.json (docs -> D:\scratch\oc-e2e2\project\docs), docs\DESIGN.md (Status: DRAFT), docs\RECIPES.md, docs\STATUS.md, docs\SOURCES.md + docs\sources\, site\PROMPT.md, grades\gates-log.jsonl, grades\spend-prices.json
+
+Next:
+  1. Open D:\scratch\oc-e2e2\project in VS Code (Claude Code); approve the local-tools server.
+  2. Run /design (design-first) or /proto (build-as-you-go) - grow docs\DESIGN.md while DRAFT.
+     /design decides the STACK FIRST (step 2) and fills CLAUDE.md's build/test.
+  3. When stories + architecture are set, /design or /proto will offer to set Status: LOCKED.
+  4. Optional: /taskmap shards stories into docs\TASKS.md. Then /spec or /build to implement.

@@ -1,0 +1,3 @@
+typed_command_expanded=yes
+named_agent_started=yes
+local_tools_answered=yes

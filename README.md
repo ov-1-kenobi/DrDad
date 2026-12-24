@@ -268,8 +268,8 @@ hand-edited source) and the gate plugin into OpenCode's user-level folder, and l
 A project opts in with `new-project -OpenCode` or `upgrade-project -OpenCode`, which write the `local-tools` entry of its
 `opencode.json`; `DAD_HOME` must be set where OpenCode is started. A plain `uninstall` removes the generated files and
 the plugin again. The contract (`docs/DESIGN.md` C15) was measured against OpenCode v2.6.7 on Windows 11 only, and parity
-is partial: the harness table below and the list under it say what is and is not at parity. Nothing generated has been run under
-the real OpenCode yet (that run, the owner's, is still open).
+is partial: the harness table below and the list under it say what is and is not at parity. One end-to-end run under the real
+OpenCode is on record (2026-12-24, one model: `docs/measurements/opencode-e2e-20261224.md`).
 
 The harnesses side by side (a harness is the agent CLI that runs the loop and enforces the gates):
 
@@ -289,13 +289,15 @@ The harnesses side by side (a harness is the agent CLI that runs the loop and en
   execution's end. Sub-agent state older than 24 hours is ignored (a choice, not a measurement), and two
   guard calls at once on one session can both say go on. (C15 (k), (i) 1)
 - **Refusing a call.** A call is refused by throwing in the plugin; a refusal by deny alone is unmeasured.
-  The loop guard's command rules may not see OpenCode's shell tool, because the input shape of OpenCode's
-  shell tool is unmeasured (its repeat rules do see it). The PowerShell shim between plugin and guards
+  In one run the loop guard's command rules saw the command of OpenCode's shell tool (the input field
+  `command`) and refused it; any other input of that tool is unmeasured. The PowerShell shim between plugin and guards
   fails open. The Stop guard gets no transcript path, so it may name files that were dirty before the
   session. (C15 (f), (i) 2)
 - **Commands.** Typed as the message of `opencode run`, `/name args` is not expanded; a command is run by
-  name through the plugin API. A command typed in the interactive interface is unmeasured; the
-  expansion of a project command is unmeasured too, and so is the expansion of a command in the real
+  name through the plugin API. A command typed in the interactive interface was expanded in one run
+  (`/tidy` with no arguments, from a user-level folder named by XDG_CONFIG_HOME: the model got the command
+  file's text, launched the named agent, and a `local-tools` tool answered); a typed command with
+  arguments is unmeasured, the expansion of a project command is unmeasured too, and so is the expansion of a command in the real
   user-level folder (where `install.ps1 -OpenCode` writes when XDG_CONFIG_HOME is not set). The kit never writes the command fields agent, model or subagent, nor
   `argument-hint` (OpenCode has no measured field for it). (C15 (l), (i) 5)
 - **Agents.** No agent gets a model pin today: the pin is written only for a local Ollama tag, and none of
@@ -303,8 +305,9 @@ The harnesses side by side (a harness is the agent CLI that runs the loop and en
   several allow rules extend the one-allow-rule form that was measured. One command description (the
   design command, which holds a colon and a space) is written in double quotes; how OpenCode reads it is
   unmeasured. (C15 (m))
-- **Tool names.** Generated text uses the names OpenCode offered; only subagent, read, glob, shell and one
-  local-tools tool were called in the runs, the rest were offered but not called.
+- **Tool names.** Generated text uses the names OpenCode offered; only subagent, read, glob, grep, edit, shell
+  and three local-tools tools (list, search and index of the datasheets) were called in the runs, the rest
+  were offered but not called.
   `local-tools_local_generate` was listed in one model request and not in a later one of the same session,
   and why is unknown. A few prose mentions of Claude tool names (for example Edit, Write, Bash) stay
   untranslated in generated text (about a dozen lines in 7 files, counted by hand 2026-12-23). (C15 (n), (i) 10)
@@ -323,8 +326,11 @@ The harnesses side by side (a harness is the agent CLI that runs the loop and en
   A hanging `opencode --version` would hang the install. A generated file whose source was removed stays
   in place. The uninstall puts back a .bak you already had beside a generated file, removes a folder that
   was empty before the install, and reports a locked generated file without failing.
-- **Not run yet.** Nothing generated has been run under the real OpenCode yet; the suite replays recorded
-  payloads.
+- **One run.** One end-to-end run under the real OpenCode is on record (2026-12-24, OpenCode v2.6.7, the
+  model `basalt/qwen4`, a console at code page 65001): the install, a typed command, both guards, the smoke
+  and the uninstall behaved as recorded in `docs/measurements/opencode-e2e-20261224.md`; the items of
+  this list that the run did not exercise stand as they are. One run with one model is not a promise. The suite never
+  starts OpenCode: it replays recorded payloads and reads the pinned capture of that run.
 
 `install.ps1` detects its own location, reconciles Ollama with `models.json`, builds the C# server,
 installs the global commands/agents and `settings.json` (paths auto-fixed), and puts `dad` on your PATH.

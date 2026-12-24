@@ -1,0 +1,122 @@
+  [sandbox] DAD_INSTALL_SANDBOX=D:\scratch\oc-e2e2\machine - machine-wide writes redirected or skipped
+== Prerequisites ==
+  [ok]   ollama
+  [ok]   dotnet
+  [ok]   node
+  [ok]   code
+
+== DrDad 0.67.0 ==
+
+== 1) Models ==
+  [ok]  nomic-embed-text present (semantic RAG - search_datasheets / corpus)
+  [ok]  gemma3:4b present (describe_image - the offline UI screenshot review)
+  aliases resolve to Anthropic ids via models.json 'cloud' (add -Hybrid to also run local_generate).
+
+== 3) Claude Code engine + VS Code extension ==
+[harness] claude-code   installed 2.1.335   latest unknown (registry unreachable)   measured against 2.1.285
+[harness] claude-code now 2.1.335 (newer than measured 2.1.285) - re-check: hooks/payload (C2, T9.5), usage fields (C4a), local model catalog
+  SKIP (sandbox): code --install-extension anthropic.claude-code
+
+== 4) Build the C# local-tools server ==
+  SKIP (sandbox): dotnet build
+
+== 5) Point .mcp.json files at this folder ==
+  SKIP (sandbox): .mcp.json rewrite
+
+== 6) Install global commands + agents to D:\scratch\oc-e2e2\home\.claude ==
+  agent model pins: 19 pinned (mode Cloud)
+  commands: /scaffold /research /document /design /taskmap /proto /spec /build /assets /tidy /stories /diagram /audit /grade /retro /corpus /assess /change /site /ftux   agents: requirements/architect/taskmap/dev/ui/ux/playtest/grade/scribe/hygiene/qa/doc-researcher/research/survey/security/librarian/corpus/codebase-analyst
+
+== 7) Install settings.json (CLOUD: Anthropic API) ==
+  MODE: Cloud - explicit flag
+  cloud: base-URL redirect dropped; ANTHROPIC_MODEL=claude-sonnet-5-5 (uses your normal Anthropic login)
+  wrote D:\scratch\oc-e2e2\home\.claude\settings.json
+  Stop hook: dad-guard.ps1 (blocks a turn ending on unverified code)
+  PreToolUse hook: dad-loopguard.ps1 (breaks command loops; rejects 2>nul under Bash)
+
+== 7b) Put the kit on PATH so dad works from any shell ==
+  [sandbox] USER Path recorded to D:\scratch\oc-e2e2\machine\machine-env.txt (registry untouched)
+  [sandbox] DAD_HOME=D:\scratch\oc-e2e2\kit recorded to D:\scratch\oc-e2e2\machine\machine-env.txt (registry untouched)
+  set DAD_HOME=D:\scratch\oc-e2e2\kit (User; inherited by cmd, PowerShell, and Git Bash)
+  updated D:\scratch\oc-e2e2\machine\.bashrc (DrDad block: exports DAD_HOME + adds it to PATH for interactive Git Bash)
+[harness] copilot-cli   installed 1.0.128   latest 1.0.129   measured against 1.0.89
+[harness] copilot-cli now 1.0.128 (newer than measured 1.0.89) - re-check: hooks/payload (C2, T9.5), usage fields (C4a), local model catalog
+  [harness] update available: 1.0.128 -> 1.0.129
+  SKIP (sandbox): npm install -g @github/copilot
+
+== 10) Install OpenCode commands, agents and gate plugin ==
+  OpenCode user-level folder: D:\scratch\oc-e2e2\xdg\opencode
+  [ok]   OpenCode matches the measured contract version (2.6.7)
+global\commands\assess.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\assets.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\audit.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\build.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\change.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\corpus.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\design.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\diagram.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\document.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\ftux.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\grade.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\proto.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\research.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\retro.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\scaffold.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\site.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\spec.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\stories.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\taskmap.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\commands\tidy.md : field 'argument-hint' not written (no measured OpenCode field, C15 (i) 5)
+global\agents\architect-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\architect-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\codebase-analyst.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\codebase-analyst.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\corpus-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\corpus-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\deploy-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\deploy-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\dev-agent.md : no model: line (R58 yields the cloud id claude-sonnet-5-5 under Cloud, not a local Ollama tag)
+global\agents\dev-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\doc-researcher.md : no model: line (R58 yields the cloud id claude-haiku-5-5 under Cloud, not a local Ollama tag)
+global\agents\doc-researcher.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\grade-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\grade-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\hygiene-agent.md : no model: line (R58 yields the cloud id claude-sonnet-5-5 under Cloud, not a local Ollama tag)
+global\agents\hygiene-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\librarian-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\librarian-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\playtest-agent.md : no model: line (R58 yields the cloud id claude-sonnet-5-5 under Cloud, not a local Ollama tag)
+global\agents\playtest-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\qa-agent.md : no model: line (R58 yields the cloud id claude-sonnet-5-5 under Cloud, not a local Ollama tag)
+global\agents\qa-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\requirements-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\requirements-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\research-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\research-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\scribe-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\scribe-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\security-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\security-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\survey-agent.md : no model: line (R58 yields the cloud id claude-sonnet-5-5 under Cloud, not a local Ollama tag)
+global\agents\survey-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\taskmap-agent.md : no model: line (R58 yields the cloud id claude-opus-5-5 under Cloud, not a local Ollama tag)
+global\agents\taskmap-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\ui-agent.md : no model: line (R58 yields the cloud id claude-sonnet-5-5 under Cloud, not a local Ollama tag)
+global\agents\ui-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+global\agents\ux-agent.md : no model: line (R58 yields the cloud id claude-sonnet-5-5 under Cloud, not a local Ollama tag)
+global\agents\ux-agent.md : field 'name' not written (the file name is the agent name, C15 (b), (d))
+opencode-gen: body-text rewrites: mcp=2, task=23, subagent_type=17, backticked=13, bare_local=80, name_tool=7, slash_list=4
+opencode-gen: wrote 39 file(s) under D:\scratch\oc-e2e2\xdg\opencode (mode Cloud)
+  dev-path placeholder rewritten in 1 generated file(s)
+  wrote D:\scratch\oc-e2e2\xdg\opencode\plugins\dad-gates.js (shim: D:\scratch\oc-e2e2\kit\dad-guard-opencode.ps1)
+  RESTART OpenCode - it loads plugins at startup. Commands run by name through the plugin API; see the README harness table for what is not at parity.
+
+== DONE ==
+MODE = CLOUD (Anthropic API) [explicit flag]. DEFAULT = claude-sonnet-5-5 (alias 'dev').
+Switch tiers with use-model:  dev|gemma -> claude-sonnet-5-5 | coder|oss|quality|rebel -> claude-opus-5-5 | fast -> claude-haiku-5-5.
+Cost: run bulk on a cheaper alias, 'use-model quality' for the hard parts; prompt caching is automatic.
+Your GPU is still used: local-tools RAG (search/corpus/describe_image) runs on Ollama if present.
+Next: 1) make sure Claude Code is logged in - it uses your normal Anthropic auth (run 'claude' once if unsure).
+      2) RESTART Claude Code - hooks (the dad-guard stop guard) load at startup.
+      3) Open a project in VS Code, run /scaffold then index_datasheets (RAG needs Ollama: without it search_datasheets and indexing fail, only dad docs-find falls back to a literal scan).
+Local resilience mode: install.cmd -Local

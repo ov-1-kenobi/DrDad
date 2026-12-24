@@ -294,7 +294,8 @@ by the `execute.before` hook) and quotes `SENTINEL-CLAUDE-MD-READ`. The checker'
 - A console whose input code page is UTF-8 (65001) makes Windows PowerShell put a byte-order mark in front of what it writes
   to a child's stdin. In the first end-to-end run (2026-12-23) `dad-gates-smoke.ps1 -Harness opencode` failed for that reason
   (`1 intercepted, 2 silent`): the shim could not parse the request and answered `allow`. The machine's default is 437, and what
-  switched the console was not recorded in that run (OpenCode had run in it four times). Reproduced with `chcp 65001` and
+  switched the console was not recorded in that run. In the second run (2026-12-24) `chcp` said 65001 at the first step,
+  before OpenCode had run, and at every step after it: that console was UTF-8 from the start, and the smoke passed in it. Reproduced with `chcp 65001` and
   fixed in `dad-guard-opencode.ps1`; the gates under OpenCode itself had blocked in the same run (phases L and S).
 - Ctrl+C at a `set /p` prompt does not stop a batch file: the first end-to-end run went on past "Press Enter to start OpenCode
   now (Ctrl+C to stop here)" and started the interface. The prompt now asks for `GO`.
