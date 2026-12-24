@@ -16425,6 +16425,92 @@ Test-Case "T82.2 S82 (all or nothing): a source tool with no row stops the run a
   } finally { if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force -ErrorAction SilentlyContinue } }
 }
 
+# ---------------------------------------------------------------- T82.3: tool names and the launch form in generated text (S82; C15 (c), (d), (n))
+Test-Case "T82.3 S82 AC1 (names exist): no generated file names a tool or an agent that does not exist under OpenCode" {
+  $s = New-Sandbox
+  try {
+    $r = Invoke-T822Gen (Join-Path $s 'out')
+    Assert ($r.Exit -eq 0) "opencode-gen.ps1 exits $($r.Exit): $($r.Text)"
+    # the set that exists under OpenCode: C15 (n) names, local-tools_<tool> for its MCP list plus local_generate, and the generated agents
+    $c15 = @('edit', 'execute', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write')
+    $mcp = @('describe_image', 'detect_objects', 'index_datasheets', 'ingest_url', 'list_datasheets', 'search_datasheets', 'transcribe_audio', 'web_search', 'local_generate')
+    $exist = @($c15) + @($mcp | ForEach-Object { "local-tools_$_" })
+    $agents = @(Get-ChildItem -LiteralPath (Join-Path $s 'out\agents') -File | ForEach-Object { $_.BaseName })
+    $claude = @('Read', 'Write', 'Edit', 'Grep', 'Glob', 'Bash', 'Skill', 'Task', 'WebSearch', 'WebFetch', 'TodoWrite', 'AskUserQuestion', 'NotebookEdit', 'NotebookRead', 'ExitPlanMode', 'EnterPlanMode', 'KillShell', 'BashOutput', 'MultiEdit', 'SlashCommand', 'LS')
+    $alt = ($claude | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $n = 0
+    foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $s 'out') -Recurse -File)) {
+      $n++; $t = [System.IO.File]::ReadAllText($f.FullName); $w = "$($f.Directory.Name)\$($f.Name)"
+      Assert (-not $t.Contains('mcp__')) "${w}: an mcp__ name is left"
+      foreach ($m in [regex]::Matches($t, '(?m)^  - action: (\S+)$')) {
+        $v = $m.Groups[1].Value.Trim('"')
+        Assert ($v -eq '*' -or $exist -contains $v) "${w}: the permission rule names '$v', which does not exist under OpenCode"
+      }
+      foreach ($m in [regex]::Matches($t, '`([A-Za-z_][A-Za-z0-9_-]*)`')) {
+        $v = $m.Groups[1].Value
+        Assert (-not ($claude -ccontains $v)) "${w}: the backticked Claude-side tool name '$v' is left"
+        Assert (-not ($mcp -ccontains $v)) "${w}: the backticked bare local-tools name '$v' is left (want local-tools_$v)"
+        if ($v.StartsWith('local-tools_')) { Assert ($exist -contains $v) "${w}: '$v' is not a C15 (n) MCP tool" }
+      }
+      foreach ($m in [regex]::Matches($t, "\b($alt)\s+tool\b")) { Assert $false "${w}: the tool-name context '$($m.Value)' is left" }
+      foreach ($m in [regex]::Matches($t, "(?<![/\w])(?:$alt)(?:/(?:$alt))+(?![/\w])")) { Assert $false "${w}: the slash list '$($m.Value)' is left" }
+      # a slash list with >= 2 Claude tool names whose other tokens are plain lower-case words, e.g. (Read/Grep/search)
+      foreach ($m in [regex]::Matches($t, '(?<![/\w.\\-])[A-Za-z][A-Za-z-]*(?:/[A-Za-z][A-Za-z-]*)+(?![/\w])')) {
+        $tk = @($m.Value -split '/')
+        if (@($tk | Where-Object { $claude -ccontains $_ }).Count -ge 2 -and @($tk | Where-Object { ($claude -cnotcontains $_) -and ($_ -cnotmatch '^[a-z]+$') }).Count -eq 0) { Assert $false "${w}: the mixed slash list '$($m.Value)' is left (want the OpenCode names)" }
+      }
+      Assert (-not $t.Contains('subagent_type')) "${w}: subagent_type is left"
+      foreach ($m in [regex]::Matches($t, '\b[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-agent\b')) {
+        Assert ($agents -contains $m.Value) "${w}: names the agent '$($m.Value)', which has no generated agent file"
+      }
+    }
+    Assert ($n -ge 30) "only $n generated files were read"
+    # control: a tool name with no measured OpenCode name stops the run, naming file, line and name, and writes nothing
+    $kx = Join-Path $s 'kit'
+    foreach ($d in @('global\commands', 'global\agents')) { [void][System.IO.Directory]::CreateDirectory((Join-Path $kx $d)) }
+    [System.IO.File]::WriteAllText((Join-Path $kx 'global\agents\a.md'), "---`nname: a`ndescription: d`ntools: Read`n---`nfine`n")
+    foreach ($bad in @('use `TodoWrite` here', 'call mcp__other__thing now')) {
+      [System.IO.File]::WriteAllText((Join-Path $kx 'global\commands\c.md'), "---`ndescription: d`n---`nline one`n$bad`n")
+      $oo = Join-Path $s 'ctl'
+      $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'opencode-gen.ps1') -Source $kx -OutDir $oo 2>&1) -join ' '
+      Assert ($LASTEXITCODE -ne 0 -and $o.Contains('global\commands\c.md line 5') -and ($o.Contains("'TodoWrite'") -or $o.Contains("'mcp__other__thing'")) -and -not (Test-Path -LiteralPath $oo)) "an unmapped name ($bad) did not stop the run naming file, line and name, or wrote files (exit $LASTEXITCODE): $o"
+    }
+    # control: mixed slash list rewritten; lower-case prose, a lower-case `bash`, paths and one-name lists untouched
+    [System.IO.File]::WriteAllText((Join-Path $kx 'global\commands\c.md'), ("---`ndescription: d`n---`n(Read/Grep/search) read/write " + '`bash`' + " docs/changes/archive Write/refresh x/Read/Grep/y.md`n"))
+    $oo = Join-Path $s 'ctl2'
+    $o = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'opencode-gen.ps1') -Source $kx -OutDir $oo 2>&1) -join ' '
+    $ct = [System.IO.File]::ReadAllText((Join-Path $oo 'commands\c.md'))
+    Assert ($ct.Contains('(read/grep/search) read/write `bash` docs/changes/archive Write/refresh x/Read/Grep/y.md')) "the mixed-list / prose control came out wrong: $ct"
+  } finally { if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
+Test-Case "T82.3 S82 AC2 (launch form): a generated command that launches an agent contains the contract's launch form and the unchanged agent name, and no generated file contains `"Task tool`"" {
+  $s = New-Sandbox
+  try {
+    $r = Invoke-T822Gen (Join-Path $s 'out')
+    Assert ($r.Exit -eq 0) "opencode-gen.ps1 exits $($r.Exit): $($r.Text)"
+    $launchers = 0
+    foreach ($f in @(Get-T822Source | Where-Object { $_.Kind -eq 'commands' })) {
+      $src = [System.IO.File]::ReadAllText($f.Path)
+      if (-not [regex]::IsMatch($src, '(?i)\bTask\*{0,2}\s+\**tool\b')) { continue }
+      $launchers++
+      $g = [System.IO.File]::ReadAllText((Join-Path $s "out\commands\$($f.Name)"))
+      Assert ($g -match '(?m)^LAUNCH FORM \(C15 \(d\)\): .*`subagent`.*`agent`.*`description`.*`prompt`') "$($f.Rel): the launch form (the tool subagent with agent, description, prompt) is missing"
+      Assert ($g.Contains('`subagent` tool')) "$($f.Rel): the Task-tool sentence is not mapped to the subagent tool"
+      foreach ($a in @([regex]::Matches($src, '\b[a-z]+(?:-[a-z]+)*-agent\b') | ForEach-Object { $_.Value } | Sort-Object -Unique)) {
+        $want = [regex]::Matches($src, [regex]::Escape($a)).Count; $got = [regex]::Matches($g, [regex]::Escape($a)).Count
+        Assert ($want -eq $got) "$($f.Rel): the agent name '$a' occurs $want times in the source and $got in the generated file"
+      }
+    }
+    Assert ($launchers -ge 10) "only $launchers commands launch an agent"
+    foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $s 'out') -Recurse -File)) {
+      $g = [System.IO.File]::ReadAllText($f.FullName)
+      Assert (-not [regex]::IsMatch($g, '(?i)\bTask\*{0,2}\s+\**tool\b')) "$($f.Directory.Name)\$($f.Name): holds Task tool wording"
+      Assert (-not $g.Contains('subagent_type')) "$($f.Directory.Name)\$($f.Name): holds subagent_type"
+    }
+  } finally { if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
 Write-Host "-- gates log wiring (loop-guard, dad-guard-stop) --" -ForegroundColor Cyan
 
