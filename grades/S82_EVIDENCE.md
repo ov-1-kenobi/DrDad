@@ -80,3 +80,51 @@ c9cb158 T82.8: the honest boundary: a README harness table whose OpenCode row st
      grades/spend-summary.jsonl |  1 +
      test-kit.ps1               | 92 ++++++++++++++++++++++++++++++++++++++++++++++
 T82.10: not committed yet (this close)
+
+## Late close S82 (close-unit, 2026-12-24)
+
+Late close (close-unit, 2026-12-24): S82; tests exit 0, 66 ran
+
+747983d T82.10: the end to end run under real OpenCode: both records, the pinned capture, the result line
+     CHANGELOG.md                                       |   6 +-
+     CHEATSHEET.md                                      |   2 +-
+     README.md                                          |  26 +-
+     _site/dash.html                                    |  22 +-
+     docs/GUIDE.md                                      |   4 +-
+     docs/RECIPES.md                                    |   7 +
+     docs/STATUS.md                                     |   9 +-
+     docs/STORIES.md                                    |   2 +-
+     docs/TASKS.md                                      |   3 +-
+     docs/measurements/opencode-e2e-20261224.md         | 386 ++++++++++++
+     docs/measurements/opencode-marker.md               |   3 +-
+     grades/S82_EVIDENCE.md                             |  82 +++
+     grades/gates-log.jsonl                             |  25 +
+     grades/spend-summary.jsonl                         |   1 +
+     .../opencode-e2e/fixtures/capture/codepage.txt     |   7 +
+     .../fixtures/capture/gates-log-A.jsonl             |   7 +
+     .../fixtures/capture/gates-log-I.jsonl             |  16 +
+     .../fixtures/capture/gates-log-L.jsonl             |  10 +
+     .../fixtures/capture/gates-log-S.jsonl             |  13 +
+     .../fixtures/capture/gates-log-T.jsonl             |   4 +
+     .../fixtures/capture/gates-log-smoke.jsonl         |  13 +
+     .../fixtures/capture/install-output.txt            | 122 ++++
+     .../opencode-e2e/fixtures/capture/kit-commit.txt   |   3 +
+     .../opencode-e2e/fixtures/capture/models.txt       |  31 +
+     .../fixtures/capture/new-project-output.txt        |  12 +
+     .../fixtures/capture/opencode-version.txt          |   1 +
+     .../fixtures/capture/owner-answers.txt             |   3 +
+     .../fixtures/capture/probe-log-A.jsonl             | 131 ++++
+     .../fixtures/capture/probe-log-I.jsonl             | 694 +++++++++++++++++++++
+     .../fixtures/capture/probe-log-L.jsonl             |  58 ++
+     .../fixtures/capture/probe-log-S.jsonl             | 137 ++++
+     .../fixtures/capture/probe-log-T.jsonl             |  67 ++
+     .../fixtures/capture/project-status-before-I.txt   |   1 +
+     .../opencode-e2e/fixtures/capture/run-info.txt     |   3 +
+     .../fixtures/capture/run-output-A.jsonl            |  13 +
+     .../fixtures/capture/run-output-L.jsonl            |   7 +
+     .../fixtures/capture/run-output-S.jsonl            |  18 +
+     .../fixtures/capture/run-output-T.jsonl            |   6 +
+     .../opencode-e2e/fixtures/capture/run-stderr-A.txt |   0
+     .../opencode-e2e/fixtures/capture/run-stderr-L.txt |   0
+    ... and 9 more files
+Spend (estimate, no prices): cloud in/out 2460/1343656 tokens, ~$n/a; local in/out 0/0 tokens (0 calls), would-have-cost ~$n/a.

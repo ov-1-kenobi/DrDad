@@ -123,6 +123,7 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><strong>S79</strong>: A-</li>
 <li><strong>S80</strong>: A</li>
 <li><strong>S81</strong>: B+</li>
+<li><strong>S82</strong>: A</li>
 <li><strong>S83</strong>: A-</li>
 <li><strong>S84</strong>: A</li>
 <li><strong>S85</strong>: B+</li>
@@ -135,7 +136,8 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 </section>
 <section id="closes"><h2>Recent closes</h2>
 <ul>
-<li><span class="badge done">DONE</span> <strong>T82.10</strong> [human] [e2e] the owner re-runs `install.cmd` with `-OpenCode` and, in a scratch project made with `new-project -OpenCode`, runs one generated command under real OpenCode that launches a named agent and reaches `local-tools`, provokes the gates, then uninstalls; the result line goes into the S82 CHANGELOG paragraph <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>S82</strong> Phase 4 - OpenCode parity is GENERATED - the kit's commands and agents, the per-project MCP entry and the two gates run under OpenCode from the Claude-side single source, and what OpenCode cannot do is stated   (R69, R68, R65, C15) <span class="muted">(the close this page belongs to)</span></li>
+<li><span class="badge done">DONE</span> <strong>T82.10</strong> [human] [e2e] the owner re-runs `install.cmd` with `-OpenCode` and, in a scratch project made with `new-project -OpenCode`, runs one generated command under real OpenCode that launches a named agent and reaches `local-tools`, provokes the gates, then uninstalls; the result line goes into the S82 CHANGELOG paragraph <span class="muted">747983d 2026-12-24</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.9</strong> README, GUIDE and CHEATSHEET name the OpenCode switch, the version the contract was measured against and the parity boundary, none makes OpenCode a default; plus the S82 CHANGELOG paragraph <span class="muted">9e59b49 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.8</strong> the honest boundary: each limit S80's record names (and each part T82.2-T82.5 left out as NOT-RUN) is stated in the README harness table and found in the contract's `## Out of scope` entry <span class="muted">c9cb158 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.7</strong> `uninstall.ps1` removes every generated OpenCode file and the plugin and shim, and nothing else; the inventory cases pass <span class="muted">073f855 2026-12-23</span></li>
@@ -144,7 +146,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li><span class="badge done">DONE</span> <strong>T82.4</strong> `new-project.ps1` and `upgrade-project.ps1` write the project's OpenCode MCP entry for `local-tools` from the same placeholder the `.mcp.json` template uses; no machine path in a committed file; the move-safety case still passes <span class="muted">149377d 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.3</strong> tool names in generated text rewritten to the contract's measured names and the Task-tool instruction translated to the contract's named sub-agent launch form; agent names unchanged, no &quot;Task tool&quot; wording left <span class="muted">fbc1699 2026-12-23</span></li>
 <li><span class="badge done">DONE</span> <strong>T82.2</strong> `opencode-gen.ps1` + `.cmd`: one OpenCode file per `global\commands\*.md` and `global\agents\*.md` into a target folder, frontmatter translated per the contract, the argument placeholder mapped, and a &quot;generated from &lt;file&gt;&quot; note in the first lines <span class="muted">e75ae7a 2026-12-23</span></li>
-<li><span class="badge done">DONE</span> <strong>T82.1</strong> [human] the gate: S80's record `docs/measurements/opencode-&lt;date&gt;.md` reads ADMITTED or ADMITTED-WITH-LIMITS and DESIGN `## Contracts` holds the applied OpenCode contract; its id and the facts S82 needs are written into this task's report - otherwise stop with a question <span class="muted">b90deaa 2026-12-23</span></li>
 </ul>
 </section>
 <section id="findings"><h2>Findings</h2>
@@ -153,7 +154,6 @@ pre { white-space: pre-wrap; margin: 0 0 .8rem; font: 13px/1.45 ui-monospace, Co
 <li>[design] DESIGN.md has grown to 362 KB (41 'amended' stamps; Security decisions is 0 lines) - too large to be read whole. At the next /design unlock: fold amendments into the text, keep ONE row per security decision (superseded ones go to docs/archive/), and move history to docs/archive/DESIGN-history.md. /design proposes the diff; the human approves it.</li>
 <li>[status] docs/STATUS.md narrative (Done / In progress / Issues) was last refreshed 2026-12-23 and unit(s) have closed since - the counts are current but the prose is not. Run /audit status.</li>
 <li>[site] the site page was written against 0.66.3, the project is at 0.67.0 - run /site</li>
-<li>[grade] S82 (no card)</li>
 <li>[feel] 11 task(s) are EXEMPT from the feel gate by grades\feel-exempt.txt: T62.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.4 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.5 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.2 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T64.3 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T65.1 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T63.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review; T76.6 - kit task that builds or documents the feel gate - its heading names the tag as its subject, there is no look or motion to review - no feel review is required or recorded for them. The file is the owner's; an agent never writes it (WARN).</li>
 </ul>
 </section>
