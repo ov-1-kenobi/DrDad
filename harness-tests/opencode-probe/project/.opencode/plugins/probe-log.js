@@ -290,6 +290,8 @@ export default {
         row.call = data.id || null
         row.name = data.name || null
       }
+      // round 3: what OpenCode says about an MCP server it tried to start
+      if (type.indexOf("mcp.") === 0 || type === "integration.updated") row.data = capped(data)
       if (type === "session.inbox.enqueued") {
         const item = data.item || {}
         row.item_type = item.type || null

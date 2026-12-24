@@ -1,0 +1,14 @@
+{
+  "mcp": {
+    "servers": {
+      "local-tools": {
+        "type": "local",
+        "command": ["{COMMAND}"],
+        "environment": {
+          "LOCALTOOLS_DOCS_DIR": "docs"
+        },
+        "codemode": false
+      }
+    }
+  }
+}
