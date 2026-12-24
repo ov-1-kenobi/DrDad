@@ -2276,13 +2276,17 @@ function Invoke-SandboxInstall([string]$SandboxHome, [string]$Machine, [string[]
     Assert (Test-Path -LiteralPath $InstallScript -PathType Leaf) "Run-Install: the alternate install script does not exist: $InstallScript"
     $installPs1 = $InstallScript
   }
-  $sU = $env:USERPROFILE; $sH = $env:HOME; $sS = $env:DAD_INSTALL_SANDBOX; $sP = $env:PATH
+  # T82.6: XDG_CONFIG_HOME is pinned into the sandbox too (install -OpenCode reads it, C15 (b)); an inherited real value
+  # would otherwise send an -OpenCode run into the real folder. Restored (or removed again) afterwards.
+  $sU = $env:USERPROFILE; $sH = $env:HOME; $sS = $env:DAD_INSTALL_SANDBOX; $sP = $env:PATH; $sX = $env:XDG_CONFIG_HOME
   try {
     $env:USERPROFILE = $SandboxHome; $env:HOME = $SandboxHome; $env:DAD_INSTALL_SANDBOX = $Machine; $env:PATH = $childPath
+    $env:XDG_CONFIG_HOME = Join-Path $SandboxHome ".config"
     Assert ($env:USERPROFILE -eq $SandboxHome -and $env:HOME -eq $SandboxHome -and $env:DAD_INSTALL_SANDBOX -eq $Machine) "Run-Install: sandbox env vars not set, refusing to launch"
+    Assert ($env:XDG_CONFIG_HOME.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) "Run-Install: XDG_CONFIG_HOME is not under TEMP, refusing to launch"
     $o = (& (Join-Path $PSHOME "powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $installPs1 @Flags -Yes 2>&1 | Out-String)
     $script:LastInstallExit = $LASTEXITCODE
-  } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:DAD_INSTALL_SANDBOX = $sS; $env:PATH = $sP }
+  } finally { $env:USERPROFILE = $sU; $env:HOME = $sH; $env:DAD_INSTALL_SANDBOX = $sS; $env:PATH = $sP; $env:XDG_CONFIG_HOME = $sX }
   $o
 }
 
@@ -17134,6 +17138,222 @@ Test-Case "T82.5 S82 AC4 (turn end, recovery): a launch that never gets a child,
     Get-ChildItem -LiteralPath (Join-Path $env:TEMP "dad-loopguard") -Filter "ses_t825_$($tag)*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $dirty) { Remove-Item -LiteralPath $dirty -Recurse -Force -ErrorAction SilentlyContinue }
   }
+}
+
+# ---------------------------------------------------------------- T82.6: install.ps1 -OpenCode (explicit, additive; S82 AC7, R65)
+Write-Host "-- install.ps1 -OpenCode (T82.6) --" -ForegroundColor Cyan
+
+# Every file under a sandbox profile ($HomeDir) and its machine folder ($Machine), as relative name -> SHA-256 of the bytes
+# with the paths that differ BETWEEN two runs replaced by a token (the kit folder in its plain, JSON-doubled, bash and
+# forward-slash forms, and the two sandbox folders). Two installs of the same bytes from two kit folders then compare equal.
+# Names under -ExcludePrefix (relative to the profile, e.g. ".config\opencode") are left out. machine-env.txt loses its
+# Path= line: that line is the REAL user Path (plus the kit folder when it is not on it yet), which no install controls.
+function Get-T826Tree([string]$HomeDir, [string]$Machine, [string]$KitRoot, [string[]]$ExcludePrefix = @()) {
+  $latin = [System.Text.Encoding]::GetEncoding(28591)
+  $kr = $KitRoot.TrimEnd('\')
+  $subs = @()
+  foreach ($pair in @(@($kr, '<KIT>'), @($HomeDir.TrimEnd('\'), '<HOME>'), @($Machine.TrimEnd('\'), '<MACHINE>'))) {
+    $p = $pair[0]; $tok = $pair[1]
+    $subs += , @($p.Replace('\', '\\'), $tok)                                              # JSON text: every backslash doubled
+    $subs += , @($p, $tok)
+    $subs += , @(('/' + $p.Substring(0, 1).ToLower() + ($p.Substring(2) -replace '\\', '/')), $tok)   # the bash form /d/x/y
+    $subs += , @($p.Replace('\', '/'), $tok)
+  }
+  $map = [ordered]@{}
+  foreach ($side in @(@('home', $HomeDir), @('machine', $Machine))) {
+    $rootDir = $side[1].TrimEnd('\')
+    if (-not (Test-Path -LiteralPath $rootDir -PathType Container)) { continue }
+    foreach ($f in @(Get-ChildItem -LiteralPath $rootDir -Recurse -Force -File | Sort-Object FullName)) {
+      $rel = $f.FullName.Substring($rootDir.Length).TrimStart('\')
+      $skip = $false
+      if ($side[0] -eq 'home') { foreach ($x in $ExcludePrefix) { if ($rel.StartsWith($x, [StringComparison]::OrdinalIgnoreCase)) { $skip = $true } } }
+      if ($skip) { continue }
+      $text = $latin.GetString([System.IO.File]::ReadAllBytes($f.FullName))
+      foreach ($s in $subs) { $text = [regex]::Replace($text, [regex]::Escape($s[0]), $s[1].Replace('$', '$$'), 'IgnoreCase') }
+      if ($side[0] -eq 'machine' -and $f.Name -eq 'machine-env.txt') { $text = [regex]::Replace($text, '(?m)^Path=[^\n]*\n', '') }
+      $sha = [System.Security.Cryptography.SHA256]::Create()
+      $hash = [BitConverter]::ToString($sha.ComputeHash($latin.GetBytes($text))).Replace('-', '')
+      $sha.Dispose()
+      $map["$($side[0])\$rel"] = $hash
+    }
+  }
+  $map
+}
+
+function Compare-T826Trees($A, $B, [string]$Label) {
+  Assert ($A.Count -gt 0) "$Label : the first tree is empty - the install wrote nothing to compare"
+  $only = @(@($A.Keys | Where-Object { -not $B.Contains($_) }) | ForEach-Object { "only in the first: $_" }) +
+          @(@($B.Keys | Where-Object { -not $A.Contains($_) }) | ForEach-Object { "only in the second: $_" })
+  $diff = @($A.Keys | Where-Object { $B.Contains($_) -and $A[$_] -ne $B[$_] } | ForEach-Object { "differs: $_" })
+  $all = @($only) + @($diff)
+  Assert ($all.Count -eq 0) "$Label : the Claude-side trees are not byte-identical ($($all.Count) difference(s)): $(($all | Select-Object -First 8) -join '; ')"
+}
+
+# A stub opencode.cmd that prints a version and does nothing else: no suite case starts OpenCode.
+function New-T826Stub([string]$Dir, [string]$Version) {
+  New-Item -ItemType Directory -Force $Dir | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $Dir "opencode.cmd"), "@echo off`r`necho opencode v$Version`r`n", [System.Text.Encoding]::ASCII)
+}
+
+# 'where' for the child's PATH, BEFORE any launch: opencode must resolve INSIDE the stub folder ($StubDir), or - with
+# $StubDir empty - not at all (so the real binary cannot run).
+function Assert-T826OpenCodePath([string]$StubDir) {
+  $sP = $env:PATH
+  try {
+    $env:PATH = Get-SandboxChildPath $StubDir
+    $c = @(Get-Command opencode -ErrorAction SilentlyContinue) | Select-Object -First 1
+    if ($StubDir) {
+      Assert ($null -ne $c) "T82.6 PATH: opencode does not resolve at all"
+      Assert ("$($c.Source)".StartsWith($StubDir + '\', [StringComparison]::OrdinalIgnoreCase)) "T82.6 PATH: opencode resolves to '$($c.Source)', not under $StubDir - refusing to launch"
+    } else {
+      Assert ($null -eq $c) "T82.6 PATH: opencode resolves to '$($c.Source)' on the narrowed PATH - refusing to launch"
+    }
+  } finally { $env:PATH = $sP }
+}
+
+# One sandboxed install under $Sb: a fresh home and machine folder named $Name. Returns Home, Machine, Out, Exit.
+function Invoke-T826Install([string]$Sb, [string]$Name, [string[]]$Flags, [string]$StubDir = "", [string]$KitRoot = $kit) {
+  $h = Join-Path $Sb "$Name-home"; $m = Join-Path $Sb "$Name-machine"
+  New-Item -ItemType Directory -Force $h | Out-Null; New-Item -ItemType Directory -Force $m | Out-Null
+  Assert-T826OpenCodePath $StubDir
+  $o = Invoke-SandboxInstall $h $m $Flags $KitRoot $StubDir
+  [pscustomobject]@{ Home = $h; Machine = $m; Out = $o; Exit = $script:LastInstallExit }
+}
+
+# The REAL OpenCode user-level folders, listed (name, size, time): a sandboxed run must leave them as they were.
+function Get-T826RealOpenCode {
+  $dirs = @((Join-Path $env:USERPROFILE ".config\opencode"))
+  if ($env:XDG_CONFIG_HOME) { $dirs += (Join-Path $env:XDG_CONFIG_HOME "opencode") }
+  (@($dirs | Sort-Object -Unique | ForEach-Object {
+    if (Test-Path -LiteralPath $_) { (@(Get-ChildItem -LiteralPath $_ -Recurse -Force -ErrorAction SilentlyContinue | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n") } else { "ABSENT $_" }
+  }) -join "`n")
+}
+
+Test-Case "T82.6 S82 AC7 (byte-identical): install.ps1 without -OpenCode writes the same Claude-side bytes as the install of the pre-S82 commit" {
+  # BASELINE: 2d8ce444f1bb7373527104d043089dbf33580416 = `git rev-parse e75ae7a^`, the parent of the first S82 commit that
+  # adds anything the install can reach (e75ae7a, "T82.2: opencode-gen.ps1 ..."); chosen 2026-12-23 (TASKS Open questions
+  # "S82 AC7 baseline"). It is EXPORTED with git archive into a temp folder, not checked out as a git worktree: a worktree
+  # writes into this repo's .git, an export does not, and both give the same tree. A clone that does not hold the commit (a
+  # shallow CI clone) cannot run the comparison: Skip-Case, never a pass.
+  $baseSha = "2d8ce444f1bb7373527104d043089dbf33580416"
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Skip-Case "git is not on PATH - the pre-S82 baseline cannot be exported" }
+  & git -C $kit cat-file -e "$baseSha^{commit}" 2>$null
+  if ($LASTEXITCODE -ne 0) { Skip-Case "the baseline commit $baseSha is not in this clone (a shallow clone?) - the pre-S82 install cannot be exported" }
+  $sb = New-Sandbox
+  try {
+    $zip = Join-Path $sb "base.zip"
+    & git -C $kit archive --format=zip -o $zip $baseSha 2>&1 | Out-Null
+    Assert ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $zip)) "git archive of $baseSha failed (exit $LASTEXITCODE)"
+    $baseKit = Join-Path $sb "basekit"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $baseKit)
+    Assert (Test-Path -LiteralPath (Join-Path $baseKit "install.ps1")) "the exported baseline has no install.ps1"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $baseKit "opencode-gen.ps1"))) "the exported baseline already holds opencode-gen.ps1 - it is not the pre-S82 commit"
+    $old = Invoke-T826Install $sb "base" @("-Cloud") "" $baseKit
+    Assert ($old.Exit -eq 0) "the baseline install exited $($old.Exit): $($old.Out)"
+    $new = Invoke-T826Install $sb "now" @("-Cloud")
+    Assert ($new.Exit -eq 0) "the install without -OpenCode exited $($new.Exit): $($new.Out)"
+    $ta = Get-T826Tree $old.Home $old.Machine $baseKit
+    $tb = Get-T826Tree $new.Home $new.Machine $kit
+    Assert (@($ta.Keys | Where-Object { $_ -like 'home\.claude\*' }).Count -ge 40) "the baseline profile holds fewer than 40 .claude files ($(@($ta.Keys | Where-Object { $_ -like 'home\.claude\*' }).Count)) - the comparison would prove little"
+    Compare-T826Trees $ta $tb "T82.6 AC7"
+    Write-Host "      (compared $($ta.Count) file(s) by SHA-256 of the kit-path-normalized bytes, baseline $($baseSha.Substring(0, 7)))"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.6 S82 R65 (explicit): without -OpenCode no OpenCode file or plugin exists in the sandbox even with opencode on PATH; with it they do, and the Claude-side tree is still identical" {
+  $sb = New-Sandbox
+  $before = Get-T826RealOpenCode
+  try {
+    $stub = Join-Path $sb "stub"
+    New-T826Stub $stub "2.6.7"
+    $plain = Invoke-T826Install $sb "plain" @("-Cloud") $stub
+    Assert ($plain.Exit -eq 0) "the install without -OpenCode exited $($plain.Exit): $($plain.Out)"
+    $stray = @(Get-ChildItem -LiteralPath $plain.Home -Recurse -Force | Where-Object { $_.FullName.Substring($plain.Home.Length) -match '(?i)opencode|dad-gates|\.config' })
+    Assert ($stray.Count -eq 0) "without -OpenCode the profile holds $($stray.Count) OpenCode path(s), e.g. $(($stray | Select-Object -First 3 | ForEach-Object { $_.FullName }) -join '; ')"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $plain.Home ".config\opencode"))) "without -OpenCode the OpenCode folder exists"
+    Assert ($plain.Out -notmatch '(?i)opencode') "without -OpenCode the install mentions OpenCode: $($plain.Out)"
+
+    $with = Invoke-T826Install $sb "with" @("-Cloud", "-OpenCode") $stub
+    Assert ($with.Exit -eq 0) "the install with -OpenCode exited $($with.Exit): $($with.Out)"
+    $oc = Join-Path $with.Home ".config\opencode"
+    $nCmd = @(Get-ChildItem -LiteralPath (Join-Path $kit "global\commands") -Filter *.md -File).Count
+    $nAgent = @(Get-ChildItem -LiteralPath (Join-Path $kit "global\agents") -Filter *.md -File).Count
+    Assert (@(Get-ChildItem -LiteralPath (Join-Path $oc "commands") -Filter *.md -File).Count -eq $nCmd) "commands\ does not hold one file per source command ($nCmd)"
+    Assert (@(Get-ChildItem -LiteralPath (Join-Path $oc "agents") -Filter *.md -File).Count -eq $nAgent) "agents\ does not hold one file per source agent ($nAgent)"
+    $plugin = Join-Path $oc "plugins\dad-gates.js"
+    Assert (Test-Path -LiteralPath $plugin -PathType Leaf) "plugins\dad-gates.js was not installed"
+    $pt = [System.IO.File]::ReadAllText($plugin)
+    $shimJs = (Join-Path $kit "dad-guard-opencode.ps1").Replace('\', '\\')
+    Assert ($pt.Contains("const SHIM = `"$shimJs`"")) "the plugin does not name the shim at the install location ($shimJs)"
+    Assert (-not $pt.Contains('C:\\Projects\\Claude\\MCP\\DrDad')) "the plugin still holds the dev-path placeholder"
+    Assert (Test-Path -LiteralPath (Join-Path $kit "dad-guard-opencode.ps1")) "the shim the plugin names does not exist"
+    foreach ($f in @(Get-ChildItem -LiteralPath $oc -Recurse -File)) {
+      $raw = [System.IO.File]::ReadAllText($f.FullName)
+      Assert (-not $raw.Contains('C:\Projects\Claude\MCP\DrDad')) "$($f.Name) still holds the dev-path placeholder"
+    }
+    Assert ($with.Out -match 'OpenCode matches the measured contract version \(2\.6\.7\)') "no [ok] line for the measured OpenCode version: $($with.Out)"
+    $ta = Get-T826Tree $plain.Home $plain.Machine $kit
+    $tb = Get-T826Tree $with.Home $with.Machine $kit ".config\opencode"
+    Compare-T826Trees $ta $tb "T82.6 R65"
+    Assert ((Get-T826RealOpenCode) -ceq $before) "the real OpenCode user-level folder changed during the case"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.6 S82 (version): -OpenCode names the measured version when the installed one differs, says so when OpenCode is not on PATH, and installs the files either way" {
+  $sb = New-Sandbox
+  try {
+    $stub = Join-Path $sb "stub"
+    New-T826Stub $stub "9.9.9"
+    $r = Invoke-T826Install $sb "other" @("-Cloud", "-OpenCode") $stub
+    Assert ($r.Exit -eq 0) "the install exited $($r.Exit): $($r.Out)"
+    Assert ($r.Out -match 'contract C15 was measured against OpenCode 2\.6\.7') "no warning naming the measured version 2.6.7: $($r.Out)"
+    Assert ($r.Out -match 'You are running: 9\.9\.9') "the warning does not name the installed version 9.9.9: $($r.Out)"
+    Assert ($r.Out -notmatch 'matches the measured contract version') "a different version was reported as matching"
+    Assert (Test-Path -LiteralPath (Join-Path $r.Home ".config\opencode\plugins\dad-gates.js")) "the plugin was not installed beside the warning"
+    $n = Invoke-T826Install $sb "none" @("-Cloud", "-OpenCode") ""
+    Assert ($n.Exit -eq 0) "the install without opencode on PATH exited $($n.Exit): $($n.Out)"
+    Assert ($n.Out -match "'opencode' not on PATH") "no line saying OpenCode is not on PATH: $($n.Out)"
+    Assert ($n.Out -notmatch 'matches the measured contract version|was measured against OpenCode') "a version verdict was printed with no OpenCode on PATH"
+    Assert (Test-Path -LiteralPath (Join-Path $n.Home ".config\opencode\plugins\dad-gates.js")) "the plugin was not installed with no OpenCode on PATH"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.6 S82 R69 (re-run): a second -OpenCode run regenerates the same bytes, keeps a hand-written same-name command as .bak, and leaves an unrelated hand-written file alone" {
+  $sb = New-Sandbox
+  try {
+    $first = Invoke-T826Install $sb "one" @("-Cloud", "-OpenCode") ""
+    Assert ($first.Exit -eq 0) "the first install exited $($first.Exit): $($first.Out)"
+    $oc = Join-Path $first.Home ".config\opencode"
+    $snap = Get-T826Tree $first.Home $first.Machine $kit
+    # the second run goes into THE SAME profile: put the folders of run one back under a name Invoke-T826Install reuses
+    $mine = Join-Path $oc "commands\my-own.md"
+    [System.IO.File]::WriteAllText($mine, "my own command`n", (New-Object System.Text.UTF8Encoding($false)))
+    $target = @(Get-ChildItem -LiteralPath (Join-Path $oc "commands") -Filter *.md -File | Where-Object { $_.Name -ne "my-own.md" } | Sort-Object Name)[0]
+    $genBytes = [System.IO.File]::ReadAllBytes($target.FullName)
+    $hand = "hand-written, not generated`n"
+    [System.IO.File]::WriteAllText($target.FullName, $hand, (New-Object System.Text.UTF8Encoding($false)))
+    # QA T82.6: a hand-written plugin of the SAME name (plugins\dad-gates.js) is user content too: kept as .bak, like a command
+    $plug = Join-Path $oc "plugins\dad-gates.js"
+    $plugGen = [System.IO.File]::ReadAllBytes($plug)
+    $handPlug = "// hand-written plugin, not the kit's`n"
+    [System.IO.File]::WriteAllText($plug, $handPlug, (New-Object System.Text.UTF8Encoding($false)))
+    $o = Invoke-SandboxInstall $first.Home $first.Machine @("-Cloud", "-OpenCode") $kit ""
+    Assert ($script:LastInstallExit -eq 0) "the second install exited $($script:LastInstallExit): $o"
+    Assert ((Test-Path -LiteralPath "$plug.bak" -PathType Leaf) -and ([System.IO.File]::ReadAllText("$plug.bak") -ceq $handPlug)) "the hand-written plugins\dad-gates.js was overwritten with no .bak"
+    Assert ((([System.IO.File]::ReadAllBytes($plug)) -join ',') -ceq ($plugGen -join ',')) "plugins\dad-gates.js was not regenerated to the same bytes"
+    Assert (Test-Path -LiteralPath "$($target.FullName).bak" -PathType Leaf) "the hand-written $($target.Name) was overwritten with no .bak"
+    Assert ([System.IO.File]::ReadAllText("$($target.FullName).bak") -ceq $hand) "the hand-written $($target.Name) was not kept as .bak"
+    Assert (([System.IO.File]::ReadAllBytes($target.FullName) -join ',') -ceq ($genBytes -join ',')) "$($target.Name) was not regenerated to the same bytes"
+    Assert ([System.IO.File]::ReadAllText($mine) -ceq "my own command`n") "an unrelated hand-written command was changed"
+    $after = Get-T826Tree $first.Home $first.Machine $kit
+    $changed = @($snap.Keys | Where-Object { -not $after.Contains($_) -or $after[$_] -ne $snap[$_] })
+    Assert ($changed.Count -eq 0) "the second run changed: $(($changed | Select-Object -First 6) -join '; ')"
+    # (a second run over the same profile also writes the Claude side's settings.json.bak: only the OpenCode folder is judged here)
+    $extra = @($after.Keys | Where-Object { -not $snap.Contains($_) } | ForEach-Object { $_ -replace '^home\\', '' } | Where-Object { $_ -like '.config\opencode\*' } | Sort-Object)
+    $wantExtra = @(".config\opencode\commands\$($target.Name).bak", ".config\opencode\commands\my-own.md", ".config\opencode\plugins\dad-gates.js.bak") | Sort-Object
+    Assert (($extra -join '|') -ceq ($wantExtra -join '|')) "the second run added files other than the .bak and the hand-written one: $($extra -join '; ')"
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)
