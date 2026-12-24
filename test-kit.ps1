@@ -1193,7 +1193,7 @@ Test-Case "a script given a project dir that does not exist FAILS, loudly" {
 }
 
 Test-Case "config JSON parses" {
-  foreach ($rel in @("settings.json", ".mcp.json", "templates\_common\.mcp.json", "templates\unity\.mcp.json")) {
+  foreach ($rel in @("settings.json", ".mcp.json", "templates\_common\.mcp.json", "templates\_common\opencode.json", "templates\unity\.mcp.json")) {
     $p = Join-Path $kit $rel
     if (Test-Path $p) { Get-Content $p -Raw | ConvertFrom-Json | Out-Null }
   }
@@ -1418,7 +1418,7 @@ Test-Case "the kit's own server keeps a broad TFM + RollForward" {
   $csproj = Get-Content (Join-Path $kit "local-tools\local-tools.csproj") -Raw
   Assert ($csproj -match '<TargetFramework>net8\.0</TargetFramework>') "server TFM changed - .mcp.json exe paths would break"
   Assert ($csproj -match '<RollForward>LatestMajor</RollForward>') "RollForward=LatestMajor missing - the exe would demand exactly .NET 8"
-  foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\unity\.mcp.json")) {
+  foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\_common\opencode.json", "templates\unity\.mcp.json")) {
     $p = Join-Path $kit $rel
     if (Test-Path $p) { Assert ((Get-Content $p -Raw) -match 'net8\.0') "$rel exe path does not match the server TFM" }
   }
@@ -1427,7 +1427,7 @@ Test-Case "the kit's own server keeps a broad TFM + RollForward" {
 Test-Case "dev-path placeholder preserved in ALL configs (move-safety)" {
   # install.ps1 rewrites this token on the target machine. A baked-in absolute path here means a
   # folder-copy install lands broken - which is the primary distribution path, so check every config.
-  foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\unity\.mcp.json")) {
+  foreach ($rel in @(".mcp.json", "templates\_common\.mcp.json", "templates\_common\opencode.json", "templates\unity\.mcp.json")) {
     $p = Join-Path $kit $rel
     if (-not (Test-Path $p)) { continue }
     $s = Get-Content $p -Raw
@@ -16617,6 +16617,192 @@ Test-Case "T82.3 S82 AC2 (launch form): a generated command that launches an age
       Assert (-not $g.Contains('subagent_type')) "$($f.Directory.Name)\$($f.Name): holds subagent_type"
     }
   } finally { if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force -ErrorAction SilentlyContinue } }
+}
+
+# ---------------------------------------------------------------- T82.4 (S82 AC3): the project's OpenCode MCP entry
+# Helpers for the three T82.4 cases. A snapshot is "relative path + SHA-256" of every file outside .git, so
+# "keeps every other file as before" is a byte comparison, not a spot check.
+function Get-T824Snapshot([string]$Root) {
+  $rootFull = (Get-Item -LiteralPath $Root).FullName.TrimEnd('\')
+  $h = @{}
+  foreach ($f in @(Get-ChildItem -LiteralPath $Root -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+    $rel = $f.FullName.Substring($rootFull.Length + 1)
+    if ($rel -eq '.git' -or $rel.StartsWith('.git\')) { continue }
+    $h[$rel] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
+  }
+  return $h
+}
+function Assert-T824Entry([string]$Path, [string]$Who) {
+  Assert (Test-Path -LiteralPath $Path -PathType Leaf) "$Who : no opencode.json"
+  $bytes = [System.IO.File]::ReadAllBytes($Path)
+  Assert (-not ($bytes.Count -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB)) "$Who : opencode.json has a BOM"
+  $j = [System.IO.File]::ReadAllText($Path) | ConvertFrom-Json
+  $e = $j.mcp.servers.'local-tools'
+  Assert ($null -ne $e) "$Who : no mcp.servers.local-tools"
+  Assert ($e.type -eq 'local') "$Who : type is '$($e.type)', not local (C15 (c))"
+  Assert ($e.codemode -eq $false) "$Who : codemode is not false (C15 (c))"
+  Assert (@($e.command).Count -eq 1) "$Who : command is not a ONE-element array (C15 (c)): $(@($e.command).Count) element(s)"
+  # OpenCode's own substitution form (record opencode-mcp-forms-20261223.md): it does NOT expand ${DAD_HOME}
+  Assert ($e.command[0] -ceq '{env:DAD_HOME}\local-tools\bin\Release\net8.0\local-tools.exe') "$Who : command is '$($e.command[0])', not the {env:DAD_HOME} form"
+  Assert (-not $e.command[0].Contains('${')) "$Who : command holds a `${ form OpenCode does not expand: $($e.command[0])"
+  Assert ($e.environment.LOCALTOOLS_DOCS_DIR -ceq 'docs') "$Who : LOCALTOOLS_DOCS_DIR is '$($e.environment.LOCALTOOLS_DOCS_DIR)', not the relative 'docs'"
+}
+. (Join-Path $kit "docs-dir.ps1")
+
+Test-Case "T82.4 S82 AC3 (new-project): new-project -OpenCode on a sandbox writes the OpenCode MCP entry pointing at local-tools through the placeholder-derived path" {
+  $sb = New-Sandbox
+  try {
+    $with = Join-Path $sb "with"; $without = Join-Path $sb "without"
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $with -OpenCode 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "new-project -OpenCode exited $LASTEXITCODE : $o"
+    Assert-T824Entry (Join-Path $with "opencode.json") "new-project -OpenCode"
+    # the same exe the project's .mcp.json names
+    $m = Get-Content -LiteralPath (Join-Path $with ".mcp.json") -Raw | ConvertFrom-Json
+    $oc = Get-Content -LiteralPath (Join-Path $with "opencode.json") -Raw | ConvertFrom-Json
+    $mcmd = [string]$m.mcpServers.'local-tools'.command
+    Assert ($mcmd.StartsWith('${DAD_HOME}')) ".mcp.json command is not the `${DAD_HOME} form: $mcmd"
+    Assert ($oc.mcp.servers.'local-tools'.command[0] -ceq ('{env:DAD_HOME}' + $mcmd.Substring('${DAD_HOME}'.Length))) ".mcp.json and opencode.json do not name the same path after the variable"
+    # only the measured shape: no providers or other unmeasured keys
+    Assert ((@($oc.PSObject.Properties.Name) -join ',') -ceq 'mcp') "opencode.json has keys beyond mcp: $(@($oc.PSObject.Properties.Name) -join ',')"
+    # control: without the switch no opencode.json, and the same set of files otherwise
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $without 2>&1 | Out-Null
+    Assert (-not (Test-Path -LiteralPath (Join-Path $without "opencode.json"))) "new-project WITHOUT -OpenCode wrote opencode.json"
+    $a = @((Get-T824Snapshot $with).Keys | Where-Object { $_ -ne 'opencode.json' } | Sort-Object)
+    $b = @((Get-T824Snapshot $without).Keys | Sort-Object)
+    Assert (($a -join '|') -ceq ($b -join '|')) "the -OpenCode run differs from the plain run in more than opencode.json"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.4 S82 AC3 (upgrade-project): upgrade-project -OpenCode on a fixture project does the same and keeps every other file as before" {
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+    $up = Join-Path $kit "upgrade-project.ps1"
+    # settle: a plain upgrade first, so the next run's only difference is the switch
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $up $p 2>&1 | Out-Null
+    Assert (-not (Test-Path -LiteralPath (Join-Path $p "opencode.json"))) "upgrade-project WITHOUT -OpenCode wrote opencode.json"
+    $before = Get-T824Snapshot $p
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up $p -OpenCode 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0) "upgrade-project -OpenCode exited $LASTEXITCODE : $o"
+    Assert-T824Entry (Join-Path $p "opencode.json") "upgrade-project -OpenCode"
+    $after = Get-T824Snapshot $p
+    foreach ($k in $before.Keys) {
+      Assert ($after.ContainsKey($k)) "$k vanished"
+      Assert ($after[$k] -ceq $before[$k]) "$k changed"
+    }
+    $new = @($after.Keys | Where-Object { -not $before.ContainsKey($_) })
+    Assert (($new -join ',') -ceq 'opencode.json') "files added other than opencode.json: $($new -join ',')"
+    # re-running is a no-op
+    $h1 = $after['opencode.json']
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $up $p -OpenCode 2>&1 | Out-Null
+    Assert ((Get-FileHash -LiteralPath (Join-Path $p "opencode.json") -Algorithm SHA256).Hash -ceq $h1) "a second -OpenCode run rewrote opencode.json"
+
+    # an EXISTING opencode.json that holds the user's own keys: only mcp.servers.local-tools is added, the rest kept
+    $mine = Join-Path $sb "mine"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $mine 2>&1 | Out-Null
+    # ... including a value nested deeper than a default ConvertTo-Json depth and a one-element array: the PS 5.1
+    # round trip must not flatten either into a type name or a scalar
+    $user = '{ "theme": "mine", "one": ["solo"], "deep": {"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":{"j":{"k":{"l":"bottom"}}}}}}}}}}}}, "mcp": { "servers": { "other": { "type": "local", "command": ["x"] } } } }'
+    [System.IO.File]::WriteAllText((Join-Path $mine "opencode.json"), $user, (New-Object System.Text.UTF8Encoding($false)))
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $up $mine -OpenCode 2>&1 | Out-Null
+    Assert-T824Entry (Join-Path $mine "opencode.json") "upgrade-project -OpenCode (existing file)"
+    $uj = Get-Content -LiteralPath (Join-Path $mine "opencode.json") -Raw | ConvertFrom-Json
+    Assert ($uj.theme -ceq 'mine') "the user's own key 'theme' was lost"
+    Assert ($uj.mcp.servers.other.command[0] -ceq 'x') "the user's own server 'other' was lost"
+    Assert ($uj.deep.a.b.c.d.e.f.g.h.i.j.k.l -ceq 'bottom') "a deeply nested user value was truncated by the JSON round trip"
+    Assert (($uj.one -is [object[]]) -and $uj.one.Count -eq 1 -and $uj.one[0] -ceq 'solo') "a one-element user array did not survive the JSON round trip"
+    # the OLD ${DAD_HOME} form, an absolute kit path and a bare string are refreshed to the measured form
+    foreach ($old in @('${DAD_HOME}\\local-tools\\bin\\Release\\net8.0\\local-tools.exe', 'D:\\old\\kit\\local-tools\\bin\\Release\\net8.0\\local-tools.exe')) {
+      $oldp = Join-Path $sb ("old" + [guid]::NewGuid().ToString("N").Substring(0, 6))
+      & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $oldp 2>&1 | Out-Null
+      [System.IO.File]::WriteAllText((Join-Path $oldp "opencode.json"), ('{ "mcp": { "servers": { "local-tools": { "type": "local", "command": ["' + $old + '"], "codemode": false, "environment": { "LOCALTOOLS_DOCS_DIR": "docs" } } } } }'), (New-Object System.Text.UTF8Encoding($false)))
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $up $oldp -OpenCode 2>&1 | Out-Null
+      Assert-T824Entry (Join-Path $oldp "opencode.json") "upgrade-project -OpenCode (old form $old)"
+    }
+    # a command array with MORE than one element holds the user's own arguments: kept, and the run says so
+    $two = Join-Path $sb "two"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $two 2>&1 | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $two "opencode.json"), '{ "mcp": { "servers": { "local-tools": { "type": "local", "command": ["D:\\mine\\local-tools.exe", "--flag"] } } } }', (New-Object System.Text.UTF8Encoding($false)))
+    $two1 = (& powershell -NoProfile -ExecutionPolicy Bypass -File $up $two -OpenCode 2>&1 | Out-String)
+    $tj = Get-Content -LiteralPath (Join-Path $two "opencode.json") -Raw | ConvertFrom-Json
+    Assert (@($tj.mcp.servers.'local-tools'.command).Count -eq 2 -and $tj.mcp.servers.'local-tools'.command[1] -ceq '--flag') "a two-element user command was replaced"
+    Assert ($two1 -match 'local-tools\.command has 2 elements \(your own arguments\) - left as it is') "the run did not say the two-element command was kept: $two1"
+    # an existing file that does not parse is left byte for byte
+    $bad = Join-Path $sb "bad"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $bad 2>&1 | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $bad "opencode.json"), '{ not json', (New-Object System.Text.UTF8Encoding($false)))
+    $hb = (Get-FileHash -LiteralPath (Join-Path $bad "opencode.json") -Algorithm SHA256).Hash
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $up $bad -OpenCode 2>&1 | Out-Null
+    Assert ((Get-FileHash -LiteralPath (Join-Path $bad "opencode.json") -Algorithm SHA256).Hash -ceq $hb) "an unparseable opencode.json was rewritten"
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.4 S82 AC3 (committed): no file git tracks in the sandbox project holds a machine-specific path" {
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Skip-Case "git not installed" }
+  $sb = New-Sandbox
+  try {
+    $p = Join-Path $sb "proj"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p -OpenCode 2>&1 | Out-Null
+    Assert (Test-Path -LiteralPath (Join-Path $p "opencode.json")) "no opencode.json"
+    Push-Location $p
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $tracked = @(& git ls-files 2>$null) } finally { $ErrorActionPreference = $prev; Pop-Location }
+    Assert ($tracked -contains 'opencode.json') "git does not track opencode.json (tracked: $($tracked.Count) file(s))"
+    Assert ($tracked -contains '.mcp.json') "git does not track .mcp.json"
+    $needles = @($sb, (Get-Item -LiteralPath $sb).FullName, $env:TEMP, $kit, $env:USERPROFILE, $env:COMPUTERNAME, $env:USERNAME) |
+      Where-Object { $_ -and $_.Length -ge 4 } | Sort-Object -Unique
+    foreach ($rel in $tracked) {
+      $fp = Join-Path $p $rel
+      if (-not (Test-Path -LiteralPath $fp -PathType Leaf)) { continue }
+      $s = [System.IO.File]::ReadAllText($fp)
+      foreach ($n in $needles) {
+        # a JSON file holds a backslash path with every backslash doubled
+        Assert (($s.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -lt 0) -and ($s.IndexOf($n.Replace('\', '\\'), [StringComparison]::OrdinalIgnoreCase) -lt 0)) "$rel holds the machine-specific value '$n'"
+      }
+      Assert ($s -notmatch 'claude-local') "$rel holds this machine's path"
+    }
+    # the two MCP files, specifically: no drive-letter path at all, and not the dev placeholder either
+    foreach ($rel in @('.mcp.json', 'opencode.json')) {
+      $s = Get-Content -LiteralPath (Join-Path $p $rel) -Raw
+      Assert ($s -notmatch '(?i)[a-z]:\\{1,2}') "$rel holds an absolute drive path"
+    }
+  } finally { Remove-Sandbox $sb }
+}
+
+Test-Case "T82.4 S82 AC3 (refresh): upgrade-project -OpenCode refreshes a one-element or bare-string local-tools.exe command, leaves any other program or extra arguments as they are, and a second run changes nothing" {
+  $sb = New-Sandbox
+  try {
+    $up = Join-Path $kit "upgrade-project.ps1"
+    $want = '{env:DAD_HOME}\local-tools\bin\Release\net8.0\local-tools.exe'
+    # name -> @(command JSON, refreshed?)
+    $shapes = [ordered]@{
+      dollar = @('["${DAD_HOME}\\local-tools\\bin\\Release\\net8.0\\local-tools.exe"]', $true)
+      bare   = @('"D:\\old\\local-tools.exe"', $true)
+      empty  = @('[]', $true)
+      other  = @('["node"]', $false)
+      otherS = @('"node server.js"', $false)
+      args1  = @('"D:\\old\\local-tools.exe --flag"', $false)
+    }
+    foreach ($k in $shapes.Keys) {
+      $p = Join-Path $sb $k
+      & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit "new-project.ps1") general $p 2>&1 | Out-Null
+      $f = Join-Path $p "opencode.json"
+      $src = '{ "keep": 1, "mcp": { "servers": { "local-tools": { "type": "local", "command": ' + $shapes[$k][0] + ', "environment": { "LOCALTOOLS_DOCS_DIR": "docs" }, "codemode": false } } } }'
+      [System.IO.File]::WriteAllText($f, $src, (New-Object System.Text.UTF8Encoding($false)))
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $up $p -OpenCode 2>&1 | Out-Null
+      $j = Get-Content -LiteralPath $f -Raw | ConvertFrom-Json
+      Assert ($j.keep -eq 1) "$k : the user's key 'keep' was lost"
+      if ($shapes[$k][1]) {
+        Assert-T824Entry $f "refresh ($k)"
+      } else {
+        Assert ([System.IO.File]::ReadAllText($f) -ceq $src) "$k : a command that is not the bare local-tools.exe was rewritten"
+      }
+      $h = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $up $p -OpenCode 2>&1 | Out-Null
+      Assert ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ceq $h) "$k : a second run changed opencode.json"
+    }
+  } finally { Remove-Sandbox $sb }
 }
 
 # ---------------------------------------------------------------- gates log wiring (T9.2, C3b)

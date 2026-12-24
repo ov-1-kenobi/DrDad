@@ -1,0 +1,14 @@
+{
+  "mcp": {
+    "servers": {
+      "local-tools": {
+        "type": "local",
+        "command": ["C:\\Projects\\Claude\\MCP\\DrDad\\local-tools\\bin\\Release\\net8.0\\local-tools.exe"],
+        "environment": {
+          "LOCALTOOLS_DOCS_DIR": "docs"
+        },
+        "codemode": false
+      }
+    }
+  }
+}

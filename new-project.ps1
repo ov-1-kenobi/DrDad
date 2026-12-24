@@ -16,7 +16,9 @@
 [CmdletBinding()]
 param(
   [string]$Kind = "",
-  [string]$ProjectDir = "."
+  [string]$ProjectDir = ".",
+  # T82.4 (R69 (c)): also write opencode.json - the project's OpenCode MCP entry for local-tools. Off by default.
+  [switch]$OpenCode
 )
 $ErrorActionPreference = "Stop"
 $kit = $PSScriptRoot
@@ -124,6 +126,14 @@ if ($j.PSObject.Properties.Name -contains '_comment') {
   $j._comment = "Portable on purpose: DAD_HOME (set by the kit's install.cmd) locates the shared server exe, and LOCALTOOLS_DOCS_DIR is relative to this project root. Keep both free of absolute paths - this file is committed."
 }
 [System.IO.File]::WriteAllText($mp, ($j | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+
+# OpenCode's MCP entry (T82.4, R69 (c), C15 (b)/(c)) - ONLY with -OpenCode. Same placeholder template -> same
+# {env:DAD_HOME} form (OpenCode does not expand ${DAD_HOME}), committed like it (git add -A below), so no machine path lands in git.
+if ($OpenCode) {
+  $ocRoot = Get-DadOpenCodeRoot (Join-Path $templates "_common\opencode.json")
+  [System.IO.File]::WriteAllText((Join-Path $proj "opencode.json"), ((($ocRoot | ConvertTo-Json -Depth 10) -replace "`r`n", "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host "  created: opencode.json (OpenCode MCP entry for local-tools, no machine path)" -ForegroundColor Green
+}
 
 # The gate log (grades\gates-log.jsonl) exists from the FIRST commit (0.60.0, issue 15). It used to be
 # created by whichever gate fired first - in one project eleven days after the scaffold - so the first

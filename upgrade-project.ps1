@@ -20,7 +20,11 @@
 # directory). That is how a stray scaffold - CLAUDE.md, .mcp.json, docs\, git init - landed in the
 # wrong folder. These scripts are invoked by MODELS, which typo parameter names.
 [CmdletBinding()]
-param([string]$ProjectDir = ".")
+param(
+  [string]$ProjectDir = ".",
+  # T82.4 (R69 (c)): also add/refresh the OpenCode MCP entry in opencode.json. Off by default.
+  [switch]$OpenCode
+)
 $ErrorActionPreference = "Stop"
 $kit = $PSScriptRoot
 $templates = Join-Path $kit "templates"
@@ -169,6 +173,30 @@ if (Test-Path $mcpPath) {
       Write-Host "  NOTE: DAD_HOME is not set - .mcp.json finds the kit through it. Run the kit's install.cmd once, then restart the editor." -ForegroundColor Yellow
     }
   } catch { Write-Host "  could not repoint .mcp.json: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+
+# --- 0b2) OpenCode's MCP entry (T82.4, R69 (c), C15 (b)/(c)) - ONLY with -OpenCode ----------------
+# opencode.json may be the user's own file (providers, agents...): it is NEVER overwritten. A missing file is
+# written from the template; an existing one gets only mcp.servers.local-tools added (or its command
+# refreshed to the {env:DAD_HOME} form) and every other key kept. A file that does not parse is
+# left untouched and named. Nothing is written when the entry is already current.
+if ($OpenCode) {
+  $ocPath = Join-Path $proj "opencode.json"
+  try {
+    $ocTpl = Get-DadOpenCodeRoot (Join-Path $templates "_common\opencode.json")
+    if (-not (Test-Path -LiteralPath $ocPath -PathType Leaf)) {
+      $ocEol = Get-ProjectEol $ocPath
+      [System.IO.File]::WriteAllText($ocPath, (ConvertTo-Eol (($ocTpl | ConvertTo-Json -Depth 10) + "`n") $ocEol), (New-Object System.Text.UTF8Encoding($false)))
+      Write-Host "  added opencode.json (OpenCode MCP entry for local-tools, no machine path; commit it)" -ForegroundColor Green
+    } else {
+      $ocCur = [System.IO.File]::ReadAllText($ocPath).TrimStart([char]0xFEFF) | ConvertFrom-Json
+      if (Merge-DadOpenCodeEntry $ocCur $ocTpl) {
+        $ocEol = Get-ProjectEol $ocPath
+        [System.IO.File]::WriteAllText($ocPath, (ConvertTo-Eol (($ocCur | ConvertTo-Json -Depth 100) + "`n") $ocEol), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "  opencode.json: mcp.servers.local-tools added/refreshed (every other key kept)" -ForegroundColor Green
+      }
+    }
+  } catch { Write-Host "  could not write opencode.json: $($_.Exception.Message) - left as it was" -ForegroundColor Yellow }
 }
 
 # --- 0c) The API surface is a build product, not a document (0.60.0) ---------------------------
