@@ -1537,3 +1537,5 @@
 {"v":1,"ts":"2026-12-24T02:08:38.454Z","gate":"loop-guard","decision":"allow","tool":"","reason":"armed","session":"06b19cf2-ef84-4db7-80ad-d5fc788475f6"}
 {"v":1,"ts":"2026-12-24T02:10:45.207Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1554, stories 83, tasks 384)","session":""}
 {"v":1,"ts":"2026-12-24T02:10:46.504Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T82.4","session":""}
+{"v":1,"ts":"2026-12-24T02:12:12.870Z","gate":"ratchet","decision":"allow","tool":"","reason":"no shrink (tests 1554, stories 83, tasks 384)","session":""}
+{"v":1,"ts":"2026-12-24T02:12:14.194Z","gate":"close-unit-refusal","decision":"allow","tool":"","reason":"clean close: T82.5","session":""}
