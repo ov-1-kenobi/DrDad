@@ -3886,9 +3886,10 @@ story that needs one must first get it measured and amended into C5 via `/design
   and name the missing models; a filled table gives the pinned arithmetic on a fixture; the story-level close
   writes the story line and the EVIDENCE line; files are ASCII, LF, no BOM.
 ### C15: R68 OpenCode harness admission - the marker test's measured facts, the one limit, the unmeasured boundary
-- Amended 2026-12-23 (human), change opencode-probe-facts.
+- Amended 2026-12-23 (human), change opencode-mcp-command-form.
 - **Status: MEASURED 2026-12-23 against OpenCode v2.6.7 on Windows 11 (change `opencode-harness-contract`; the Basalt route in (h) by change `opencode-basalt-route`;
-  the second round - (k) to (n), and what it changed in (b), (e), (f), (g) and (i) - by change `opencode-probe-facts`).**
+  the second round - (k) to (n), and what it changed in (b), (e), (f), (g) and (i) - by change `opencode-probe-facts`;
+  the forms of the MCP command in (c) - the third round - by change `opencode-mcp-command-form`).**
   The record's verdict is `ADMITTED-WITH-LIMITS no working directory in the payload`. Per R37 (c) every fact
   below is a measurement against that binary, not vendor documentation. **Version stamp: these facts are
   true OF OpenCode v2.6.7.** A reader on any later version runs the procedure again before trusting them.
@@ -3898,14 +3899,17 @@ story that needs one must first get it measured and amended into C5 via `/design
   (the owner's run with Basalt v0.7.3 as the model server: marker `MK-20261223-D1`, model `basalt/qwen4`);
   `docs/measurements/opencode-probe-20261223.md` (the owner's second round, the probe: marker `MK-20261223-P1`,
   model `basalt/qwen4`, one sub-agent pinned to `ollama/qwen3-14b-cc:latest`; its capture is pinned, sanitized,
-  under `harness-tests\opencode-probe\fixtures\`); the procedure
+  under `harness-tests\opencode-probe\fixtures\`); `docs/measurements/opencode-mcp-forms-20261223.md` (the
+  owner's third round, the forms of the MCP command: marker `MK-20261223-M1`, model `basalt/qwen4`; its
+  capture is pinned, sanitized, under `harness-tests\opencode-probe\fixtures\mcp-forms\`); the procedure
   `docs/measurements/opencode-marker.md`; the capture of 2026-12-22 pinned under
   `harness-tests\opencode-marker\fixtures\` (marker `MK-20261222-B1`, the same version and model, the same
   shape and the same verdict). The machine is R65 (h)'s.
 - **Enforced by `test-kit.ps1`** over the pinned capture - no case starts OpenCode or a model: the `T80.3`
   cases (the marker in the child session's refusing hook; lifecycle only; absent), the `T80.4` cases (the
   verdict, each limit, `NOT-RUN`), the `T80.5` cases (the record), `T80.7 S80 AC4 (same run)`, and - over the
-  pinned capture of the second round - the five `T82.1 S82 (probe: ...)` cases.
+  pinned capture of the second round - the five `T82.1 S82 (probe: ...)` cases, and - over the pinned capture
+  of the third round - the case `T82.4 S82 (probe: MCP command forms)`.
 
 - **(a) Admission - the marker test passed (R37 (d), R68 (b)).** A NAMED custom sub-agent (`marker-agent`)
   issued the run marker in a tool call, and the marker was seen ARRIVING in the `execute.before` payload
@@ -3935,6 +3939,22 @@ story that needs one must first get it measured and amended into C5 via `/design
       "codemode": false } } } }
   ```
   Only this shape was measured (`codemode: false`, one server, a one-element `command`).
+  **The form of the command (third round, measured 2026-12-23).** Four runs in one scratch project, each
+  with exactly the entry above and a different `command` string; each asked the primary to call
+  `local-tools_list_datasheets` once:
+  - the absolute path of `local-tools.exe`: STARTED - the primary was offered the `local-tools_<tool>` tools
+    and the call succeeded;
+  - `{env:DAD_HOME}\local-tools\bin\Release\net8.0\local-tools.exe`: STARTED, the same way - OpenCode put the
+    value of the environment variable `DAD_HOME` of its own process in place of `{env:DAD_HOME}`;
+  - `${DAD_HOME}\local-tools\...` (the form a project's `.mcp.json` holds) and `%DAD_HOME%\local-tools\...`:
+    NOT started - no `local-tools_` tool was offered, and the model answered that it has no such tool.
+  A command OpenCode cannot start gives NO error: all four runs ended with exit code 0 and an empty stderr,
+  `ctx.mcp.list()` at `setup` read empty in all four, and the event `mcp.status.changed` carried only the
+  server's name. The signs are that the tools are absent, that the event `mcp.resources.changed` appeared only
+  in the two runs that started, and that `ctx.mcp.list()` after the first tool call read `connected` there.
+  So an `opencode.json` that is tracked in a project holds the `{env:DAD_HOME}` form, never the form of
+  `.mcp.json`, and `DAD_HOME` must be set where OpenCode is started. (The absolute run was offered 8
+  `local-tools_` tools, the `{env:DAD_HOME}` run 9: `local-tools_local_generate` came and went again, (i) 10.)
 - **(d) Launching a named sub-agent.** The primary calls the tool `subagent` with the input fields `agent`
   (the name), `description` and `prompt`. The sub-agent runs in a session of its own: the event
   `session.created` carries `data.parentID` (the primary's session id) and `data.agent` (the name), and the
@@ -4026,6 +4046,9 @@ story that needs one must first get it measured and amended into C5 via `/design
   10. What the built-in tools `execute`, `question` and `skill` do; a `#variant` in a model pin and a pin to
       a model the provider does not list; and why one model request listed `local-tools_local_generate` and a
       later one of the same session did not ((n)).
+  11. Any other form of the MCP command: a relative path, a bare name found on `PATH`, a wrapper script, a
+      `command` of more than one element; `{env:...}` anywhere but in `command`; and what OpenCode does when
+      the variable named in `{env:...}` is not set ((c)).
 - **(j) Not in this contract.** The `harnesses.json` manifest of R68 (e), the `install.ps1` switch, the
   plugin adapter, teardown in `uninstall.ps1` (R37 (e)) and R69's generated files are not created or shaped
   here.

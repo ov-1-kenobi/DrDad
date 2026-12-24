@@ -1,5 +1,5 @@
 # Change: opencode-mcp-command-form
-Status: PROPOSED
+Status: APPLIED 2026-12-23 (human)
 Design: docs/DESIGN.md
 Created: 2026-12-23
 
